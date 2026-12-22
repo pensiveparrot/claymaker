@@ -4,31 +4,32 @@
 // Cache by immutable binding runs. Radius and pivot edits need no new patch
 // unless the set of softened joints changes.
 const blendPatches=new WeakMap();
-function blendPatch(rig,faces,p,delta){
+function blendPatch(rig,faces,p,layers=null){
   const selected=rig.hinges?.map(h=>Number(!!h[2]))||[],key=selected.join('');
   const old=blendPatches.get(rig.runs);
-  if(old?.faces===faces&&old.key===key&&old.delta===delta)return old.patch;
+  if(old?.faces===faces&&old.key===key&&old.layers===layers)return old.patch;
   const ids=jointVertices(rig.runs,p.length/3,selected);
-  if(delta)for(let i=0;i<delta.length&&delta[i]*3<p.length;i+=4)ids.push(delta[i]);
+  if(layers)for(const {delta} of layers)for(let i=0;i<delta.length&&delta[i]*3<p.length;i+=4)ids.push(delta[i]);
   const patch=normalPatch({faces,p},ids);
-  blendPatches.set(rig.runs,{faces,key,delta,patch});return patch;
+  blendPatches.set(rig.runs,{faces,key,layers,patch});return patch;
 }
-function poseRig(rig,frame,rest,out,restNormals,normalsOut,faces,layer=null){
-  if(layer){
-    const {delta,amount,pulse:[peak,target]}=layer,scale=(target-amount)*pulseWeight(peak,frame);
-    if(scale){
-      out.set(rest);
+function poseRig(rig,frame,rest,out,restNormals,normalsOut,faces,layers=null){
+  if(layers){
+    out.set(rest);
+    for(const {delta,amount,pulse:[peak,target,start,end]} of layers){
+      const scale=(target-amount)*pulseWeight(peak,frame,start,end);
+      if(!scale)continue;
       for(let i=0;i<delta.length&&delta[i]*3<out.length;i+=4){
         const j=delta[i]*3;
         for(let k=0;k<3;k++)out[j+k]+=scale*delta[i+k+1];
       }
-      // glTF applies offsets before skinning. Radial weights stay bound to rest.
-      return skinPose(rig,frame,out,out,restNormals,normalsOut,faces,rest,delta);
     }
+    // Add all offsets before skinning. Keep weights bound to rest.
+    return skinPose(rig,frame,out,out,restNormals,normalsOut,faces,rest,layers);
   }
   return skinPose(rig,frame,rest,out,restNormals,normalsOut,faces,rest);
 }
-function skinPose(rig,frame,rest,out,restNormals,normalsOut,faces,bind,delta){
+function skinPose(rig,frame,rest,out,restNormals,normalsOut,faces,bind,layers){
   const world=[],identity=[1,0,0,0,0,1,0,0,0,0,1,0];
   let moving=false;
   for(const joint of rig.joints){
@@ -45,7 +46,7 @@ function skinPose(rig,frame,rest,out,restNormals,normalsOut,faces,bind,delta){
     }
     world.push(m);
   }
-  if(!moving&&!delta){out.set(rest);normalsOut.set(restNormals);return world}
+  if(!moving&&!layers){out.set(rest);normalsOut.set(restNormals);return world}
   let i=0,soft=false;
   for(const [end,id] of rig.runs){
     const hinge=rig.hinges?.[id],joint=rig.joints[id];
@@ -73,9 +74,9 @@ function skinPose(rig,frame,rest,out,restNormals,normalsOut,faces,bind,delta){
       }
     }
   }
-  if((soft||delta)&&restNormals.length){
+  if((soft||layers)&&restNormals.length){
     const p=out.subarray(0,restNormals.length);
-    normals({p,faces},normalsOut,blendPatch(rig,faces,p,delta));
+    normals({p,faces},normalsOut,blendPatch(rig,faces,p,layers));
   }
   return world;
 }
@@ -267,7 +268,7 @@ function bindIsland(model,rig,id,parent,name){
     keyControls(frame);
     time.style.setProperty('--progress',frame/1.2+'%');
     $('frameValue').value=frame+' / 120';time.setAttribute('aria-valuetext',frame+' of 120');
-    matrices=poseRig(rig,frame,preview.original.positions,mesh.positions,restNormals,n,mesh.faces,activePulse(mesh));
+    matrices=poseRig(rig,frame,preview.original.positions,mesh.positions,restNormals,n,mesh.faces,preview.pulses);
     if(preview.tracking)track();
     updateOverlay();
     dirty|=GEOMETRY;pendingRanges=null;view.matrix=null;draw();
@@ -613,17 +614,31 @@ function bindIsland(model,rig,id,parent,name){
     if(preview.wide){rotation=viewMatrix(yaw,pitch);refit()}else{camera();updateOverlay()}
   };
   const layerMenu=$('pulseLayer'),peak=$('pulseFrame'),target=$('pulseAmount');
+  const begin=$('pulseStart'),end=$('pulseEnd'),togglePulse=$('togglePulse'),hint=$('pulseHint');
+  const pausedTracks=new WeakMap();
   function pulseFields(){
-    const layer=mesh.levels[0].layers?.[+layerMenu.value];
-    peak.disabled=target.disabled=!layer;
-    peak.value=layer?.pulse?.[0]??60;
-    target.value=(layer?.pulse?.[1]??(layer?.amount>=.5?0:1))*100;
+    const layer=mesh.levels[0].layers[+layerMenu.value],track=layer.pulse||pausedTracks.get(layer);
+    togglePulse.setAttribute('aria-pressed',!!layer.pulse);
+    begin.disabled=end.disabled=peak.disabled=target.disabled=!layer.pulse;
+    begin.value=track?.[2]??0;end.value=track?.[3]??120;
+    peak.value=track?.[0]??60;target.value=(track?.[1]??(layer.amount>=.5?0:1))*100;
+    hint.textContent=`${layer.name} · ${layer.pulse?'On':'Off'} · ${preview.pulses?.length||0} active. Save motion to keep.`;
   }
-  layerMenu.onchange=()=>{pulseFields();peak.onchange()};
-  peak.onchange=target.onchange=()=>{
+  layerMenu.onchange=()=>{pause();pulseFields()};
+  togglePulse.onclick=()=>{
+    const layer=mesh.levels[0].layers[+layerMenu.value];
+    if(layer.pulse){
+      pause();pausedTracks.set(layer,layer.pulse);delete layer.pulse;
+      preview.pulses=activePulses(mesh);pulseFields();show();
+    }else peak.onchange();
+  };
+  begin.onchange=end.onchange=peak.onchange=target.onchange=()=>{
     pause();
-    if(!peak.reportValidity()||!target.reportValidity())return;
-    setPulse(mesh.levels[0].layers,+layerMenu.value,+peak.value,+target.value/100);show();
+    if(![begin,peak,end,target].every(field=>field.reportValidity()))return;
+    try{setPulse(mesh.levels[0].layers,+layerMenu.value,+peak.value,+target.value/100,+begin.value,+end.value)}
+    catch(error){pulseFields();hint.textContent=error.message;return}
+    if(!preview.pulses?.includes(mesh.levels[0].layers[+layerMenu.value]))preview.pulses=activePulses(mesh);
+    pulseFields();show();
   };
   $('animate').onclick=()=>openMotion();
   $('inspectJoint').onclick=()=>{
@@ -638,10 +653,12 @@ function bindIsland(model,rig,id,parent,name){
     restNormals=n.slice();install(snapshot(mesh));
     const layers=mesh.levels[0].layers?.map(l=>({...l}));
     if(layers)storeLayers(mesh,layers);
-    $('pulseTools').hidden=!layers?.length;$('pulseTools').open=false;
-    layerMenu.replaceChildren(new Option('None',-1));
+    preview.pulses=activePulses(mesh);
+    layerMenu.replaceChildren();
     layers?.forEach((l,i)=>{if(l.restoreAmount===undefined)layerMenu.add(new Option(l.name,i))});
-    layerMenu.value=layers?.indexOf(activePulse(mesh))??-1;pulseFields();
+    $('pulseTools').hidden=!layerMenu.length;$('pulseTools').open=false;
+    if(preview.pulses)layerMenu.value=layers.indexOf(preview.pulses[0]);
+    if(layerMenu.length)pulseFields();
     $('jointFocus').open=false;$('includeChildren').checked=false;
     closeUp.setAttribute('aria-pressed','false');
     $('followLabel').hidden=follow.hidden=true;follow.checked=false;

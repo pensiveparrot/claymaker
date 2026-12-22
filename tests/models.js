@@ -197,11 +197,8 @@ async function verifyFigure(figure,name,file,lines){
   lines.push(`Bundled ${name} matches all ${fresh.length} bytes of the tested export.`);
   const asset=await new Promise((ok,fail)=>new THREE.GLTFLoader().parse(clipFile,'',ok,fail));
   const skinned=asset.scene.getObjectByProperty('isSkinnedMesh',true),clip=asset.animations[0];
-  const smile=figure.levels[0].layers?.[0],reference=figure.p.slice();
-  if(smile){
-    if(!skinned.morphTargetInfluences||skinned.morphTargetDictionary.Smile!==0)throw Error('Missing Smile target');
-    for(let i=0;i<smile.delta.length;i+=4)for(let k=0;k<3;k++)reference[3*smile.delta[i]+k]+=smile.delta[i+1+k];
-  }
+  const [smile,blink]=figure.levels[0].layers||[],reference=figure.p.slice();
+  if(smile&&(!skinned.morphTargetInfluences||skinned.morphTargetDictionary.Smile!==0||skinned.morphTargetDictionary.Blink!==1))throw Error('Missing facial targets');
   if(!skinned||clip.duration!==4||clip.tracks.length!==rig.joints.length+Number(!!smile))throw Error('Missing rig or clip');
   const mixer=new THREE.AnimationMixer(asset.scene);mixer.clipAction(clip).play();
   let maxPoseError=0,blended=0;
@@ -211,9 +208,16 @@ async function verifyFigure(figure,name,file,lines){
     // r128 boneTransform reads the base attribute, not shader-applied morphs.
     const weight=smile?Math.min(frame/65,(120-frame)/55):0;
     if(smile){
-      const influence=skinned.morphTargetInfluences[0],geometry=skinned.geometry;
-      if(Math.abs(influence-weight)>1e-6)throw Error('Smile timing mismatch');
-      for(let i=0;i<figure.p.length;i++)geometry.attributes.position.array[i]=figure.p[i]+influence*geometry.morphAttributes.position[0].array[i];
+      const [a,b]=skinned.morphTargetInfluences,geometry=skinned.geometry;
+      const close=Math.max(0,1-Math.abs(frame-45)/6);
+      if(Math.abs(a-weight)>1e-6||Math.abs(b-close)>1e-6)throw Error('Facial timing mismatch');
+      reference.set(figure.p);
+      for(const [layer,t] of [[smile,weight],[blink,close]]){
+        const d=layer.delta;
+        for(let i=0;i<d.length;i+=4)for(let k=0;k<3;k++)reference[3*d[i]+k]+=t*d[i+1+k];
+      }
+      const [mouth,eyes]=geometry.morphAttributes.position;
+      for(let i=0;i<figure.p.length;i++)geometry.attributes.position.array[i]=figure.p[i]+a*mouth.array[i]+b*eyes.array[i];
     }
     // Independent reference: compute each hinge once per frame, not per vertex.
     const rotations=rig.joints.map(([,,,,amp,keys])=>{
@@ -229,8 +233,7 @@ async function verifyFigure(figure,name,file,lines){
     let v=0;
     for(const [end,id] of rig.runs)for(;v<end;v++){
       skinned.boneTransform(v,actual);
-      let x=figure.p[3*v],y=figure.p[3*v+1],z=figure.p[3*v+2];
-      if(smile){x+=weight*(reference[3*v]-x);y+=weight*(reference[3*v+1]-y);z+=weight*(reference[3*v+2]-z)}
+      let x=reference[3*v],y=reference[3*v+1],z=reference[3*v+2];
       for(let i=id;i>=0;i=rig.joints[i][1]){
         const [,,px,py]=rig.joints[i],[axis,pz]=rig.hinges[i],[c,s]=rotations[i];
         const ox=x,oy=y,oz=z;

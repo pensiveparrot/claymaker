@@ -392,7 +392,10 @@
   <details id="pulseTools" hidden>
     <summary>Animate sculpt layer</summary>
     <label for="pulseLayer">Layer</label><select id="pulseLayer"></select>
+    <button id="togglePulse" aria-pressed="false" aria-describedby="pulseHint">Animate selected layer</button>
+    <label for="pulseStart">Start frame</label><input type="number" id="pulseStart" min="0" max="118" required>
     <label for="pulseFrame">Target frame</label><input type="number" id="pulseFrame" min="1" max="119" required>
+    <label for="pulseEnd">End frame</label><input type="number" id="pulseEnd" min="2" max="120" required>
     <label for="pulseAmount">Target strength (%)</label><input type="number" id="pulseAmount" min="0" max="100" step="any" required>
     <p id="pulseHint" role="status">From saved strength to target and back. Save motion to keep.</p>
   </details>

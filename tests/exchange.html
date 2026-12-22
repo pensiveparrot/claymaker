@@ -304,6 +304,15 @@ test('offset morph uses local positions, trims levels and rejects edited target 
     let refused=false;try{importGLB(file)}catch{refused=true}assert(refused);
   }
 });
+test('layer timing windows share an ordered GLB weight sampler',()=>{
+  const m=sphere(1),a=m.p.slice();m.p[0]+=.1;recordLayer(m,a,'One');const b=m.p.slice();m.p[0]+=.2;recordLayer(m,b,'Two');
+  const layers=m.levels[0].layers;setPulse(layers,0,60,0);setPulse(layers,1,60,.5,25,90);
+  assert(pulseWeight(60,25,25,90)===0&&pulseWeight(60,75,25,90)===.5&&pulseWeight(60,91,25,90)===0);
+  const file=animatedGLB(m,[1,1,1],{joints:[['Base',-1,0,0,0]],runs:[[m.mask.length,0]]});
+  const doc=JSON.parse(new TextDecoder().decode(new Uint8Array(file,20,new DataView(file).getUint32(12,true))));
+  const sampler=doc.animations[0].samplers.at(-1);assert(doc.accessors[sampler.input].count===5&&doc.accessors[sampler.output].count===10);
+  assert(importGLB(file).levels[0].layers.length===2);
+});
 test('layer pulse validation and visibility',()=>{
   const m=sphere(1),before=m.p.slice();m.p[0]+=.1;recordLayer(m,before,'Dent');
   setPulse(m.levels[0].layers,0,45,0);

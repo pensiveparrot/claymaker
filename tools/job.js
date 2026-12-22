@@ -227,9 +227,14 @@ function runJob(){
   const scratch={bytes:prior?.byteLength||0};
   const effects=(job.strokes||[]).map(stroke=>applyStroke(model,stroke,scratch));
   if(prior)recordLayer(model,prior,append?.name??job.recordLayer,null,append);
-  if(job.layerPulse){
-    const {index,frame,amount}=job.layerPulse;
-    setPulse(model.levels[0].layers,index,frame,amount);
+  if(job.layerPulse||job.layerPulses){
+    if(job.layerPulse&&job.layerPulses)throw Error('Choose layerPulse or layerPulses');
+    const layers=model.levels[0].layers,seen=new Set();
+    if(job.layerPulses)setPulse(layers,-1);
+    for(const {index,frame,amount,start,end} of job.layerPulses||[job.layerPulse]){
+      if(seen.has(index))throw Error('Choose each layer only once');
+      seen.add(index);setPulse(layers,index,frame,amount,start,end);
+    }
     model.levels[0].rig??={joints:[['Root',-1,0,0,0]],runs:[[model.weights.length,0]]};
   }
   if(job.insertAxis)insertAxis(model.levels[0].rig,job.insertAxis.joint,'XYZ'.indexOf(job.insertAxis.axis));
@@ -270,9 +275,10 @@ function renderJob(model,rig,report){
   }
   const sphere=job.follow?trackingSphere(model.p,focus):null;
   const normalsIn=job.build?n:new Float32Array();
+  const pulses=activePulses(model,model.mask.length);
   const poses=frames.map(frame=>{
     const p=model.p.slice(),norm=normalsIn.slice();
-    const world=active&&poseRig(active,frame,model.p,p,normalsIn,norm,model.faces,activePulse(model));
+    const world=active&&poseRig(active,frame,model.p,p,normalsIn,norm,model.faces,pulses);
     if(sphere){
       const [x,y]=trackedCenter(sphere,world[job.focusJoint],matrix),fit=1.8/sphere.span;
       return {p,norm,viewport:new Float32Array([fit,fit,-fit*x,-fit*y])};

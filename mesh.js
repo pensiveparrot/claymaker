@@ -219,16 +219,26 @@ function shapeMixer(model,target){
 }
 // The project OBJ is always the evaluated surface. Sparse working-space
 // offsets let a layer change by (new amount - previous amount) after edits.
-function pulseWeight(peak,frame){
-  return frame<=peak?frame/peak:(120-frame)/(120-peak);
+function pulseWeight(peak,frame,start=0,end=120){
+  if(frame<=start||frame>=end)return 0;
+  return frame<=peak?(frame-start)/(peak-start):(end-frame)/(end-peak);
 }
-function setPulse(layers,index,frame,amount){
-  if(index!==-1&&(!layers?.[index]||layers[index].restoreAmount!==undefined||!Number.isInteger(frame)||frame<1||frame>119||!Number.isFinite(amount)||amount<0||amount>1))throw Error('Choose a visible layer, frame 1–119 and strength 0–100%.');
-  for(const layer of layers||[])delete layer.pulse;
-  if(index!==-1)layers[index].pulse=[frame,amount];
+function validPulse(pulse){
+  if(!Array.isArray(pulse)||![2,4].includes(pulse.length))return false;
+  const [frame,amount,start=0,end=120]=pulse;
+  return [start,frame,end].every(Number.isInteger)&&start>=0&&start<frame&&frame<end&&end<=120&&Number.isFinite(amount)&&amount>=0&&amount<=1;
 }
-function activePulse(model){
-  return model.levels[0].layers?.find(l=>l.pulse&&l.restoreAmount===undefined&&l.delta[0]<model.weights.length);
+function setPulse(layers,index,frame,amount,start=0,end=120){
+  if(index===-1){for(const layer of layers||[])delete layer.pulse;return}
+  const layer=layers?.[index],pulse=start===0&&end===120?[frame,amount]:[frame,amount,start,end];
+  if(!layer||layer.restoreAmount!==undefined)throw Error('Choose a visible layer.');
+  if(!validPulse(pulse))throw Error('Start must be before the target and end after it. Use 0–100% strength.');
+  if(!layer.pulse&&layers.filter(l=>l.pulse).length>=4)throw Error('Disable another track first. Four animated layers maximum.');
+  layer.pulse=pulse;
+}
+function activePulses(model,count=model.weights.length){
+  const layers=model.levels[0].layers?.filter(l=>l.pulse&&l.restoreAmount===undefined&&l.delta[0]<count);
+  return layers?.length?layers:null;
 }
 function validateLayers(layers,count){
   const bad=()=>{throw Error('Invalid sculpt layer data.')};
@@ -237,7 +247,7 @@ function validateLayers(layers,count){
   for(const layer of layers){
     if(!layer||typeof layer.name!=='string'||!layer.name.trim()||layer.name.length>48||/[\x00-\x1f]/.test(layer.name))bad();
     const {amount,delta,restoreAmount,pulse}=layer;
-    if(pulse!==undefined&&(++pulses>1||!Array.isArray(pulse)||pulse.length!==2||!Number.isInteger(pulse[0])||pulse[0]<1||pulse[0]>119||!Number.isFinite(pulse[1])||pulse[1]<0||pulse[1]>1))bad();
+    if(pulse!==undefined&&(++pulses>4||!validPulse(pulse)))bad();
     if(restoreAmount!==undefined&&(amount!==0||!Number.isFinite(restoreAmount)||restoreAmount<0||restoreAmount>1))bad();
     if(!Number.isFinite(amount)||amount<0||amount>1||!Array.isArray(delta)||!delta.length||delta.length%4)bad();
     entries+=delta.length/4;

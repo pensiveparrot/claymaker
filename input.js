@@ -136,7 +136,7 @@ function keyPointer(e,type){
 canvas.onfocus=()=>{aim=null;cursor(keyPointer({},'pointermove'))};
 canvas.onblur=()=>{
   if(drag?.id===-1){canvas.onpointercancel(keyPointer({},'pointercancel'));controls()}
-  $('ring').hidden=true;aim=null;
+  $('ring').style.removeProperty('--force');$('ring').hidden=true;aim=null;
 };
 function canvasKey(e){
   if(drag&&drag.id!==-1)return false;

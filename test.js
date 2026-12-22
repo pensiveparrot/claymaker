@@ -361,6 +361,7 @@ try {
   }
   aim=null;
   keyPress('Home');check($('status').textContent.includes('90%'),'announce keyboard pressure');
+  canvas.blur();check(!$('ring').style.getPropertyValue('--force'),'blur clears keyboard pressure halo before mouse hover');canvas.focus();
   for(let i=0;i<12;i++)keyPress('Home');
   keyPress('Enter');check(drag.pressure===.1,'keyboard pressure lower bound');
   const lightKey=mesh.p.slice();keyPress('End');

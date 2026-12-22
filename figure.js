@@ -178,7 +178,7 @@ function inkDancer(expressive=false){
   oval(hair,226,57,-6,36,42,32,2,32);
   // Broad temples, full cheeks and a shorter tapered chin. Separate depth
   // samples keep the profile rounded behind the inset eyes.
-  const faceStart=p.length/3;
+  const faceStart=p.length/3,blink=[];
   flowing(skin,[[227,35,0,0,8],[227,41,22,18,9],[226,56,29,25,10],
     [226,69,29,26,10],[226,78,26,24,10],[226,87,18,19,11],
     [225,94,8,10,12],[225,96,0,0,13]],10,64);
@@ -196,6 +196,7 @@ function inkDancer(expressive=false){
   for(const s of [-1,1]){
     const x=226+s*12;
     oval(skin,226+s*28,72,8,5,8,5);
+    const eyeStart=p.length/3;
     oval(0xfff7f5,x,69,34,7.2,6.1,3,-s,24);
     if(expressive)bone=gaze[s<0?0:1];
     oval(0x4b2a6c,x,69,37,5.6,6.1,2,0,24);
@@ -208,11 +209,22 @@ function inkDancer(expressive=false){
     oval(0x291838,x,68,40,2.6,3.9,1);
     oval(0xffffff,x-1.6,66,42,1.6,1.7,.7);oval(0xffffff,x+2,71,42,1,1,.6);
     bone=head;
+    const lashStart=p.length/3;
     flowing(black,[[x-s*7,68,0],[x-s*4,63,1],[x+s,62,1.35],[x+s*6,64,1.2],[x+s*9,62,0]],40,10);
-    if(expressive)bone=brows[s<0?0:1];
+    if(expressive){
+      // Compress the eye pieces under a dark curved lash, without welding them.
+      for(let v=eyeStart;v<p.length/3;v++){
+        const u=(p[3*v]*246+197-x)/8,y=250-p[3*v+1]*246,lash=v>=lashStart;
+        const closed=70.8-1.8*u*u+(lash ? .48*(y-63) : .035*(y-69));
+        blink.push(v,0,(y-closed)/246,(lash?3:-16)/246);
+      }
+      bone=brows[s<0?0:1];
+    }
     flowing(hair,[[x-s*6,60,0],[x,57,.85],[x+s*4,58,.8],[x+s*6,59,0]],34,8);
     bone=head;
+    const lower=p.length/3;
     flowing(0x825268,[[x+s*3,74,0],[x+s*6,73,.42],[x+s*7,70,0]],36,8);
+    if(expressive)for(let v=lower;v<p.length/3;v++)blink.push(v,0,2/246,-12/246);
     oval(hair,226+s*32,55,8,8,32,15,-s*3);
     const ear=226+s*30;
     bone=s<0?leftDrop:rightDrop;
@@ -403,7 +415,8 @@ function inkDancer(expressive=false){
   hinges[left]=[2,-10/246,.3];hinges[right]=[2,-10/246,.3];
   hinges[middle]=[0,-57/246];hinges[lower]=[2,-57/246];
   hinges[panel]=[2,57/246];hinges[tuft]=[2,50/246];hinges[head]=[1,8/246];hinges[leg]=[0,10/246];hinges[hand]=[0,45/246];
-  if(expressive)result.levels[0].layers=[{name:'Smile',amount:0,delta:smile,pulse:[65,1]}];
+  if(expressive)result.levels[0].layers=[{name:'Smile',amount:0,delta:smile,pulse:[65,1]},
+    {name:'Blink',amount:0,delta:blink,pulse:[45,1,39,51]}];
   result.paint.set(colors);Object.assign(result.levels[0],{name:expressive?'Ink Dancer · Glance':'Ink Dancer',rig:{joints,runs,hinges}});
   return result;
 }

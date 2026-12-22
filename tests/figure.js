@@ -30,10 +30,18 @@ async function testFigure(){
   verify(!!$('pulseLayer'),'animate sculpt layer selector');
   verify($('pulseLayer').value==='0'&&mesh.levels[0].layers[0].name==='Smile','Glance mouth animation');
   const smiling=mesh.p.slice(),mouth=new Set(mesh.levels[0].layers[0].delta.filter((_,i)=>i%4===0));
-  $('pulseLayer').value='-1';$('pulseLayer').onchange();
+  verify(!!$('togglePulse')&&mesh.levels[0].layers[1]?.name==='Blink','independent Blink and Smile controls');
+  $('togglePulse').click();
   verify(smiling.some((x,i)=>x!==mesh.p[i])&&smiling.every((x,i)=>x===mesh.p[i]||mouth.has(Math.floor(i/3))),'only mouth moves on pulse');
-  $('pulseLayer').value='0';$('pulseLayer').onchange();$('pulseFrame').value=30;$('pulseFrame').onchange();
+  $('togglePulse').click();$('pulseFrame').value=30;$('pulseFrame').onchange();
   verify($('pulseAmount').value==='100'&&mesh.p.some((x,i)=>x!==smiling[i]),'retime smile peak');
+  $('pulseLayer').value=1;$('pulseLayer').onchange();
+  verify(+$('pulseStart').value===39&&+$('pulseEnd').value===51&&+$('pulseFrame').value===45,'bounded blink interval');
+  $('timeline').value=45;$('timeline').oninput();const closedEyes=mesh.p.slice();
+  $('togglePulse').click();const blinkIds=new Set(mesh.levels[0].layers[1].delta.filter((_,i)=>i%4===0));
+  verify(mesh.p.some((v,i)=>v!==closedEyes[i])&&mesh.p.every((v,i)=>v===closedEyes[i]||blinkIds.has(Math.floor(i/3))),'disable blink without losing smile');
+  $('togglePulse').click();verify(mesh.p.every((v,i)=>v===closedEyes[i]),'toggle restores blink timing');
+  $('pulseStart').value=45;$('pulseStart').onchange();verify($('pulseHint').textContent.includes('before')&&mesh.p.every((v,i)=>v===closedEyes[i]),'invalid interval preserves pose');
   const originalNormals=normals;let globalRebuilds=0;
   try{
     normals=(m,out,patch)=>{if(!patch)globalRebuilds++;return originalNormals(m,out,patch)};
@@ -51,6 +59,7 @@ async function testFigure(){
   $('saveMotion').click();const editedFace=decode(encode(mesh));
   verify(jointAngle(editedFace.levels[0].rig.joints[17],30)===7.125&&editedFace.p.every((v,i)=>v===faceRest[i]),'facial project and rest');
   const faceClip=importGLB(animatedGLB(editedFace,clay,editedFace.levels[0].rig));
+  verify(faceClip.levels[0].layers[1].pulse.join()==='45,1,39,51','bounded blink GLB return');
   verify(faceClip.levels[0].layers[0].pulse.join()==='30,1','editable morph GLB return');
   verify(faceClip.levels[0].rig.joints.length===21&&jointAngle(faceClip.levels[0].rig.joints[17],30)===7.125,'facial GLB');
   $('undo').click();$('undo').click();verify(encode(mesh)===start,'undo face study');

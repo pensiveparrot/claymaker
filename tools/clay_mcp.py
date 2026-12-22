@@ -51,6 +51,7 @@ source = dict(type='string', description='Workspace-relative model or previous p
 expressive = dict(type='boolean',description='Use the 21-joint Glance demo with animated gaze and brows. Not valid with source or primitives.')
 camera = dict(source=source, expressive=expressive, follow=dict(type='boolean',description='Track focusJoint through movement at fixed magnification. Match for picking.'), focusJoint=dict(**integer(0,127), description='Fit only this joint’s directly bound points. Match this setting for pixel picking.'), frame=integer(0,120), view=dict(enum=['Front','Right','Left','Back','Top','Bottom','Isometric']),
               frames=dict(type='array', minItems=2, maxItems=8, items=integer(0,120)))
+pulse = obj(dict(index=integer(0,7),start=integer(0,118),frame=integer(1,119),end=integer(2,120),amount=dict(type='number',minimum=0,maximum=1)),['index','frame','amount'])
 schemas = {
     'clay_inspect': obj(dict(source=source, expressive=expressive, firstPart=integer(1,65538))),
     'clay_pick': obj(dict(**camera, pixels=dict(type='array', minItems=1, maxItems=128,
@@ -62,7 +63,7 @@ schemas = {
                            layerEdit=obj(dict(index=integer(0,7),name=change['properties']['name'],bake=dict(type='boolean',description='Apply amount and remove only this layer'),amount=dict(type='number',minimum=0,maximum=1)),['index','amount']),
                            shapeMix=obj(dict(source=source,layer=dict(type='string',maxLength=48,description='Store as an editable project layer with this name'),amount=dict(type='number',minimum=0,maximum=1,description='Blend toward matching indexed shape before transforms. Respects current masks and locks.')),['source','amount']),
                            transforms=dict(type='array',minItems=1,maxItems=64,items=transform),
-                           layerPulse=obj(dict(index=integer(0,7),frame=integer(1,119),amount=dict(type='number',minimum=0,maximum=1)),['index','frame','amount']),
+                           layerPulse=pulse,layerPulses=dict(type='array',maxItems=4,items=pulse,description='Replace all sculpt tracks. Each start < frame < end. Empty clears all.'),
                            layerVisibility=obj(dict(index=integer(0,7),visible=dict(type='boolean')),['index','visible']),
                            resumeLayer=dict(**integer(0,7),description='Append stroke displacement to an existing visible 100% layer instead of creating a new one.'),
                            recordLayer=dict(**change['properties']['name'],description='Save net geometry displacement of the stroke batch as a named layer at full strength.'),
