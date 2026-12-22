@@ -574,7 +574,12 @@ try {
   check(encode(decode(painted))===painted,'paint project round trip');
   $('undo').click();check(encode(mesh)===unpainted,'undo paint');
   $('redo').click();stroke(30,{altKey:true});check(encode(mesh)!==painted,'erase paint');
-  $('undo').click();$('invertMask').click();$('clearPaint').click();
+  const erased=encode(mesh),eraser={pointerType:'pen',button:5,pressure:1},cameraBefore=[panX,panY];
+  $('undo').click();$('reverseStroke').click();stroke(30,eraser);
+  check(encode(mesh)===erased&&panX===cameraBefore[0]&&panY===cameraBefore[1],'pen eraser matches subtract without panning or double reversal');
+  $('reverseStroke').click();$('undo').click();$('invertMask').click();
+  stroke(30,{...eraser,ctrlKey:true});check(mesh.mask.some(v=>v<1)&&mesh.paint.every((v,i)=>v===past.at(-1).paint[i]),'Ctrl eraser removes mask only');
+  $('undo').click();$('clearPaint').click();
   check(mesh.paint.some(Boolean),'full mask protects paint');
   $('clearMask').click();$('fillPaint').click();
   const colored=importOBJ(obj(mesh,clay));

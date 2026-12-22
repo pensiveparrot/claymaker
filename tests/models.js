@@ -123,12 +123,12 @@ async function runModels(){
         }
         throw Error('accepted repeatedly wound polygon');
       }
-      if(name==='CesiumMilkTruck.glb'){
+      if(name==='CesiumMilkTruck.glb'||path==='18422ef5d82f/suzanne.glb'){
         try{importGLB(bytes)}catch(e){
           if(!e.message.includes('static glTF'))throw e;
           lines.push(`${name}: expected rejection: ${e.message}`);rejected++;continue;
         }
-        throw Error('animation silently discarded');
+        throw Error('accepted unsupported animated or Draco-compressed scene');
       }
       const model=({obj:importOBJ,off:importOFF,ply:importPLY,stl:importSTL,glb:importGLB})[ext](input);
       if(ext==='glb'&&new Set(model.faces).size!==model.weights.length)throw Error(`${model.weights.length-new Set(model.faces).size} unreferenced GLB vertices`);
@@ -220,7 +220,7 @@ async function runModels(){
   duel.faces.forEach((v,i)=>{for(let k=0;k<3;k++)reference[3*i+k]=duel.p[3*v+k]});
   lines.push(`Additional generated Dragon Duel: ${duel.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${await exchange(duel,reference)}`);
   lines.push(`Assimp OFF cross-check: max AssJSON error ${assimpError.toPrecision(6)} vs raw OFF coordinates`);
-  lines.push(`${passed} models; ${5*passed} geometry comparisons; ${rejected} expected rejections. ${passed===files.length-2&&rejected===2?'PASS':'FAIL'}`);
+  lines.push(`${passed} models; ${5*passed} geometry comparisons; ${rejected} expected rejections. ${passed===files.length-3&&rejected===3?'PASS':'FAIL'}`);
   return lines.join('\n');
 }
 runModels().catch(e=>'FAIL '+e.stack).then(body=>fetch('/report',{method:'POST',body}));

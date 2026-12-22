@@ -659,7 +659,10 @@ reverseStroke.onclick=()=>{
   reverseStroke.setAttribute('aria-pressed',enabled);
   reverseStroke.firstElementChild.textContent=enabled?'On':'Off';controls();
 };
+// Pointer Events button 5 is the inverted pen tip; mouse side buttons stay navigation.
+function penEraser(e){return e.pointerType==='pen'&&(e.button===5||!!(e.buttons&32))}
 function reversed(e,tool){
+  if(penEraser(e)&&(tool==='Paint'||tool==='Mask'))return true;
   const latched=!e.ctrlKey&&!reverseStroke.hidden&&reverseStroke.getAttribute('aria-pressed')==='true';
   return tool!=='Move'&&tool!=='Smooth'&&tool!=='Relax'&&!!e.altKey!==latched;
 }
@@ -700,19 +703,22 @@ canvas.onpointerdown=e=>{
   e.preventDefault();
   if(e.pointerType!=='keyboard')canvas.setPointerCapture(e.pointerId);
   const [x,y]=cursor(e);
-  if((navMode!=='Draw'||(e.pointerType==='touch'&&$('touchNav').checked))&&!e.button){
+  const erase=penEraser(e)&&(e.ctrlKey||brush==='Paint'||brush==='Mask');
+  const primary=e.button===0||erase;
+  if((navMode!=='Draw'||(e.pointerType==='touch'&&$('touchNav').checked))&&primary){
     drag={id:e.pointerId,x,y,tool:navMode==='Pan'?'Pan':'Orbit'};
     $('ring').hidden=true;return;
   }
-  if(regionActive()&&e.button===0&&!e.ctrlKey){
+  if(regionActive()&&primary&&!e.ctrlKey&&!erase){
     if(e.shiftKey)drag={id:e.pointerId,x,y,tool:'Orbit'};
     else beginRegion(e,x,y);
     return;
   }
   const locks=mesh.levels[0].locks,selection=partLock||solo||locks?{}:null;
-  const center=!preview&&e.button===0?hit(x,y,selection):null;
+  const center=!preview&&primary?hit(x,y,selection):null;
+  if(erase&&!center)return;
   if(!preview&&!center&&e.ctrlKey){$('clearMask').click();return}
-  const tool=center?(e.ctrlKey?'Mask':e.shiftKey?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
+  const tool=center?(e.ctrlKey?'Mask':e.shiftKey&&!erase?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:reversed(e,tool)?-1:1};
   if(center){
     const target=tool==='Stamp'?stampTarget:tool,allLevels=target==='Paint';

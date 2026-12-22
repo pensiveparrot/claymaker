@@ -369,6 +369,17 @@
   <label for="timeline">Frame <output id="frameValue"></output></label>
   <input id="timeline" type="range" min="0" max="120" value="0">
   <div class="transport"><button id="prevFrame" aria-label="Previous frame">−1</button><button id="playMotion" aria-pressed="false">Play</button><button id="nextFrame" aria-label="Next frame">+1</button></div>
+  <details id="previewLoop">
+    <summary>Preview loop</summary>
+    <output id="loopRange" aria-live="polite"></output>
+    <button id="loopKeys" aria-label="Loop current joint’s key interval">Loop key interval</button>
+    <p id="loopHelp">Scrub to each end, then mark In and Out. Frame 120 repeats 0. Export keeps the full clip.</p>
+    <div class="transport" aria-describedby="loopHelp" role="group" aria-label="Preview range">
+      <button id="loopIn" aria-label="Mark In at current frame">In</button>
+      <button id="clearLoop" aria-label="Reset to full loop">Reset</button>
+      <button id="loopOut" aria-label="Mark Out at current frame">Out</button>
+    </div>
+  </details>
   <label id="rateLabel" for="playRate">Preview speed<select id="playRate" aria-label="Preview speed, does not affect export"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option></select></label>
   <button id="showRig" aria-pressed="false" aria-controls="bones">Show skeleton</button>
   <p id="pivotHelp" hidden>Select a dot to pause. Drag or use arrows to move its pivot. Shift moves 10 px. Escape cancels a drag.</p>

@@ -124,8 +124,24 @@ function bindIsland(model,rig,id,parent,name){
     if(visible)skeleton(matrices);else if(overlay.firstChild)overlay.replaceChildren();
   }
   new ResizeObserver(()=>{if(dialog.open)updateOverlay()}).observe(canvas);
+  // Frame 120 is the closing copy of frame zero, not another playback sample.
+  let firstFrame=0,lastFrame=119;
+  function setLoop(start,end){
+    pause();firstFrame=start;lastFrame=end;
+    $('loopRange').textContent=`${start}–${end} · ${end-start+1} frames`;
+    $('clearLoop').disabled=start===0&&end===119;
+    loopControls(Number(time.value));
+  }
+  function loopControls(frame){
+    $('loopIn').disabled=frame>=lastFrame;
+    $('loopOut').disabled=frame<=firstFrame||frame===120;
+  }
+  $('loopIn').onclick=()=>setLoop(Number(time.value),lastFrame);
+  $('loopOut').onclick=()=>setLoop(firstFrame,Number(time.value));
+  $('clearLoop').onclick=()=>{setLoop(0,119);time.focus()};
   function show(){
     const frame=Number(time.value);
+    loopControls(frame);
     keyControls(frame);
     time.style.setProperty('--progress',frame/1.2+'%');
     $('frameValue').value=frame+' / 120';time.setAttribute('aria-valuetext',frame+' of 120');
@@ -138,10 +154,12 @@ function bindIsland(model,rig,id,parent,name){
   }
   play.onclick=()=>{
     if(request!==null){pause();return}
-    const start=performance.now(),first=Number(time.value),rate=Number($('playRate').value);
+    if(+time.value<firstFrame||+time.value>lastFrame){time.value=firstFrame;show()}
+    const start=performance.now(),offset=Number(time.value)-firstFrame,rate=Number($('playRate').value);
+    const length=lastFrame-firstFrame+1;
     play.textContent='Pause';play.setAttribute('aria-pressed','true');
     function tick(now){
-      const frame=(first+Math.floor(Math.max(0,now-start)*.03*rate))%120;
+      const frame=firstFrame+(offset+Math.floor(Math.max(0,now-start)*.03*rate))%length;
       if(frame!==Number(time.value)){time.value=frame;show()}
       request=requestAnimationFrame(tick);
     }
@@ -167,10 +185,17 @@ function bindIsland(model,rig,id,parent,name){
   function rebuildKeys(){
     activeKey=null;strip.replaceChildren(...(current()[5]||[]).map(([frame])=>keyButton(frame)));
   }
+  let intervalStart,intervalEnd;
+  $('loopKeys').onclick=()=>setLoop(intervalStart,intervalEnd);
   function keyControls(frame){
     const j=current(),keys=j[5]||[],i=keyIndex(keys,frame),at=keys[i]?.[0]===frame;
+    // Reuse the timeline's lower bound. At a key, preview the outgoing interval.
+    const nextIndex=i+Number(at);
+    intervalStart=keys[nextIndex-1]?.[0]??0;
+    intervalEnd=keys[nextIndex]?.[0]??119;
+    $('loopKeys').disabled=!keys.length||frame===120||intervalStart>=intervalEnd;
     $('prevKey').disabled=i===0;
-    $('nextKey').disabled=i+Number(at)>=keys.length;
+    $('nextKey').disabled=nextIndex>=keys.length;
     $('retime').hidden=!keys.length;
     $('earlierKey').disabled=!at||frame-1<=(keys[i-1]?.[0]??0);
     $('laterKey').disabled=!at||frame+1>=(keys[i+1]?.[0]??120);
@@ -332,7 +357,7 @@ function bindIsland(model,rig,id,parent,name){
     $('rigTools').open=false;$('bindPart').removeAttribute('max');
     $('bindPart').value=$('partNumber').value||1;$('jointName').value=$('bindStatus').textContent='';
     listJoints(bound??Math.min(1,rig.joints.length-1));
-    time.value=0;$('motionView').value='front';dialog.showModal();dialog.scrollTop=0;frame();
+    time.value=0;setLoop(0,119);$('motionView').value='front';dialog.showModal();dialog.scrollTop=0;frame();
     const overlap=Math.max(0,canvas.getBoundingClientRect().right-dialog.getBoundingClientRect().left);
     panX=-overlap/2;zoom*=1.15*Math.max(.2,1-overlap/canvas.clientWidth);camera();show();
     if(inspecting)joint.focus({preventScroll:true});

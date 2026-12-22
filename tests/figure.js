@@ -277,6 +277,18 @@ async function testFigure(){
     $('playRate').value='2';$('playRate').onchange();tick(performance.now()+1500);
     verify(Number($('timeline').value)===14,'double speed crosses seam');
     $('playMotion').click();$('playRate').value='1';seek(30);
+    verify(!!$('loopIn')&&!!$('loopOut')&&!!$('clearLoop'),'preview loop controls');
+    seek(18);$('loopIn').click();seek(23);$('loopOut').click();
+    verify($('loopRange').textContent.includes('18–23')&&$('loopRange').getAttribute('aria-live')==='polite','announced inclusive loop');
+    seek(0);verify($('loopOut').disabled,'no inverted loop');$('playMotion').click();
+    verify(+$('timeline').value===18,'play enters range immediately');
+    const loopStart=mesh.p.slice();
+    for(let i=1;i<=36;i++){
+      tick(1001+i*1000/30);verify(+$('timeline').value===18+i%6,'inclusive preview frame '+i);
+      if(i%6===0)verify(mesh.p.every((v,k)=>v===loopStart[k]),'exact pose on wrap '+i);
+    }
+    $('playMotion').click();seek(23);verify($('loopIn').disabled,'no single frame loop');
+    $('clearLoop').click();verify($('clearLoop').disabled&&+$('timeline').value===23,'reset keeps displayed frame');seek(30);
   }finally{delete performance.now;window.requestAnimationFrame=raf}
   const save=download;let file;
   try{download=(name,data)=>file=data;$('exportMotion').click()}finally{download=save}
@@ -357,6 +369,20 @@ async function testFigure(){
   $('keyStrip').children[2].click();verify(Number($('timeline').value)===59,'direct key jump');seek(20);
   $('showRig').click();const pivot=$('bones').querySelector('circle');seek(21);
   verify(pivot===$('bones').querySelector('circle'),'overlay reuses nodes');$('showRig').click();seek(20);
+  $('previewLoop').open=true;
+  verify(!!$('loopKeys'),'loop between adjacent keys');
+  seek(120);verify($('loopKeys').disabled&&$('loopOut').disabled,'no interval at seam');
+  const kernel=poseRig;let runs=0;
+  try{
+    poseRig=(...args)=>{runs++;return kernel(...args)};
+    seek(29);$('loopKeys').click();
+    verify($('loopRange').textContent.startsWith('20–38'),'loop surrounding keys');
+    seek(38);$('loopKeys').click();verify($('loopRange').textContent.startsWith('38–59'),'loop from exact key');
+    seek(104);$('loopKeys').click();verify($('loopRange').textContent.startsWith('104–119'),'loop to last distinct sample');
+    seek(20);$('loopKeys').click();verify(runs===4,'range edits never evaluate pose');
+  }finally{poseRig=kernel}
+  verify($('loopRange').textContent.startsWith('20–38')&&dialog.scrollWidth<=dialog.clientWidth,'staff preview fits');
+  $('showRig').click();dialog.scrollTop=0;
   document.body.dataset.figure=`${checks} checks / ${mesh.mask.length} vertices / ${mesh.faces.length/3} triangles / ${meshIslands(mesh).groups.length} parts / ${rig.joints.length} joints / max normal delta ${worst.toPrecision(5)}`;
   document.title='PASS';
 }

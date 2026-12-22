@@ -1,3 +1,10 @@
+suzanne.glb: expected rejection: GLB: use an uncompressed static glTF 2.0 mesh.
+b5fb535c1138/Triangle.glb: X hinge; 608 bytes; 3 vertices; 1 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+3f3d0939485b/sim_sea_2-5_l_foot_prt-binary.stl: Y hinge; 96984 bytes; 971 vertices; 1938 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000015725
+d1a4c4c99d8b/slotted_disk.stl: Z hinge; 82878 bytes; 149 vertices; 288 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 7.7486e-9
+c773cd8901e4/sim_sea_2-5_l_ankle_prt-binary.stl: X hinge; 157984 bytes; 1577 vertices; 3158 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000015404
+8bac80443397/canonical_face_model.obj: Y hinge; 45999 bytes; 468 vertices; 898 triangles; max errors project/GLB/PLY/STL/OFF: 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 5.9424e-7
+cc5659c31aa4/face_model_with_iris.obj: Z hinge; 46711 bytes; 478 vertices; 906 triangles; max errors project/GLB/PLY/STL/OFF: 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 5.9424e-7
 3ae96956dc92/TinyTorus.obj: X hinge; 1386 bytes; 24 vertices; 48 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 4e521acbab2b/asteroid.obj: Y hinge; 71473 bytes; 307 vertices; 610 triangles; max errors project/GLB/PLY/STL/OFF: 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.1059e-7
 3d71b8f83074/index0.stl: Z hinge; 43084 bytes; 432 vertices; 860 triangles; max errors project/GLB/PLY/STL/OFF: 9.3132e-10 / 9.3132e-10 / 9.3132e-10 / 9.3132e-10 / 5.7426e-10
@@ -128,11 +135,11 @@ c9946c4bb803/featuretype.STL: Z hinge; 173884 bytes; 2010 vertices; 3476 triangl
 196ea36c66e9/box.STL: Y hinge; 447784 bytes; 4455 vertices; 8954 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.0702e-7
 c007ebd11e54/armadillo.obj: Z hinge; 4036311 bytes; 43243 vertices; 86482 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 4.3961e-8
 0738b5e8608f/spot.obj: X hinge; 330624 bytes; 2930 vertices; 5856 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 7.5907e-8
-Downloaded models with new keyed root: 127 GLB returns; 479934 Three.js posed vertices; max normalized error 0.000006328983369344177
+Downloaded models with new keyed root: 133 GLB returns; 483580 Three.js posed vertices; max normalized error 0.000006328983369344177
 Additional generated Ink Dancer: 53948 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Animated GLB reopened with exact joint tree, keyframes, bindings and rest vertices.
 Bundled Ink Dancer matches all 2219548 bytes of the tested export.
 Three.js animated Ink Dancer: 13 tracks; 120 poses x 27472 vertices; max error 4.2095493979488197e-8
 Additional generated Dragon Duel: 130464 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Assimp OFF cross-check: max AssJSON error 0.000522347 vs raw OFF coordinates
-127 models; 635 geometry comparisons; 2 expected rejections. PASS
+133 models; 665 geometry comparisons; 3 expected rejections. PASS
