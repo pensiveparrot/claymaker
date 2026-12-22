@@ -597,9 +597,15 @@ try {
   $('hotkeys').checked=true;keyPress('b');check(brush==='Layer'&&!$('layerOptions').hidden,'Layer shortcut and controls');
   $('layerHeight').value=20;$('layerHeight').dispatchEvent(new Event('input',{bubbles:true}));
   check($('layerHeight').getAttribute('aria-valuetext')==='20% of radius','layer height description');
-  const layerSize=radius();dial(-100,{altKey:true,shiftKey:true});
+  const detailKey=(key,shiftKey=false)=>canvas.dispatchEvent(new KeyboardEvent('keydown',{key,altKey:true,shiftKey,bubbles:true,cancelable:true}));
+  const layerSize=radius();
+  canvas.focus();detailKey('}',true);
+  check(+$('layerHeight').value===21&&radius()===layerSize,'fine keyboard Layer height without changing radius');detailKey('{',true);dial(-100,{altKey:true,shiftKey:true});
   check(radius()===layerSize&&$('layerHeight').getAttribute('aria-valuetext')==='25% of radius'&&$('status').textContent.includes('Height'),'wheel changes Layer height without resizing');
   dial(0,{altKey:true,shiftKey:true,deltaX:100});check(+$('layerHeight').value===20,'horizontal wheel restores height');
+  keyPress('Enter');const heldLayer=mesh.p.slice();detailKey(']');
+  check(drag.height===.2&&+$('layerHeight').value===25&&$('status').textContent.includes('next stroke')&&mesh.p.every((v,i)=>v===heldLayer[i]),'Layer height deferred without extra deposition');
+  keyPress('Escape');detailKey('[');
   canvas.onpointerdown(e);const layerStart=hit(x,y)[2];
   canvas.onpointermove({...e,clientX:e.clientX+40});canvas.onpointermove(e);
   check(layerStart>1&&Math.abs(hit(x,y)[2]-layerStart)<1e-6,'no layer buildup');
@@ -630,6 +636,9 @@ try {
   check(radius()!==oldSize&&$('ring').style.width===fixedRing&&$('status').textContent.includes('next stroke'),'frozen Move ring announces deferred radius');
   keyPress(oldSize>30?']':'[');
   const keyPush=mesh.p[14]-depthBase[14],startPower=Number($('power').value);
+  const beforeDetail=mesh.p.slice(),beforeRadius=radius();detailKey(']');
+  check(drag.core===.05&&radius()===beforeRadius&&mesh.p.some((v,i)=>v!==beforeDetail[i]),'keyboard core reshapes anchored pull');
+  detailKey('[');check(mesh.p.every((v,i)=>v===beforeDetail[i]),'keyboard core restores exact anchored shape');
   keyPress(',');check(Number($('power').value)===startPower-5&&Math.abs(mesh.p[14]-depthBase[14]-keyPush*(startPower-5)/startPower)<1e-6,'adjust strength during keyboard Move');
   keyPress('.');check(mesh.p[14]-depthBase[14]===keyPush,'restore keyboard Move strength');keyPress('Home');
   check(Math.abs(mesh.p[14]-depthBase[14]-keyPush*.9)<1e-6,'keyboard pressure adjusts anchored Move without extra travel');

@@ -1040,7 +1040,7 @@ function movePointer(e,force=strokePressure(e),viewport){
     const ignoreX=depth||drag.normal||drag.mode==='moveVertical';
     const same=(ignoreX||e.clientX===drag.lastX)&&(drag.mode==='moveHorizontal'||e.clientY===drag.lastY);
     const power=$('power').value;
-    if(same&&force===drag.pressure&&power===drag.power&&falloff===drag.lastFalloff){drag.lastX=e.clientX;drag.lastY=e.clientY;return}
+    if(same&&force===drag.pressure&&power===drag.power&&falloff===drag.lastFalloff&&drag.weightCore===drag.core){drag.lastX=e.clientX;drag.lastY=e.clientY;return}
     drag.power=power;drag.lastFalloff=falloff;
     view.matrix=null;
     const u=depth||drag.mode==='moveVertical'?0:dx*drag.gain/scale,v=drag.mode==='moveHorizontal'?0:-dy*drag.gain/scale;
@@ -1141,11 +1141,16 @@ function zoomAt(factor,x=0,y=0){
   panX=x-(x-panX)*ratio;panY=y-(y-panY)*ratio;
   zoom*=ratio;camera();
 }
+function brushDetail(){return brush==='Move'?'moveCore':brush==='Layer'?'layerHeight':''}
+function announceBrushField(slider,deferred=false){
+  const name={moveCore:'Core',layerHeight:'Height',radius:'Radius',power:'Strength'}[slider.id];
+  $('status').textContent=`${brush} · ${name} ${slider.getAttribute('aria-valuetext')}${deferred?' · next stroke':''}`;
+}
 let wheelField='',wheelRemainder=0,wheelTime=0;
 canvas.onwheel=e=>{
   e.preventDefault();
   const units=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;
-  const detail=e.shiftKey&&e.altKey&&(brush==='Move'?'moveCore':brush==='Layer'?'layerHeight':'');
+  const detail=e.shiftKey&&e.altKey&&brushDetail();
   const field=!preview&&!e.ctrlKey&&!e.metaKey&&(detail||(e.shiftKey?'radius':e.altKey?'power':''));
   const now=e.timeStamp??performance.now();
   if(field!==wheelField||drag||now-wheelTime>400||now<wheelTime)wheelRemainder=0;
@@ -1168,7 +1173,7 @@ canvas.onwheel=e=>{
     if(!detail)$('strokePreset').value='custom';
     sliders(slider);
     if(field==='power'&&$('ring').style.getPropertyValue('--force'))showForce({pointerType:'keyboard'});
-    $('status').textContent=`${brush} · ${field==='layerHeight'?'Height':field==='moveCore'?'Core':field==='radius'?'Radius':'Strength'} ${slider.getAttribute('aria-valuetext')}`;
+    announceBrushField(slider);
     return;
   }
   if(e.deltaY)zoomAt(Math.exp(-e.deltaY*units*.001),e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2);
@@ -1317,17 +1322,21 @@ window.onkeydown=e=>{
   const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',b:'layerBrush',i:'islandShape',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   const anchoredKey=drag?.id===-1&&(drag.tool==='Move'||drag.imprint);
-  const deferred=drag?.id===-1&&drag.fixedRadius&&'[]{}'.includes(key);
+  const bracket=key.length===1&&'[]{}'.includes(key);
+  const detail=e.altKey&&bracket&&e.target===canvas&&brushDetail();
+  const deferred=drag?.id===-1&&drag.fixedRadius&&bracket&&!(detail&&drag.tool==='Move');
   const keyboardEdit=drag?.id===-1&&drag.center&&(!drag.imprint||'.,<>'.includes(key));
-  if((!drag||keyboardEdit)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&key.length===1&&'[]{}.,<>'.includes(key)){
+  if((!drag||keyboardEdit)&&!e.ctrlKey&&!e.metaKey&&(!e.altKey||detail)&&key.length===1&&'[]{}.,<>'.includes(key)){
     e.preventDefault();
-    const size='[]{}'.includes(key),slider=$(size?'radius':'power');
+    const slider=$(detail||(bracket?'radius':'power'));
     const step=e.shiftKey?1:5;
     slider.value=Number(slider.value)+('[{,<'.includes(key)?-step:step);
-    $('strokePreset').value='custom';sliders(slider);
+    if(!detail)$('strokePreset').value='custom';
+    sliders(slider);
+    if(detail&&drag?.tool==='Move')drag.core=Number(slider.value)/100;
     if(anchoredKey&&!deferred)canvas.onpointermove(keyPointer(e,'pointermove'));
-    else if(!size&&e.target===canvas)showForce({pointerType:'keyboard'});
-    $('status').textContent=`${brush} · ${size?'Radius':'Strength'} ${slider.value}${size?' px':'%'}${deferred?' · next stroke':''}`;
+    else if(!bracket&&e.target===canvas)showForce({pointerType:'keyboard'});
+    announceBrushField(slider,deferred);
   }
 };
 install(sphere());frame();updateSymmetry();updateLighting();$('materials').firstElementChild.click();resize();new ResizeObserver(resize).observe(canvas);

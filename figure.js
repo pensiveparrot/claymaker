@@ -345,6 +345,19 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   }
   bone=tuft;
   const bristleStart=p.length/3;
+  if(atelier){
+    // A shared tapered profile carries the raised strands all the way to
+    // the point. Sample both sides in the same local cross-section frame.
+    const profile=[[111,331,0],[99,344,22],[86,358,32],[72,374,34],
+      [59,392,29],[48,409,19],[39,424,8],[33,434,0]];
+    flowing(0xe7e4e6,profile,50,32);
+    for(let side of [1,-1])for(let i=-3;i<=3;i++){
+      const a=i*.39,offset=Math.sin(a)*.94;
+      const strand=profile.map(([x,y,r])=>[x+.8*r*offset,y+.6*r*offset,
+        r*.18,r*.12,50+side*r*.96*Math.cos(a)]);
+      flowing(i%2?0xd8d6dc:0xfffdf8,strand,50,8);
+    }
+  }else{
   sweep(cream,[[111,331,0],[92,347,27],[76,367,36],[56,396,30],[33,434,0]],50,32);
   for(let i=-3;i<=3;i++){
     const x=i*7;
@@ -353,6 +366,7 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   for(let i=-3;i<=3;i++){
     const x=i*7;
     flowing(0xb8acb3,[[94+x,342+x*.56,0,0,57],[72+x,360+x*.6,1.5,1.5,89-Math.abs(i)*3],[53+x*.8,393+x*.5,2,2,85-Math.abs(i)*3],[33,434,0,0,50]],50,8);
+  }
   }
   // The dipped tip fades through warm grey to deep violet ink. Keep the
   // strand topology and original paint near the gold socket intact.
@@ -602,6 +616,11 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     hinges[panel][2]='mask';
   }
   result.paint.set(colors);Object.assign(result.levels[0],{name:atelier?'Ink Dancer · Atelier':kingfisher?'Ink Dancer · Kingfisher':expressive?'Ink Dancer · Glance':'Ink Dancer',rig:{joints,runs,hinges}});
-  if(parentWeights)result.levels[0].rig.parentWeights=parentWeights;
+  if(parentWeights){
+    const rig=result.levels[0].rig;
+    rig.parentWeights=parentWeights;
+    // Fix the socket and ease the tuft away from the staff along its axis.
+    blendAlong(result,rig,tuft,[[X(101),Y(344),0],[X(62),Y(395.5),0]]);
+  }
   return result;
 }

@@ -423,6 +423,21 @@ test('connected Move cannot jump across a fold, even on one island',()=>{
   const state={},mirrored=connectedMove(p,[.2,0,0],.45,symmetryGroup(1),null,state,faces,[0,1,2]);
   assert(mirrored.join()==='0,1,2'&&state.owners.length===3);
 });
+test('frozen Move axis flags match exhaustive symmetry on every drag sample',()=>{
+  for(const group of [symmetryGroup(),symmetryGroup(7),symmetryGroup(0,2,5)])for(const center of [[0,0,0],[.3,0,.1]]){
+    const model=sphere(),p=model.p.slice(),state={before:{p}};
+    for(let i=0;i<model.mask.length;i++)model.mask[i]=(i%5)/4;
+    state.ids=moveSelection(p,center,.94,group,null,state);
+    let axes;
+    for(const power of [.3,1,0,.7]){
+      const ref={p:p.slice(),mask:model.mask},delta=[.12,-.18,.33];
+      dab(ref,null,'Move',center,.94,power,group,delta);
+      dab(model,null,'Move',center,.94,power,group,delta,1,null,null,null,state);
+      assert(model.p.every((v,i)=>v===ref.p[i]));
+      assert(state.moveAxes?.length===state.ids.length&&(!axes||axes===state.moveAxes));axes=state.moveAxes;
+    }
+  }
+});
 test('Move core preserves full travel, mask, smooth rim and cached pressure changes',()=>{
   const p=new Float32Array([0,0,0,.25,0,0,.5,0,0,.75,0,0,1,0,0]),model={p,mask:new Float32Array([0,0,.5,0,0])};
   const center=[0,0,0],group=symmetryGroup(),state={core:.5,before:{p:p.slice()}};

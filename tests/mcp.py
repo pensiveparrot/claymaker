@@ -46,13 +46,19 @@ with tempfile.TemporaryDirectory() as folder:
                            for i,s in enumerate(['Sphere','Torus','Cylinder','Capsule'])]
             atelier,_=call('clay_build',atelier=True,frames=[0,30,45,65])
             assert len(atelier['joints'])==24 and atelier['parts']==307
+            assert sum(j['boundPoints'] for j in atelier['joints'])==atelier['vertices']
+            page,_=call('clay_inspect',source=atelier['files']['project'],firstPart=201)
+            assert page['joints']==atelier['joints'] and page['joints'][13]['boundPoints']==4350
+            assert all(j['boundPoints']==sum(j['paintedPoints'].values()) for j in page['joints'] if j['blendFromMask'])
+            assert atelier['joints'][13]['paintedPoints']==dict(parent=746,shared=1717,child=1887)
             assert atelier['joints'][23]['paintedPoints']==dict(parent=529,shared=264,child=795)
             assert atelier['joints'][22]['paintedPoints']['shared']==220
             assert atelier['joints'][14]['paintedPoints']==dict(parent=195,shared=2097,child=410)
             sash,_=call('clay_build',source=atelier['files']['glb'],maskFromJoint=14,focusJoint=14,frames=[0,33,57,78])
             assert sash['joints']==atelier['joints']
             ramp=dict(joint=14,blendAlong=[[0,65/246,0],[0,5/246,0]])
-            rebound,_=call('clay_build',atelier=True,changes=[dict(joint=14,blendRadius=0),ramp])
+            rebound,_=call('clay_build',atelier=True,changes=[dict(joint=14,blendRadius=0),ramp,
+                dict(joint=13,blendRadius=0),dict(joint=13,blendAlong=[[-96/246,-94/246,0],[-135/246,-145.5/246,0]])])
             assert (root/rebound['files']['glb']).read_bytes()==(root/atelier['files']['glb']).read_bytes(),'reconstructed fabric binding'
             for bad in [dict(ramp,blendAlong=[[0,0,0]]*2),dict(ramp,blendRadius=.2),dict(ramp,blendFromMask=True),dict(ramp,joint=0)]:
                 call('clay_build',atelier=True,changes=[bad],fail=True)
@@ -88,6 +94,7 @@ with tempfile.TemporaryDirectory() as folder:
             assert protected['effects']==[0,0,0,3]
             call('clay_build',source='pair.obj',fail=True,strokes=[dict(rim,brush='Clay')])
             bird,_=call('clay_build',kingfisher=True,focusJoint=3,frames=[0,30,45,65])
+            assert sum(j['boundPoints'] for j in bird['joints'])==bird['vertices']
             assert len(bird['joints'])==23 and bird['parts']>310 and len(bird['layers'])==2
             assert (root/bird['files']['glb']).read_bytes()==(server.parents[1]/'kingfisher.glb').read_bytes()
             call('clay_build',kingfisher=True,expressive=True,fail=True)
@@ -161,6 +168,7 @@ with tempfile.TemporaryDirectory() as folder:
             assert check_rig['joints']==grouped['joints']
             axis_job=dict(source=grouped['files']['project'],insertAxis=dict(joint=2,axis='X'),changes=[dict(joint=2,keys=[[30,15],[90,-15]])])
             compound,_=call('clay_build',**axis_job)
+            assert compound['joints'][2]['boundPoints']==0,'new axis drives descendants only'
             assert compound['joints'][2]['axis']=='X' and compound['joints'][3]['parent']==2 and compound['joints'][4]['parent']==3
             compound_back,_=call('clay_inspect',source=compound['files']['glb']);assert compound_back['joints']==compound['joints']
             for bad in [dict(joint=127,axis='X'),dict(joint=2,axis=grouped['joints'][2]['axis'])]:
@@ -392,6 +400,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 84 invalid jobs, directional skin gradient, Atelier brocade, knee and elbow weight recovery and byte match, pinned Move, Tide brush flex byte match, live Crease normals, pinned Smooth and Relax borders, Kingfisher byte match, Porcelain project and GLB byte match, local part subdivision, Rose paint and animated GLB byte match, eleven connected freehand brushes, four-track Breeze byte match, edge-distance Move, three-layer Glance cheek animation, connected Move on a folded sheet, Move core, multi-key and overlapping layer morphs, facial rig and pick, compound rotation, layer visibility and resumption, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 84 invalid jobs, directional skin gradient, Atelier bristles, brocade, knee and elbow weight recovery and byte match, pinned Move, Tide brush flex byte match, live Crease normals, pinned Smooth and Relax borders, Kingfisher byte match, Porcelain project and GLB byte match, local part subdivision, Rose paint and animated GLB byte match, eleven connected freehand brushes, four-track Breeze byte match, edge-distance Move, three-layer Glance cheek animation, connected Move on a folded sheet, Move core, multi-key and overlapping layer morphs, facial rig and pick, compound rotation, layer visibility and resumption, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

@@ -187,7 +187,7 @@ For the [portrait sheet](../atelier-face.png), use the same frames and fit to He
 {"atelier":true,"focusJoint":3,"frames":[0,30,45,65]}
 ```
 
-Expect 38,528 vertices, 307 components, 24 joints, Smile and Blink. Joint 21 is Crown curl here, **not** Kingfisher’s left ornament. Inspect the joint names before transferring edits. When picking, repeat the same camera and frame order. For a follow-up job set `source` to `files.project` and omit `atelier` so the agent keeps prior edits.
+Expect 41,716 vertices, 307 components, 24 joints, Smile and Blink. Joint 21 is Crown curl here, **not** Kingfisher’s left ornament. Inspect the joint names before transferring edits. When picking, repeat the same camera and frame order. For a follow-up job set `source` to `files.project` and omit `atelier` so the agent keeps prior edits.
 
 **Glove elbow.** Joint 22 inherits Glove (9) and carries a continuous sleeve with a painted transition. Use `clay_build` for the [four-frame study](../elbow.png):
 
@@ -202,6 +202,24 @@ To recover the attachment for editing, copy the current `atelier.glb` to the wor
 ```
 
 Use the returned project for Mask strokes, then `changes` with `joint:22` and `blendFromMask:true` to commit the new weights. Check `joints[22].parent` is 9 and `blendFromMask` is true first. Older Atelier projects have no joint 22. The new continuous sleeve replaces two pieces; do not mix shapes or reuse old vertex indices across revisions.
+
+### Inspect a rig before editing
+
+`boundPoints` counts direct, active-level vertex assignments on every joint, including points fully weighted to the parent. It is not the number of points that move. A controller with zero direct bindings can still move descendants. Sum the counts across joints to check coverage on a rigged asset. `firstPart` pages the component list, not the joint totals.
+
+```json
+{"atelier":true,"firstPart":201}
+```
+
+Run that with `clay_inspect`. Expect 41,716 total; Bristles (13) has 4,350. Now use `clay_build` to clear the painted binding, rebuild it along the shaft and follow the joint:
+
+```json
+{"atelier":true,"changes":[{"joint":13,"blendRadius":0},{"joint":13,"blendAlong":[[-0.3902439024390244,-0.3821138211382114,0],[-0.5487804878048781,-0.5914634146341463,0]]}],"focusJoint":13,"follow":true,"frames":[0,12,49,73]}
+```
+
+![Tracked brush flex](../nib.png)
+
+Check `paintedPoints` for 746 parent, 1,717 shared and 1,887 child vertices. The automated test reconstructs both this and the Brocade gradient in one job, then compares the exported animation bytes to the original. If a browser returns no report, test its `--headless --dump-dom about:blank` output using a disposable `--user-data-dir`. A zero exit code with empty stdout is not a successful render. Set `CLAY_BROWSER` to a working Chromium executable or Chrome Headless Shell.
 
 ### Directional bindings
 

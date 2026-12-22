@@ -1610,6 +1610,22 @@ function moveFalloff(stroke,radius,falloff){
   stroke.weightCurve=falloff;stroke.weightCore=core;
   return weights;
 }
+// Freeze the permitted coordinate bits once per selected point. The stroke's
+// contact, symmetry and rest positions are fixed; pressure and core are not.
+function moveAxes(stroke,center,group,centered){
+  const {ids,before:{p}}=stroke,{axis,mirrors}=group,axes=new Uint8Array(ids.length);
+  let allow=7;
+  for(let k=0;k<3;k++)if(((mirrors&(1<<k))&&Math.abs(center[k])<1e-7)||(centered&&k!==axis))allow&=~(1<<k);
+  if(!mirrors&&axis<0)return axes.fill(allow);
+  const u=(axis+1)%3,v=(axis+2)%3;
+  for(let j=0;j<ids.length;j++){
+    const i=3*ids[j];let bits=allow;
+    if(axis>=0&&Math.abs(p[i+u])+Math.abs(p[i+v])<1e-7)bits&=1<<axis;
+    if(mirrors)for(let k=0;k<3;k++)if((mirrors&(1<<k))&&Math.abs(p[i+k])<1e-7)bits&=~(1<<k);
+    axes[j]=bits;
+  }
+  return axes;
+}
 function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,alpha=null,projection=null,indexForStroke=null,stroke=null) {
   let links,plane,maxChange=0;
   // Owners index the symmetry copies at contact, even if the next stroke's settings change.
@@ -1662,6 +1678,17 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   const layer=tool==='Layer',owners=tool==='Move'&&stroke?.owners;
   const source=owners?stroke.before.p:layer||steady?stroke.base:p;
   const weights=owners&&!alpha?moveFalloff(stroke,radius,falloff):null;
+  if(weights&&!projection?.matrix){
+    const axes=stroke.moveAxes??=moveAxes(stroke,center,group,centered);
+    for(let j=0;j<total;j++){
+      const a=subset[j];if(pinned?.[a])continue;
+      const i=3*a,bits=axes[j],dir=directions[owners[j]],amount=strength*weights[j]*(1-mask[a]);
+      if(bits&1)p[i]=source[i]+dir[0]*amount;
+      if(bits&2)p[i+1]=source[i+1]+dir[1]*amount;
+      if(bits&4)p[i+2]=source[i+2]+dir[2]*amount;
+    }
+    return;
+  }
   for(let point=0;point<total;point++) {
     const a=subset?subset[point]:point;
     if(pinned?.[a])continue;

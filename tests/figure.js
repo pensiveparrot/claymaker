@@ -77,10 +77,21 @@ async function testFigure(){
   poseRig(slack,33,studyRest,straight,emptyN,emptyN);poseRig(study,33,studyRest,bent,emptyN,emptyN);
   verify(panelIDs.some(v=>skin[v]===255)&&panelIDs.every(v=>skin[v]!==255||[0,1,2].every(k=>straight[3*v+k]===bent[3*v+k])),'belt stays anchored to Balance');
   verify(panelIDs.some(v=>skin[v]===0&&Math.abs(straight[3*v]-bent[3*v])>.02),'free hem travels at peak swing');
+  const nib=jointVertices(study.runs,mesh.mask.length,{13:true}),tip=nib[0]+961;
+  verify(study.hinges[13][2]==='mask'&&nib.length===962+14*242,'fifteen tapered brush sections');
+  verify(nib.every(v=>{
+    const x=197+246*studyRest[3*v],y=250-246*studyRest[3*v+1];
+    return ((111-x)*78+(y-331)*103>1700||skin[v]===255)&&((111-x)*78+(y-331)*103<11000||skin[v]===0);
+  }),'socket anchored, ends free across all strands');
+  verify(Math.hypot(197+246*studyRest[3*tip]-33,250-246*studyRest[3*tip+1]-434)<.1,'brush tip landmark');
+  const stiff=structuredClone(study);stiff.joints[13][5]=[[12,0]];
+  poseRig(stiff,12,studyRest,straight,emptyN,emptyN);poseRig(study,12,studyRest,bent,emptyN,emptyN);
+  verify(Math.abs(straight[3*tip]-bent[3*tip])>.015&&nib.every(v=>skin[v]!==255||straight[3*v]===bent[3*v]),'bristle flex without socket slip');
   let clearance=Infinity,kneeGap=Infinity;
   for(let f=0;f<120;f++){
     poseRig(study,f,studyRest,bent,emptyN,emptyN);
     verify(forwardSleeve(bent),'no sleeve fold frame '+f);
+    verify(forwardRings(bent,nib[0],962,32),'no bristle fold frame '+f);
     verify(forwardRings(bent,panelIDs[0],fabric.length,20),'no brocade fold frame '+f);
     verify(forwardRings(bent,kneeIDs[0],legPiece.length,24),'no knee fold frame '+f);
     // The supporting leg rotates about Z through Balance. Compare in its

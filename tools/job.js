@@ -252,15 +252,16 @@ function runJob(){
   const joints=(rig?.joints||[]).map(([name,parent,x,y,swing,keys,curve],id)=>{
     const [axis,z]=rig.hinges?.[id]||[2,0];
     const blend=rig.hinges?.[id][2];
-    return {id,name,parent,blendFromMask:blend==='mask',blendRadius:typeof blend==='number'?blend:0,axis:'XYZ'[axis],pivot:[x,y,z],swing,keys:keys||[],curve:keys?(curve||'Smooth'):null};
+    return {id,name,parent,boundPoints:0,blendFromMask:blend==='mask',blendRadius:typeof blend==='number'?blend:0,axis:'XYZ'[axis],pivot:[x,y,z],swing,keys:keys||[],curve:keys?(curve||'Smooth'):null};
   });
-  // Summarize active-level painted influences in a single binding pass,
-  // independent of component pagination. Skip unrelated runs entirely.
-  if(rig?.parentWeights){
+  // Count primary bindings by run length, independent of part pagination.
+  // Read individual weight bytes only on painted runs.
+  if(rig){
     for(const joint of joints)if(joint.blendFromMask)joint.paintedPoints={parent:0,shared:0,child:0};
     let start=0;
     for(const [end,id] of rig.runs){
       const counts=joints[id].paintedPoints,limit=Math.min(end,model.mask.length);
+      joints[id].boundPoints+=limit-start;
       if(counts)for(let v=start;v<limit;v++){
         const w=rig.parentWeights[v];
         if(w===255)counts.parent++;else if(!w)counts.child++;else counts.shared++;

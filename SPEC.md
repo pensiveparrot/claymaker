@@ -31,6 +31,10 @@ Between strokes Shift + wheel controls radius and Alt + wheel controls strength 
 
 ### Atelier figurine
 
+Alt + brackets on the focused canvas change Move core or Layer height by five percentage points (Shift: one). Re-evaluate keyboard Move from the original selection, even at stationary pressure and position. Layer retains its initial height until release. For unprojected anchored Move, freeze three permitted coordinate bits per point from rest positions and the initial symmetry group. Use one byte per selected vertex; repeat deformation remains O(S + M). Validate against exhaustive evaluation with masks, radial and mirror symmetry, and zero force.
+
+Atelier Bristles (13) has a 30-ring core and fourteen raised sweeps sharing endpoint landmarks. Apply blendAlong from design (101,344) to (62,395.5) in the XY plane. Test the 1,717 mixed points and 120 posed core ring directions. Old projects retain their stored topology. Report boundPoints by summing clipped run lengths for all joints regardless of part pagination, including zero for unbound controllers. O(joints + runs + painted vertices), no second full point scan.
+
 Atelier Brocade (14) uses a 30-ring, 20-sided sweep plus two poles. Anchor to Balance through design row 185, blend to full Brocade by row 245, using the same height function on both edges and all eight decorative curls. Check the 2,097 mixed vertices independently and test ring advancement for 120 frames. Part IDs persist; the new vertex stream is not interchangeable with older shapes.
 
 MCP `changes[].blendAlong` projects each directly bound rest vertex onto a directed segment A→B of length ≥1e−6. Clamp the projection fraction t to [0,1]; store round(255 × (1 − t²(3 − 2t))) as painted parent weight. Require a parent; mutually exclusive with radial or mask capture per edit. Include all levels, preserve protection and other bindings. O(runs + bound points) after initial O(vertices) weight allocation. No per-frame gradient evaluation.
