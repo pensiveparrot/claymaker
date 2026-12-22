@@ -60,6 +60,22 @@ with tempfile.TemporaryDirectory() as folder:
             for invalid in [dict(focusPart=0),dict(focusPart=308),dict(focusPart=5,focusJoint=1),dict(focusPart=5,follow=True)]:
                 call('clay_build',atelier=True,fail=True,**invalid)
             assert [l['pulse'][0] for l in atelier['layers']]==[65,45,48,54]
+            # Bow: a neutral controller owns no vertices, but its subtree does.
+            bow_camera=dict(focusJoint=3,includeChildren=True,follow=True,frames=[0,30,45,65])
+            bow_edit=dict(insertAxis=dict(joint=3,axis='X'),changes=[dict(joint=3,keys=[[30,-8],[45,14],[65,-6],[95,3]])])
+            bow,_=call('clay_build',atelier=True,**bow_camera,**bow_edit)
+            assert bow['joints'][3]['boundPoints']==0 and bow['joints'][4]['parent']==3 and bow['layers']==atelier['layers']
+            wide,_=call('clay_build',atelier=True,**bow_edit)
+            assert (root/bow['files']['glb']).read_bytes()==(root/wide['files']['glb']).read_bytes()
+            assert (root/bow['files']['image']).read_bytes()!=(root/wide['files']['image']).read_bytes()
+            pixels=[[192+384*i,192] for i in range(4)]
+            for path in ['glb','project']:
+                hits,_=call('clay_pick',source=bow['files'][path],**bow_camera,pixels=pixels)
+                assert all(h and h['frame']==frame for h,frame in zip(hits['hits'],bow_camera['frames'])),hits
+                if path=='glb':glb_hits=hits['hits']
+                else:assert hits['hits']==glb_hits
+            call('clay_build',fail=True,atelier=True,focusJoint=3,**bow_edit)
+            call('clay_pick',fail=True,atelier=True,includeChildren=True,pixels=[[0,0]])
             tips,_=call('clay_inspect',source=atelier['files']['glb'])
             assert tips['layers']==atelier['layers']
             delayed,_=call('clay_build',atelier=True,changes=[dict(joint=12,copyFrom=11,frameOffset=5)])
@@ -437,6 +453,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 98 invalid jobs, part camera fit and planted boot picks, delayed pendant motion, per-center brush pressure, directional skin gradient, Atelier bristles, brocade, knee and elbow weight recovery and byte match, pinned Move, Tide brush flex byte match, live Crease normals, pinned Smooth and Relax borders, Kingfisher byte match, Porcelain project and GLB byte match, local part subdivision, Rose paint and animated GLB byte match, eleven connected freehand brushes, four-track Breeze byte match, edge-distance Move, three-layer Glance cheek animation, connected Move on a folded sheet, Move core, multi-key and overlapping layer morphs, facial rig and pick, compound rotation, layer visibility and resumption, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 100 invalid jobs, Bow subtree close-up and project/GLB picks, part camera fit and planted boot picks, delayed pendant motion, per-center brush pressure, directional skin gradient, Atelier bristles, brocade, knee and elbow weight recovery and byte match, pinned Move, Tide brush flex byte match, live Crease normals, pinned Smooth and Relax borders, Kingfisher byte match, Porcelain project and GLB byte match, local part subdivision, Rose paint and animated GLB byte match, eleven connected freehand brushes, four-track Breeze byte match, edge-distance Move, three-layer Glance cheek animation, connected Move on a folded sheet, Move core, multi-key and overlapping layer morphs, facial rig and pick, compound rotation, layer visibility and resumption, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

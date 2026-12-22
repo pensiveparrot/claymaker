@@ -16,6 +16,9 @@ for page, size in [('index.html?test#figure','1280,820'), ('index.html?test#figu
             '--virtual-time-budget=9000', '--dump-dom', root + '/' + page], stderr=subprocess.PIPE, timeout=60)
         title = re.search(r'<title>(.*?)</title>', result.decode(), re.S)
         print(page, size, title[1] if title else 'Missing title')
+        pull = re.search(rb'data-pull="(\d+/\d+)"', result)
+        if pull:
+            print('Move history bytes (IDs + XYZ/full XYZ):', pull[1].decode())
         transfer = re.search(rb'data-move-bytes="(\d+/\d+)"', result)
         duel = re.search(r'data-duel="([^"]+)"', result.decode())
         for brush, counts in re.findall(rb'data-(standard|clay)="([0-9/]+)"', result):

@@ -108,6 +108,12 @@ function bindingBatch(model,rig){
   }
   return {add,commit};
 }
+// Parent-first joint order makes the entire branch a single forward pass.
+function jointBranch(joints,id,children){
+  const selected=new Uint8Array(joints.length);selected[id]=1;
+  if(children)for(let i=id+1;i<joints.length;i++)if(selected[joints[i][1]])selected[i]=1;
+  return selected;
+}
 // Skip unrelated binding runs without scanning their vertices. Active cages
 // are a prefix of the rest mesh; a run can straddle that boundary.
 function jointVertices(runs,count,selected){
@@ -391,13 +397,9 @@ function bindIsland(model,rig,id,parent,name){
   // a single pass over the joints include every descendant when browsing.
   let activeCounts;
   function jointScope(){
-    const selected=new Uint8Array(rig.joints.length),children=$('includeChildren').checked;
+    const selected=jointBranch(rig.joints,joint.selectedIndex,$('includeChildren').checked);
     let count=0;
-    rig.joints.forEach(([,parent],i)=>{
-      if(i===joint.selectedIndex||children&&selected[parent]){
-        selected[i]=1;count+=activeCounts[i];
-      }
-    });
+    for(let i=0;i<selected.length;i++)if(selected[i])count+=activeCounts[i];
     $('jointCount').value=count?count.toLocaleString()+' active points':'No points at this level';
     $('frameJoint').disabled=$('lockJoint').disabled=$('sculptJoint').disabled=!count;
     return selected;

@@ -81,7 +81,7 @@ Returns active-level `vertices`, `triangles`, total `parts`, `components` and `j
 
 ### Fit a joint for inspection
 
-`clay_build` and `clay_pick` accept optional `focusJoint` (zero-based, 0–127). Use `clay_inspect` to resolve the name first. A missing rig, unknown ID or joint without active points is an error. Omit this field for a full-scene fit.
+`clay_build` and `clay_pick` accept optional `focusJoint` (zero-based, 0–127). Use `clay_inspect` to resolve the name first. A missing rig, unknown ID or selection without active points is an error. By default only the joint’s own bindings count. Add `includeChildren:true` to include all descendants. Omit this field for a full-scene fit.
 
 ```json
 {"focusJoint":3,"frames":[0,24,84],"view":"Front"}
@@ -210,6 +210,26 @@ To recover the attachment for editing, copy the current `atelier.glb` to the wor
 ```
 
 Use the returned project for Mask strokes, then `changes` with `joint:22` and `blendFromMask:true` to commit the new weights. Check `joints[22].parent` is 9 and `blendFromMask` is true first. Older Atelier projects have no joint 22. The new continuous sleeve replaces two pieces; do not mix shapes or reuse old vertex indices across revisions.
+
+### Bow: frame a joint branch
+
+`includeChildren:true` requires `focusJoint` and matches Animate → Include child joints. This lets `clay_build` and `clay_pick` use controllers that have no direct bindings. Run `clay_build`:
+
+```json
+{"atelier":true,"insertAxis":{"joint":3,"axis":"X"},"changes":[{"joint":3,"keys":[[30,-8],[45,14],[65,-6],[95,3]]}],"focusJoint":3,"includeChildren":true,"follow":true,"frames":[0,30,45,65]}
+```
+
+![Atelier bows during the blink](../bow.png)
+
+The new outer tilt is joint 3 and Head becomes 4. The rest of the model stays visible. Follow tracks a fixed sphere on the parent; descendants that move independently may leave that sphere. Omit `follow` to fit all requested poses together. The measured GLB SHA-256 was `db4f48b5f22d0cb00cfcd150e0d1acbafcfe8ca011d134d7d1db16114126dc4a`.
+
+Replace the filename with the returned `files.glb` path in `clay_pick`. Repeat with `files.project` to compare. Do not insert the axis a second time.
+
+```json
+{"source":"job-REPLACE/scene.glb","focusJoint":3,"includeChildren":true,"follow":true,"frames":[0,30,45,65],"pixels":[[192,192],[576,192],[960,192],[1344,192]]}
+```
+
+The stdio regression checks that all four pixels hit geometry in the requested frames and return identical results from both files. It also rejects focusing the empty joint without child bindings.
 
 ### Frame a single part
 
@@ -392,7 +412,7 @@ This `clay_build` request adds a nod without replacing Ink Dancer’s head turn:
 
 ![Rendered result at frames 0, 24 and 84](../compound.png)
 
-`insertAxis` requires an existing rig and a direction different from that joint's current axis. Use X, Y or Z. Insertion happens after strokes and before `changes`. The new neutral parent takes ID 3 here; old Head 3 becomes 4, and every later ID increases by one. `maskFromJoint` uses the original IDs. `changes` (including parent and copy source) and `focusJoint` use the updated IDs. Focus the inner Head, not its unbound controller. Use `clay_inspect` on the returned project before the next job.
+`insertAxis` requires an existing rig and a direction different from that joint's current axis. Use X, Y or Z. Insertion happens after strokes and before `changes`. The new neutral parent takes ID 3 here; old Head 3 becomes 4, and every later ID increases by one. `maskFromJoint` uses the original IDs. `changes` (including parent and copy source) and `focusJoint` use the updated IDs. Focus the inner Head for a face portrait, or use `includeChildren:true` on the outer controller to frame the entire branch. Use `clay_inspect` on the returned project before the next job.
 
 Each insertion uses one of 128 joint slots. Both pivots initially coincide. A child rotates before its new parent; painted or radial influence now blends toward that parent. Use the returned project as a new source to add a third axis. The animated GLB uses standard hierarchical rotation tracks, not a custom multi-axis player.
 

@@ -29,11 +29,15 @@ Automation accepts the editor’s Soft, Classic (default) and Firm profiles. Cre
 
 Ordinary freehand strokes process up to 128 scheduled dabs per segment, Steady up to 256. Beyond that budget sample evenly distributed integer step indices ending at the last due dab. Retain fractional travel even on overflow. With 2 px spacing and constant pressure the mask after a 201 px move must equal three successive 67 px moves.
 
-Brush contact copies one full finest-level channel (weights, paint or positions), selected by effective target including Stamp. Keep other channels read-only. Coarse propagation skips unchanged arrays. On commit store that channel, immutable levels, active level and history label. Reverse a stroke by exchanging its channel and metadata, not by reconstructing deltas. Mixed history must support full snapshots, jumps, redo, cancellation and recording layers.
+On finest-level Move outside layer recording, freeze the selection first. When 16S < 12V for S selected out of V points, copy just the selected XYZ triples in selection order. Store Uint32 vertex IDs at commit. Swap the triples in place for undo and redo; restore the requested active level even when jumping from a coarser view. No propagation is needed. Use full backups for wide, recorded and coarse pulls. Q with canvas focus toggles full and quarter travel between strokes or during a keyboard Move, recomputing from the original anchor. Ignore repeats and honor disabled shortcuts.
+
+Otherwise brush contact copies one full finest-level channel (weights, paint or positions), selected by effective target including Stamp. Keep other channels read-only. Coarse propagation skips unchanged arrays. On commit store that channel, immutable levels, active level and history label. Reverse a stroke by exchanging its channel and metadata, not by reconstructing deltas. Mixed history must support full snapshots, jumps, redo, cancellation and recording layers.
 
 ### Wheel input
 
 Between strokes Shift + wheel controls radius and Alt + wheel controls strength on the sculpt canvas. Respect Ctrl/Meta zoom and preview modes. Accumulate 20 CSS pixels per step (16 per line, viewport height per page); use horizontal delta for Shift wheel when vertical delta is zero. Shift + Alt + wheel adjusts Move core or Layer height independently of radius. Clear excess motion at slider limits. Refresh only the changed slider for individual input; announce radial repeats as a count without units. Reset residuals on mode change, reversed timestamps or an event gap over 400 ms. Ignore wheel during strokes. O(1) accumulator storage and no slider writes before a whole step.
+
+MCP `includeChildren:true` requires `focusJoint` and uses the Animate branch selector. Visit joints in parent-first order, then intersect selected runs with active vertices, O(J + R + S) for joints, runs and selected points. Camera choice affects preview and picking only. Follow tracks the root of the chosen branch, not each child independently.
 
 ### Layer key navigation
 

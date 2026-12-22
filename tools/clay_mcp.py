@@ -62,8 +62,9 @@ source = dict(type='string', description='Workspace-relative model or previous p
 expressive = dict(type='boolean',description='Use the 21-joint Glance demo with animated gaze and brows. Not valid with source or primitives.')
 atelier = dict(type='boolean',description='Use the Atelier posed figurine with 22 joints instead of any other model.')
 kingfisher = dict(type='boolean',description='Use the 23-joint facial demo with keyed hairpins instead of expressive, source or primitives.')
-camera = dict(focusPart=dict(**integer(1,65538), description='Fit one numbered component across all requested poses. Other parts remain visible. Match for pixel picking. Not with focusJoint or follow.'),
-              source=source, expressive=expressive, kingfisher=kingfisher, atelier=atelier, follow=dict(type='boolean',description='Track focusJoint through movement at fixed magnification. Match for picking.'), focusJoint=dict(**integer(0,127), description='Fit only this joint’s directly bound points. Match this setting for pixel picking.'), frame=integer(0,120), view=dict(enum=['Front','Right','Left','Back','Top','Bottom','Isometric']),
+camera = dict(includeChildren=dict(type='boolean',description='With focusJoint, fit all descendant joints too. Match for picking. Allows framing unbound parent controllers.'),
+              focusPart=dict(**integer(1,65538), description='Fit one numbered component across all requested poses. Other parts remain visible. Match for pixel picking. Not with focusJoint or follow.'),
+              source=source, expressive=expressive, kingfisher=kingfisher, atelier=atelier, follow=dict(type='boolean',description='Track focusJoint through movement at fixed magnification. Match for picking.'), focusJoint=dict(**integer(0,127), description='Fit directly bound points by default. Match this setting for pixel picking.'), frame=integer(0,120), view=dict(enum=['Front','Right','Left','Back','Top','Bottom','Isometric']),
               frames=dict(type='array', minItems=2, maxItems=8, items=integer(0,120)))
 morph_keys = dict(type='array',minItems=1,maxItems=118,description='Sorted [integer frame 1–119, fraction 0–1] pairs, distinct from start, peak and end.',
                   items=dict(type='array',minItems=2,maxItems=2,items=dict(type='number')))
@@ -192,6 +193,8 @@ def execute(config, tool, args):
             raise ValueError('Supply rgb for Paint only')
     if 'focusPart' in args and 'focusJoint' in args:
         raise ValueError('Choose focusPart or focusJoint')
+    if args.get('includeChildren') and 'focusJoint' not in args:
+        raise ValueError('Including child joints requires focusJoint')
     if args.get('follow') and 'focusJoint' not in args:
         raise ValueError('Tracking requires focusJoint')
     if 'frame' in args and 'frames' in args:

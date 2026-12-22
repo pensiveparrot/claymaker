@@ -192,6 +192,22 @@ async function testFigure(){
     $('togglePulse').click();verify($('nextPulseKey').disabled&&$('prevPulseKey').disabled,'paused layer navigation off');$('togglePulse').click();
   }
   $('cancelMotion').click();verify(mesh.p.every((x,i)=>x===studyRest[i]),'Atelier exact rest restore');
+  const atelierRest=encode(mesh),bowKeys=[[30,-8],[45,14],[65,-6],[95,3]];
+  $('animate').click();$('joint').selectedIndex=3;$('joint').onchange();
+  $('editJoint').open=true;$('editJoint').ontoggle();$('extraAxis').value='0';$('insertAxis').click();
+  $('frameJoint').click();$('followJoint').click();
+  verify($('includeChildren').checked&&$('followJoint').checked,'Bow camera follows unbound parent via descendants');
+  for(const [frame,degrees] of bowKeys){
+    $('timeline').value=frame;$('timeline').oninput();$('setKey').click();
+    $('exactAngle').value=degrees;$('exactAngle').onchange();
+  }
+  $('timeline').value=45;$('timeline').oninput();const bowed=mesh.p.slice();$('saveMotion').click();
+  const bowRig=mesh.levels[0].rig;
+  verify(bowRig.joints.length===25&&JSON.stringify(bowRig.joints[3][5])===JSON.stringify(bowKeys),'Bow keys persist alongside Head');
+  const bowReturn=importGLB(animatedGLB(mesh,clay,bowRig));
+  poseRig(bowReturn.levels[0].rig,45,bowReturn.p,bent,emptyN,emptyN,null,activePulses(bowReturn,bowReturn.mask.length));
+  verify(bowed.every((v,i)=>Math.abs(v-bent[i])<1e-6)&&bowReturn.levels[0].layers.length===4,'Bow GLB restores blink, nod and flutter');
+  $('undo').click();verify(encode(mesh)===atelierRest,'undo Bow restores exact Atelier project');
   $('undo').click();verify(start===encode(mesh),'undo Atelier');
   $('newMesh').click();verify(!!$('kingfisherExample'),'Kingfisher example');$('kingfisherExample').click();
   const ornament=mesh.levels[0].rig,wingRest=mesh.p.slice();

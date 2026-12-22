@@ -734,6 +734,8 @@ try {
   const beforeDetail=mesh.p.slice(),beforeRadius=radius();detailKey(']');
   check(drag.core===.05&&radius()===beforeRadius&&mesh.p.some((v,i)=>v!==beforeDetail[i]),'keyboard core reshapes anchored pull');
   detailKey('[');check(mesh.p.every((v,i)=>v===beforeDetail[i]),'keyboard core restores exact anchored shape');
+  keyPress('q');check(fineMove&&Math.abs(mesh.p[14]-depthBase[14]-keyPush*.25)<1e-6&&$('movePrecision').getAttribute('aria-pressed')==='true','live keyboard precision from original anchor');
+  keyPress('q');check(!fineMove&&mesh.p[14]-depthBase[14]===keyPush,'precision toggles without creep');
   keyPress(',');check(Number($('power').value)===startPower-5&&Math.abs(mesh.p[14]-depthBase[14]-keyPush*(startPower-5)/startPower)<1e-6,'adjust strength during keyboard Move');
   keyPress('.');check(mesh.p[14]-depthBase[14]===keyPush,'restore keyboard Move strength');keyPress('Home');
   check(Math.abs(mesh.p[14]-depthBase[14]-keyPush*.9)<1e-6,'keyboard pressure adjusts anchored Move without extra travel');
@@ -789,6 +791,7 @@ try {
   const beforeMove=mesh.p.slice();canvas.onpointermove({...e,clientX:e.clientX+30,clientY:e.clientY+20});
   const verticalDelta=mesh.p[13]-beforeMove[13],sent=uploadedBytes();
   check(sent>0&&sent<points*24,'partial Move upload');
+  check(drag.before.packed&&drag.before.p.length===3*drag.ids.length,'only selected Move positions copied on contact');
   document.body.dataset.moveBytes=sent+'/'+(points*24);
   for(const [i,expected] of [mesh.p,n].entries()){
     gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);const actual=new Float32Array(expected.length);
@@ -818,7 +821,19 @@ try {
   canvas.onpointerdown(flick);canvas.onpointermove(release);const expectedMove=mesh.p.slice();
   canvas.onpointercancel({...e,type:'pointercancel'});
   canvas.onpointerdown(flick);canvas.onpointerup({...release,type:'pointerup',pressure:0});
-  check(mesh.p.every((v,i)=>v===expectedMove[i]),'quick Move uses release displacement and contact force');$('undo').click();
+  check(mesh.p.every((v,i)=>v===expectedMove[i]),'quick Move uses release displacement and contact force');
+  const pull=past.at(-1),pulled=encode(mesh);
+  check(pull.ids instanceof Uint32Array&&pull.values.length===3*pull.ids.length&&pull.ids.length===comparisonCount,'packed Move history');
+  document.body.dataset.pull=[pull.values.byteLength+pull.ids.byteLength,mesh.positions.byteLength].join('/');
+  $('undo').click();check(encode(mesh)===initial,'packed undo restores initial project');
+  $('redo').click();check(encode(mesh)===pulled,'packed redo restores exact pull');
+  $('lower').click();const lowPull=encode(mesh);
+  check(!strokeBackup(mesh,'positions',[0]).packed,'coarse editing keeps a propagation baseline');
+  $('undo').click();check(encode(mesh)===initial,'undo sparse pull from lower level');
+  $('redo').click();check(encode(mesh)===lowPull,'redo sparse pull restores chosen lower level');
+  $('higher').click();$('undo').click();
+  check(!strokeBackup(mesh,'positions',{length:points}).packed,'wide Move prefers full XYZ');
+  armRecording('once');check(!strokeBackup(mesh,'positions',[0]).packed,'layer recording needs full baseline');armRecording(false);
   canvas.onpointerdown(flick);canvas.onpointermove({...release,pressure:.86});const harderMove=mesh.p.slice();
   canvas.onpointerup({...release,type:'pointerup',pressure:0});
   check(mesh.p.every((v,i)=>v===harderMove[i]),'pen lift keeps latest Move pressure');$('undo').click();

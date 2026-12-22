@@ -1681,7 +1681,7 @@ function moveFalloff(stroke,radius,falloff){
     let d;
     if(stroke.pathLengths)d=(stroke.pathLengths[j]/radius)**2;
     else{
-      const i=ids[j]*3,c=moveStamps[owners[j]],x=c[0]-p[i],y=c[1]-p[i+1],z=c[2]-p[i+2];
+      const i=(before.packed?j:ids[j])*3,c=moveStamps[owners[j]],x=c[0]-p[i],y=c[1]-p[i+1],z=c[2]-p[i+2];
       d=(x*x+y*y+z*z)/(radius*radius);
     }
     const t=core?Math.max(0,Math.sqrt(d)-core)/(1-core):0;
@@ -1699,7 +1699,7 @@ function moveAxes(stroke,center,group,centered){
   if(!mirrors&&axis<0)return axes.fill(allow);
   const u=(axis+1)%3,v=(axis+2)%3;
   for(let j=0;j<ids.length;j++){
-    const i=3*ids[j];let bits=allow;
+    const i=3*(stroke.before.packed?j:ids[j]);let bits=allow;
     if(axis>=0&&Math.abs(p[i+u])+Math.abs(p[i+v])<1e-7)bits&=1<<axis;
     if(mirrors)for(let k=0;k<3;k++)if((mirrors&(1<<k))&&Math.abs(p[i+k])<1e-7)bits&=~(1<<k);
     axes[j]=bits;
@@ -1763,9 +1763,10 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
     for(let j=0;j<total;j++){
       const a=subset[j];if(pinned?.[a])continue;
       const i=3*a,bits=axes[j],dir=directions[owners[j]],amount=strength*weights[j]*(1-mask[a]);
-      if(bits&1)p[i]=source[i]+dir[0]*amount;
-      if(bits&2)p[i+1]=source[i+1]+dir[1]*amount;
-      if(bits&4)p[i+2]=source[i+2]+dir[2]*amount;
+      const rest=stroke.before.packed?3*j:i;
+      if(bits&1)p[i]=source[rest]+dir[0]*amount;
+      if(bits&2)p[i+1]=source[rest+1]+dir[1]*amount;
+      if(bits&4)p[i+2]=source[rest+2]+dir[2]*amount;
     }
     return;
   }

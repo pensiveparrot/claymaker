@@ -289,6 +289,22 @@ function install(data){
 function brushState(model,channel){
   return {channel,values:model[channel],levels:model.levels,level:model.level};
 }
+// Move's selection is immutable and unique. Keep a full channel only if
+// propagation/recording needs it or a packed XYZ + ID would cost as much.
+function strokeBackup(model,channel,ids){
+  if(ids&&!recording&&model.level===model.levels.length-1&&ids.length*16<model.positions.byteLength){
+    const p=new Float32Array(3*ids.length);
+    for(let j=0;j<ids.length;j++)for(let k=0;k<3;k++)p[3*j+k]=model.p[3*ids[j]+k];
+    return {packed:true,p};
+  }
+  return atLevel({...model,[channel]:model[channel].slice()},model.level);
+}
+function swapPull(positions,ids,values){
+  for(let j=0;j<ids.length;j++)for(let k=0;k<3;k++){
+    const i=3*ids[j]+k,q=3*j+k,old=positions[i];
+    positions[i]=values[q];values[q]=old;
+  }
+}
 function checkpoint(label,before=snapshot(mesh)){
   past.push({...before,edit:currentEdit});
   if(past.length>32) past.shift();
@@ -302,8 +318,14 @@ function jumpTo(index){
   const count=Math.abs(index-past.length);
   for(let i=0;i<count;i++){
     const step=from.pop(),{channel}=step;
-    to.push({...(channel?brushState(mesh,channel):mesh),edit:currentEdit});
-    mesh=channel?atLevel({...mesh,[channel]:step.values,levels:step.levels},step.level):step;
+    if(step.ids){
+      swapPull(mesh.positions,step.ids,step.values);
+      to.push({...step,level:mesh.level,edit:currentEdit});
+      mesh=atLevel(mesh,step.level);
+    }else{
+      to.push({...(channel?brushState(mesh,channel):mesh),edit:currentEdit});
+      mesh=channel?atLevel({...mesh,[channel]:step.values,levels:step.levels},step.level):step;
+    }
     currentEdit=step.edit;
   }
   install(mesh);window.recovery?.changed();
@@ -629,11 +651,16 @@ $('connectedMove').onclick=()=>{
   if(!followSurface){edgeMode=false;$('edgeDistance').setAttribute('aria-pressed',false)}
   controls();notify(followSurface?'Move follows connected points inside the brush.':'Move reaches all eligible points in range.');
 };
-$('movePrecision').onclick=()=>{
+function toggleMovePrecision(){
   fineMove=!fineMove;
   $('movePrecision').setAttribute('aria-pressed',fineMove);
-  controls();
-};
+  if(drag?.id===-1&&drag.tool==='Move'){
+    drag.gain=fineMove ? .25 : 1;drag.power=null;
+    canvas.onpointermove(keyPointer({},'pointermove'));
+  }
+  controls();notify(fineMove?'Move precision · quarter speed':'Move precision off · full speed');
+}
+$('movePrecision').onclick=toggleMovePrecision;
 for(const button of $('moveModes').children){
   button.onclick=()=>{
     $(moveMode).setAttribute('aria-pressed',false);
@@ -958,7 +985,7 @@ canvas.onpointerdown=e=>{
       }
     }
     drag.channel=target==='Paint'?'paint':target==='Mask'?'weights':'positions';
-    drag.before=atLevel({...mesh,[drag.channel]:mesh[drag.channel].slice()},mesh.level);
+    if(tool!=='Move')drag.before=strokeBackup(mesh,drag.channel);
     drag.pressure=strokePressure(e);showForce(e);
     drag.lastX=e.clientX;drag.lastY=e.clientY;
     if(frontOnly){
@@ -990,6 +1017,7 @@ canvas.onpointerdown=e=>{
       drag.ids=followSurface?
         connectedMove(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds,drag,mesh.faces,[selection.vertex,selection.b,selection.c]):
         moveSelection(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds,drag);
+      drag.before=strokeBackup(mesh,drag.channel,drag.ids);
       drag.patch=drag.partPatch||normalPatch(mesh,drag.ids);
     }
     if(tool==='Layer'||drag.load){drag.base=drag.before.p;drag.baseNormals=freezeNormals(drag.partIds)}
@@ -1157,19 +1185,24 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
     if(e.pointerType==='keyboard'&&before)showForce(e);
   }
   if(!before){draw();return}
-  if(e.type==='pointercancel'){install(before);return}
+  if(e.type==='pointercancel'){
+    if(before.packed){swapPull(mesh.positions,ids,before.p);install(mesh)}
+    else install(before);
+    return;
+  }
   const field=tool==='Paint'?'paint':tool==='Mask'?'mask':'p';
   // No stroke can write outside its frozen eligibility. Compare before
   // propagation, which can change additional levels after a real edit.
   const eligible=ids??partIds,after=mesh[field],prior=before[field];
   if(eligible){
     const width=field==='paint'?4:field==='mask'?1:3;
-    if(eligible.every(v=>{
-      for(let i=v*width,end=i+width;i<end;i++)if(after[i]!==prior[i])return false;
+    if(eligible.every((v,j)=>{
+      const base=before.packed?j:v;
+      for(let k=0;k<width;k++)if(after[v*width+k]!==prior[base*width+k])return false;
       return true;
     }))return;
   }else if(after.every((v,i)=>v===prior[i]))return;
-  if(tool!=='Paint')propagate(mesh,before);
+  if(tool!=='Paint'&&!before.packed)propagate(mesh,before);
   const label=imprint?`Stamp ${imprint.name} · ${tool}`:`${tool} · Level ${mesh.level+1}`;
   let edit=`${sign<0?'− ':''}${label}`;
   if(recording&&field==='p'){
@@ -1184,7 +1217,7 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
     edit=`Record · ${name}`;
     if(!multiple)notify(`Recorded ${name} at 100% · Adjust in History`);
   }
-  checkpoint(edit,brushState(before,channel));controls();
+  checkpoint(edit,before.packed?{ids:Uint32Array.from(ids),values:before.p,level:mesh.level}:brushState(before,channel));controls();
 };
 function zoomAt(factor,x=0,y=0){
   if(drag)return;
@@ -1372,6 +1405,11 @@ window.onkeydown=e=>{
   }
   const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',b:'layerBrush',i:'islandShape',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
+  if(key==='q'&&e.target===canvas&&brush==='Move'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey){
+    e.preventDefault();
+    if(!e.repeat&&(!drag||drag.id===-1&&drag.tool==='Move'))toggleMovePrecision();
+    return;
+  }
   const anchoredKey=drag?.id===-1&&(drag.tool==='Move'||drag.imprint);
   const bracket=key.length===1&&'[]{}'.includes(key);
   const detail=e.altKey&&e.target===canvas&&(bracket?brushDetail():'stabilize');

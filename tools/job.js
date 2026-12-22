@@ -302,7 +302,8 @@ function renderJob(model,rig,report){
     if(!focus.length)throw Error('Focus part has no active vertices');
   }else if(job.focusJoint!==undefined){
     if(!active?.joints[job.focusJoint])throw Error('Select an existing focus joint');
-    focus=jointVertices(active.runs,model.mask.length,{[job.focusJoint]:true});
+    const selected=jointBranch(active.joints,job.focusJoint,job.includeChildren);
+    focus=jointVertices(active.runs,model.mask.length,selected);
     if(!focus.length)throw Error('Focus joint has no active vertices');
   }
   const sphere=job.follow?trackingSphere(model.p,focus):null;
