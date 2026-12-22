@@ -404,7 +404,19 @@ With `clay_build`, choose **either** an existing `source` **or** `primitives` fo
 {"primitives":[{"shape":"Sphere","size":[1,1,1],"detail":2}],"strokes":[{"brush":"Move","part":1,"strength":0.5,"radius":0.22,"path":[[0,0,0.5]],"delta":[0,0,0.15]}],"view":"Right"}
 ```
 
-Move uses one rest-space anchor, not a sampled path. `delta` is a displacement (each XYZ component −2 to 2 working units), not the endpoint. Strength 0–1 scales the pull before falloff and mask protection. Here the center moves +0.075 along Z. The Right view shows the profile; changing the camera does not rotate the vector. For an existing character, use `part` and `rest` from `clay_pick`, then inspect the new project before picking again. Unlike `transforms`, this shapes a local patch rather than moving the entire part.
+### Move core
+
+Try this `clay_build` job with `core` set to `0`, `0.5` and `0.8` in separate builds. The Right view shows the change in silhouette. Each tested job changed 2,117 vertices.
+
+```json
+{"primitives":[{"shape":"Sphere","size":[1,1,1],"detail":3}],"strokes":[{"brush":"Move","part":1,"strength":0.8,"radius":0.34,"core":0.5,"path":[[0,0,0.5]],"delta":[0,0,0.28]}],"view":"Right"}
+```
+
+![Move core comparison](../move-core.png)
+
+`core` is optional, Move only, 0–0.9 of the radius. At 0.5 the inner half gets full spatial weight; pressure-equivalent strength and masks still scale displacement. Default 0 preserves the original profile. This is an individual stroke setting, not saved brush state.
+
+Move uses one rest-space anchor, not a sampled path. `delta` is a displacement (each XYZ component −2 to 2 working units), not the endpoint. Strength 0–1 scales the pull before falloff and mask protection. The earlier 0.5-strength, 0.15-delta example moves the center +0.075 along Z; the core example moves it +0.224. The Right view shows the profile; changing the camera does not rotate the vector. For an existing character, use `part` and `rest` from `clay_pick`, then inspect the new project before picking again. Unlike `transforms`, this shapes a local patch rather than moving the entire part.
 
 ### Sculpt and paint a character
 

@@ -41,6 +41,8 @@ async function testFigure(){
   $('togglePulse').click();const blinkIds=new Set(mesh.levels[0].layers[1].delta.filter((_,i)=>i%4===0));
   verify(mesh.p.some((v,i)=>v!==closedEyes[i])&&mesh.p.every((v,i)=>v===closedEyes[i]||blinkIds.has(Math.floor(i/3))),'disable blink without losing smile');
   $('togglePulse').click();verify(mesh.p.every((v,i)=>v===closedEyes[i]),'toggle restores blink timing');
+  const accents=meshIslands(mesh).groups.filter(g=>mesh.paint[g[0]*4]===255&&mesh.paint[g[0]*4+1]===206&&mesh.paint[g[0]*4+2]===244);
+  verify(accents.length===2&&accents.every(g=>g.every(v=>blinkIds.has(v)&&blinkIds.has(v+g.length))),'lower eye glints and outer lashes follow blink');
   verify(!!$('pulseKey')&&!!$('setPulseKey'),'independent morph keys');
   $('timeline').value=59;$('timeline').oninput();const secondBlink=mesh.p.slice();
   verify(+$('pulseKey').value===85&&!$('removePulseKey').disabled,'second blink at 85 percent');

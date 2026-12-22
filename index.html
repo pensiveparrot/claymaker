@@ -159,7 +159,10 @@
         </div>
         <p id="moveHelp">Drag in any direction.</p>
         <button id="movePrecision" aria-pressed="false" aria-describedby="precisionHelp">Precision · ¼ speed</button>
-        <p id="precisionHelp">Drag farther for finer adjustments. Works with either direction lock.</p>
+        <p id="precisionHelp">Drag farther for finer adjustments.</p>
+        <label for="moveCore">Move core <output id="coreValue"></output></label>
+        <input type="range" id="moveCore" min="0" max="90" value="0" aria-describedby="coreHelp">
+        <p id="coreHelp">Move the center together. The outer rim stretches. Try 50% for broad shapes, Off for a soft pull.</p>
       </div>
       <div id="layerOptions" hidden>
         <label for="layerHeight">Height <output id="layerValue"></output></label>

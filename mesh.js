@@ -1383,6 +1383,21 @@ function moveSelection(p,center,radius,group,part=null,state=null){
   if(state){state.owners=Uint8Array.from(owners);state.moveGroup=group;state.moveStamps=stamps}
   return ids;
 }
+// Move already freezes the contact geometry. Cache only the spatial factor:
+// pressure, masks and direction remain independent on every sample.
+function moveFalloff(stroke,radius,falloff){
+  const {owners,ids,moveStamps,before,core=0}=stroke;
+  if(stroke.moveWeights&&stroke.weightCurve===falloff&&stroke.weightCore===core)return stroke.moveWeights;
+  const p=before.p,weights=stroke.moveWeights??=new Float64Array(ids.length);
+  for(let j=0;j<ids.length;j++){
+    const i=ids[j]*3,c=moveStamps[owners[j]],x=c[0]-p[i],y=c[1]-p[i+1],z=c[2]-p[i+2];
+    const d=(x*x+y*y+z*z)/(radius*radius);
+    const t=core?Math.max(0,Math.sqrt(d)-core)/(1-core):0;
+    weights[j]=(1-(core?t*t:d))**(2*falloff);
+  }
+  stroke.weightCurve=falloff;stroke.weightCore=core;
+  return weights;
+}
 function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,alpha=null,projection=null,indexForStroke=null,stroke=null) {
   let links,plane,maxChange=0;
   // Owners index the symmetry copies at contact, even if the next stroke's settings change.
@@ -1427,14 +1442,19 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   const centered=axis>=0&&Math.hypot(center[u],center[v])<1e-7;
   const layer=tool==='Layer',owners=tool==='Move'&&stroke?.owners;
   const source=owners?stroke.before.p:layer||steady?stroke.base:p;
+  const weights=owners&&!alpha?moveFalloff(stroke,radius,falloff):null;
   for(let point=0;point<total;point++) {
     const a=subset?subset[point]:point;
     const i=a*3,j=owners?owners[point]:nearestStamp(source,i,stamps,radius*radius);
     if(j<0)continue;
     const c=stamps[j],direction=directions?.[j];
-    const dx=c[0]-source[i],dy=c[1]-source[i+1],dz=c[2]-source[i+2];
-    const d=(dx*dx+dy*dy+dz*dz)/(radius*radius);
-    const w=strength*(alpha?alpha(j,-dx,-dy,-dz,d):(tool==='Clay'?1-d*d:1-d)**(2*falloff));
+    let dx,dy,dz,d,w;
+    if(weights)w=strength*weights[point];
+    else{
+      dx=c[0]-source[i];dy=c[1]-source[i+1];dz=c[2]-source[i+2];
+      d=(dx*dx+dy*dy+dz*dz)/(radius*radius);
+      w=strength*(alpha?alpha(j,-dx,-dy,-dz,d):(tool==='Clay'?1-d*d:1-d)**(2*falloff));
+    }
     if(tool==='Mask') {mask[a]=Math.max(0,Math.min(1,mask[a]+w));continue}
     // Layer keeps only the strongest influence per vertex, not a running sum.
     if(layer){

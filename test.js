@@ -590,6 +590,9 @@ try {
   }finally{nearestStamp=nearest}
   canvas.onpointercancel({...e,type:'pointercancel'});
   keyPress('Enter');keyPress('ArrowDown');check(mesh.p[14]<depthBase[14],'keyboard pushes in depth');
+  const fixedRing=$('ring').style.width,oldSize=radius();keyPress(oldSize>30?'[':']');
+  check(radius()!==oldSize&&$('ring').style.width===fixedRing&&$('status').textContent.includes('next stroke'),'frozen Move ring announces deferred radius');
+  keyPress(oldSize>30?']':'[');
   const keyPush=mesh.p[14]-depthBase[14],startPower=Number($('power').value);
   keyPress(',');check(Number($('power').value)===startPower-5&&Math.abs(mesh.p[14]-depthBase[14]-keyPush*(startPower-5)/startPower)<1e-6,'adjust strength during keyboard Move');
   keyPress('.');check(mesh.p[14]-depthBase[14]===keyPush,'restore keyboard Move strength');keyPress('Home');
@@ -604,6 +607,15 @@ try {
   canvas.onpointermove({...offsetDepth,clientY:e.clientY-25,clientX:e.clientX+52});
   check(mesh.p.every((v,i)=>v===bothSides[i]),'mid-drag symmetry change affects next stroke only');
   canvas.onpointercancel({...e,type:'pointercancel'});mirrors=wasMirrored;updateSymmetry();
+  check(!!$('moveCore'),'Move core control');
+  $('moveCore').value=60;$('moveCore').dispatchEvent(new Event('input',{bubbles:true}));
+  check($('moveCore').getAttribute('aria-valuetext')==='60% of radius','Move core accessible size');
+  $('moveDepth').click();canvas.onpointerdown(depthPen);canvas.onpointermove({...depthPen,clientY:e.clientY-20});
+  const coreCache=drag.moveWeights,coreShape=mesh.p.slice();
+  check(drag.core===.6&&coreCache?.filter(w=>w===1).length>1,'core travels together');
+  canvas.onpointermove({...depthPen,clientY:e.clientY-30});check(drag.moveWeights===coreCache,'reuse move falloff');
+  canvas.onpointermove({...depthPen,clientY:e.clientY-20});check(coreShape.every((v,i)=>v===mesh.p[i]),'retrace elastic rim');
+  canvas.onpointercancel({...e,type:'pointercancel'});$('moveCore').value=0;sliders();
   check(!!$('moveNormal'),'surface normal Move constraint');$('moveNormal').click();
   const angled={...depthPen,clientX:e.clientX+45},normalFace={sample:true};hit(x+45,y,normalFace);
   const direction=[0,1,2].map(k=>sampleTriangle(normalFace,n,3,k));

@@ -95,7 +95,7 @@ function packBytes(data){
   for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
   return btoa(s);
 }
-function applyStroke(model,{part,brush,strength,radius,path,rgb,delta,height=.15},scratch){
+function applyStroke(model,{part,brush,strength,radius,path,rgb,delta,core=0,height=.15},scratch){
   const id=part-1,paint=brush==='Paint',mask=brush==='Mask';
   if(!mask&&model.levels[0].locks?.[id])throw Error(`Part ${part} is locked`);
   const patch=islandPatch(model,id),ids=paint?meshIslands(model).groups[id]:patch.vertices;
@@ -108,7 +108,7 @@ function applyStroke(model,{part,brush,strength,radius,path,rgb,delta,height=.15
     for(const v of ids)for(let j=v*width;j<(v+1)*width;j++)old[j]=src[j];
     scratch.bytes+=ids.length*width*src.BYTES_PER_ELEMENT;
   }else{old.set(src);scratch.bytes+=src.byteLength}
-  const before=atLevel({...model,[channel]:old},model.level),state={before};
+  const before=atLevel({...model,[channel]:old},model.level),state={before,core};
   const frozen=steady||brush==='Layer';
   if(paint||frozen){
     const coverage=scratch.coverage??=new Float32Array(model.weights.length);

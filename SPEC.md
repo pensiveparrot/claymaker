@@ -19,6 +19,8 @@ Use an independent implementation and original artwork, icons, presets, and samp
 
 ## A sculpt from start to finish
 
+**Current Move brush:** a frozen core fraction `c` from 0 to 0.9 remaps normalized radial distance `r` to `max(0, r − c)/(1 − c)` inside the brush. Apply the existing falloff to that distance. At zero use the original squared distance directly. Cache per-selected-point influence independently of pressure, masks and direction. This preserves broad forms without promising volume conservation or remeshing.
+
 1. **Block out a bust.** Start from a sphere, make it editable, enable X symmetry, and use Move to establish the skull and jaw. Pull out a neck and remesh to redistribute stretched polygons.
 2. **Build forms.** Lay down cheekbones with ClayBuildup, cut eyelid folds with DamStandard, and smooth transitions with Shift. Mask the ears before adjusting the head proportions.
 3. **Separate parts.** Append eyes and teeth as SubTools. Isolate the jaw with PolyGroups, set a pivot, and rotate it without moving the skull.

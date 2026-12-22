@@ -398,8 +398,16 @@ function inkDancer(expressive=false){
   for(const s of [-1,1]){
     bone=head;
     const x=226+s*12;
+    const glint=p.length/3;
     flowing(0xffcef4,[[x-3,72,0],[x,73,.75],[x+2.4,72,0]],40.4,8);
+    const flick=p.length/3;
     flowing(black,[[x+s*5,65,0],[x+s*7,65,.8],[x+s*9,64,0]],40,8);
+    // These late accents must close too: tuck the reflection behind the face
+    // and keep the outer flick attached to the descending upper lash.
+    if(expressive){
+      for(let v=glint;v<flick;v++)blink.push(v,0,2/246,-20/246);
+      for(let v=flick;v<p.length/3;v++)blink.push(v,0,-4.8/246,3/246);
+    }
     flowing(hair,[[226+s*4,20,0],[226+s*6,38,6],[226+s*12,49,4],[226+s*21,55,2],[226+s*24,65,0]],34,14);
     flowing(shine,[[226+s*5,25,0],[226+s*7,39,.85],[226+s*14,50,.6],[226+s*20,54,0]],40,8);
     bone=s<0?left:right;

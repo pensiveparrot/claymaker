@@ -230,7 +230,7 @@ function controls(){
   if(brush==='Polish')mode=reversed({},brush)?'Polish · Fill valleys':'Polish · Trim peaks';
   if(regionActive())mode=`${maskShape} · ${subtractMask?'Subtract':'Add'}`;
   if(island)mode='Island · '+$('partAction').selectedOptions[0].textContent;
-  if(brush==='Move')mode='Move · '+$(moveMode).textContent+(fineMove?' · ¼ speed':'');
+  if(brush==='Move')mode='Move · '+$(moveMode).textContent+(fineMove?' · ¼ speed':'')+(+$('moveCore').value?` · ${$('moveCore').value}% core`:'');
   if(solo)mode+=' · Solo '+(solo.id+1);
   else if(!regionActive()&&partLock)mode+=' · One part';
   if(!regionActive()&&frontOnly)mode+=' · Front';
@@ -717,7 +717,7 @@ $('focusMode').onclick=()=>{
   $('ring').hidden=true;
 };
 const radius=() => Number($('radius').value);
-for(const [id,name] of [['layerHeight','layer height'],['radius','radius'],['power','strength'],['stabilize','stabilizer']]){
+for(const [id,name] of [['moveCore','Move core'],['layerHeight','layer height'],['radius','radius'],['power','strength'],['stabilize','stabilizer']]){
   const input=$(id),row=document.createElement('div');
   row.className='fineControl';input.before(row);
   function stepButton(up){
@@ -731,6 +731,7 @@ for(const [id,name] of [['layerHeight','layer height'],['radius','radius'],['pow
 }
 function sliders(){
   $('layerValue').value=$('layerHeight').value+'% of radius';
+  $('coreValue').value=+$('moveCore').value?$('moveCore').value+'% of radius':'Off';
   $('sizeValue').value=radius()+' px';$('strengthValue').value=$('power').value+'%';
   $('stabilizeValue').value=Number($('stabilize').value)?$('stabilize').value+' px':'Off';
   for(const input of $('settings').querySelectorAll('input[type=range]')){
@@ -738,7 +739,7 @@ function sliders(){
     if(value)input.setAttribute('aria-valuetext',value.value);
     input.style.setProperty('--progress',100*(input.value-input.min)/(input.max-input.min)+'%');
   }
-  if(!drag?.imprint)$('ring').style.width=$('ring').style.height=radius()*2+'px';
+  if(!drag?.imprint&&!drag?.fixedRadius)$('ring').style.width=$('ring').style.height=radius()*2+'px';
 }
 $('settings').oninput=e=>{
   if(e.target.closest('#strokeSettings .fineControl'))$('strokePreset').value='custom';
@@ -916,7 +917,7 @@ canvas.onpointerdown=e=>{
     }
     if(tool==='Move'||tool==='Layer'||drag.load)drag.fixedRadius=radius()/scale;
     if(tool==='Move'){
-      drag.mode=moveMode;drag.gain=fineMove ? .25 : 1;
+      drag.mode=moveMode;drag.gain=fineMove ? .25 : 1;drag.core=Number($('moveCore').value)/100;
       if(normalMove){
         const axis=[0,1,2].map(k=>sampleTriangle(selection,n,3,k)),length=Math.hypot(...axis);
         drag.normal=length>1e-8?axis.map(x=>x/length):unrotate(rotation,0,0,1);
@@ -1054,9 +1055,10 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
   if(e.type==='pointerup'&&(drag.center||navigate)&&moved&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){
     if(movePointer(e,drag.pressure))refresh(true,drag.partPatch);
   }
-  const {before,tool,sign,imprint,ids,partIds}=drag;drag=null;
+  const {before,tool,sign,imprint,ids,partIds,fixedRadius}=drag;drag=null;
   $('ring').style.removeProperty('--force');
   if(imprint)sliders();
+  else if(fixedRadius)$('ring').style.width=$('ring').style.height=radius()*2+'px';
   $('guide').hidden=true;
   if(e.type==='pointerup') cursor(e);
   if(!before){draw();return}
@@ -1244,14 +1246,15 @@ window.onkeydown=e=>{
   const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',b:'layerBrush',i:'islandShape',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   const anchoredKey=drag?.id===-1&&(drag.tool==='Move'||drag.imprint);
-  if((!drag||anchoredKey&&'.,<>'.includes(key))&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&key.length===1&&'[]{}.,<>'.includes(key)){
+  const deferred=drag?.id===-1&&drag.fixedRadius&&'[]{}'.includes(key);
+  if((!drag||deferred||anchoredKey&&'.,<>'.includes(key))&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&key.length===1&&'[]{}.,<>'.includes(key)){
     e.preventDefault();
     const size='[]{}'.includes(key),slider=$(size?'radius':'power');
     const step=e.shiftKey?1:5;
     slider.value=Number(slider.value)+('[{,<'.includes(key)?-step:step);
     $('strokePreset').value='custom';sliders();
-    if(anchoredKey)canvas.onpointermove(keyPointer(e,'pointermove'));
-    $('status').textContent=`${brush} · ${size?'Radius':'Strength'} ${slider.value}${size?' px':'%'}`;
+    if(anchoredKey&&!deferred)canvas.onpointermove(keyPointer(e,'pointermove'));
+    $('status').textContent=`${brush} · ${size?'Radius':'Strength'} ${slider.value}${size?' px':'%'}${deferred?' · next stroke':''}`;
   }
 };
 install(sphere());frame();updateSymmetry();updateLighting();$('materials').firstElementChild.click();resize();new ResizeObserver(resize).observe(canvas);

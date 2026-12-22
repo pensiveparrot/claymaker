@@ -304,6 +304,15 @@ test('offset morph uses local positions, trims levels and rejects edited target 
     let refused=false;try{importGLB(file)}catch{refused=true}assert(refused);
   }
 });
+test('Move core preserves full travel, mask, smooth rim and cached pressure changes',()=>{
+  const p=new Float32Array([0,0,0,.25,0,0,.5,0,0,.75,0,0,1,0,0]),model={p,mask:new Float32Array([0,0,.5,0,0])};
+  const center=[0,0,0],group=symmetryGroup(),state={core:.5,before:{p:p.slice()}};
+  state.ids=moveSelection(p,center,1,group,null,state);
+  const move=(strength,curve=1)=>dab(model,null,'Move',center,1,strength,group,[0,0,1],curve,null,null,null,state);
+  move(1);assert(p[2]===1&&p[5]===1&&p[8]===.5&&p[11]===.5625&&p[14]===0);
+  move(.5);assert(p[11]===.28125);move(1,.5);assert(p[11]===.75);
+  move(0);assert(p.every((v,i)=>v===state.before.p[i]));
+});
 test('additional morph keys interpolate across both sides and outside the peak',()=>{
   const keys=[[5,.75],[20,.25],[50,.25],[90,1]];
   for(const [f,w] of [[0,0],[5,.75],[10,0],[15,.125],[25,.625],[30,1],[40,.625],[60,0],[75,.5],[90,1],[120,0]])assert(Math.abs(pulseWeight(30,f,10,60,keys)-w)<1e-8);

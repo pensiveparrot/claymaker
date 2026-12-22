@@ -27,5 +27,22 @@ for(let i=0;i<7;i++){
   if(!mesh.p.every((v,j)=>v===expected[j]&&n[j]===expectedNormals[j]))throw Error('Frozen Move mismatch');
 }
 const median=values=>values.sort((a,b)=>a-b)[3].toFixed(2);
-document.title=document.getElementById('result').textContent=`100 Move samples, median of 7: full normals ${median(full)} ms, local normals ${median(cached)} ms, local + frozen ${median(frozen)} ms. Identical positions and normals.`;
+// Hold symmetry ownership constant. Recompute into the same allocation to
+// isolate arithmetic reuse rather than allocation cost. Include selection.
+function coreDrag(reuse){
+  mesh.p.set(base);
+  const start=performance.now(),state={before:{p:base},core:.5};
+  state.ids=moveSelection(base,center,.4,group,null,state);
+  for(let i=0;i<300;i++){
+    if(!reuse)state.weightCurve=null;
+    dab(mesh,n,'Move',center,.4,.6,group,[i/3000,.05,-.025],1,null,null,null,state);
+  }
+  return [performance.now()-start,state.ids.length];
+}
+const points=coreDrag(false)[1],target=mesh.p.slice(),fresh=[],held=[];coreDrag(true);
+for(let i=0;i<7;i++)for(const reuse of [i%2,1-i%2]){
+  (reuse?held:fresh).push(coreDrag(reuse)[0]);
+  if(!mesh.p.every((v,j)=>v===target[j]))throw Error('Core mismatch');
+}
+document.title=document.getElementById('result').textContent=`300 core samples, ${points} points, median of 7, no normals: recompute ${median(fresh)} ms, reuse ${median(held)} ms. Identical positions. 100 Move samples, median of 7: full normals ${median(full)} ms, local normals ${median(cached)} ms, local + frozen ${median(frozen)} ms. Identical positions and normals.`;
 </script>
