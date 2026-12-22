@@ -291,9 +291,11 @@ body:has(#motion[open]) :is(.viewportTools,#navBar,#inspector>*,#wire,#notice,fo
 #motion input,#motion select,#motion>button{width:100%;margin:4px 0;min-height:32px}
 #motion .transport{display:grid;grid-template-columns:1fr 2fr 1fr;gap:5px}
 #motion .transport button{min-height:36px;padding:4px}
-#keyStrip{display:flex;flex-wrap:wrap;gap:3px;max-height:96px;overflow-y:auto;margin-top:5px}
+#keyStrip{position:relative;display:flex;flex-wrap:wrap;gap:3px;max-height:96px;overflow-y:auto;margin-top:5px}
 #keyStrip button{flex:1 0 27px;min-height:30px;padding:2px;font-variant-numeric:tabular-nums}
 #keyStrip [aria-current=true]{border-color:var(--accent);color:var(--accent);background:#462d25}
+#retime:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-bottom:4px}
+#motion #retime button{padding:3px;min-height:32px;font-size:12px}
 #motion #removeKey{margin-top:0}
 #rigTools{margin:6px 0;border-block:1px solid var(--line);padding-block:6px}
 #rigTools summary{cursor:pointer;color:var(--accent);padding:6px 0}

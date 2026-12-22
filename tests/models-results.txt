@@ -1,68 +1,76 @@
-72194f6d1e94/cube_att.obj: X hinge; 567 bytes; 8 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
-942a01aff8b5/test_nm.obj: Y hinge; 11285 bytes; 114 vertices; 170 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
-943a3a869b92/42400-IDGH.stl: Z hinge; 551884 bytes; 5500 vertices; 11036 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 1.7967e-7
-cb9371375341/cube_usemtl.obj: X hinge; 669 bytes; 8 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
-442bdd8f35bf/bunny.ply: Y hinge; 3033235 bytes; 35947 vertices; 69451 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 9.6129e-9
-624621d7885b/BoxTexturedNonPowerOfTwo.glb: Z hinge; 4696 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16
-4476f994b878/NormalTangentTest.glb: X hinge; 1921176 bytes; 3983 vertices; 7774 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 3.2781e-8
-a91cf448f37d/OrientationTest.glb: Y hinge; 38920 bytes; 1048 vertices; 524 triangles; max errors project/GLB/PLY/STL/OFF: 3.6900e-7 / 3.6900e-7 / 3.6900e-7 / 3.6900e-7 / 1.5793e-7
-58006bdcff80/VertexColorTest.glb: Z hinge; 26220 bytes; 72 vertices; 36 triangles; max errors project/GLB/PLY/STL/OFF: 4.9766e-8 / 4.9766e-8 / 4.9766e-8 / 4.9766e-8 / 2.7050e-8
-fe75a63a0423/TextureCoordinateTest.glb: X hinge; 14232 bytes; 20 vertices; 10 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 2.3842e-8
-44013a0602cb/TextureSettingsTest.glb: Y hinge; 42840 bytes; 144 vertices; 72 triangles; max errors project/GLB/PLY/STL/OFF: 2.3842e-7 / 2.3842e-7 / 2.3842e-7 / 2.3842e-7 / 1.5215e-7
-84c32a396684/BoomBox.glb: Z hinge; 10945640 bytes; 3575 vertices; 6036 triangles; max errors project/GLB/PLY/STL/OFF: 4.6566e-10 / 4.6566e-10 / 4.6566e-10 / 4.6566e-10 / 3.0029e-10
-2d055d2d56a4/BoxTextured.glb: X hinge; 6540 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16
-b2ae631f118f/BoxInterleaved.glb: Y hinge; 1632 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16
-2355533a51a7/BarramundiFish.glb: Z hinge; 12521196 bytes; 2188 vertices; 3864 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 9.5300e-9
-074341e0c9b9/WaterBottle.glb: X hinge; 8961340 bytes; 2549 vertices; 4510 triangles; max errors project/GLB/PLY/STL/OFF: 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 3.8536e-9
-a1e3b04de97b/DamagedHelmet.glb: Y hinge; 3773916 bytes; 14556 vertices; 15452 triangles; max errors project/GLB/PLY/STL/OFF: 8.1891e-8 / 8.1891e-8 / 8.1891e-8 / 8.1891e-8 / 2.9802e-8
-8834713b505f/cow.off: Z hinge; 185392 bytes; 2762 vertices; 5520 triangles; max errors project/GLB/PLY/STL/OFF: 3.9909e-8 / 3.9909e-8 / 3.9909e-8 / 3.9909e-8 / 1.5558e-8
-145fdfb007c8/fertility.off: X hinge; 264663 bytes; 4494 vertices; 9000 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000063354 / 0.0000063354 / 0.0000063354 / 0.0000063354 / 0.0000029672
-f9b087181fbc/cheburashka.off: Y hinge; 399957 bytes; 6669 vertices; 13334 triangles; max errors project/GLB/PLY/STL/OFF: 4.2870e-8 / 4.2870e-8 / 4.2870e-8 / 4.2870e-8 / 1.3411e-8
-aaddee826c2e/beetle.off: Z hinge; 1336907 bytes; 19887 vertices; 38656 triangles; max errors project/GLB/PLY/STL/OFF: 1.4900e-8 / 1.4900e-8 / 1.4900e-8 / 1.4900e-8 / 1.4900e-8
-85ae91e60ed5/Avocado.glb: X hinge; 8328156 bytes; 406 vertices; 682 triangles; max errors project/GLB/PLY/STL/OFF: 9.3132e-10 / 9.3132e-10 / 9.3132e-10 / 9.3132e-10 / 9.3643e-10
-2d7ea69e1f4b/Lantern.glb: Y hinge; 9872848 bytes; 4145 vertices; 5394 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000012653 / 0.0000012653 / 0.0000012653 / 0.0000012653 / 3.8112e-7
-2347a4e90428/windmill.obj: Z hinge; 202816 bytes; 1959 vertices; 2722 triangles; max errors project/GLB/PLY/STL/OFF: 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 5.7062e-7
-03d8c8ab6f80/bumpy.off: X hinge; 68987 bytes; 1250 vertices; 2496 triangles; max errors project/GLB/PLY/STL/OFF: 2.9922e-7 / 2.9922e-7 / 2.9922e-7 / 2.9922e-7 / 1.1621e-7
-65ad6ed518b8/box.obj: Y hinge; 410 bytes; 8 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
-40aa1c53a81d/decimated-knight.off: Z hinge; 40307 bytes; 502 vertices; 1000 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.3281e-8
-bdafbd6330d6/camelhead.off: X hinge; 766702 bytes; 11381 vertices; 22704 triangles; max errors project/GLB/PLY/STL/OFF: 3.0437e-8 / 3.0437e-8 / 3.0437e-8 / 3.0437e-8 / 1.4896e-8
-e8b1038cc70d/3holes.off: Y hinge; 212841 bytes; 3596 vertices; 7200 triangles; max errors project/GLB/PLY/STL/OFF: 4.4601e-8 / 4.4601e-8 / 4.4601e-8 / 4.4601e-8 / 1.4896e-8
-dda85ca6dc03/bunny.off: Z hinge; 226247 bytes; 3485 vertices; 6966 triangles; max errors project/GLB/PLY/STL/OFF: 9.5739e-9 / 9.5739e-9 / 9.5739e-9 / 9.5739e-9 / 2.3208e-9
-ea2c859b2e15/fandisk.off: X hinge; 477766 bytes; 6475 vertices; 12946 triangles; max errors project/GLB/PLY/STL/OFF: 5.9601e-8 / 5.9601e-8 / 5.9601e-8 / 5.9601e-8 / 2.9801e-8
-dce295d414f7/finger.off: Y hinge; 260287 bytes; 4033 vertices; 8062 triangles; max errors project/GLB/PLY/STL/OFF: 1.4795e-8 / 1.4795e-8 / 1.4795e-8 / 1.4795e-8 / 1.4795e-8
-5bd607defa67/casting.off: Z hinge; 326682 bytes; 5096 vertices; 10224 triangles; max errors project/GLB/PLY/STL/OFF: 1.4900e-8 / 1.4900e-8 / 1.4900e-8 / 1.4900e-8 / 1.4900e-8
-c2a18337ab5a/twirl.off: X hinge; 318700 bytes; 5201 vertices; 10402 triangles; max errors project/GLB/PLY/STL/OFF: 8.9270e-7 / 8.9270e-7 / 8.9270e-7 / 8.9270e-7 / 4.1977e-7
-0cf93ea01377/sharp_sphere.off: Y hinge; 648170 bytes; 10443 vertices; 20882 triangles; max errors project/GLB/PLY/STL/OFF: 7.8455e-7 / 7.8455e-7 / 7.8455e-7 / 7.8455e-7 / 3.1768e-7
-239027b5ec97/content.glb: Z hinge; 5972 bytes; 208 vertices; 130 triangles; max errors project/GLB/PLY/STL/OFF: 4.3561e-8 / 4.3561e-8 / 4.3561e-8 / 4.3561e-8 / 1.4901e-8
-0715772da574/CornellBox.glb: X hinge; 10212 bytes; 74 vertices; 36 triangles; max errors project/GLB/PLY/STL/OFF: 0.000022888 / 0.000022888 / 0.000022888 / 0.000022888 / 0.0000082254
-e52b2ae40e9e/teapot.obj: Y hinge; 152604 bytes; 1292 vertices; 2464 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 7.7454e-8
-c5e95a714e4d/AnisotropyDiscTest.glb: Z hinge; 541360 bytes; 3279 vertices; 2788 triangles; max errors project/GLB/PLY/STL/OFF: 1.5219e-7 / 1.5219e-7 / 1.5219e-7 / 1.5219e-7 / 9.3866e-8
-64b6cd87fbb4/cakeBirthday.glb: X hinge; 99476 bytes; 2436 vertices; 1332 triangles; max errors project/GLB/PLY/STL/OFF: 1.9917e-8 / 1.9917e-8 / 1.9917e-8 / 1.9917e-8 / 9.4872e-9
-cf11ea6f1fad/pirate.obj: Y hinge; 368962 bytes; 2889 vertices; 5010 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 8.7080e-8
-58a495c50cbd/RocketShip.glb: Z hinge; 58468 bytes; 1464 vertices; 732 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.1237e-8
-05417ca5c0d8/mushroom.glb: X hinge; 6080 bytes; 93 vertices; 80 triangles; max errors project/GLB/PLY/STL/OFF: 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 1.3039e-8
-a56d1851e66a/rounded_cube.obj: Y hinge; 44150 bytes; 294 vertices; 584 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
-c3cbaf853d1d/temp_tower-step.stl: Z hinge; 129284 bytes; 1292 vertices; 2584 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073 / 9.5367e-7
-fca9670c74e4/projection.stl: X hinge; 732555 bytes; 2084 vertices; 4160 triangles; max errors project/GLB/PLY/STL/OFF: 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 5.9605e-7
-87b62c0e0014/ceiling.glb: Y hinge; 1117612 bytes; 4 vertices; 2 triangles; max errors project/GLB/PLY/STL/OFF: 2.9802e-8 / 2.9802e-8 / 2.9802e-8 / 2.9802e-8 / 1.4901e-8
-ed52f7192b83/Box.glb: Z hinge; 1664 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16
-9c48227f33b0/BoxVertexColors.glb: X hinge; 1924 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
-65bf938f54d6/Duck.glb: Y hinge; 120484 bytes; 2399 vertices; 4212 triangles; max errors project/GLB/PLY/STL/OFF: 8.2782e-8 / 8.2782e-8 / 8.2782e-8 / 8.2782e-8 / 2.4651e-8
+f5352cced402/MultiUVTest.glb: X hinge; 43004 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 5.6843e-13
+7d4dd0a587d1/TextureEncodingTest.glb: Y hinge; 26836 bytes; 2468 vertices; 3844 triangles; max errors project/GLB/PLY/STL/OFF: 4.1723e-7 / 4.1723e-7 / 4.1723e-7 / 4.1723e-7 / 2.3093e-7
+688786ffa649/AlphaBlendModeTest.glb: Z hinge; 3017136 bytes; 137 vertices; 61 triangles; max errors project/GLB/PLY/STL/OFF: 2.3842e-7 / 2.3842e-7 / 2.3842e-7 / 2.3842e-7 / 1.2686e-7
+705465c5045c/NormalTangentMirrorTest.glb: X hinge; 2019856 bytes; 2770 vertices; 5240 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 4.2101e-8
+33801d9265c9/ballA.off: Y hinge; 106431 bytes; 1900 vertices; 3796 triangles; max errors project/GLB/PLY/STL/OFF: 6.6223e-7 / 6.6223e-7 / 6.6223e-7 / 6.6223e-7 / 2.0642e-7
+91441a7f6047/torus.STL: Z hinge; 435084 bytes; 4350 vertices; 8700 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 4.4648e-8
+d8684326f9bd/suzanne.obj: X hinge; 49137 bytes; 507 vertices; 968 triangles; max errors project/GLB/PLY/STL/OFF: 2.3842e-7 / 2.3842e-7 / 2.3842e-7 / 2.3842e-7 / 2.1090e-7
+69afce548640/cow.obj: Y hinge; 180177 bytes; 2903 vertices; 5804 triangles; max errors project/GLB/PLY/STL/OFF: 4.7684e-7 / 4.7684e-7 / 4.7684e-7 / 4.7684e-7 / 3.8520e-7
+72194f6d1e94/cube_att.obj: Z hinge; 567 bytes; 8 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+942a01aff8b5/test_nm.obj: X hinge; 11285 bytes; 114 vertices; 170 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+943a3a869b92/42400-IDGH.stl: Y hinge; 551884 bytes; 5500 vertices; 11036 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 1.7967e-7
+cb9371375341/cube_usemtl.obj: Z hinge; 669 bytes; 8 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+442bdd8f35bf/bunny.ply: X hinge; 3033235 bytes; 35947 vertices; 69451 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 9.6129e-9
+624621d7885b/BoxTexturedNonPowerOfTwo.glb: Y hinge; 4696 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16
+4476f994b878/NormalTangentTest.glb: Z hinge; 1921176 bytes; 3983 vertices; 7774 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 3.2781e-8
+a91cf448f37d/OrientationTest.glb: X hinge; 38920 bytes; 1048 vertices; 524 triangles; max errors project/GLB/PLY/STL/OFF: 3.6900e-7 / 3.6900e-7 / 3.6900e-7 / 3.6900e-7 / 1.5793e-7
+58006bdcff80/VertexColorTest.glb: Y hinge; 26220 bytes; 72 vertices; 36 triangles; max errors project/GLB/PLY/STL/OFF: 4.9766e-8 / 4.9766e-8 / 4.9766e-8 / 4.9766e-8 / 2.7050e-8
+fe75a63a0423/TextureCoordinateTest.glb: Z hinge; 14232 bytes; 20 vertices; 10 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 2.3842e-8
+44013a0602cb/TextureSettingsTest.glb: X hinge; 42840 bytes; 144 vertices; 72 triangles; max errors project/GLB/PLY/STL/OFF: 2.3842e-7 / 2.3842e-7 / 2.3842e-7 / 2.3842e-7 / 1.5215e-7
+84c32a396684/BoomBox.glb: Y hinge; 10945640 bytes; 3575 vertices; 6036 triangles; max errors project/GLB/PLY/STL/OFF: 4.6566e-10 / 4.6566e-10 / 4.6566e-10 / 4.6566e-10 / 3.0029e-10
+2d055d2d56a4/BoxTextured.glb: Z hinge; 6540 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16
+b2ae631f118f/BoxInterleaved.glb: X hinge; 1632 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16
+2355533a51a7/BarramundiFish.glb: Y hinge; 12521196 bytes; 2188 vertices; 3864 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 9.5300e-9
+074341e0c9b9/WaterBottle.glb: Z hinge; 8961340 bytes; 2549 vertices; 4510 triangles; max errors project/GLB/PLY/STL/OFF: 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 3.8536e-9
+a1e3b04de97b/DamagedHelmet.glb: X hinge; 3773916 bytes; 14556 vertices; 15452 triangles; max errors project/GLB/PLY/STL/OFF: 8.1891e-8 / 8.1891e-8 / 8.1891e-8 / 8.1891e-8 / 2.9802e-8
+8834713b505f/cow.off: Y hinge; 185392 bytes; 2762 vertices; 5520 triangles; max errors project/GLB/PLY/STL/OFF: 3.9909e-8 / 3.9909e-8 / 3.9909e-8 / 3.9909e-8 / 1.5558e-8
+145fdfb007c8/fertility.off: Z hinge; 264663 bytes; 4494 vertices; 9000 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000063354 / 0.0000063354 / 0.0000063354 / 0.0000063354 / 0.0000029672
+f9b087181fbc/cheburashka.off: X hinge; 399957 bytes; 6669 vertices; 13334 triangles; max errors project/GLB/PLY/STL/OFF: 4.2870e-8 / 4.2870e-8 / 4.2870e-8 / 4.2870e-8 / 1.3411e-8
+aaddee826c2e/beetle.off: Y hinge; 1336907 bytes; 19887 vertices; 38656 triangles; max errors project/GLB/PLY/STL/OFF: 1.4900e-8 / 1.4900e-8 / 1.4900e-8 / 1.4900e-8 / 1.4900e-8
+85ae91e60ed5/Avocado.glb: Z hinge; 8328156 bytes; 406 vertices; 682 triangles; max errors project/GLB/PLY/STL/OFF: 9.3132e-10 / 9.3132e-10 / 9.3132e-10 / 9.3132e-10 / 9.3643e-10
+2d7ea69e1f4b/Lantern.glb: X hinge; 9872848 bytes; 4145 vertices; 5394 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000012653 / 0.0000012653 / 0.0000012653 / 0.0000012653 / 3.8112e-7
+2347a4e90428/windmill.obj: Y hinge; 202816 bytes; 1959 vertices; 2722 triangles; max errors project/GLB/PLY/STL/OFF: 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 5.7062e-7
+03d8c8ab6f80/bumpy.off: Z hinge; 68987 bytes; 1250 vertices; 2496 triangles; max errors project/GLB/PLY/STL/OFF: 2.9922e-7 / 2.9922e-7 / 2.9922e-7 / 2.9922e-7 / 1.1621e-7
+65ad6ed518b8/box.obj: X hinge; 410 bytes; 8 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+40aa1c53a81d/decimated-knight.off: Y hinge; 40307 bytes; 502 vertices; 1000 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.3281e-8
+bdafbd6330d6/camelhead.off: Z hinge; 766702 bytes; 11381 vertices; 22704 triangles; max errors project/GLB/PLY/STL/OFF: 3.0437e-8 / 3.0437e-8 / 3.0437e-8 / 3.0437e-8 / 1.4896e-8
+e8b1038cc70d/3holes.off: X hinge; 212841 bytes; 3596 vertices; 7200 triangles; max errors project/GLB/PLY/STL/OFF: 4.4601e-8 / 4.4601e-8 / 4.4601e-8 / 4.4601e-8 / 1.4896e-8
+dda85ca6dc03/bunny.off: Y hinge; 226247 bytes; 3485 vertices; 6966 triangles; max errors project/GLB/PLY/STL/OFF: 9.5739e-9 / 9.5739e-9 / 9.5739e-9 / 9.5739e-9 / 2.3208e-9
+ea2c859b2e15/fandisk.off: Z hinge; 477766 bytes; 6475 vertices; 12946 triangles; max errors project/GLB/PLY/STL/OFF: 5.9601e-8 / 5.9601e-8 / 5.9601e-8 / 5.9601e-8 / 2.9801e-8
+dce295d414f7/finger.off: X hinge; 260287 bytes; 4033 vertices; 8062 triangles; max errors project/GLB/PLY/STL/OFF: 1.4795e-8 / 1.4795e-8 / 1.4795e-8 / 1.4795e-8 / 1.4795e-8
+5bd607defa67/casting.off: Y hinge; 326682 bytes; 5096 vertices; 10224 triangles; max errors project/GLB/PLY/STL/OFF: 1.4900e-8 / 1.4900e-8 / 1.4900e-8 / 1.4900e-8 / 1.4900e-8
+c2a18337ab5a/twirl.off: Z hinge; 318700 bytes; 5201 vertices; 10402 triangles; max errors project/GLB/PLY/STL/OFF: 8.9270e-7 / 8.9270e-7 / 8.9270e-7 / 8.9270e-7 / 4.1977e-7
+0cf93ea01377/sharp_sphere.off: X hinge; 648170 bytes; 10443 vertices; 20882 triangles; max errors project/GLB/PLY/STL/OFF: 7.8455e-7 / 7.8455e-7 / 7.8455e-7 / 7.8455e-7 / 3.1768e-7
+239027b5ec97/content.glb: Y hinge; 5972 bytes; 208 vertices; 130 triangles; max errors project/GLB/PLY/STL/OFF: 4.3561e-8 / 4.3561e-8 / 4.3561e-8 / 4.3561e-8 / 1.4901e-8
+0715772da574/CornellBox.glb: Z hinge; 10212 bytes; 74 vertices; 36 triangles; max errors project/GLB/PLY/STL/OFF: 0.000022888 / 0.000022888 / 0.000022888 / 0.000022888 / 0.0000082254
+e52b2ae40e9e/teapot.obj: X hinge; 152604 bytes; 1292 vertices; 2464 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 7.7454e-8
+c5e95a714e4d/AnisotropyDiscTest.glb: Y hinge; 541360 bytes; 3279 vertices; 2788 triangles; max errors project/GLB/PLY/STL/OFF: 1.5219e-7 / 1.5219e-7 / 1.5219e-7 / 1.5219e-7 / 9.3866e-8
+64b6cd87fbb4/cakeBirthday.glb: Z hinge; 99476 bytes; 2436 vertices; 1332 triangles; max errors project/GLB/PLY/STL/OFF: 1.9917e-8 / 1.9917e-8 / 1.9917e-8 / 1.9917e-8 / 9.4872e-9
+cf11ea6f1fad/pirate.obj: X hinge; 368962 bytes; 2889 vertices; 5010 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 8.7080e-8
+58a495c50cbd/RocketShip.glb: Y hinge; 58468 bytes; 1464 vertices; 732 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.1237e-8
+05417ca5c0d8/mushroom.glb: Z hinge; 6080 bytes; 93 vertices; 80 triangles; max errors project/GLB/PLY/STL/OFF: 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 1.3039e-8
+a56d1851e66a/rounded_cube.obj: X hinge; 44150 bytes; 294 vertices; 584 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+c3cbaf853d1d/temp_tower-step.stl: Y hinge; 129284 bytes; 1292 vertices; 2584 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073 / 9.5367e-7
+fca9670c74e4/projection.stl: Z hinge; 732555 bytes; 2084 vertices; 4160 triangles; max errors project/GLB/PLY/STL/OFF: 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 5.9605e-7
+87b62c0e0014/ceiling.glb: X hinge; 1117612 bytes; 4 vertices; 2 triangles; max errors project/GLB/PLY/STL/OFF: 2.9802e-8 / 2.9802e-8 / 2.9802e-8 / 2.9802e-8 / 1.4901e-8
+ed52f7192b83/Box.glb: Y hinge; 1664 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16
+9c48227f33b0/BoxVertexColors.glb: Z hinge; 1924 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+65bf938f54d6/Duck.glb: X hinge; 120484 bytes; 2399 vertices; 4212 triangles; max errors project/GLB/PLY/STL/OFF: 8.2782e-8 / 8.2782e-8 / 8.2782e-8 / 8.2782e-8 / 2.4651e-8
 CesiumMilkTruck.glb: expected rejection: GLB: use an uncompressed static glTF 2.0 mesh.
 Spider_binary.stl: 56 of 1368 triangles have repeated corners; compare remaining triangles only.
-267fdc458d85/Spider_binary.stl: Z hinge; 68484 bytes; 722 vertices; 1312 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
-b8276ca88369/WaltHead.obj: X hinge; 1071914 bytes; 8146 vertices; 16160 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000016643
-837f769e6715/Lucy100k.ply: Y hinge; 1900227 bytes; 50002 vertices; 100000 triangles; max errors project/GLB/PLY/STL/OFF: 0.000030518 / 0.000030518 / 0.000030518 / 0.000030518 / 0.000023794
-c9946c4bb803/featuretype.STL: Z hinge; 173884 bytes; 2010 vertices; 3476 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 5.9605e-8
-8faa052bb08c/bunny.ply: X hinge; 658744 bytes; 8171 vertices; 16301 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 9.4315e-9
-196ea36c66e9/box.STL: Y hinge; 447784 bytes; 4455 vertices; 8954 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.0702e-7
-c007ebd11e54/armadillo.obj: Z hinge; 4036311 bytes; 43243 vertices; 86482 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 4.3961e-8
-0738b5e8608f/spot.obj: X hinge; 330624 bytes; 2930 vertices; 5856 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 7.5907e-8
-Downloaded models with new keyed root: 58 GLB returns; 299111 Three.js posed vertices; max normalized error 0.0000012249163475752667
+267fdc458d85/Spider_binary.stl: Y hinge; 68484 bytes; 722 vertices; 1312 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+b8276ca88369/WaltHead.obj: Z hinge; 1071914 bytes; 8146 vertices; 16160 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000016643
+837f769e6715/Lucy100k.ply: X hinge; 1900227 bytes; 50002 vertices; 100000 triangles; max errors project/GLB/PLY/STL/OFF: 0.000030518 / 0.000030518 / 0.000030518 / 0.000030518 / 0.000023794
+c9946c4bb803/featuretype.STL: Y hinge; 173884 bytes; 2010 vertices; 3476 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 5.9605e-8
+8faa052bb08c/bunny.ply: Z hinge; 658744 bytes; 8171 vertices; 16301 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 9.4315e-9
+196ea36c66e9/box.STL: X hinge; 447784 bytes; 4455 vertices; 8954 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.0702e-7
+c007ebd11e54/armadillo.obj: Y hinge; 4036311 bytes; 43243 vertices; 86482 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 4.3961e-8
+0738b5e8608f/spot.obj: Z hinge; 330624 bytes; 2930 vertices; 5856 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 7.5907e-8
+Downloaded models with new keyed root: 66 GLB returns; 314170 Three.js posed vertices; max normalized error 0.0000010554628155357015
 Additional generated Ink Dancer: 53948 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Animated GLB reopened with exact joint tree, keyframes, bindings and rest vertices.
 Bundled Ink Dancer matches all 2219548 bytes of the tested export.
 Three.js animated Ink Dancer: 13 tracks; 120 poses x 27472 vertices; max error 4.2095493979488197e-8
 Additional generated Dragon Duel: 130464 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Assimp OFF cross-check: max AssJSON error 0.000522347 vs raw OFF coordinates
-58 models; 290 geometry comparisons; 1 expected rejection. PASS
+66 models; 330 geometry comparisons; 1 expected rejection. PASS

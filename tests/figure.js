@@ -148,9 +148,31 @@ async function testFigure(){
   verify(Number($('timeline').value)===60&&mesh.p.some((v,i)=>v!==rest[i]),'key overrides neutral swing');
   seek(15);$('setKey').click();$('nextKey').click();verify(Number($('timeline').value)===60,'next key sorted');
   $('prevKey').click();verify(Number($('timeline').value)===15,'previous key');
+  verify($('laterKey')&&$('earlierKey'),'accessible retime controls');
+  $('earlierKey').click();verify(Number($('timeline').value)===14,'nudge earlier');
+  $('laterKey').click();verify(Number($('timeline').value)===15,'nudge later');
+  seek(59);$('setKey').click();verify($('laterKey').disabled,'cannot overwrite adjacent key');
+  $('removeKey').click();verify($('laterKey').disabled&&$('earlierKey').disabled,'retime disabled between keys');
+  seek(15);
   $('removeKey').click();verify($('removeKey').disabled,'removed key');
-  $('saveMotion').click();verify(decode(encode(mesh)).levels[0].rig.joints[1][5][0][1]===8,'saved key round trip');
+  seek(60);$('laterKey').click();$('saveMotion').click();
+  const retimed=decode(encode(mesh)).levels[0].rig;
+  verify(retimed.joints[1][5][0].join()==='61,8','retimed angle survives project');
+  verify(importGLB(animatedGLB(mesh,clay,retimed)).levels[0].rig.joints[1][5][0].join()==='61,8','retimed angle survives animated GLB');
   $('undo').click();verify(encode(mesh)===text,'undo keyed motion');
+  $('animate').click();seek(1);$('setKey').click();verify($('earlierKey').disabled,'opening seam locked');
+  seek(119);$('setKey').click();verify($('laterKey').disabled,'closing seam locked');
+  for(let i=2;i<119;i++){seek(i);$('setKey').click()}
+  for(let i=1;i<=119;i++){
+    seek(i);verify($('keyStrip').children[i-1].getAttribute('aria-current')==='true'&&$('earlierKey').disabled&&$('laterKey').disabled,'dense keys '+i);
+  }
+  const denseStrip=$('keyStrip'),lastButton=denseStrip.lastElementChild;
+  verify(denseStrip.scrollWidth<=denseStrip.clientWidth,'119 keys fit');
+  denseStrip.scrollTop=0;seek(1);seek(119);
+  verify(lastButton.getBoundingClientRect().bottom<=denseStrip.getBoundingClientRect().bottom+1,'scrubbing reveals final key');
+  seek(1);verify(denseStrip.scrollTop===0,'scrubbing reveals first key');
+  seek(60);$('removeKey').click();$('setKey').click();verify(denseStrip.lastElementChild===lastButton,'single edits retain other key buttons');
+  $('motionClose').click();verify(encode(mesh)===text,'dense key stress leaves saved motion untouched');
   $('animate').click();$('joint').selectedIndex=8;$('joint').onchange();seek(20);
   verify($('keyStrip').children.length===5&&$('keyStrip').firstElementChild.getAttribute('aria-current')==='true','active key marked');
   verify($('keyStrip').scrollWidth<=$('keyStrip').clientWidth,'all staff keys fit without horizontal scrolling');

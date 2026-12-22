@@ -463,7 +463,16 @@ try {
   const freshNormals=new Float32Array(n.length);normals(mesh,freshNormals);
   check(n.every((v,i)=>v===freshNormals[i]),'Move shading matches full reconstruction');
   canvas.onpointercancel({...e,type:'pointercancel'});
-  $('moveFree').click();canvas.onpointerdown(e);
+  $('moveFree').click();
+  const flick={...e,pointerType:'pen',pressure:.32},release={...flick,clientX:e.clientX+28,clientY:e.clientY+17};
+  canvas.onpointerdown(flick);canvas.onpointermove(release);const expectedMove=mesh.p.slice();
+  canvas.onpointercancel({...e,type:'pointercancel'});
+  canvas.onpointerdown(flick);canvas.onpointerup({...release,type:'pointerup',pressure:0});
+  check(mesh.p.every((v,i)=>v===expectedMove[i]),'quick Move uses release displacement and contact force');$('undo').click();
+  canvas.onpointerdown(flick);canvas.onpointermove({...release,pressure:.86});const harderMove=mesh.p.slice();
+  canvas.onpointerup({...release,type:'pointerup',pressure:0});
+  check(mesh.p.every((v,i)=>v===harderMove[i]),'pen lift keeps latest Move pressure');$('undo').click();
+  canvas.onpointerdown(e);
   canvas.onpointermove({...e,clientX:e.clientX+20});check(drag.ids.length<mesh.mask.length,'cached Move selection');
   canvas.onpointermove(e);canvas.onpointerup({...e,type:'pointerup'});
   check(encode(mesh)===initial,'Move returns to starting mesh');$('brushes').firstElementChild.click();

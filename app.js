@@ -688,6 +688,7 @@ canvas.onpointerdown=e=>{
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:reversed(e,tool)?-1:1};
   if(center){
     drag.before=snapshot(mesh);drag.pressure=strokePressure(e);showForce(e);
+    drag.lastX=e.clientX;drag.lastY=e.clientY;
     const allLevels=tool==='Paint'||(tool==='Stamp'&&stampTarget==='Paint');
     if(selection){
       const {groups,labels}=meshIslands(mesh),id=labels[selection.vertex];
@@ -770,7 +771,8 @@ function movePointer(e,force=strokePressure(e)){
       for(let k=0;k<3;k++)mesh.p[i+k]=drag.before.p[i+k];
     }
     const u=drag.mode==='moveVertical'?0:dx*drag.gain/scale,v=drag.mode==='moveHorizontal'?0:-dy*drag.gain/scale;
-    stamp(drag.center,e,unrotate(rotation,u,v,0));refresh(false,drag.patch);return;
+    drag.pressure=force;drag.lastX=e.clientX;drag.lastY=e.clientY;
+    stamp(drag.center,e,unrotate(rotation,u,v,0),force);refresh(false,drag.patch);return;
   } else {
     const distance=Math.hypot(dx,dy),spacing=drag.spacing||Math.max(2,radius()*Number($('spacing').value)/100);
     const pressure=force;
@@ -799,7 +801,8 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
   if(drag.region){finishRegion(e);return}
   // A quick flick can end beyond the final move. Pen-up reports zero
   // pressure, so interpolate that last segment at the last contact force.
-  if(e.type==='pointerup'&&drag.center&&!drag.imprint&&drag.tool!=='Move'&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){
+  const moved=drag.tool!=='Move'||drag.lastX!==e.clientX||drag.lastY!==e.clientY;
+  if(e.type==='pointerup'&&drag.center&&!drag.imprint&&moved&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){
     if(movePointer(e,drag.pressure))refresh(true,drag.partPatch);
   }
   const {before,tool,sign,imprint}=drag;drag=null;

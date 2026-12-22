@@ -152,22 +152,37 @@ function bindIsland(model,rig,id,parent,name){
   $('nextFrame').onclick=()=>{time.stepUp();time.oninput()};
   const current=()=>rig.joints[joint.selectedIndex];
   const strip=$('keyStrip');
+  let activeKey=null;
+  function labelKey(button,frame){
+    button.textContent=frame;button.setAttribute('aria-label','Go to keyframe '+frame);
+  }
+  function keyButton(frame){
+    const button=document.createElement('button');labelKey(button,frame);
+    button.onclick=()=>{time.value=button.textContent;time.oninput()};return button;
+  }
   function rebuildKeys(){
-    strip.replaceChildren(...(current()[5]||[]).map(([frame])=>{
-      const button=document.createElement('button');button.textContent=frame;
-      button.setAttribute('aria-label','Go to keyframe '+frame);
-      button.onclick=()=>{time.value=frame;time.oninput()};return button;
-    }));
+    activeKey=null;strip.replaceChildren(...(current()[5]||[]).map(([frame])=>keyButton(frame)));
   }
   function keyControls(frame){
-    const j=current(),keys=j[5]||[],at=keys.find(k=>k[0]===frame);
-    $('prevKey').disabled=!keys.some(k=>k[0]<frame);
-    $('nextKey').disabled=!keys.some(k=>k[0]>frame);
+    const j=current(),keys=j[5]||[],i=keyIndex(keys,frame),at=keys[i]?.[0]===frame;
+    $('prevKey').disabled=i===0;
+    $('nextKey').disabled=i+Number(at)>=keys.length;
+    $('retime').hidden=!keys.length;
+    $('earlierKey').disabled=!at||frame-1<=(keys[i-1]?.[0]??0);
+    $('laterKey').disabled=!at||frame+1>=(keys[i+1]?.[0]??120);
     $('setKey').disabled=!!at||frame===0||frame===120;
     $('removeKey').hidden=!keys.length;
-    const active=strip.querySelector('[aria-current]');
-    if(active&&Number(active.textContent)!==frame)active.removeAttribute('aria-current');
-    if(at)strip.children[keys.indexOf(at)].setAttribute('aria-current','true');
+    const next=at?strip.children[i]:null;
+    if(activeKey!==next){
+      activeKey?.removeAttribute('aria-current');activeKey=next;
+      activeKey?.setAttribute('aria-current','true');
+      // Scroll only the strip, not the dialog. Avoid layout reads on playback.
+      if(activeKey&&request===null&&keys.length>5){
+        const top=activeKey.offsetTop,bottom=top+activeKey.offsetHeight;
+        if(top<strip.scrollTop)strip.scrollTop=top;
+        else if(bottom>strip.scrollTop+strip.clientHeight)strip.scrollTop=bottom-strip.clientHeight;
+      }
+    }
     $('removeKey').disabled=!at;
     $('angleLabel').textContent=!keys.length?'Swing':at?'Key angle':'Between keys';
     swing.disabled=!!keys.length&&!at;
@@ -177,16 +192,27 @@ function bindIsland(model,rig,id,parent,name){
   }
   for(const forward of [true,false])$(forward?'nextKey':'prevKey').onclick=()=>{
     const frame=Number(time.value),keys=current()[5];
-    time.value=(forward?keys.find(k=>k[0]>frame):keys.findLast(k=>k[0]<frame))[0];time.oninput();
+    const i=keyIndex(keys,frame);
+    time.value=keys[forward?i+Number(keys[i]?.[0]===frame):i-1][0];time.oninput();
+  };
+  for(const step of [-1,1])$(step<0?'earlierKey':'laterKey').onclick=()=>{
+    const button=$(step<0?'earlierKey':'laterKey'),focused=document.activeElement===button;
+    pause();const frame=Number(time.value),keys=current()[5],i=keyIndex(keys,frame);
+    // A single empty frame never changes the ordering or the angle.
+    keys[i][0]=frame+step;labelKey(strip.children[i],frame+step);
+    time.value=frame+step;show();
+    if(focused&&button.disabled)strip.children[i].focus();
   };
   $('setKey').onclick=()=>{
     pause();const j=current(),frame=Number(time.value),angle=jointAngle(j,frame);
-    (j[5]??=[]).push([frame,Math.round(angle*2)/2]);j[5].sort((a,b)=>a[0]-b[0]);
-    rebuildKeys();show();swing.focus();
+    const keys=j[5]??=[],i=keyIndex(keys,frame);
+    keys.splice(i,0,[frame,Math.round(angle*2)/2]);
+    strip.insertBefore(keyButton(frame),strip.children[i]??null);show();swing.focus();
   };
   $('removeKey').onclick=()=>{
-    pause();const j=current();j[5]=j[5].filter(k=>k[0]!==Number(time.value));
-    if(!j[5].length)j.pop();rebuildKeys();show();$('setKey').focus();
+    pause();const j=current(),i=keyIndex(j[5],Number(time.value));
+    j[5].splice(i,1);strip.children[i].remove();
+    if(!j[5].length)j.pop();show();$('setKey').focus();
   };
   function updatePivotFields(){
     const [axis,z]=rig.hinges?.[joint.selectedIndex]||[2,0];
@@ -201,7 +227,7 @@ function bindIsland(model,rig,id,parent,name){
   swing.oninput=()=>{
     const j=current(),frame=Number(time.value);
     if(j[5]){
-      pause();j[5].find(k=>k[0]===frame)[1]=Number(swing.value);
+      pause();j[5][keyIndex(j[5],frame)][1]=Number(swing.value);
     }else{
       if(request===null&&frame%60===0)time.value=30;
       j[4]=Number(swing.value);

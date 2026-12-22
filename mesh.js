@@ -403,11 +403,15 @@ function importedMesh(p,faces,lo,hi,colors){
 // Bind contiguous point runs to a parent-first rigid joint tree. Accept only
 // plain, finite project data and never follow arbitrary parent references.
 // Both live playback and GLB sampling use the same closed 120-frame curve.
+function keyIndex(keys,frame){
+  let lo=0,hi=keys.length;
+  while(lo<hi){const mid=(lo+hi)>>1;if(keys[mid][0]<frame)lo=mid+1;else hi=mid}
+  return lo;
+}
 function jointAngle(joint,frame){
   const keys=joint[5];
   if(!keys)return frame%60?joint[4]*Math.sin(frame*Math.PI/60):0;
-  let lo=0,hi=keys.length;
-  while(lo<hi){const mid=(lo+hi)>>1;if(keys[mid][0]<frame)lo=mid+1;else hi=mid}
+  const lo=keyIndex(keys,frame);
   const [a,x]=keys[lo-1]||[0,0],[b,y]=keys[lo]||[120,0],t=(frame-a)/(b-a);
   return x+(y-x)*t*t*(3-2*t);
 }
