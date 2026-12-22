@@ -260,7 +260,7 @@
       </div>
       <label for="radius">Radius <output id="sizeValue"></output></label><input type="range" id="radius" title="Shift + wheel over canvas · [ / ]: 5 px · Shift + [ / ]: 1 px" aria-keyshortcuts="[ ] Shift+[ Shift+]" min="8" max="240" value="64">
       <label for="power">Strength <output id="strengthValue"></output></label><input type="range" id="power" title="Alt + wheel over canvas · Comma / period: 5% · Hold Shift: 1%" aria-keyshortcuts=", . Shift+, Shift+." min="1" max="100" value="45">
-      <label for="stabilize" title="Trail distance for drawing strokes. Does not affect Move.">Stabilizer <output id="stabilizeValue"></output></label><input type="range" id="stabilize" min="0" max="80" value="0">
+      <label for="stabilize" title="Trail distance for drawing strokes. Alt + comma / period over the canvas. Does not affect Move.">Stabilizer <output id="stabilizeValue"></output></label><input type="range" id="stabilize" aria-keyshortcuts="Alt+, Alt+. Alt+Shift+, Alt+Shift+." min="0" max="80" value="0">
       <div id="falloff" role="group" aria-label="Brush falloff">
         <button data-curve="2" title="Soft falloff"><svg viewBox="0 0 32 14"><path d="M1 13Q8 13 12 5Q16 -2 20 5Q24 13 31 13"/></svg>Soft</button>
         <button data-curve="1" title="Classic falloff" aria-pressed="true"><svg viewBox="0 0 32 14"><path d="M1 13C6 13 6 2 16 2S26 13 31 13"/></svg>Classic</button>
@@ -338,7 +338,7 @@
   <label>High contrast<input type="checkbox" id="contrastUI"></label>
   <label>Single-key shortcuts<input type="checkbox" id="hotkeys" checked></label>
   <h2>Keyboard &amp; touch</h2>
-  <p id="keyboardHelp">Focus the canvas. Page Up and Page Down cycle brushes. Home lowers keyboard pressure and End raises it by 10 percentage points. Arrows move the cursor. Enter starts or finishes a stroke. Escape cancels. Shift + arrows orbit. Plus and minus zoom. Over the canvas, Shift + wheel adjusts radius and Alt + wheel adjusts strength between strokes. Shift + Alt + wheel or Alt + brackets adjusts Move core or Layer height. Add Shift to the bracket shortcut for 1% steps.</p>
+  <p id="keyboardHelp">Focus the canvas. Page Up and Page Down cycle brushes. Home lowers keyboard pressure and End raises it by 10 percentage points. Arrows move the cursor. Enter starts or finishes a stroke. Escape cancels. Shift + arrows orbit. Plus and minus zoom. Over the canvas, Shift + wheel adjusts radius and Alt + wheel adjusts strength between strokes. Shift + Alt + wheel or Alt + brackets adjusts Move core or Layer height. Add Shift to the bracket shortcut for 1% steps. Alt + comma or period changes the stabilizer by 5 pixels for the next freehand stroke. Add Shift for 1 pixel.</p>
   <p>Drag with two fingers to pan, pinch to zoom. Choose Orbit or Pan to navigate with one pointer. Use Draw to resume sculpting.</p>
   <form method="dialog"><button type="button" id="resetAccess">Reset settings</button><button id="doneAccess">Done</button></form>
 </dialog>

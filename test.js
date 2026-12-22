@@ -348,6 +348,11 @@ try {
   const anchor=hit(x+30,y);
   canvas.onwheel({preventDefault(){},offsetX:x+30,offsetY:y,deltaY:-150});
   check(Math.abs(hit(x+30,y)[0]-anchor[0])<1e-6,'cursor zoom');frame();
+  canvas.focus();
+  const trailKey=(key,shiftKey=false)=>canvas.dispatchEvent(new KeyboardEvent('keydown',{key,shiftKey,altKey:true,bubbles:true,cancelable:true}));
+  const trailPower=$('power').value;trailKey('.');trailKey('>',true);
+  check($('stabilize').value==='6'&&$('stabilize').getAttribute('aria-valuetext')==='6 px'&&$('power').value===trailPower,'keyboard stabilizer with independent strength');
+  trailKey(',');trailKey('<',true);check($('status').textContent.includes('Stabilizer Off'),'announce stabilizer off');
   $('stabilize').value=40;
   const e={clientX:rect.left+x,clientY:rect.top+y,button:0,pointerId:2,preventDefault(){}};
   canvas.onpointerdown(e);
@@ -387,6 +392,7 @@ try {
   const lightKey=mesh.p.slice();keyPress('End');
   check(mesh.p.every((v,i)=>v===lightKey[i]),'pressure change without buildup');
   check(drag.pressure===.2,'keyboard pressure change seeds next segment before travel');
+  trailKey('.');check(drag.leash===0&&$('status').textContent.includes('next stroke')&&mesh.p.every((v,i)=>v===lightKey[i]),'defer keyboard stabilization without a dab');trailKey(',');
   const duringPower=+$('power').value;keyPress('.');
   check(+$('power').value===duringPower+5&&Math.abs(+$('ring').style.getPropertyValue('--force')-.002*(duringPower+5))<1e-6&&mesh.p.every((v,i)=>v===lightKey[i]),'adjust freehand keyboard strength without extra dab');keyPress(',');
   keyPress('ArrowRight');check(drag.pressure===.2,'keyboard stroke follows force change');keyPress('Escape');
@@ -520,7 +526,31 @@ try {
   const points=mesh.mask.length;
   check(uploadedBytes()===points*32,'full upload after install');
   stroke(0,{ctrlKey:true});check(uploadedBytes()===points*4,'mask upload only');$('undo').click();
-  uploadedBytes();stroke(0);check(uploadedBytes()===points*24,'geometry upload only');$('undo').click();
+  uploadedBytes();$('radius').value=24;sliders();stroke(0);
+  const sentSculpt=uploadedBytes();document.body.dataset.sculptBytes=sentSculpt+'/'+(points*24);
+  check(sentSculpt>0&&sentSculpt<points*24,'partial Standard upload across queued events: '+sentSculpt);
+  const standardNormals=new Float32Array(n.length);normals(mesh,standardNormals);
+  for(const [i,expected] of [mesh.p,standardNormals].entries()){
+    const actual=new Float32Array(expected.length);gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);
+    gl.getBufferSubData(gl.ARRAY_BUFFER,0,actual);
+    check(actual.every((v,k)=>v===expected[k]),'GPU matches full Standard recomputation '+i);
+  }
+  $('undo').click();
+  // Verify a second draw in the same stroke after the first ranges have
+  // been consumed. Different brush paths must not leave old normals behind.
+  for(const tool of ['Clay','Layer','Pinch','Crease','Flatten','Polish','Smooth','Relax']){
+    Array.from($('brushes').children).find(b=>b.textContent===tool).click();
+    uploadedBytes();canvas.onpointerdown(e);uploadedBytes();
+    canvas.onpointermove({...e,clientX:e.clientX+22});uploadedBytes();
+    normals(mesh,standardNormals);
+    for(const [i,expected] of [mesh.p,standardNormals].entries()){
+      const actual=new Float32Array(expected.length);gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);
+      gl.getBufferSubData(gl.ARRAY_BUFFER,0,actual);
+      check(actual.every((v,k)=>v===expected[k]),tool+' incremental GPU buffer '+i);
+    }
+    canvas.onpointercancel({...e,type:'pointercancel'});
+  }
+  $('radius').value=64;sliders();
   $('paintBrush').click();uploadedBytes();
   const fast={...e,pointerType:'pen',pressure:.7},endFast={...fast,clientX:e.clientX+50};
   canvas.onpointerdown(fast);canvas.onpointermove(endFast);const expectedFast=mesh.paint.slice();

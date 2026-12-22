@@ -1111,6 +1111,59 @@ function obj({p,faces,levels,paint},baseColor=null) {
   for(let i=0;i<faces.length;i+=3) lines.push(`f ${faces[i]+1} ${faces[i+1]+1} ${faces[i+2]+1}`);
   return lines.join('\n');
 }
+// Each incident face is stored in original order, including repeated corners.
+// This lets a changing brush footprint rebuild exactly the same Float32 sums
+// as normals(), without scanning all triangles or sorting dirty indices.
+const incidenceCache=new WeakMap();
+function normalEdits(model){
+  const {p,faces}=model,size=p.length/3;
+  let incidence=incidenceCache.get(faces);
+  if(!incidence){
+    const starts=new Uint32Array(size+1),triangles=new Uint32Array(faces.length);
+    for(const v of faces)starts[v+1]++;
+    for(let i=1;i<=size;i++)starts[i]+=starts[i-1];
+    const cursor=starts.slice();
+    for(let i=0;i<faces.length;i++)triangles[cursor[faces[i]]++]=i-i%3;
+    incidence={starts,triangles};incidenceCache.set(faces,incidence);
+  }
+  const {starts,triangles}=incidence,marked=new Uint8Array(size),ids=[];
+  const block=Math.ceil(size/32),low=new Uint32Array(32),high=new Uint32Array(32),ranges=[];
+  function add(v){if(!marked[v]){marked[v]=1;ids.push(v)}}
+  function flush(n,pending=null){
+    const changed=ids.length;
+    // Expand only original edits, not the neighbors appended here.
+    for(let j=0;j<changed&&ids.length<size/6;j++){
+      const v=ids[j];
+      for(let t=starts[v];t<starts[v+1];t++){
+        const i=triangles[t];add(faces[i]);add(faces[i+1]);add(faces[i+2]);
+      }
+    }
+    if(ids.length>=size/6){marked.fill(0);ids.length=0;normals(model,n);return null}
+    // Merge events waiting for the same draw, but not earlier frames.
+    if(pending!==ranges){low.fill(size);high.fill(0)}
+    for(const v of ids){
+      marked[v]=0;
+      const slot=Math.floor(v/block);
+      low[slot]=Math.min(low[slot],v);high[slot]=Math.max(high[slot],v+1);
+      let nx=0,ny=0,nz=0;
+      for(let t=starts[v];t<starts[v+1];t++){
+        const i=triangles[t],a=3*faces[i],b=3*faces[i+1],c=3*faces[i+2];
+        const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
+        const u=p[c]-p[a],r=p[c+1]-p[a+1],w=p[c+2]-p[a+2];
+        nx=Math.fround(nx+(y*w-z*r));ny=Math.fround(ny+(z*u-x*w));nz=Math.fround(nz+(x*r-y*u));
+      }
+      const len=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
+      n[3*v]=nx/len;n[3*v+1]=ny/len;n[3*v+2]=nz/len;
+    }
+    ids.length=0;ranges.length=0;
+    let covered=0;
+    for(let i=0;i<32;i++)if(high[i]){
+      const length=3*(high[i]-low[i]);covered+=length;ranges.push({start:3*low[i],length});
+    }
+    return covered<p.length*.75?ranges:null;
+  }
+  return {add,flush,incidence};
+}
 // A moved vertex can change its neighbors' normals, including contributions
 // from faces outside the brush. Collect those faces once in original order.
 function normalPatch({p,faces},ids){
@@ -1734,6 +1787,7 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
     }
     const height=plane ? dx*direction[0]+dy*direction[1]+dz*direction[2]+planeOffset : 0;
     if(polish&&height*strength>=0)continue;
+    stroke?.edits?.add(a);
     const onAxis=axis>=0&&Math.abs(source[i+u])+Math.abs(source[i+v])<1e-7;
     for(let k=0;k<3;k++) {
       const mirror=group.mirrors&(1<<k);

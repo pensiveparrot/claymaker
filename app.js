@@ -176,10 +176,16 @@ function resize(){
 }
 function refresh(keepProjection=false,patch=null){
   if(!keepProjection)view.matrix=null;
+  normals(mesh,n,patch);queueGeometry(patch?.ranges??null);
+}
+function queueGeometry(ranges){
   // Never narrow an already queued full upload or lose a previous drag's edits.
-  const ranges=patch?.ranges??null;
   pendingRanges=(dirty&GEOMETRY)&&pendingRanges!==ranges?null:ranges;
-  normals(mesh,n,patch);dirty|=GEOMETRY;draw();
+  dirty|=GEOMETRY;draw();
+}
+function refreshStroke(){
+  if(drag.edits)queueGeometry(drag.edits.flush(n,pendingRanges));
+  else refresh(true,drag.partPatch);
 }
 function controls(){
   $('undo').disabled=!past.length;$('redo').disabled=!future.length;
@@ -970,7 +976,9 @@ canvas.onpointerdown=e=>{
       drag.indexForStroke=surfaceDabs(allLevels?mesh.positions:drag.base||mesh.p,
         fine?mesh.levels.at(-1).faces:mesh.faces,drag.partIds,selection,fine?meshIslands(mesh):null,allLevels||tool==='Mask'||!!drag.base);
     }
-    if(tool!=='Move'&&drag.pressure>0){stamp(center,e);if(tool!=='Paint'&&tool!=='Mask')refresh(true,drag.partPatch)}
+    const geometry=tool!=='Move'&&tool!=='Paint'&&tool!=='Mask';
+    if(geometry&&!drag.partPatch&&mesh.mask.length>=4096)drag.edits=normalEdits(mesh);
+    if(tool!=='Move'&&drag.pressure>0){stamp(center,e);if(geometry)refreshStroke()}
   }
 };
 canvas.onpointermove=e=>{
@@ -1001,7 +1009,7 @@ canvas.onpointermove=e=>{
       if(movePointer(e,strokePressure(e),viewport))changed=true;
     }
   }else changed=movePointer(e);
-  if(changed)refresh(true,drag.partPatch);
+  if(changed)refreshStroke();
 };
 function movePointer(e,force=strokePressure(e),viewport,historical=false){
   let x,y;
@@ -1108,7 +1116,7 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
   const moved=!anchored||drag.lastX!==e.clientX||drag.lastY!==e.clientY;
   const navigate=drag.tool==='Orbit'||drag.tool==='Pan';
   if(e.type==='pointerup'&&(drag.center||navigate)&&moved&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){
-    if(movePointer(e,drag.pressure))refresh(true,drag.partPatch);
+    if(movePointer(e,drag.pressure))refreshStroke();
   }
   const {before,tool,sign,imprint,ids,partIds,fixedRadius}=drag;drag=null;
   $('ring').style.removeProperty('--force');
@@ -1157,7 +1165,7 @@ function zoomAt(factor,x=0,y=0){
 }
 function brushDetail(){return brush==='Move'?'moveCore':brush==='Layer'?'layerHeight':''}
 function announceBrushField(slider,deferred=false){
-  const name={moveCore:'Core',layerHeight:'Height',radius:'Radius',power:'Strength'}[slider.id];
+  const name={moveCore:'Core',layerHeight:'Height',radius:'Radius',power:'Strength',stabilize:'Stabilizer'}[slider.id];
   $('status').textContent=`${brush} · ${name} ${slider.getAttribute('aria-valuetext')}${deferred?' · next stroke':''}`;
 }
 let wheelField='',wheelRemainder=0,wheelTime=0;
@@ -1337,8 +1345,9 @@ window.onkeydown=e=>{
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   const anchoredKey=drag?.id===-1&&(drag.tool==='Move'||drag.imprint);
   const bracket=key.length===1&&'[]{}'.includes(key);
-  const detail=e.altKey&&bracket&&e.target===canvas&&brushDetail();
-  const deferred=drag?.id===-1&&drag.fixedRadius&&bracket&&!(detail&&drag.tool==='Move');
+  const detail=e.altKey&&e.target===canvas&&(bracket?brushDetail():'stabilize');
+  const trail=detail==='stabilize';
+  const deferred=drag?.id===-1&&(trail||drag.fixedRadius&&bracket&&!(detail&&drag.tool==='Move'));
   const keyboardEdit=drag?.id===-1&&drag.center&&(!drag.imprint||'.,<>'.includes(key));
   if((!drag||keyboardEdit)&&!e.ctrlKey&&!e.metaKey&&(!e.altKey||detail)&&key.length===1&&'[]{}.,<>'.includes(key)){
     e.preventDefault();
@@ -1347,9 +1356,9 @@ window.onkeydown=e=>{
     slider.value=Number(slider.value)+('[{,<'.includes(key)?-step:step);
     editStrokeField(slider.id);
     sliders(slider);
-    if(detail&&drag?.tool==='Move')drag.core=Number(slider.value)/100;
+    if(detail==='moveCore'&&drag?.tool==='Move')drag.core=Number(slider.value)/100;
     if(anchoredKey&&!deferred)canvas.onpointermove(keyPointer(e,'pointermove'));
-    else if(!bracket&&e.target===canvas)showForce({pointerType:'keyboard'});
+    else if(!bracket&&!trail&&e.target===canvas)showForce({pointerType:'keyboard'});
     announceBrushField(slider,deferred);
   }
 };

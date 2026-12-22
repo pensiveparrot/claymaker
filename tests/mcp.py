@@ -51,6 +51,9 @@ with tempfile.TemporaryDirectory() as folder:
             assert 0<touch['effects'][0]<20 and touch['strokeBytes']==12*touch['effects'][0],(touch['effects'],touch['strokeBytes'])
             print('Atelier face Move: %d points, %d copied bytes vs %d for the whole part' % (touch['effects'][0],touch['strokeBytes'],12*atelier['components'][86]['points']))
             assert atelier['layers'][0]['points']==229
+            assert [l['pulse'][0] for l in atelier['layers']]==[65,45,48,54]
+            tips,_=call('clay_inspect',source=atelier['files']['glb'])
+            assert tips['layers']==atelier['layers']
             delayed,_=call('clay_build',atelier=True,changes=[dict(joint=12,copyFrom=11,frameOffset=5)])
             assert (root/delayed['files']['glb']).read_bytes()==(root/atelier['files']['glb']).read_bytes()
             assert delayed['joints'][12]['paintedPoints']==dict(parent=208,shared=391,child=479)

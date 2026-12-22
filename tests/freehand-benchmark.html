@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Freehand normal updates</title>
+<pre id="result"></pre><script src="../mesh.js"></script>
+<script>
+'use strict';
+const model=subdivide(sphere()),base=model.p.slice(),n=new Float32Array(base.length);
+// Preselect a 120-sample path; isolate normal maintenance from brush picking.
+const path=Array.from({length:120},(_,i)=>{
+  const a=(i-60)*.007;
+  return moveSelection(base,[Math.sin(a),0,Math.cos(a)],.105,symmetryGroup());
+});
+function run(local){
+  model.p.set(base);normals(model,n);
+  const start=performance.now(),edits=local?normalEdits(model):null;
+  for(const ids of path){
+    for(const id of ids){model.p[3*id+2]+=.0001;if(local)edits.add(id)}
+    if(local)edits.flush(n);else normals(model,n);
+  }
+  return performance.now()-start;
+}
+run(false);const expected=n.slice(),cold=run(true),times=[[],[]];
+for(let i=0;i<7;i++)for(const local of [i%2,1-i%2]){
+  times[local].push(run(local));
+  if(!n.every((v,j)=>v===expected[j]))throw Error('Normals differ');
+}
+const [full,local]=times.map(a=>a.sort((x,y)=>x-y)[3].toFixed(2));
+document.title=document.getElementById('result').textContent=`${model.mask.length} points, ${path.reduce((s,p)=>s+p.length,0)} visits over 120 updates, cold indexed ${cold.toFixed(2)} ms, median of seven full ${full} ms vs indexed ${local} ms. Identical final normals.`;
+</script>

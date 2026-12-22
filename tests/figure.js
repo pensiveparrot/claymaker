@@ -141,7 +141,19 @@ async function testFigure(){
   for(const [j,x,y] of [[17,216,68],[18,238,70],[13,111,331],[1,244,449]]){
     const [, ,u,v]=study.joints[j];verify(Math.hypot(197+246*u-x,250-246*v-y)<.5,'front landmark '+j);
   }
-  verify(meshIslands(mesh).groups.length>300&&mesh.levels[0].layers.length===2,'Atelier trim and expressions');
+  verify(meshIslands(mesh).groups.length>300&&mesh.levels[0].layers.length===4,'Atelier trim, expressions and two flowing tips');
+  for(const id of [4,5]){
+    const layer=mesh.levels[0].layers[id-2],affected=new Set(),groups=meshIslands(mesh);
+    verify(layer.pulse[0]===48+(id-4)*6,'staggered ribbon follow-through');
+    for(let i=0;i<layer.delta.length;i+=4){
+      const v=layer.delta[i];affected.add(groups.labels[v]);
+      if(partJoint(study,v)!==id||studyRest[3*v+1]>.57)throw Error('ribbon displacement reaches root or unrelated joint');
+    }
+    verify(affected.size===5,'all strands and highlight follow each tip');
+    poseRig(study,layer.pulse[0],studyRest,straight,emptyN,emptyN);
+    poseRig(study,layer.pulse[0],studyRest,bent,emptyN,emptyN,null,[layer]);
+    verify(bent.some((x,i)=>Math.abs(x-straight[i])>.025),'visible tip deformation beyond rigid sway');
+  }
   for(const [j,x,y] of [[17,216,68],[18,238,70]]){
     const ids=jointVertices(study.runs,mesh.mask.length,{[j]:true});
     const mid=k=>{const q=Array.from(ids,v=>mesh.p[3*v+k]);return (Math.min(...q)+Math.max(...q))/2};

@@ -187,7 +187,7 @@ For the [portrait sheet](../atelier-face.png), use the same frames and fit to He
 {"atelier":true,"focusJoint":3,"frames":[0,30,45,65]}
 ```
 
-Expect 42,124 vertices, 307 components, 24 joints, Smile and Blink. Joint 21 is Crown curl here, **not** Kingfisher’s left ornament. Inspect the joint names before transferring edits. When picking, repeat the same camera and frame order. For a follow-up job set `source` to `files.project` and omit `atelier` so the agent keeps prior edits.
+Expect 42,124 vertices, 307 components, 24 joints, Smile, Blink and two flutter tracks. Joint 21 is Crown curl here, **not** Kingfisher’s left ornament. Inspect the joint names before transferring edits. When picking, repeat the same camera and frame order. For a follow-up job set `source` to `files.project` and omit `atelier` so the agent keeps prior edits.
 
 **Glove elbow.** Joint 22 inherits Glove (9) and carries a continuous sleeve with a painted transition. Use `clay_build` for the [four-frame study](../elbow.png):
 
@@ -202,6 +202,22 @@ To recover the attachment for editing, copy the current `atelier.glb` to the wor
 ```
 
 Use the returned project for Mask strokes, then `changes` with `joint:22` and `blendFromMask:true` to commit the new weights. Check `joints[22].parent` is 9 and `blendFromMask` is true first. Older Atelier projects have no joint 22. The new continuous sleeve replaces two pieces; do not mix shapes or reuse old vertex indices across revisions.
+
+### Ribbon follow-through
+
+```json
+{"atelier":true,"focusJoint":4,"follow":true,"frames":[24,39,48,72]}
+```
+
+![Left ribbon tracked at four frames](../flutter.png)
+
+The camera follows the primary joint, not the moving tip. `clay_inspect` reports Left flutter at layer 2 (1,271 points, peak 48) and Right flutter at layer 3 (1,380 points, peak 54). Reduce the left sweep to half strength while keeping the other three tracks:
+
+```json
+{"atelier":true,"layerPulse":{"index":2,"frame":48,"amount":0.5,"start":24,"end":72},"focusJoint":4,"follow":true,"frames":[24,39,48,72]}
+```
+
+Compare the frame 48 tiles. Do not use `layerPulses` for this edit: it replaces the whole schedule. All four slots are in use. Reopen the returned project to keep every layer; the animated GLB also carries the four active targets. Older Atelier files may have only two tracks, so inspect names before scheduling edits.
 
 ### Stagger a pair of joints
 

@@ -199,7 +199,8 @@ async function verifyFigure(figure,name,file,lines){
   lines.push(`Bundled ${name} matches all ${fresh.length} bytes of the tested export.`);
   const asset=await new Promise((ok,fail)=>new THREE.GLTFLoader().parse(clipFile,'',ok,fail));
   const skinned=asset.scene.getObjectByProperty('isSkinnedMesh',true),clip=asset.animations[0];
-  const [smile,blink]=figure.levels[0].layers||[],reference=figure.p.slice();
+  const [smile,blink,leftTip,rightTip]=figure.levels[0].layers||[],reference=figure.p.slice();
+  if(name==='Atelier'&&(!leftTip||!rightTip||skinned.morphTargetDictionary['Left flutter']!==2||skinned.morphTargetDictionary['Right flutter']!==3))throw Error('Missing flutter targets');
   if(smile&&(!skinned.morphTargetInfluences||skinned.morphTargetDictionary.Smile!==0||skinned.morphTargetDictionary.Blink!==1))throw Error('Missing facial targets');
   if(!skinned||clip.duration!==4||clip.tracks.length!==rig.joints.length+Number(!!smile))throw Error('Missing rig or clip');
   const mixer=new THREE.AnimationMixer(asset.scene);mixer.clipAction(clip).play();
@@ -215,12 +216,24 @@ async function verifyFigure(figure,name,file,lines){
       const close=Math.max(0,1-Math.abs(frame-45)/6,repeat);
       if(Math.abs(a-weight)>1e-6||Math.abs(b-close)>1e-6)throw Error('Facial timing mismatch');
       reference.set(figure.p);
-      for(const [layer,t] of [[smile,weight],[blink,close]]){
+      const tracks=[[smile,weight],[blink,close]];
+      if(leftTip){
+        for(const [layer,peak] of [[leftTip,48],[rightTip,54]]){
+          const expected=Math.max(0,1-Math.abs(frame-peak)/24);
+          if(Math.abs(skinned.morphTargetInfluences[tracks.length]-expected)>1e-6)throw Error('Flutter timing mismatch');
+          tracks.push([layer,expected]);
+        }
+      }
+      for(const [layer,t] of tracks){
         const d=layer.delta;
         for(let i=0;i<d.length;i+=4)for(let k=0;k<3;k++)reference[3*d[i]+k]+=t*d[i+1+k];
       }
-      const [mouth,eyes]=geometry.morphAttributes.position;
-      for(let i=0;i<figure.p.length;i++)geometry.attributes.position.array[i]=figure.p[i]+a*mouth.array[i]+b*eyes.array[i];
+      const targets=geometry.morphAttributes.position;
+      for(let i=0;i<figure.p.length;i++){
+        let value=figure.p[i];
+        for(let j=0;j<targets.length;j++)value+=skinned.morphTargetInfluences[j]*targets[j].array[i];
+        geometry.attributes.position.array[i]=value;
+      }
     }
     // Independent reference: compute each hinge once per frame, not per vertex.
     const rotations=rig.joints.map(([,,,,amp,keys])=>{

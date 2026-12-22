@@ -117,6 +117,19 @@ test('GLB preserves indices above the 16-bit limit',()=>{
   assert(accessor.componentType===5125&&model.faces.includes(65537));
   assert(model.faces.every((id,i)=>view.getUint32(start+i*4,true)===id));
 });
+test('freehand normals follow two rings in face order, reuse incidence and fall back on broad edits',()=>{
+  const model=sphere(),n=new Float32Array(model.p.length),ref=n.slice();normals(model,n);
+  const edits=normalEdits(model);
+  for(const ids of [[1,1,6],[700,8,557,916],[3,9]]){
+    for(const id of ids){model.p[id*3]+=.037;edits.add(id)}
+    const ranges=edits.flush(n);
+    normals(model,ref);assert(n.every((v,i)=>v===ref[i]));
+    assert(ranges.length<=32&&ids.every(id=>ranges.some(r=>id*3>=r.start&&id*3<r.start+r.length)));
+  }
+  assert(edits.incidence===normalEdits(model).incidence&&edits.incidence);
+  for(let i=0;i<model.mask.length;i++){model.p[i*3]+=.003;edits.add(i)}
+  assert(edits.flush(n)===null);normals(model,ref);assert(n.every((v,i)=>v===ref[i]));
+});
 test('Move normal patch matches complete rebuild across repeated edits',()=>{
   const model=sphere(),actual=new Float32Array(model.p.length),full=actual.slice();
   normals(model,actual);

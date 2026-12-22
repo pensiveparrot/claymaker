@@ -31,6 +31,10 @@ Between strokes Shift + wheel controls radius and Alt + wheel controls strength 
 
 ### Atelier figurine
 
+On unrestricted freehand geometry strokes with at least 4,096 active vertices, cache vertex-to-triangle incidence by immutable face array. Store corners in original order. Deduplicate edited points, expand once to neighbors and rebuild each normal including contributions from all incident triangles with Float32 rounding. Fall back to full normals at one sixth of active vertices. Merge pending GPU spans across events in 32 blocks; never narrow a pending full upload. Check both buffers against full recomputation. With canvas focus Alt + comma/period sets stabilizer for the next stroke by 5 px, Shift by 1 px.
+
+Atelier adds Left flutter and Right flutter after Smile and Blink, retaining topology. Both displace all five lower ribbon components on their respective sides before skeletal posing. Triangular time windows [24,48,72] and [30,54,78] use all four animation slots. Verify the weights and resulting positions independently at all 120 poses.
+
 For freehand spacing changes rescale unspent travel by newSpacing/oldSpacing. At zero distance update pressure without picking or dividing. For coalesced input, replay distinct historical samples but update the visible cursor and stabilizer only for the final event. O(samples) path processing plus dabs, O(1) cursor publications per event.
 
 Motion copy accepts a signed whole-frame key offset, default zero. Require keys for nonzero offsets and validate both end keys before modifying the destination. Never wrap, clip or move rest endpoints. Copy in O(K) time and space. MCP frameOffset requires copyFrom. Atelier pendant 12 copies 11 with +5 frames. Each drop uses 391 mixed points and a fixed stud. Check shoulder cap versus right drop in front projection for all 120 poses. The revised chains keep part IDs but change vertex order.

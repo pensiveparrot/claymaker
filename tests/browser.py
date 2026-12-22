@@ -25,6 +25,9 @@ for page, size in [('index.html?test#figure','1280,820'), ('index.html?test#figu
             print(figure[1])
         if duel:
             print(duel[1].replace('·', '/'))
+        sculpt = re.search(rb'data-sculpt-bytes="(\d+/\d+)"', result)
+        if sculpt:
+            print('Standard bytes (partial/full):', sculpt[1].decode())
         if transfer:
             print('Move bytes (partial/full):', transfer[1].decode())
         if not title or title[1] != 'PASS':

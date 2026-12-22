@@ -217,7 +217,7 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   oval(hair,226,57,-6,36,42,32,2,32);
   // Broad temples, full cheeks and a shorter tapered chin. Separate depth
   // samples keep the profile rounded behind the inset eyes.
-  const faceStart=p.length/3,blink=[],smile=[];
+  const faceStart=p.length/3,blink=[],smile=[],tips=[[],[]];
   flowing(skin,[[227,35,0,0,8],[227,41,22,18,9],[226,56,29,25,10],
     [226,69,29,26,10],[226,78,26,24,10],[226,87,18,19,11],
     [225,94,8,10,12],[225,96,0,0,13]],10,64);
@@ -597,6 +597,13 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
         const t=Math.min(1,Math.max(0,(y-43)/72));
         p[i]+=((id===left?6:1)*(1-t)+(id===left?-3:2)*t)/246;
         p[i+1]+=(id===left?3:-3)*(1-t)/246;
+        // Bend all five overlapping strands together below the shoulder.
+        // Height, not vertex order, aligns each fine lining with the lock.
+        const side=id===left?0:1,u=Math.min(1,Math.max(0,(y-112)/(side?105:66)));
+        if(u){
+          const w=u*u*(3-2*u)/246;
+          tips[side].push(v,(side?11:-12)*w,8*w*u,6*w);
+        }
       }
       if(v>=coatStart&&v<coatEnd){
         // Lift the front folds at the hips beneath the longer brocade tab.
@@ -631,6 +638,10 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   if(expressive)result.levels[0].layers=[{name:'Smile',amount:0,delta:smile,pulse:[65,1]},
     {name:'Blink',amount:0,delta:blink,pulse:[45,1,39,51,[[55,0],[59,.85],[64,0]]]}];
   if(atelier){
+    for(const [side,delta] of tips.entries()){
+      const frame=48+6*side;
+      result.levels[0].layers.push({name:side?'Right flutter':'Left flutter',amount:0,delta,pulse:[frame,1,frame-24,frame+24]});
+    }
     hinges[elbow]=[2,81/246,'mask'];
     hinges[knee]=[0,3/246,'mask'];
     // One weight per ring, including the two single-vertex poles.
