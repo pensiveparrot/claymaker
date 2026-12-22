@@ -263,6 +263,8 @@ try {
   let colorFile;
   try{download=(name,data)=>colorFile={name,data};$('exportPLY').click()}finally{download=realDownload}
   check(colorFile.name.endsWith('.ply')&&colorFile.data instanceof ArrayBuffer,'PLY export');
+  try{download=(name,data)=>colorFile={name,data};$('exportGLB').click()}finally{download=realDownload}
+  check(colorFile.name.endsWith('.glb')&&new DataView(colorFile.data).getUint32(0,true)===0x46546c67,'GLB export');
   check(exported.name.endsWith('.stl')&&exported.data.byteLength===84+50*mesh.faces.length/3,'active level STL');
   const penMask={...e,ctrlKey:true,pointerType:'pen',pressure:.5};
   canvas.onpointerdown(penMask);
@@ -284,7 +286,19 @@ try {
   canvas.onpointerdown(e);check(hit(x,y)[2]>layerStart,'new Layer stroke adds height');
   canvas.onpointercancel({...e,type:'pointercancel'});check(Math.abs(hit(x,y)[2]-layerStart)<1e-6,'cancel extra Layer stroke');
   $('undo').click();check(encode(mesh)===initial,'undo Layer');
-  $('brushes').children[1].click();canvas.onpointerdown(e);
+  $('brushes').children[1].click();
+  check(!$('moveOptions').hidden,'visible Move constraint controls');
+  $('moveVertical').click();canvas.onpointerdown(e);
+  const beforeMove=mesh.p.slice();canvas.onpointermove({...e,clientX:e.clientX+30,clientY:e.clientY+20});
+  check(drag.patch&&mesh.p.some((v,i)=>v!==beforeMove[i])&&mesh.p.every((v,i)=>i%3===1||v===beforeMove[i]),'vertical Move ignores sideways jitter');
+  canvas.onpointercancel({...e,type:'pointercancel'});
+  $('moveHorizontal').click();canvas.onpointerdown({...e,clientX:e.clientX+35});
+  canvas.onpointermove({...e,clientX:e.clientX+60,clientY:e.clientY+15});
+  check(mesh.p.some((v,i)=>v!==beforeMove[i])&&mesh.p.every((v,i)=>i%3===0||v===beforeMove[i]),'horizontal Move ignores vertical jitter');
+  const freshNormals=new Float32Array(n.length);normals(mesh,freshNormals);
+  check(n.every((v,i)=>v===freshNormals[i]),'Move shading matches full reconstruction');
+  canvas.onpointercancel({...e,type:'pointercancel'});
+  $('moveFree').click();canvas.onpointerdown(e);
   canvas.onpointermove({...e,clientX:e.clientX+20});check(drag.ids.length<mesh.mask.length,'cached Move selection');
   canvas.onpointermove(e);canvas.onpointerup({...e,type:'pointerup'});
   check(encode(mesh)===initial,'Move returns to starting mesh');$('brushes').firstElementChild.click();

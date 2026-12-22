@@ -490,18 +490,41 @@ function obj({p,faces,levels,paint},baseColor=null) {
   for(let i=0;i<faces.length;i+=3) lines.push(`f ${faces[i]+1} ${faces[i+1]+1} ${faces[i+2]+1}`);
   return lines.join('\n');
 }
-function normals({p,faces},n) {
-  n.fill(0);
-  for(let i=0;i<faces.length;i+=3) {
+// A moved vertex can change its neighbors' normals, including contributions
+// from faces outside the brush. Collect those faces once in original order.
+function normalPatch({p,faces},ids){
+  if(ids.length>p.length/6)return null;
+  const flags=new Uint8Array(p.length/3),vertices=[],offsets=[];
+  for(const id of ids)flags[id]=2;
+  for(let i=0;i<faces.length;i+=3){
+    if(flags[faces[i]]!==2&&flags[faces[i+1]]!==2&&flags[faces[i+2]]!==2)continue;
+    for(let j=i;j<i+3;j++)if(!flags[faces[j]])flags[faces[j]]=1;
+  }
+  for(let i=0;i<flags.length;i++)if(flags[i])vertices.push(i);
+  for(let i=0;i<faces.length;i+=3){
+    if(flags[faces[i]]||flags[faces[i+1]]||flags[faces[i+2]])offsets.push(i);
+  }
+  return {vertices,offsets,flags};
+}
+function normals({p,faces},n,patch=null) {
+  if(patch){
+    for(const id of patch.vertices)n[3*id]=n[3*id+1]=n[3*id+2]=0;
+  }else n.fill(0);
+  const triangles=patch?patch.offsets.length:faces.length/3;
+  for(let f=0;f<triangles;f++) {
+    const i=patch?patch.offsets[f]:3*f;
     const a=faces[i]*3,b=faces[i+1]*3,c=faces[i+2]*3;
     const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
     const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2];
     for(let j=i;j<i+3;j++) {
+      if(patch&&!patch.flags[faces[j]])continue;
       const k=faces[j]*3;
       n[k]+=y*w-z*v;n[k+1]+=z*u-x*w;n[k+2]+=x*v-y*u;
     }
   }
-  for(let i=0;i<n.length;i+=3) {
+  const count=patch?patch.vertices.length:n.length/3;
+  for(let v=0;v<count;v++) {
+    const i=3*(patch?patch.vertices[v]:v);
     const len=Math.sqrt(n[i]*n[i]+n[i+1]*n[i+1]+n[i+2]*n[i+2])||1;
     n[i]/=len;n[i+1]/=len;n[i+2]/=len;
   }

@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Running</title>
-<script src="../mesh.js"></script>
+<script src="../mesh.js"></script><script src="../glb.js"></script>
 <script>
 const failures=[];
 function test(name,run){try{run()}catch(e){failures.push(name+': '+e.message)}}
@@ -99,6 +99,34 @@ test('Layer caps repeated dabs, respects pressure, masks and reversal',()=>{
   assert(first.every((v,i)=>v===model.p[i])&&Math.abs(model.p[14]-1.02)<1e-5);
   apply(.8);assert(Math.abs(model.p[14]-1.04)<1e-5);
   model.p.set(base);layer.peak.fill(0);apply(-.8);assert(Math.abs(model.p[14]-.96)<1e-5);
+});
+test('GLB chunks, accessors and source bounds',()=>{
+  const bytes=binaryGLB(tri,[1,0,0]),data=new DataView(bytes),u32=i=>data.getUint32(i,true);
+  assert(u32(0)===0x46546c67&&u32(4)===2&&u32(8)===bytes.byteLength);
+  const end=20+u32(12),json=JSON.parse(new TextDecoder().decode(bytes.slice(20,end)));
+  assert(end%4===0&&u32(16)===0x4e4f534a&&u32(end+4)===0x004e4942&&end+8+u32(end)===bytes.byteLength);
+  const position=json.accessors[json.meshes[0].primitives[0].attributes.POSITION];
+  assert(position.min.join()==='2,0,0'&&position.max.join()==='6,4,0');
+  assert(!json.buffers[0].uri&&json.bufferViews.every(v=>v.byteOffset%4===0));
+});
+test('GLB preserves indices above the 16-bit limit',()=>{
+  const model=subdivide(sphere()),bytes=binaryGLB(model,[1,.5,.25]),view=new DataView(bytes);
+  const end=20+view.getUint32(12,true),json=JSON.parse(new TextDecoder().decode(bytes.slice(20,end)));
+  const accessor=json.accessors[json.meshes[0].primitives[0].indices];
+  const start=end+8+json.bufferViews[accessor.bufferView].byteOffset;
+  assert(accessor.componentType===5125&&model.faces.includes(65537));
+  assert(model.faces.every((id,i)=>view.getUint32(start+i*4,true)===id));
+});
+test('Move normal patch matches complete rebuild across repeated edits',()=>{
+  const model=sphere(),actual=new Float32Array(model.p.length),full=actual.slice();
+  normals(model,actual);
+  const patch=normalPatch(model,[0,4,16]);
+  assert(patch.vertices.length<model.mask.length/2);
+  for(const amount of [.2,-.3,.1]){
+    model.p[2]+=amount;model.p[12]-=amount;model.p[49]+=amount;
+    normals(model,actual,patch);normals(model,full);
+    assert(actual.every((v,i)=>v===full[i]));
+  }
 });
 document.title=failures.join('; ')||'PASS';
 </script>

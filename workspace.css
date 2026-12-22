@@ -100,6 +100,14 @@ canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crossha
 @media(pointer:coarse){#settings .fineControl button{min-height:38px;width:36px}}
 @media(max-width:720px){.fineControl{gap:4px}}
 @media(max-width:720px){#patterns{grid-template-columns:1fr 1fr}#stampModes{gap:2px}#stampModes button{font-size:10px}}
+#moveModes{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+#moveModes button{min-height:34px;font-size:12px;padding-inline:2px}
+#moveFree{grid-column:1/-1}
+#moveHorizontal::before{content:'↔ '}
+#moveVertical::before{content:'↕ '}
+#moveHelp{font-size:12px;color:#c7cbd5;margin:8px 0 14px;line-height:1.45}
+@media(max-width:720px){#moveModes{grid-template-columns:1fr}}
+.largeUI #moveModes{grid-template-columns:1fr}
 #layerOptions label{flex-wrap:wrap}
 #layerHelp{font-size:12px;color:#c7cbd5;line-height:1.5;margin:0 0 12px}
 #layerOptions,#paintTools{padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid #43454d}
@@ -169,6 +177,7 @@ dialog form{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 #presets button{padding:8px 1px;font-size:12px}
 #capture p{color:#b9bec9;font-size:12px;line-height:1.5}
 #capture output{font-size:15px}
+#exportGLB{border-color:#89563f;background:#402f2b;color:var(--accent)}
 #openSheet,#exportSTL{margin-top:7px;border-color:#43464e}
 #geometryTitle{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
 #reverseStroke{width:100%;margin-bottom:12px;padding:6px;font-size:12px}

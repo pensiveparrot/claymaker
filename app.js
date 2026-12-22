@@ -156,9 +156,9 @@ function resize(){
   $('resolution').value=`${canvas.width} × ${canvas.height} px`;
   camera();
 }
-function refresh(keepProjection=false){
+function refresh(keepProjection=false,patch=null){
   if(!keepProjection)view.matrix=null;
-  normals(mesh,n);dirty|=GEOMETRY;draw();
+  normals(mesh,n,patch);dirty|=GEOMETRY;draw();
 }
 function controls(){
   $('undo').disabled=!past.length;$('redo').disabled=!future.length;
@@ -186,6 +186,7 @@ function controls(){
   $('paintTools').hidden=brush!=='Paint'&&!(brush==='Stamp'&&stampTarget==='Paint');
   $('maskTools').hidden=brush!=='Mask';
   $('layerOptions').hidden=brush!=='Layer';
+  $('moveOptions').hidden=brush!=='Move';
   $('regionOptions').hidden=maskShape==='Brush';
   $('strokeSettings').hidden=brush==='Mask'&&maskShape!=='Brush';
   $('maskVisibility').textContent=maskVisible?'Visible':'Hidden';
@@ -194,7 +195,7 @@ function controls(){
   $('modelName').textContent=preview?preview.kind:mesh.levels[0].name||'Sculpt';
   $('stats').textContent=`${mesh.mask.length.toLocaleString()} points  ·  ${(mesh.faces.length/3).toLocaleString()} triangles`;
   $('stlCount').textContent=(mesh.faces.length/3).toLocaleString()+' triangles';
-  const mode=regionActive()?`${maskShape} · ${subtractMask?'Subtract':'Add'}`:brush+(reversed({},brush)?' · Reverse':'');
+  const mode=brush==='Move'&&moveMode!=='moveFree'?'Move · '+$(moveMode).textContent:regionActive()?`${maskShape} · ${subtractMask?'Subtract':'Add'}`:brush+(reversed({},brush)?' · Reverse':'');
   $('status').textContent=preview?'Preview  /  '+preview.kind:mode+(count>1?'  /  '+symLabel:'')+(maskVisible?'':'  /  Mask hidden');
 }
 function install(data){
@@ -409,6 +410,15 @@ $('divide').onclick=()=>{
 };
 // Keep a second pointer from changing the active cage mid-stroke.
 document.addEventListener('click',e=>{if(drag&&e.target.closest('button')) e.stopPropagation()},true);
+let moveMode='moveFree';
+for(const button of $('moveModes').children){
+  button.onclick=()=>{
+    $(moveMode).setAttribute('aria-pressed',false);
+    moveMode=button.id;button.setAttribute('aria-pressed',true);
+    $('moveHelp').textContent=moveMode==='moveFree'?'Drag in any direction.':`${button.textContent} only in the current view. Select Free to unlock.`;
+    controls();
+  };
+}
 const brushIcons={
   Standard:'M4 20l5-1L21 7l-4-4L5 15z M5 15l4 4 M14 6l4 4',
   Move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',
@@ -428,12 +438,13 @@ for(const [name,path] of Object.entries(brushIcons)){
   if(name==='Stamp'){button.id='stampBrush';button.title='Stamp · A'}
   if(name==='Paint'){button.id='paintBrush';button.title='Vertex paint · P'}
   if(name==='Mask'){button.id='maskBrush';button.title='Mask tools · M'}
+  if(name==='Move'){button.id='moveBrush';button.title='Move · Free or constrained drag'}
   if(name==='Layer'){button.id='layerBrush';button.title='Layer · Limit buildup within each stroke · B';button.setAttribute('aria-describedby','layerHelp')}
   button.classList.toggle('active',name===brush);
   button.onclick=()=>{
     $('brushes').querySelector('.active').classList.remove('active');button.classList.add('active');brush=name;controls();
     $('navDraw').click();
-    if(['Stamp','Paint','Mask','Layer'].includes(brush))$('sculptMode').click();
+    if(['Stamp','Paint','Mask','Layer','Move'].includes(brush))$('sculptMode').click();
   };
   $('brushes').append(button);
   const shortcut=button.cloneNode(true);shortcut.removeAttribute('id');
@@ -605,7 +616,11 @@ canvas.onpointerdown=e=>{
     drag.before=snapshot(mesh);drag.pressure=strokePressure(e);showForce(e);
     if(tool==='Stamp'){beginStamp(e);return}
     if(tool==='Move'||tool==='Layer')drag.fixedRadius=radius()/scale;
-    if(tool==='Move')drag.ids=moveSelection(mesh.p,center,drag.fixedRadius,symmetry);
+    if(tool==='Move'){
+      drag.mode=moveMode;
+      drag.ids=moveSelection(mesh.p,center,drag.fixedRadius,symmetry);
+      drag.patch=normalPatch(mesh,drag.ids);
+    }
     if(tool==='Layer'){
       drag.base=drag.before.p;drag.baseNormals=n.slice();
       drag.peak=new Float32Array(mesh.mask.length);drag.height=Number($('layerHeight').value)/100;
@@ -648,7 +663,8 @@ function movePointer(e){
       const i=3*a;
       for(let k=0;k<3;k++)mesh.p[i+k]=drag.before.p[i+k];
     }
-    stamp(drag.center,e,unrotate(rotation,dx/scale,-dy/scale,0));refresh();return;
+    const u=drag.mode==='moveVertical'?0:dx/scale,v=drag.mode==='moveHorizontal'?0:-dy/scale;
+    stamp(drag.center,e,unrotate(rotation,u,v,0));refresh(false,drag.patch);return;
   } else {
     const distance=Math.hypot(dx,dy),spacing=Math.max(2,radius()*Number($('spacing').value)/100);
     const pressure=strokePressure(e);
@@ -705,11 +721,13 @@ function notify(message,error=false){
 }
 // Writers consume the same mesh contract; project writers can use all levels.
 const geometryWriters=[['save','.clay.obj',encode],['exportObj','.obj',obj],
-  ['exportSTL','.stl',binarySTL],['exportPLY','.ply',data=>binaryPLY(data,clay)]];
+  ['exportSTL','.stl',binarySTL],['exportPLY','.ply',data=>binaryPLY(data,clay)],
+  ['exportGLB','.glb',data=>binaryGLB(data,clay)]];
 for(const [id,suffix,write] of geometryWriters){
   $(id).onclick=()=>{
     const name=(mesh.levels[0].name||'Sculpt')+suffix;
-    download(name,write(mesh));notify('Download requested · '+name);
+    try{download(name,write(mesh));notify('Download requested · '+name)}
+    catch(error){notify('Export failed · '+error.message,true)}
   };
 }
 const importDialog=$('importDialog');

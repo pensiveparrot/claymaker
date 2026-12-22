@@ -16,7 +16,7 @@ function verify(label,mesh,positions,indices,reverse=false){
 }
 function verifyAssimp(api,name,text,mesh){
   const files=new api.FileList();
-  files.AddFile(name,new TextEncoder().encode(text));
+  files.AddFile(name,typeof text==='string'?new TextEncoder().encode(text):new Uint8Array(text));
   const result=api.ConvertFileList(files,'assjson');
   try{
     check(result.IsSuccess()&&result.FileCount()===1,'Assimp import '+name);
@@ -85,6 +85,22 @@ async function run(){
     const samples=[[0,0,0,0],[20,50,70,128],[237,16,7,255]];
     const expectedRGB=[[51,102,153],[45,101,146],[237,16,7]];
     for(let i=0;i<mesh.p.length/3;i++)colored.paint.set(samples[i%3],4*i);
+    const glb=binaryGLB(colored,base);
+    verifyAssimp(api,name+'.glb',glb,mesh);
+    const gltf=await new Promise((resolve,reject)=>new THREE.GLTFLoader().parse(glb,'',resolve,reject));
+    const geometry=gltf.scene.children[0].geometry;
+    verify('Three GLB',mesh,geometry.attributes.position.array,geometry.index.array);
+    const {color,normal}=geometry.attributes;
+    check(color.count===mesh.mask.length&&normal.count===color.count,'GLB attribute counts');
+    for(let i=0;i<color.count;i++){
+      check(Math.abs(Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i))-1)<1e-5,'GLB unit normals');
+      for(let k=0;k<3;k++){
+        const linear=color.array[3*i+k];
+        const srgb=linear<=.0031308?12.92*linear:1.055*linear**(1/2.4)-.055;
+        check(Math.round(srgb*255)===expectedRGB[i%3][k],`${name} GLB color ${i}`);
+      }
+    }
+    log(`${name} GLB: ${color.count} RGB triples and unit normals verified`);comparisons+=2;
     const ply=new THREE.PLYLoader().parse(binaryPLY(colored,base));
     verify('Three PLY',mesh,ply.attributes.position.array,ply.index.array);
     const colors=ply.attributes.color;

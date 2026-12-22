@@ -46,6 +46,7 @@ Open **Drafts** and click a thumbnail to restore its geometry, subdivision level
 
 - **Save project → `.clay.obj`** keeps subdivision levels, masks, and vertex paint for ClayMaker. Other OBJ readers see the highest-resolution mesh, even if you saved while working on a lower level.
 - **Export OBJ → `.obj`** exports only the visible subdivision level. Use this for a lighter mesh or if another app rejects the project file.
+- **Studio → Geometry → Export GLB** packages the active mesh, smooth normals and vertex colors in one binary glTF 2.0 file. Choose it for sharing a painted model without texture files. GLB is export-only here. glTF uses meters; ClayMaker writes the original coordinate values without guessing a conversion from unitless OBJ or STL.
 - **Studio → Geometry → Export binary STL** writes triangles and face normals at the active level in source coordinates. STL carries no units, paint, or editing data. Check scale and watertightness before printing.
 - **Paint → Export color PLY** writes active-level triangles and 8-bit vertex colors in binary little-endian PLY. Use this when your other app supports PLY vertex colors but ignores color OBJ. You can import it again as opaque paint.
 - **Paint → Export color OBJ** adds normalized RGB to each vertex of the active level. This is an optional OBJ extension. Use it only if your other app supports `v x y z r g b`.
@@ -72,26 +73,34 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 ## Interoperability evidence
 
-**63 independent geometry imports, 14 color PLY returns, 7 STL returns and 7 editable project round trips passed.** These are parser tests in Edge, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
+**77 independent geometry imports, 14 color PLY returns, 7 STL returns and 7 editable project round trips passed.** These are parser tests in Edge, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
 
 ### What passed
 
-- **Assimp via assimpjs 0.0.10 (WebAssembly):** 7/7 `.clay.obj` projects and 7/7 plain `.obj` exports. The largest project came back as two mesh parts, not one. No triangles were lost.
-- **Three.js r128:** OBJLoader read 7/7 `.clay.obj` projects and 7/7 plain `.obj` exports. STLLoader read 7/7 binary `.stl` exports. PLYLoader read 7/7 binary color `.ply` exports, and OBJLoader read 7/7 color `.obj` exports.
+- **Assimp via assimpjs 0.0.10 (WebAssembly):** 7/7 `.clay.obj` projects, 7/7 plain `.obj` exports and 7/7 `.glb` exports. The largest project came back as two mesh parts, not one. No triangles were lost.
+- **Three.js r128:** OBJLoader read 7/7 `.clay.obj` projects and 7/7 plain `.obj` exports. STLLoader read 7/7 binary `.stl` exports. PLYLoader read 7/7 binary color `.ply` exports, OBJLoader read 7/7 color `.obj` exports, and GLTFLoader read 7/7 `.glb` exports.
 - **Babylon.js 6.49.0:** OBJFileLoader read 7/7 `.clay.obj` projects and 7/7 plain `.obj` exports in a right-handed scene.
 - **ClayMaker:** all 7 projects reopened and saved again with byte-for-byte identical project text. This checks ClayMaker editing data separately from the geometry seen by other software.
 
 ### Why these cases matter
 
-The [recorded run](tests/interop-results.txt) gives exact file sizes and triangle counts. Every case went through nine external import paths. Of those, three read the editable `.clay.obj` file directly as OBJ geometry: **21 successful project imports** across Assimp, Three.js and Babylon.js. The other six paths tested exported geometry, not the editable project.
+The [recorded run](tests/interop-results.txt) gives exact file sizes and triangle counts. Every case went through eleven external import paths. Of those, three read the editable `.clay.obj` file directly as OBJ geometry: **21 successful project imports** across Assimp, Three.js and Babylon.js. The other eight paths tested exported geometry, not the editable project.
 
 - **Offset quad:** negative OBJ indices, a nonzero origin, and a non-square extent. The readers had to recover the original coordinates of both triangles, not ClayMaker’s normalized working space.
 - **Five built-in shapes:** sphere, cylinder and capsule (32,768 triangles each), welded box (27,648), and torus (16,384). This includes curved surfaces, hard corners and a hole through the mesh.
-- **Four-level sculpt:** 65,538 points, a displaced vertex, partial mask and paint. All three OBJ readers saw **131,072 triangles** in the 7,285,101-byte project. Plain OBJ, RGB OBJ, PLY and STL contained **2,048 triangles** each because the coarsest level was active. The project kept the fine geometry.
+- **Four-level sculpt:** 65,538 points, a displaced vertex, partial mask and paint. All three OBJ readers saw **131,072 triangles** in the 7,285,101-byte project. Plain OBJ, RGB OBJ, GLB, PLY and STL contained **2,048 triangles** each because the coarsest level was active. The project kept the fine geometry.
 
 The [test code](tests/interop.js) checks **every triangle corner’s X, Y and Z**, not just the bounding box or face count. Three.js and Babylon.js receive the writer output in memory. The test expands indexed geometry and accounts for Babylon’s A–C–B corner order, requiring exact agreement at 32-bit float precision.
 
-**Assimp check:** the runner gives Assimp UTF-8 bytes with `.clay.obj` and `.obj` filenames and reads its AssJSON conversion. It walks every part in order, checks for triangles and compares the combined corner stream with the source mesh. The allowed absolute difference is 0.000001 model units to accommodate decimal output. The largest measured difference across 14 files was below **0.000000500**. The [raw log](tests/interop-results.txt) records part count, triangle count and maximum error for each file. If your importer splits a model, check that all parts are selected before editing. File pickers, materials, unit conventions and third-party preservation of editing data are **not** covered.
+**Assimp check:** the runner gives Assimp UTF-8 bytes with `.clay.obj` and `.obj` filenames and reads its AssJSON conversion. It walks every part in order, checks for triangles and compares the combined corner stream with the source mesh. The allowed absolute difference is 0.000001 model units to accommodate decimal output. The largest measured difference across 21 files was below **0.000000500**. The [raw log](tests/interop-results.txt) records part count, triangle count and maximum error for each file. If your importer splits a model, check that all parts are selected before editing. File pickers, materials, unit conventions and third-party preservation of editing data are **not** covered.
+
+### What did the GLB readers see?
+
+**14/14 geometry reads passed.** Both Three.js and Assimp read seven single-file GLBs with no external buffers. Assimp reported one mesh part per file. The torus, for example, returned all 16,384 triangles, with maximum absolute coordinate error below 0.000000500 model units. See the `.glb` entries in the [recorded measurements](tests/interop-results.txt).
+
+Three.js also checked **72,206 unit-length normals and RGB triples**. The test converts glTF’s linear vertex colors back to sRGB and compares each channel with the known 8-bit values below. A separate [binary layout test](tests/exchange.html) checks chunk alignment, position bounds and every index in a 65,538-vertex fixture, including indices too large for 16 bits. These tests do not certify identical shading in different viewers. GLB carries the visible color, not ClayMaker’s masks, paint opacity or editing history.
+
+![Studio GLB export with a painted torus](glb.png)
 
 ### Did the vertex colors survive?
 
@@ -123,7 +132,7 @@ The quad, sphere, torus and capsule had **zero measured coordinate difference**.
 
 ### Reproduce the checks
 
-From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. It does not upload your projects. Only this optional verification needs internet access. Expect `63 independent geometry imports; 7 STL returns; 14 color PLY returns; 7 editable round trips. PASS`.
+From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. It does not upload your projects. Only this optional verification needs internet access. Expect `77 independent geometry imports; 7 STL returns; 14 color PLY returns; 7 editable round trips. PASS`.
 
 ## Useful shortcuts
 
@@ -144,6 +153,12 @@ Press **L** to open Studio and choose **Create model sheet**. Start with **Techn
 ClayMaker centers the active subdivision level in each tile at a shared scale. Paint, material, and lighting are included. Choose a dark, light, or transparent background and toggle labels before downloading. Your working camera stays in place.
 
 ![Model sheet preview with four views of a twisted column](sheet.png)
+
+## Move straight without holding a key
+
+Choose **Move** and set **Drag direction** to **Horizontal** or **Vertical**. The brush ignores motion across the chosen direction, which helps with touch drift or an unsteady pointer. The constraint follows the screen, not a fixed model axis. It also works with keyboard strokes and symmetry. Choose **Free** to unlock it.
+
+![Vertical Move constraint with a mirrored drag](move.png)
 
 ## Raise a ridge without building a lump
 
@@ -254,7 +269,9 @@ Use a failing test first for changed behavior, then implement and refactor with 
 
 Smooth now caches triangle neighbors per topology. With **V** vertices, **F** triangles and **S** symmetry copies, setup costs O(V + F) time and space. A warm dab scans vertices and visits only the selected neighbors: O(V × S + selected neighbor entries). It still has a full-mesh worst case. Binary STL writing is O(F) with exactly 84 + 50 × F output bytes. Reading and welding takes expected O(F) time with a coordinate map and O(V + F) storage. These bounds apply to those operations, not the entire app.
 
-**Move benchmark:** [tests/move-benchmark.html](tests/move-benchmark.html) compares 100 mirrored drag samples on 65,538 vertices. In Edge the median of seven runs was **66.60 ms** for repeated full scans versus **3.20 ms** with the initial selection cached, including selection setup. The final positions matched exactly. For K selected points, setup is O(V × S) with O(K) extra storage; later deformation samples visit O(K × S) instead of O(V × S). Normal recalculation, picking and rendering are outside this measurement. A brush covering the entire mesh still has the same worst case.
+**Move benchmark:** [tests/move-benchmark.html](tests/move-benchmark.html) compares 100 mirrored drag samples on 65,538 vertices. Both paths cache the selection and include deformation, setup and normal recalculation. In Edge the median of seven runs was **253.00 ms** rebuilding all normals versus **9.40 ms** updating affected normals. Final positions and normals matched exactly. Picking, GPU uploads and rendering are not timed.
+
+For K selected points, selection and neighborhood setup cost O(V × S + F) time and O(V + F) extra space. Subsequent samples cost O(K × S + A), where A counts affected vertices and their incident triangles. A brush covering most of the model falls back to a full normal update; the worst case remains O(V × S + F). GLB export takes O(V + F) time and space.
 
 **Local brush benchmark:** open [tests/paint-benchmark.html](tests/paint-benchmark.html) in Edge. For 100 mirrored dabs on 65,538 vertices, the median of seven runs including grid construction was:
 
