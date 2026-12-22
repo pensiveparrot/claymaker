@@ -72,9 +72,11 @@ function changeRig(model,changes){
       if(edit.axis)rig.hinges[id][0]='XYZ'.indexOf(edit.axis);
       if(edit.pivot)[j[2],j[3],rig.hinges[id][1]]=edit.pivot;
     }
-    if(edit.blendFromMask){
-      if(edit.blendRadius!==undefined)throw Error('Choose painted or radial blending');
-      batch.commit();captureWeights(rig,id,model.weights);
+    if(edit.blendFromMask||edit.blendAlong){
+      if(edit.blendRadius!==undefined||(edit.blendAlong&&edit.blendFromMask))throw Error('Choose one blending method');
+      batch.commit();
+      if(edit.blendAlong)blendAlong(model,rig,id,edit.blendAlong);
+      else captureWeights(rig,id,model.weights);
     }
     if(edit.blendRadius!==undefined)setBlend(rig,id,edit.blendRadius);
     if(edit.copyFrom!==undefined){

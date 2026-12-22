@@ -427,13 +427,27 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   // Raised brocade tabard, side ties and boot straps. Append trim so existing
   // numbered selections on the staff and costume stay stable.
   bone=panel;
-  sweep(black,[[218,172,0],[221,185,10,3],[238,219,12,4],[249,252,13,4],[251,258,0]],57,20);
+  if(atelier){
+    // A shallow silk fold, thickest at the waist. Keep the original part
+    // order so the two piped edges and eight ornaments remain selectable.
+    const first=p.length/3;
+    flowing(black,[[218,172,0,0],[220,179,9,3],[226,193,11,3],[233,207,12,3],
+      [240,225,12,3],[246,242,13,3],[249,253,13,2],[251,258,0,0]],57,20);
+    for(let v=first;v<p.length/3;v++){
+      const sheen=Math.round(17*Math.max(0,p[3*v+2]*246-57)/3);
+      colors[4*v]+=sheen;colors[4*v+1]+=sheen;colors[4*v+2]+=sheen;
+    }
+  }else sweep(black,[[218,172,0],[221,185,10,3],[238,219,12,4],[249,252,13,4],[251,258,0]],57,20);
   for(const s of [-1,1]){
     bone=panel;
-    line(cream,61,1,221+s*9,185,238+s*12,219,249+s*12,252,251,257);
+    if(atelier)flowing(cream,[[221+s*8,182,0],[226+s*10,193,.9],[233+s*11,207,1],
+      [240+s*11,225,1],[246+s*12,242,1],[249+s*11,252,1],[251,257,0]],59,8);
+    else line(cream,61,1,221+s*9,185,238+s*12,219,249+s*12,252,251,257);
     for(let i=0;i<4;i++){
       const x=229+5*i,y=200+14*i;
-      line(light,63,.85,x,y+5,x+s*6,y,x+s*5,y-4,x+s*2,y-2,x+s*4,y);
+      if(atelier)flowing(i%2?gold:light,[[x-1,y+6,0],[x+s*3,y+3,.9],[x+s*7,y,.85],
+        [x+s*7,y-5,.7],[x+s*3,y-4,1],[x+s*2,y-1,.7],[x+s*5,y,0]],60.5,8);
+      else line(light,63,.85,x,y+5,x+s*6,y,x+s*5,y-4,x+s*2,y-2,x+s*4,y);
     }
     bone=body;
     const x=275+s*5;
@@ -495,6 +509,7 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     line(light,24,.48,x+s*12,48,x+s*15,57,x+s*14,63,x+s*11,68);
     oval(teal,x+s*14,63,25,1.4,2,1,0,10);
   }
+  let parentWeights;
   if(atelier){
     // Fine comb lines on the bangs, double knot at the neckline and a
     // lacquer heel strap. Keep the existing connected part IDs intact.
@@ -528,6 +543,7 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     }
     for(const id of headGroup)tilt(joints[id],2);
     for(const track of [smile,blink])for(let i=1;i<track.length;i+=4)tilt(track,i,true);
+    parentWeights=Array(p.length/3).fill(0);
     let v=0;
     for(const [end,id] of runs)for(;v<end;v++){
       const i=3*v,x=p[i]*246+197,y=250-p[i+1]*246;
@@ -543,7 +559,14 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
         const t=Math.max(0,(y-181)/70);
         p[i+1]+=t*(38-22*Math.min(1,Math.abs(x-238)/68))/246;
       }
-      if(id===panel)p[i+2]+=11/246;
+      if(id===panel){
+        // The raised trim and cloth follow the same rest-space wave.
+        // Bind by height: embroidery and cloth have different sampling densities.
+        const t=Math.min(1,Math.max(0,(y-185)/60));
+        parentWeights[v]=Math.round(255*(1-t*t*(3-2*t)));
+        const h=Math.min(1,Math.max(0,(y-182)/75));
+        p[i+2]+=(11+4*h+2*h*Math.sin(h*8))/246;
+      }
       if(id===leg&&y>238){
         const t=Math.min(1,(y-238)/60);
         p[i]-=t*6/246;p[i+2]+=t*13/246;
@@ -563,10 +586,8 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   hinges[panel]=[2,(atelier?68:57)/246];hinges[tuft]=[2,50/246];hinges[head]=[1,8/246];hinges[leg]=[0,10/246];hinges[hand]=[0,45/246];
   if(expressive)result.levels[0].layers=[{name:'Smile',amount:0,delta:smile,pulse:[65,1]},
     {name:'Blink',amount:0,delta:blink,pulse:[45,1,39,51,[[55,0],[59,.85],[64,0]]]}];
-  let parentWeights;
   if(atelier){
     hinges[elbow]=[2,81/246,'mask'];
-    parentWeights=Array(p.length/3).fill(0);
     hinges[knee]=[0,3/246,'mask'];
     // One weight per ring, including the two single-vertex poles.
     function blendRings(start,end,sides,from,to){
@@ -578,6 +599,7 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     }
     blendRings(sleeveStart,sleeveEnd,20,12,24);
     blendRings(thighStart,calfEnd,24,22,34);
+    hinges[panel][2]='mask';
   }
   result.paint.set(colors);Object.assign(result.levels[0],{name:atelier?'Ink Dancer · Atelier':kingfisher?'Ink Dancer · Kingfisher':expressive?'Ink Dancer · Glance':'Ink Dancer',rig:{joints,runs,hinges}});
   if(parentWeights)result.levels[0].rig.parentWeights=parentWeights;

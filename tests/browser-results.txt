@@ -1,7 +1,7 @@
 index.html?test#figure 1280,820 PASS
-1305 checks / 33222 vertices / 65284 triangles / 290 parts / 17 joints / max normal delta 0.00028396 / Atelier sleeve to shaft axis min 9.9422 / knee gap 3.3159
+1429 checks / 33222 vertices / 65284 triangles / 290 parts / 17 joints / max normal delta 0.00028396 / Atelier sleeve to shaft axis min 9.9422 / knee gap 3.3159
 index.html?test#figure 660,760 PASS
-1305 checks / 33222 vertices / 65284 triangles / 290 parts / 17 joints / max normal delta 0.00028396 / Atelier sleeve to shaft axis min 9.9422 / knee gap 3.3159
+1429 checks / 33222 vertices / 65284 triangles / 290 parts / 17 joints / max normal delta 0.00028396 / Atelier sleeve to shaft axis min 9.9422 / knee gap 3.3159
 tests/exchange.html 1280,820 PASS
 index.html?test 1280,820 PASS
 Move bytes (partial/full): 29040/393264

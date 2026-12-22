@@ -24,12 +24,15 @@ def integer(low, high):
     return dict(type='integer', minimum=low, maximum=high)
 
 
-change = obj(dict(blendFromMask=dict(type='boolean',description='Capture painted mask as parent weights on this joint. Use instead of blendRadius.'),
+point = dict(type='array', minItems=3, maxItems=3, items=dict(type='number', minimum=-10000, maximum=10000))
+change = obj(dict(blendAlong=dict(type='array', minItems=2, maxItems=2, items=point,
+                                 description='Smooth painted binding along two rest XYZ points: parent at first, child at second. Requires a parent. Do not combine with blendRadius or blendFromMask.'),
+                  blendFromMask=dict(type='boolean',description='Capture painted mask as parent weights on this joint. Use instead of blendRadius.'),
                   blendRadius=dict(type='number',minimum=0,maximum=20,description='Rest-space radius for parent blending near pivot. Zero is rigid; positive requires parent.'),
                   copyFrom=integer(0,127), invert=dict(type='boolean'), curve=dict(enum=['Smooth','Linear','Hold']), joint=integer(0, 127), part=integer(1, 65538), parent=integer(-1, 127),
                   parts=dict(type='array', minItems=1, maxItems=128, items=integer(1,65538)),
                   name=dict(type='string', minLength=1, maxLength=48), axis=dict(enum=['X','Y','Z']),
-                  pivot=dict(type='array', minItems=3, maxItems=3, items=dict(type='number', minimum=-10000, maximum=10000)),
+                  pivot=point,
                   keys=dict(type='array', maxItems=119, items=dict(type='array', minItems=2, maxItems=2, items=dict(type='number')))))
 stroke = obj(dict(part=integer(1,65538), delta=dict(type='array',minItems=3,maxItems=3,items=dict(type='number',minimum=-2,maximum=2)),
                   brush=dict(enum=['Standard','Move','Clay','Layer','Pinch','Crease','Flatten','Polish','Smooth','Relax','Paint','Mask']),

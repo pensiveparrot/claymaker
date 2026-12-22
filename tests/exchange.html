@@ -362,6 +362,15 @@ test('part subdivision persists across topology edits and does not multiply unre
     let bad=false;try{readProject({version:2,p:Array.from(local.p),mask:Array.from(local.mask),faces:Array.from(m.faces),level:1,depth:2,baseCount:7,splits})}catch{bad=true}assert(bad);
   }
 });
+test('directional skin gradients clamp, preserve masks and skip unrelated runs',()=>{
+  const m=importOBJ('v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 3 4');
+  const rig={joints:[['root',-1,0,0,0],['tip',0,0,0,0]],runs:[[3,1],[4,0]]};
+  m.weights.fill(.25);
+  blendAlong(m,rig,1,[[-.5,-.5,0],[.5,.5,0]]);
+  assert(rig.parentWeights.join()==='255,128,0,0'&&m.weights.every(v=>v===.25));
+  blendAlong(m,rig,1,[[.5,.5,0],[-.5,-.5,0]]);
+  assert(rig.parentWeights.join()==='0,128,255,0');
+});
 test('Smooth and Relax pin open rims, retain interior travel and reuse topology',()=>{
   const m=importOBJ('v -1 -1 0\nv 1 -1 0\nv 1 1 0\nv -1 1 0\nv .25 0 0\nf 1 2 5\nf 2 3 5\nf 3 4 5\nf 4 1 5');
   const n=new Float32Array(m.p.length);normals(m,n);

@@ -11,6 +11,7 @@ try {
   check(octants.every(v=>Math.abs(v)===1.25),'mirrored move vectors');
   $('noSym').click();$('radialMode').click();$('symZ').click();
   $('copies').value=4;$('copies').dispatchEvent(new Event('input',{bubbles:true}));
+  check($('copiesValue').value==='4'&&$('copies').getAttribute('aria-valuetext')==='4','radial copies are a count, not pixels');
   check(symmetry.matrices.length===4,'radial count');
   const radialPoints=new Float32Array([1,0,0,0,1,0,-1,0,0,0,-1,0,0,0,0]);
   const demo={positions:radialPoints,weights:new Float32Array(5),paint:new Uint8Array(20)};
@@ -341,6 +342,9 @@ try {
   dial(20,{altKey:true});check(+$('power').value===dialPower,'reverse trackpad strength');
   dial(-19,{altKey:true,timeStamp:1000});dial(-1,{altKey:true,timeStamp:2100});
   check(+$('power').value===dialPower,'trackpad residual expires between gestures');
+  $('power').value=100;sliders();dial(-19,{altKey:true,timeStamp:3000});dial(20,{altKey:true,timeStamp:3010});
+  check(+$('power').value===99,'reverse immediately at brush strength limit');
+  $('power').value=dialPower;sliders();
   const anchor=hit(x+30,y);
   canvas.onwheel({preventDefault(){},offsetX:x+30,offsetY:y,deltaY:-150});
   check(Math.abs(hit(x+30,y)[0]-anchor[0])<1e-6,'cursor zoom');frame();
@@ -593,6 +597,9 @@ try {
   $('hotkeys').checked=true;keyPress('b');check(brush==='Layer'&&!$('layerOptions').hidden,'Layer shortcut and controls');
   $('layerHeight').value=20;$('layerHeight').dispatchEvent(new Event('input',{bubbles:true}));
   check($('layerHeight').getAttribute('aria-valuetext')==='20% of radius','layer height description');
+  const layerSize=radius();dial(-100,{altKey:true,shiftKey:true});
+  check(radius()===layerSize&&$('layerHeight').getAttribute('aria-valuetext')==='25% of radius'&&$('status').textContent.includes('Height'),'wheel changes Layer height without resizing');
+  dial(0,{altKey:true,shiftKey:true,deltaX:100});check(+$('layerHeight').value===20,'horizontal wheel restores height');
   canvas.onpointerdown(e);const layerStart=hit(x,y)[2];
   canvas.onpointermove({...e,clientX:e.clientX+40});canvas.onpointermove(e);
   check(layerStart>1&&Math.abs(hit(x,y)[2]-layerStart)<1e-6,'no layer buildup');

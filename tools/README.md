@@ -187,7 +187,7 @@ For the [portrait sheet](../atelier-face.png), use the same frames and fit to He
 {"atelier":true,"focusJoint":3,"frames":[0,30,45,65]}
 ```
 
-Expect 36,292 vertices, 307 components, 24 joints, Smile and Blink. Joint 21 is Crown curl here, **not** Kingfisher’s left ornament. Inspect the joint names before transferring edits. When picking, repeat the same camera and frame order. For a follow-up job set `source` to `files.project` and omit `atelier` so the agent keeps prior edits.
+Expect 38,528 vertices, 307 components, 24 joints, Smile and Blink. Joint 21 is Crown curl here, **not** Kingfisher’s left ornament. Inspect the joint names before transferring edits. When picking, repeat the same camera and frame order. For a follow-up job set `source` to `files.project` and omit `atelier` so the agent keeps prior edits.
 
 **Glove elbow.** Joint 22 inherits Glove (9) and carries a continuous sleeve with a painted transition. Use `clay_build` for the [four-frame study](../elbow.png):
 
@@ -202,6 +202,20 @@ To recover the attachment for editing, copy the current `atelier.glb` to the wor
 ```
 
 Use the returned project for Mask strokes, then `changes` with `joint:22` and `blendFromMask:true` to commit the new weights. Check `joints[22].parent` is 9 and `blendFromMask` is true first. Older Atelier projects have no joint 22. The new continuous sleeve replaces two pieces; do not mix shapes or reuse old vertex indices across revisions.
+
+### Directional bindings
+
+Rebuild Atelier’s Brocade weights from scratch. This `clay_build` first makes joint 14 rigid, then paints a gradual transition from belt to hem:
+
+```json
+{"atelier":true,"changes":[{"joint":14,"blendRadius":0},{"joint":14,"blendAlong":[[0,0.26422764227642276,0],[0,0.02032520325203252,0]]}],"focusJoint":14,"frames":[0,33,57,78]}
+```
+
+![Brocade bends below the clasp](../silk.png)
+
+`blendAlong` takes two rest-space XYZ points in working coordinates. Pick them with `clay_pick` using **rest**, not posed coordinates. The first end follows the parent, the second follows the joint. Swap them to reverse the transition. Extend the distance for a gentler bend. Every vertex bound to this joint, including hidden fine levels and separate trim pieces, uses the same projected distance. The result is stored as painted weights, not a live constraint. It leaves protection masks alone.
+
+Use a non-root joint and separate the ends by at least 0.000001 units. Don't combine with `blendFromMask:true` or `blendRadius` in the same edit. Check `joints[14].paintedPoints`: expect 195 parent, 2,097 shared and 410 child. The stdio regression compares the rebuilt GLB byte for byte to Atelier. To retouch, pass the returned project as `source` with `maskFromJoint:14` in the next build.
 
 ### Raised knee
 

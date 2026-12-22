@@ -748,21 +748,22 @@ for(const [id,name] of [['moveCore','Move core'],['layerHeight','layer height'],
   }
   row.append(stepButton(false),input,stepButton(true));
 }
-function sliders(){
-  $('layerValue').value=$('layerHeight').value+'% of radius';
-  $('coreValue').value=+$('moveCore').value?$('moveCore').value+'% of radius':'Off';
-  $('sizeValue').value=radius()+' px';$('strengthValue').value=$('power').value+'%';
-  $('stabilizeValue').value=Number($('stabilize').value)?$('stabilize').value+' px':'Off';
-  for(const input of $('settings').querySelectorAll('input[type=range]')){
+const sliderUnits={moveCore:'% of radius',layerHeight:'% of radius',power:'%',radius:' px',stabilize:' px',copies:''};
+function sliders(changed=null){
+  for(const input of changed?[changed]:$('settings').querySelectorAll('input[type=range]')){
     const value=input.labels[0]?.querySelector('output');
-    if(value)input.setAttribute('aria-valuetext',value.value);
+    if(value){
+      const id=input.id,off=(id==='moveCore'||id==='stabilize')&&!Number(input.value);
+      if(id in sliderUnits)value.value=off?'Off':input.value+sliderUnits[id];
+      input.setAttribute('aria-valuetext',value.value);
+    }
     input.style.setProperty('--progress',100*(input.value-input.min)/(input.max-input.min)+'%');
   }
-  if(!drag?.imprint&&!drag?.fixedRadius)$('ring').style.width=$('ring').style.height=radius()*2+'px';
+  if((!changed||changed.id==='radius')&&!drag?.imprint&&!drag?.fixedRadius)$('ring').style.width=$('ring').style.height=radius()*2+'px';
 }
 $('settings').oninput=e=>{
   if(e.target.closest('#strokeSettings .fineControl'))$('strokePreset').value='custom';
-  sliders();
+  if(e.target.matches('input[type=range]'))sliders(e.target);
 };
 function hit(x,y,selection,reference=null,viewport=canvas){
   const model=reference?.before||mesh;
@@ -1144,8 +1145,8 @@ let wheelField='',wheelRemainder=0,wheelTime=0;
 canvas.onwheel=e=>{
   e.preventDefault();
   const units=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;
-  const core=brush==='Move'&&e.shiftKey&&e.altKey;
-  const field=!preview&&!e.ctrlKey&&!e.metaKey&&(core?'moveCore':e.shiftKey?'radius':e.altKey?'power':'');
+  const detail=e.shiftKey&&e.altKey&&(brush==='Move'?'moveCore':brush==='Layer'?'layerHeight':'');
+  const field=!preview&&!e.ctrlKey&&!e.metaKey&&(detail||(e.shiftKey?'radius':e.altKey?'power':''));
   const now=e.timeStamp??performance.now();
   if(field!==wheelField||drag||now-wheelTime>400||now<wheelTime)wheelRemainder=0;
   wheelField=field;wheelTime=now;
@@ -1154,17 +1155,20 @@ canvas.onwheel=e=>{
     // Some browsers remap Shift+wheel to horizontal scrolling. Preserve
     // sub-step trackpad travel without writing the controls on every event.
     const pixels=(e.deltaY||(e.shiftKey&&e.deltaX)||0)*units;
+    const slider=$(field),old=slider.value;
+    // Do not bank outward trackpad travel against a hard limit.
+    if((old===slider.max&&pixels<0)||(old===slider.min&&pixels>0)){wheelRemainder=0;return}
     wheelRemainder-=pixels;
     const steps=Math.trunc(wheelRemainder/20);
     if(!steps)return;
     wheelRemainder-=20*steps;
-    const slider=$(field),old=slider.value;
     slider.value=Number(old)+steps;
+    if(slider.value===slider.min||slider.value===slider.max)wheelRemainder=0;
     if(slider.value===old)return;
-    if(!core)$('strokePreset').value='custom';
-    sliders();
+    if(!detail)$('strokePreset').value='custom';
+    sliders(slider);
     if(field==='power'&&$('ring').style.getPropertyValue('--force'))showForce({pointerType:'keyboard'});
-    $('status').textContent=`${brush} · ${core?'Core':field==='radius'?'Radius':'Strength'} ${slider.getAttribute('aria-valuetext')}`;
+    $('status').textContent=`${brush} · ${field==='layerHeight'?'Height':field==='moveCore'?'Core':field==='radius'?'Radius':'Strength'} ${slider.getAttribute('aria-valuetext')}`;
     return;
   }
   if(e.deltaY)zoomAt(Math.exp(-e.deltaY*units*.001),e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2);
@@ -1320,7 +1324,7 @@ window.onkeydown=e=>{
     const size='[]{}'.includes(key),slider=$(size?'radius':'power');
     const step=e.shiftKey?1:5;
     slider.value=Number(slider.value)+('[{,<'.includes(key)?-step:step);
-    $('strokePreset').value='custom';sliders();
+    $('strokePreset').value='custom';sliders(slider);
     if(anchoredKey&&!deferred)canvas.onpointermove(keyPointer(e,'pointermove'));
     else if(!size&&e.target===canvas)showForce({pointerType:'keyboard'});
     $('status').textContent=`${brush} · ${size?'Radius':'Strength'} ${slider.value}${size?' px':'%'}${deferred?' · next stroke':''}`;

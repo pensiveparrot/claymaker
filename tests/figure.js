@@ -66,10 +66,22 @@ async function testFigure(){
     const y=250-246*studyRest[3*v+1];
     if(y>=270&&y<=330)leftEdge=Math.min(leftEdge,197+246*studyRest[3*v]);
   }
+  const panelIDs=jointVertices(study.runs,mesh.mask.length,{14:true});
+  const fabric=meshIslands(mesh).groups.find(g=>g.includes(panelIDs[0]));
+  verify(study.hinges[14][2]==='mask'&&fabric.length===602,'subdivided fabric with painted brocade hinge');
+  verify(panelIDs.every(v=>{
+    const r=Math.min(1,Math.max(0,(250-246*studyRest[3*v+1]-185)/60));
+    return Math.abs(skin[v]-255*(1-r*r*(3-2*r)))<.501;
+  }),'same height profile for garment, edging and embroidery');
+  const slack=structuredClone(study);slack.joints[14][5]=[[33,0]];
+  poseRig(slack,33,studyRest,straight,emptyN,emptyN);poseRig(study,33,studyRest,bent,emptyN,emptyN);
+  verify(panelIDs.some(v=>skin[v]===255)&&panelIDs.every(v=>skin[v]!==255||[0,1,2].every(k=>straight[3*v+k]===bent[3*v+k])),'belt stays anchored to Balance');
+  verify(panelIDs.some(v=>skin[v]===0&&Math.abs(straight[3*v]-bent[3*v])>.02),'free hem travels at peak swing');
   let clearance=Infinity,kneeGap=Infinity;
   for(let f=0;f<120;f++){
     poseRig(study,f,studyRest,bent,emptyN,emptyN);
     verify(forwardSleeve(bent),'no sleeve fold frame '+f);
+    verify(forwardRings(bent,panelIDs[0],fabric.length,20),'no brocade fold frame '+f);
     verify(forwardRings(bent,kneeIDs[0],legPiece.length,24),'no knee fold frame '+f);
     // The supporting leg rotates about Z through Balance. Compare in its
     // rest frame so the camera and body sway cannot hide a collision.
@@ -101,7 +113,6 @@ async function testFigure(){
   }
   const inkIDs=jointVertices(study.runs,mesh.mask.length,{16:true});
   verify(Math.min(...Array.from(inkIDs,v=>197+mesh.p[3*v]*246))>265,'ankle trail loops beside boot');
-  const panelIDs=jointVertices(study.runs,mesh.mask.length,{14:true});
   verify(Math.min(...Array.from(panelIDs,v=>mesh.p[3*v+2]*246))>62,'brocade clears lacquer shaft at rest');
   $('animate').click();$('joint').selectedIndex=21;$('joint').onchange();$('timeline').value=30;$('timeline').oninput();
   verify(mesh.p.some((x,i)=>x!==studyRest[i]&&partJoint(study,Math.floor(i/3))===21),'animated forelock');

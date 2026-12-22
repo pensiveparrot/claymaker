@@ -750,12 +750,26 @@ function setBlend(rig,id,radius){
 }
 // Capture once: later edits to protection must never change the animation.
 function captureWeights(rig,id,mask){
+  return writeParentWeights(rig,id,mask.length,i=>mask[i]);
+}
+// Project in rest space, including hidden fine vertices. Never use the
+// artist's protection mask as temporary storage for a generated binding.
+function blendAlong(model,rig,id,[a,b]){
+  const p=model.positions,x=b[0]-a[0],y=b[1]-a[1],z=b[2]-a[2],length2=x*x+y*y+z*z;
+  if(!Number.isFinite(length2)||length2<1e-12)throw Error('Separate the gradient endpoints by at least 0.000001 units.');
+  return writeParentWeights(rig,id,p.length/3,v=>{
+    const i=3*v,d=(p[i]-a[0])*x+(p[i+1]-a[1])*y+(p[i+2]-a[2])*z;
+    const t=Math.max(0,Math.min(1,d/length2));
+    return 1-t*t*(3-2*t);
+  });
+}
+function writeParentWeights(rig,id,size,weight){
   setBlend(rig,id,'mask');
-  const bytes=rig.parentWeights??=Array(mask.length).fill(0);
+  const bytes=rig.parentWeights??=Array(size).fill(0);
   let start=0,count=0;
   for(const [end,bone] of rig.runs){
     if(bone===id)for(let i=start;i<end;i++){
-      bytes[i]=Math.round(mask[i]*255);if(bytes[i])count++;
+      bytes[i]=Math.round(weight(i)*255);if(bytes[i])count++;
     }
     start=end;
   }
