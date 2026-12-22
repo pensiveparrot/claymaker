@@ -822,13 +822,16 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
   const label=imprint?`Stamp ${imprint.name} · ${tool}`:`${tool} · Level ${mesh.level+1}`;
   checkpoint(`${sign<0?'− ':''}${label}`,before);controls();
 };
-canvas.onwheel=e=>{
-  e.preventDefault();if(drag)return;
-  const units=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;
-  const ratio=Math.min(25,Math.max(.08,zoom*Math.exp(-e.deltaY*units*.001)))/zoom;
-  const x=e.offsetX-canvas.clientWidth/2,y=e.offsetY-canvas.clientHeight/2;
+function zoomAt(factor,x=0,y=0){
+  if(drag)return;
+  const ratio=Math.min(25,Math.max(.08,zoom*factor))/zoom;
   panX=x-(x-panX)*ratio;panY=y-(y-panY)*ratio;
   zoom*=ratio;camera();
+}
+canvas.onwheel=e=>{
+  e.preventDefault();
+  const units=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;
+  zoomAt(Math.exp(-e.deltaY*units*.001),e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2);
 };
 function download(name,data){
   const link=document.createElement('a');link.download=name;

@@ -19,6 +19,66 @@ for(const button of $('maskOp').children){
 }
 $('maskVisibility').onclick=()=>{maskVisible=!maskVisible;controls();draw()};
 const partNumber=$('partNumber');
+const partResults=$('partResults'),partSearch=$('partSearch'),partName=$('partName');
+let catalogBase,catalogGroups,catalog,previousQuery;
+function listParts(){
+  if(!$('partBrowser').open)return;
+  const base=mesh.levels[0],{groups}=meshIslands(mesh);
+  if(base!==catalogBase||groups!==catalogGroups){
+    if(catalogGroups&&groups!==catalogGroups)partSearch.value='';
+    catalogBase=base;catalogGroups=groups;previousQuery=null;
+    // Seeds increase in vertex order, so scan the sorted binding runs once.
+    let row=0;
+    catalog=groups.map(([seed],i)=>{
+      const rig=base.rig;
+      if(rig)while(rig.runs[row][0]<=seed)row++;
+      const joint=rig?.joints[rig.runs[row][1]][0],name=base.partNames?.[i];
+      const label=`${i+1} · ${name||joint||'Part'}`;
+      return {label,search:(label+' '+(joint||'')).toLowerCase()};
+    });
+  }
+  const query=partSearch.value.trim().toLowerCase();
+  if(previousQuery!==query){
+    previousQuery=query;const options=[];let matches=0;
+    catalog.forEach(({label,search},i)=>{
+      if(!search.includes(query))return;
+      matches++;
+      if(options.length<100){const option=new Option(label,i);option.title=label;options.push(option)}
+    });
+    partResults.replaceChildren(...options);partResults.disabled=!matches;
+    $('matchCount').value=matches>100?`100 / ${matches}`:matches.toLocaleString();
+  }
+  partResults.value=partNumber.valueAsNumber-1;
+}
+$('partBrowser').ontoggle=listParts;
+partSearch.oninput=listParts;
+partResults.onchange=()=>{
+  if(partResults.selectedIndex<0)return;
+  partNumber.value=Number(partResults.value)+1;showPartSize();
+};
+$('renamePart').onclick=()=>{
+  const id=partNumber.valueAsNumber-1,{groups}=meshIslands(mesh),name=partName.value.trim();
+  if(drag||preview||!groups[id]||name.length>48||/[\x00-\x1f]/.test(name))return;
+  const levels=mesh.levels.slice(),base=levels[0],partNames=base.partNames?.slice()||Array(groups.length).fill('');
+  if(partNames[id]===name)return;
+  checkpoint(`Rename part ${id+1}`);partNames[id]=name;
+  levels[0]={...base,partNames:partNames.some(Boolean)?partNames:undefined};
+  mesh.levels=levels;controls();notify(`Part ${id+1} · ${name||'Automatic name'}`);
+};
+partName.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$('renamePart').click()}};
+$('framePart').onclick=()=>{
+  const id=partNumber.valueAsNumber-1;
+  if(drag||preview||!meshIslands(mesh).groups[id])return;
+  let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity;
+  for(const v of islandPatch(mesh,id).vertices){
+    const i=3*v,x=mesh.p[i],y=mesh.p[i+1],z=mesh.p[i+2];
+    const u=rotation[0]*x+rotation[3]*y+rotation[6]*z,w=rotation[1]*x+rotation[4]*y+rotation[7]*z;
+    left=Math.min(left,u);right=Math.max(right,u);bottom=Math.min(bottom,w);top=Math.max(top,w);
+  }
+  zoom=Math.min(25,2/Math.max(.01,right-left,top-bottom));camera();
+  panX=-scale*(left+right)/2;panY=scale*(bottom+top)/2;draw();
+  notify(`Part ${id+1} framed · F for full sculpt`);
+};
 function updatePartControls(){
   const {groups}=meshIslands(mesh);
   $('islandExample').hidden=groups.length!==1;
@@ -30,6 +90,9 @@ function updatePartControls(){
 }
 function showPartSize(){
   const id=partNumber.valueAsNumber-1,group=meshIslands(mesh).groups[id];
+  listParts();
+  partName.value=mesh.levels[0].partNames?.[id]||'';
+  partName.disabled=$('renamePart').disabled=$('framePart').disabled=!group;
   $('partSize').value=group?group.length.toLocaleString()+' points · all levels':'Choose a valid part';
   const fits=!!group&&partCapacity(mesh,id);
   $('duplicatePart').disabled=!fits;

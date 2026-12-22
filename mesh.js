@@ -362,6 +362,8 @@ function importPLY(bytes){
   if(!marker)throw Error('Missing PLY header terminator within 16 KB.');
   let offset=marker.index+marker[0].length;
   const lines=prefix.slice(0,marker.index).split(/\r?\n/).map(s=>s.trim()).filter(s=>s&&!/^(comment|obj_info)\b/.test(s));
+  // Blender 2.47 wrote an unprefixed attribution in some ASCII files.
+  if(lines[1]==='format ascii 1.0'&&/^Created by Blender3D \d+ - www\.blender\.org, source file:/.test(lines[2]))lines.splice(2,1);
   let line=0;
   if(lines[line++]!=='ply')throw Error('Invalid PLY header.');
   const format=/^format (ascii|binary_little_endian|binary_big_endian) 1\.0$/.exec(lines[line++]);
@@ -489,7 +491,9 @@ function encode({positions,weights,paint,levels,level}) {
   // lines so importers with fixed-size line buffers can skip it safely.
   const metadata=JSON.stringify({version:2,level,depth:levels.length,baseCount:base.count,
     colors:paint.some(Boolean)?Array.from(paint):undefined,
-    source:base.source,rig:base.rig,mask:Array.from(weights),faces:Array.from(base.faces)});
+    source:base.source,rig:base.rig,partNames:base.partNames,mask:Array.from(weights),faces:Array.from(base.faces)})
+    // Keep UTF-16 surrogate pairs out of the fixed-width chunk boundaries.
+    .replace(/[\ud800-\udfff]/g,c=>'\\u'+c.charCodeAt(0).toString(16));
   const lines=['# Claymaker 3',obj({p:positions,faces:levels.at(-1).faces,levels})];
   for(let i=0;i<metadata.length;i+=96) lines.push('# clay '+metadata.slice(i,i+96));
   return lines.join('\n')+'\n';
@@ -513,6 +517,12 @@ function decode(text) {
   const meta=JSON.parse(chunks.join(''));
   const data=readProject({...meta,p});
   if(meta.rig!==undefined)data.levels[0].rig=validateRig(meta.rig,data.weights.length);
+  if(meta.partNames!==undefined){
+    const names=meta.partNames;
+    if(!Array.isArray(names)||names.length!==meshIslands(data).groups.length||
+      names.some(s=>typeof s!=='string'||s.length>48||/[\x00-\x1f]/.test(s)))throw Error('Invalid part names');
+    data.levels[0].partNames=names;
+  }
   const expected=data.levels.at(-1).faces;
   if(expected.length!==triangles.length||expected.some((v,i)=>v!==triangles[i])){
     throw Error('OBJ topology does not match subdivision data');
@@ -914,6 +924,7 @@ function extractPart(mesh,id){
     const level={count:vertices.length,faces};
     if(l===0){
       if(bindings)level.rig=bindings.rig;
+      if(original.partNames?.[id])level.partNames=[original.partNames[id]];
       level.source=original.source;
       level.name=(original.name||'Sculpt')+'-part-'+(id+1);
     }else{
@@ -976,7 +987,10 @@ function rebuildParts(mesh,id,axis=-1,shift=0){
     for(let i=0;i<level.faces.length;i+=3)if(copy||labels[level.faces[i]]!==id)triangle(i,original);
     if(copy)for(const i of part.offsets)triangle(i,duplicate);
     previous=level.count;
-    return l?{faces,count,parents:new Uint32Array(parents)}:{...level,rig:bindings?.rig,faces,count};
+    if(l)return {faces,count,parents:new Uint32Array(parents)};
+    const partNames=level.partNames?.slice();
+    if(copy)partNames?.push(partNames[id]);else partNames?.splice(id,1);
+    return {...level,partNames,rig:bindings?.rig,faces,count};
   });
   return atLevel({positions,weights,paint,levels},mesh.level);
 }

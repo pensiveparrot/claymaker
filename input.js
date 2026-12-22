@@ -75,9 +75,8 @@ for(const mode of ['Draw','Orbit','Pan']){
     canvas.style.cursor=mode==='Draw'?'':'grab';$('ring').hidden=true;
   };
 }
-function zoomStep(inward){
-  if(drag)return;
-  zoom=Math.max(.08,Math.min(25,zoom*(inward?1.2:1/1.2)));camera();
+function zoomStep(inward,point){
+  zoomAt(inward?1.2:1/1.2,point?point[0]-canvas.clientWidth/2:0,point?point[1]-canvas.clientHeight/2:0);
 }
 $('zoomIn').onclick=()=>zoomStep(true);
 $('zoomOut').onclick=()=>zoomStep(false);
@@ -158,7 +157,7 @@ function canvasKey(e){
       else controls();
     }
   }else if(e.key==='Escape'&&drag){canvas.onpointercancel(keyPointer(e,'pointercancel'));controls()}
-  else if(['+','=','-'].includes(e.key)&&!e.ctrlKey&&!e.metaKey)zoomStep(e.key!=='-');
+  else if(['+','=','-'].includes(e.key)&&!e.ctrlKey&&!e.metaKey)zoomStep(e.key!=='-',aim);
   else return false;
   e.preventDefault();return true;
 }

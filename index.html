@@ -176,6 +176,17 @@
         <div id="islandOptions" hidden>
           <label for="partAction">On selection</label>
           <select id="partAction" aria-describedby="islandHelp"><option value="add">Add mask</option><option value="remove">Remove mask</option><option value="only">Edit only</option><option value="select">Select only</option></select>
+          <details id="partBrowser">
+            <summary>Browse parts</summary>
+            <label for="partSearch">Find by name or joint</label>
+            <input id="partSearch" type="search" placeholder="e.g. Head" maxlength="48">
+            <label for="partResults">Matches <output id="matchCount"></output></label>
+            <select id="partResults" size="4" aria-describedby="matchCount"></select>
+            <label for="partName">Selected part name</label>
+            <input id="partName" maxlength="48" placeholder="Automatic">
+            <button id="renamePart">Rename</button>
+            <button id="framePart">Frame selected</button>
+          </details>
           <label for="partNumber">Part <output id="partCount"></output></label>
           <div class="partStepper"><button id="prevPart" aria-label="Previous part">−</button><input id="partNumber" type="number" min="1" value="1" step="1"><button id="nextPart" aria-label="Next part">+</button></div>
           <output id="partSize" for="partNumber"></output>

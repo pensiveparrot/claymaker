@@ -81,6 +81,22 @@ async function testFigure(){
   }
   const staff=rig.runs.findIndex(([,id])=>id===8),staffVertex=rig.runs[staff-1][0];
   const staffPart=meshIslands(mesh).labels[staffVertex],staffOnly=extractPart(mesh,staffPart);
+  $('islandShape').click();
+  verify(!!$('partSearch'),'part search available');
+  $('partBrowser').open=true;
+  const search=value=>{$('partSearch').value=value;$('partSearch').oninput()};
+  search('BRUSH staff');
+  const choices=$('partResults');
+  verify(choices.options.length>1&&Array.from(choices.options).every(o=>o.text.includes('Brush staff')),'search rig labels');
+  choices.value=staffPart;choices.onchange();
+  verify(Number($('partNumber').value)===staffPart+1&&encode(mesh)===text,'search picks without changing mask');
+  $('framePart').click();verify(zoom>1&&encode(mesh)===text,'frame without editing');frame();
+  $('partName').value='Nib 🖌';$('renamePart').click();
+  verify(decode(new TextDecoder().decode(new TextEncoder().encode(encode(mesh)))).levels[0].partNames[staffPart]==='Nib 🖌','UTF-8 part name');
+  search('nib');verify(choices.options.length===1&&Number(choices.value)===staffPart,'custom label filter');
+  search('missing');verify(!choices.options.length&&choices.disabled,'empty search');
+  search('');$('undo').click();verify(encode(mesh)===text,'rename undo restores rig');
+  $('partBrowser').open=false;$('maskShapes').firstElementChild.click();$('brushes').firstElementChild.click();
   const staffRig=staffOnly.levels[0].rig;
   verify(staffRig?.runs.length===1&&staffRig.runs[0][1]===8,'extracted staff preserves binding');
   const refined=subdivide(staffOnly);

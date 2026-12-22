@@ -307,7 +307,11 @@ try {
   const unpanned=hit(x,y);
   $('navPan').click();canvas.onpointerdown(e);canvas.onpointermove({...e,clientX:e.clientX+12,clientY:e.clientY+41});canvas.onpointerup(e);
   check(panY===41&&hit(x+12,y+41)?.every((v,i)=>Math.abs(v-unpanned[i])<1e-6),'panned brush hits rendered surface');
-  check(panX===12&&encode(mesh)===initial,'pan over mesh');$('navDraw').click();frame();
+  check(panX===12&&encode(mesh)===initial,'pan over mesh');$('navDraw').click();
+  const atCenter=hit(x,y);$('zoomIn').click();
+  check(hit(x,y).every((v,i)=>Math.abs(v-atCenter[i])<1e-6),'zoom control retains panned center');
+  canvas.focus();aim=[x+31,y-16];const atAim=hit(...aim);keyPress('+');
+  check(hit(...aim).every((v,i)=>Math.abs(v-atAim[i])<1e-6),'keyboard zoom stays under brush');frame();aim=null;
   const finger=(type,pointerId,offsetX)=>canvas.dispatchEvent(new PointerEvent(type,{pointerId,pointerType:'touch',clientX:rect.left+offsetX,clientY:rect.top+y}));
   finger('pointerdown',4,x);finger('pointerdown',5,x+40);finger('pointermove',5,x+60);
   finger('pointerup',4,x);finger('pointerup',5,x+60);

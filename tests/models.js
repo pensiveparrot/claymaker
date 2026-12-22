@@ -72,6 +72,23 @@ async function corners(ext,bytes){
   });
   return values;
 }
+// Three r128 splits quads across 1–3. Verify its full ordered stream
+// against these raw ASCII records before comparing ClayMaker's 0–2 split.
+function plyQuadReference(bytes,loaded){
+  const text=new TextDecoder().decode(bytes),header=text.split('end_header')[0];
+  const n=Number(header.match(/element vertex (\d+)/)[1]);
+  const rows=text.slice(header.length+10).trim().split(/\r?\n/).map(line=>line.trim().split(/\s+/).map(Number));
+  const result=[];let cursor=0;
+  for(const [size,...ids] of rows.slice(n)){
+    if(size!==ids.length||![3,4].includes(size))throw Error('Expected ASCII PLY triangles or quads');
+    for(const j of size===3?[0,1,2]:[0,1,3,1,2,3])for(let k=0;k<3;k++){
+      if(loaded[cursor++]!==Math.fround(rows[ids[j]][k]))throw Error('Three.js PLY source mismatch');
+    }
+    for(const j of size===3?[0,1,2]:[0,1,2,0,2,3])result.push(...rows[ids[j]].slice(0,3));
+  }
+  if(cursor!==loaded.length)throw Error('Three.js PLY source count');
+  return result;
+}
 function compare(expected,actual){
   if(!expected.length||actual.length!==expected.length)throw Error(`corner count ${actual.length} vs ${expected.length}`);
   let error=0,scale=1;
@@ -116,6 +133,7 @@ async function runModels(){
       const model=({obj:importOBJ,off:importOFF,ply:importPLY,stl:importSTL,glb:importGLB})[ext](input);
       if(ext==='glb'&&new Set(model.faces).size!==model.weights.length)throw Error(`${model.weights.length-new Set(model.faces).size} unreferenced GLB vertices`);
       let reference=await corners(ext,input);
+      if(['cube.ply','cube_uv.ply','Wuson.ply'].includes(name))reference=plyQuadReference(input,reference);
       if(name==='Spider_binary.stl'){
         // Independent check on the expanded Three.js stream, before welding.
         const valid=[];
