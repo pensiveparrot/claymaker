@@ -1383,6 +1383,49 @@ function moveSelection(p,center,radius,group,part=null,state=null){
   if(state){state.owners=Uint8Array.from(owners);state.moveGroup=group;state.moveStamps=stamps}
   return ids;
 }
+// Keep only the in-radius component reached from contact, per symmetry copy.
+// A picked triangle anchors the primary even if another sheet is closer.
+// Mirrored copies and XYZ jobs have no picked triangle: seed at nearest point.
+function connectedMove(p,center,radius,group,part,state,faces,contact=null){
+  const stamps=group.matrices.map(m=>mapped(m,center)),size=p.length/3;
+  const {offsets,neighbors}=smoothLinks(faces,size),r2=radius*radius;
+  const visit=new Uint8Array(size),owner=new Int8Array(size).fill(-1),queue=[];
+  if(part)for(const v of part)visit[v]=1;
+  else visit.fill(1);
+  function distance(v,c){
+    const i=v*3,x=p[i]-c[0],y=p[i+1]-c[1],z=p[i+2]-c[2];
+    return x*x+y*y+z*z;
+  }
+  for(let j=0;j<stamps.length;j++){
+    const c=stamps[j],mark=j+2;
+    if(j&&stamps.slice(0,j).some(s=>s.every((x,k)=>Math.abs(x-c[k])<1e-12)))continue;
+    const candidates=j===0&&contact?contact:part;
+    let seed=-1,best=r2;
+    for(let k=0;k<(candidates?candidates.length:size);k++){
+      const v=candidates?candidates[k]:k;
+      if(!visit[v])continue;
+      const d=distance(v,c);
+      if(d<best){best=d;seed=v}
+    }
+    if(seed<0)continue;
+    queue.length=0;queue.push(seed);visit[seed]=mark;
+    for(let head=0;head<queue.length;head++){
+      const v=queue[head],prior=owner[v];
+      if(prior<0||distance(v,c)<distance(v,stamps[prior]))owner[v]=j;
+      for(let k=offsets[v];k<offsets[v+1];k++){
+        const w=neighbors[k];
+        if(!visit[w]||visit[w]===mark)continue;
+        visit[w]=mark;
+        if(distance(w,c)<r2)queue.push(w);
+      }
+    }
+  }
+  // Recording and localized updates expect ascending IDs, not traversal order.
+  const ids=[],owners=[];
+  for(let v=0;v<size;v++)if(owner[v]>=0){ids.push(v);owners.push(owner[v])}
+  state.connected=true;state.owners=Uint8Array.from(owners);state.moveGroup=group;state.moveStamps=stamps;
+  return ids;
+}
 // Move already freezes the contact geometry. Cache only the spatial factor:
 // pressure, masks and direction remain independent on every sample.
 function moveFalloff(stroke,radius,falloff){

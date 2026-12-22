@@ -95,7 +95,7 @@ function packBytes(data){
   for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
   return btoa(s);
 }
-function applyStroke(model,{part,brush,strength,radius,path,rgb,delta,core=0,height=.15},scratch){
+function applyStroke(model,{part,brush,strength,radius,path,rgb,delta,core=0,connected=false,height=.15},scratch){
   const id=part-1,paint=brush==='Paint',mask=brush==='Mask';
   if(!mask&&model.levels[0].locks?.[id])throw Error(`Part ${part} is locked`);
   const patch=islandPatch(model,id),ids=paint?meshIslands(model).groups[id]:patch.vertices;
@@ -126,7 +126,9 @@ function applyStroke(model,{part,brush,strength,radius,path,rgb,delta,core=0,hei
   }
   // Dab centers are explicit samples in the rest mesh, not screen pixels.
   const points=paint?model.positions:before.p,group=symmetryGroup();
-  if(brush==='Move')state.ids=moveSelection(before.p,path[0],radius,group,ids,state);
+  if(brush==='Move')state.ids=connected?
+    connectedMove(before.p,path[0],radius,group,ids,state,model.faces):
+    moveSelection(before.p,path[0],radius,group,ids,state);
   const index=(paint||mask||frozen)&&path.length>1&&gridWorthwhile(ids.length,radius,1)?strokeIndex(points,ids):()=>ids;
   for(const center of path){
     if(paint)paintDab(model,rgb,strength,center,radius,group,1,null,index,state);

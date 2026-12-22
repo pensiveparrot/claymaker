@@ -93,6 +93,12 @@ async function testFigure(){
   verify(!mesh.levels[0].layers&&$('recordStroke').getAttribute('aria-pressed')==='false','cancel recording without orphan layer');
   verify([11,12].every(id=>meshIslands(mesh).groups.some(g=>partJoint(rig,g[0])===id&&new Set(g.map(v=>mesh.paint[v*4+1])).size>=6)),'graduated pendant enamel');
   verify(!!$('recordSeries'),'multi-stroke recording control');
+  $('brushes').children[1].click();$('connectedMove').click();
+  canvas.onpointerdown(tap);const facePick=drag.ids;
+  verify(drag.connected&&facePick.length>0&&facePick.every(v=>cheeks.includes(v)),'connected pull follows picked cheek and excludes floating features');
+  canvas.onpointermove({...tap,clientY:tap.clientY-6});verify(mesh.p.some((v,i)=>v!==rest[i]),'connected facial sculpt preview');
+  canvas.onpointercancel({...tap,type:'pointercancel'});$('connectedMove').click();$('brushes').firstElementChild.click();
+  verify(encode(mesh)===text,'cancel connected face study');$('historyMode').click();
   $('recordSeries').click();
   const faceDab=dx=>{const point={...tap,clientX:tap.clientX+dx};canvas.onpointerdown(point);canvas.onpointerup({...point,type:'pointerup'})};
   faceDab(0);const firstPass=encode(mesh);
@@ -724,4 +730,4 @@ async function testFigure(){
   document.body.dataset.figure=`${checks} checks / ${mesh.mask.length} vertices / ${mesh.faces.length/3} triangles / ${meshIslands(mesh).groups.length} parts / ${rig.joints.length} joints / max normal delta ${worst.toPrecision(5)}`;
   document.title='PASS';
 }
-testFigure().catch(error=>document.title='FAIL: '+error.message);
+testFigure().catch(error=>document.title='FAIL: '+(error.stack||error.message));

@@ -404,6 +404,34 @@ With `clay_build`, choose **either** an existing `source` **or** `primitives` fo
 {"primitives":[{"shape":"Sphere","size":[1,1,1],"detail":2}],"strokes":[{"brush":"Move","part":1,"strength":0.5,"radius":0.22,"path":[[0,0,0.5]],"delta":[0,0,0.15]}],"view":"Right"}
 ```
 
+### Move one side of a fold
+
+`connected: true` is optional and exclusive to Move. The tool starts at the eligible vertex closest to the rest-space anchor on the requested part, then follows edges only within the radius. This differs from the interactive picked triangle. Avoid anchors halfway between sheets. A small radius can miss every vertex.
+
+Generate a folded strip with `python tools/fold.py > jobs/fold.obj` in a POSIX shell (in Windows PowerShell use `python tools/fold.py | Set-Content -Encoding ascii jobs/fold.obj`). Use an existing `jobs` workspace. Run `clay_build` with the stroke omitted for the baseline, then `connected` false and true:
+
+```json
+{"source":"fold.obj","view":"Top","strokes":[{"part":1,"brush":"Move","connected":true,"core":0.3,"strength":1,"radius":0.48,"path":[[-0.5,0,0.09]],"delta":[0,0,0.44]}]}
+```
+
+One component, 3,782 points. The ordinary pull changed 1,217 points; connected changed 657. Compare the blue side from above.
+
+![One strip with and without Follow surface](../connected-move.png)
+
+### Animate a connected cheek lift
+
+The built-in Glance face is part 87. These anchors are specific to this example. For your own character use `clay_pick` to determine part and rest coordinates. Run `clay_build` twice, passing the first result’s `files.project` as `source` in place of `lift.clay.obj`:
+
+```json
+{"expressive":true,"recordLayer":"Cheek lift","strokes":[{"part":87,"brush":"Move","connected":true,"core":0.35,"strength":0.8,"radius":0.035,"path":[[0.06,0.701,0.128]],"delta":[0,0.008,0.006]},{"part":87,"brush":"Move","connected":true,"core":0.35,"strength":0.8,"radius":0.035,"path":[[0.176,0.701,0.128]],"delta":[0,0.008,0.006]}],"focusJoint":3,"frames":[0,30,65]}
+```
+
+```json
+{"source":"lift.clay.obj","layerEdit":{"index":2,"amount":0},"layerPulse":{"index":2,"frame":65,"amount":1},"focusJoint":3,"frames":[0,30,65]}
+```
+
+The first job reports `effects: [38,37]` and a 75-point layer. The second makes its resting contribution zero and retains both original facial tracks. `clay_inspect` on the returned GLB reports three layers and 21 joints. [Download tested clip](../cheek-lift.glb).
+
 ### Move core
 
 Try this `clay_build` job with `core` set to `0`, `0.5` and `0.8` in separate builds. The Right view shows the change in silhouette. Each tested job changed 2,117 vertices.

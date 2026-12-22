@@ -19,6 +19,10 @@ Use an independent implementation and original artwork, icons, presets, and samp
 
 ## A sculpt from start to finish
 
+### Connected Move
+
+Follow surface is opt-in. Build active-level adjacency once in O(V + F) time and storage. For M ≤ 16 symmetry copies, use distinct visit marks and breadth-first traversal. The primary seed is the nearest eligible in-radius corner of the hit triangle. Copies and XYZ jobs search N eligible vertices. Resolve overlaps by nearest reachable stamp, breaking ties in stamp order. Scan vertex IDs in ascending order for sparse recording. Selection costs O(V + MN + ΣEᵢ + M²) including duplicate-center checks, where Eᵢ counts incident adjacency entries visited for stamp i. Temporary traversal memory is O(V + M). The ordinary single picked stamp needs no global nearest search, but still scans V for ordered output. Repeat drag evaluation remains O(S + M) for S selected points, excluding normals, rendering and snapshots. Euclidean falloff is unchanged; full masks do not split connectivity.
+
 **Current Move brush:** a frozen core fraction `c` from 0 to 0.9 remaps normalized radial distance `r` to `max(0, r − c)/(1 − c)` inside the brush. Apply the existing falloff to that distance. At zero use the original squared distance directly. Cache per-selected-point influence independently of pressure, masks and direction. This preserves broad forms without promising volume conservation or remeshing.
 
 1. **Block out a bust.** Start from a sphere, make it editable, enable X symmetry, and use Move to establish the skull and jaw. Pull out a neck and remesh to redistribute stretched polygons.

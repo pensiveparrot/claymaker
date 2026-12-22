@@ -379,10 +379,12 @@ try {
   check(radius()===previousRadius+1&&$('status').textContent.includes(radius()+' px'),'announce fine keyboard radius');
   canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'{',shiftKey:true,bubbles:true}));
   check(radius()===previousRadius,'restore fine radius');
+  keyPress('ArrowRight');keyPress('ArrowLeft');
   const priorPower=Number($('power').value);
   keyPress('.');check(+$('power').value===priorPower+5&&$('status').textContent.includes((priorPower+5)+'%'),'announce keyboard strength');
   keyPress(',');canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'>',shiftKey:true,bubbles:true}));
   check(+$('power').value===priorPower+1,'single percent strength');
+  check(Math.abs(parseFloat($('ring').style.getPropertyValue('--force'))-keyForce*(priorPower+1)/1000)<1e-6,'idle keyboard arc follows strength without moving');
   canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'<',shiftKey:true,bubbles:true}));
   check(+$('power').value===priorPower,'restore strength');
   const toolsInOrder=Array.from($('brushes').children,b=>b.textContent),startTool=toolsInOrder.indexOf(brush);
@@ -607,6 +609,11 @@ try {
   canvas.onpointermove({...offsetDepth,clientY:e.clientY-25,clientX:e.clientX+52});
   check(mesh.p.every((v,i)=>v===bothSides[i]),'mid-drag symmetry change affects next stroke only');
   canvas.onpointercancel({...e,type:'pointercancel'});mirrors=wasMirrored;updateSymmetry();
+  check(!!$('connectedMove'),'connected Move control');$('connectedMove').click();
+  check($('connectedMove').getAttribute('aria-pressed')==='true','connected Move announces state');
+  canvas.onpointerdown(depthPen);const localSelection=drag.ids;canvas.onpointermove({...depthPen,clientY:e.clientY-20});
+  check(localSelection.length&&drag.ids===localSelection&&drag.connected&&mesh.p.some((v,i)=>v!==depthBase[i]),'pen reuses frozen connected selection');
+  canvas.onpointercancel({...e,type:'pointercancel'});$('connectedMove').click();
   check(!!$('moveCore'),'Move core control');
   $('moveCore').value=60;$('moveCore').dispatchEvent(new Event('input',{bubbles:true}));
   check($('moveCore').getAttribute('aria-valuetext')==='60% of radius','Move core accessible size');

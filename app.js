@@ -230,7 +230,7 @@ function controls(){
   if(brush==='Polish')mode=reversed({},brush)?'Polish · Fill valleys':'Polish · Trim peaks';
   if(regionActive())mode=`${maskShape} · ${subtractMask?'Subtract':'Add'}`;
   if(island)mode='Island · '+$('partAction').selectedOptions[0].textContent;
-  if(brush==='Move')mode='Move · '+$(moveMode).textContent+(fineMove?' · ¼ speed':'')+(+$('moveCore').value?` · ${$('moveCore').value}% core`:'');
+  if(brush==='Move')mode=(followSurface?'Connected Move · ':'Move · ')+$(moveMode).textContent+(fineMove?' · ¼ speed':'')+(+$('moveCore').value?` · ${$('moveCore').value}% core`:'');
   if(solo)mode+=' · Solo '+(solo.id+1);
   else if(!regionActive()&&partLock)mode+=' · One part';
   if(!regionActive()&&frontOnly)mode+=' · Front';
@@ -592,7 +592,12 @@ $('divide').onclick=()=>{
 };
 // Keep a second pointer from changing the active cage mid-stroke.
 document.addEventListener('click',e=>{if(drag&&e.target.closest('button')) e.stopPropagation()},true);
-let moveMode='moveFree',fineMove=false;
+let moveMode='moveFree',fineMove=false,followSurface=false;
+$('connectedMove').onclick=()=>{
+  followSurface=!followSurface;
+  $('connectedMove').setAttribute('aria-pressed',followSurface);
+  controls();notify(followSurface?'Move follows connected points inside the brush.':'Move reaches all eligible points in range.');
+};
 $('movePrecision').onclick=()=>{
   fineMove=!fineMove;
   $('movePrecision').setAttribute('aria-pressed',fineMove);
@@ -871,7 +876,7 @@ canvas.onpointerdown=e=>{
     return;
   }
   const normalMove=brush==='Move'&&moveMode==='moveNormal';
-  const locks=mesh.levels[0].locks,selection=normalMove?{sample:true}:partLock||solo||locks?{}:null;
+  const locks=mesh.levels[0].locks,selection=normalMove||(brush==='Move'&&followSurface)?{sample:true}:partLock||solo||locks?{}:null;
   const center=!preview&&primary?hit(x,y,selection):null;
   if(erase&&!center)return;
   if(!preview&&primary&&!center&&e.ctrlKey){
@@ -922,7 +927,9 @@ canvas.onpointerdown=e=>{
         const axis=[0,1,2].map(k=>sampleTriangle(selection,n,3,k)),length=Math.hypot(...axis);
         drag.normal=length>1e-8?axis.map(x=>x/length):unrotate(rotation,0,0,1);
       }
-      drag.ids=moveSelection(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds,drag);
+      drag.ids=followSurface?
+        connectedMove(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds,drag,mesh.faces,[selection.vertex,selection.b,selection.c]):
+        moveSelection(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds,drag);
       drag.patch=drag.partPatch||normalPatch(mesh,drag.ids);
     }
     if(tool==='Layer'||drag.load){drag.base=drag.before.p;drag.baseNormals=freezeNormals(drag.partIds)}
@@ -1254,6 +1261,7 @@ window.onkeydown=e=>{
     slider.value=Number(slider.value)+('[{,<'.includes(key)?-step:step);
     $('strokePreset').value='custom';sliders();
     if(anchoredKey&&!deferred)canvas.onpointermove(keyPointer(e,'pointermove'));
+    else if(!size&&e.target===canvas&&!drag)showForce({pointerType:'keyboard'});
     $('status').textContent=`${brush} · ${size?'Radius':'Strength'} ${slider.value}${size?' px':'%'}${deferred?' · next stroke':''}`;
   }
 };
