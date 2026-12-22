@@ -45,7 +45,13 @@ with tempfile.TemporaryDirectory() as folder:
             pieces=[seed]+[dict(shape=s,name=s,center=[0,i+1,0],size=[.6,.8,.3])
                            for i,s in enumerate(['Sphere','Torus','Cylinder','Capsule'])]
             face,_=call('clay_build',expressive=True,focusJoint=3,frames=[0,30,65,95])
-            assert face['layers'][0]['pulse']==[65,1] and face['layers'][1]['pulse']==[45,1,39,51]
+            assert face['layers'][0]['pulse']==[65,1] and face['layers'][1]['pulse']==[45,1,39,51,[[55,0],[59,.85],[64,0]]]
+            extra=dict(index=1,start=39,frame=45,end=51,amount=1,keys=[[70,0],[75,.8],[80,0]])
+            repeated,_=call('clay_build',expressive=True,layerPulse=extra,focusJoint=3,frames=[45,70,75,80])
+            restored,_=call('clay_inspect',source=repeated['files']['glb'])
+            assert restored['layers'][1]['pulse'][4]==extra['keys']
+            for invalid in [[[45,.5]],[[70,1],[69,0]],[[70,1],[70,.9]],[[75,2]]]:
+                call('clay_build',fail=True,expressive=True,layerPulse=dict(extra,keys=invalid))
             pair_pulses=[dict(index=0,frame=30,amount=.75),dict(index=1,start=50,frame=55,end=62,amount=.9)]
             duo,_=call('clay_build',expressive=True,layerPulses=pair_pulses)
             duo_back,_=call('clay_inspect',source=duo['files']['glb'])
@@ -284,6 +290,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 61 invalid jobs, overlapping layer morphs, facial rig and pick, compound rotation, layer visibility and resumption, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 65 invalid jobs, multi-key and overlapping layer morphs, facial rig and pick, compound rotation, layer visibility and resumption, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

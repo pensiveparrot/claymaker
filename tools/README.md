@@ -213,7 +213,17 @@ Or record a relief on a new sphere and fade it out, then back in:
 {"primitives":[{"shape":"Sphere","size":[1,1,1]}],"recordLayer":"Relief","strokes":[{"part":1,"brush":"Standard","strength":0.8,"radius":0.25,"path":[[0,0,0.5]]}],"layerPulse":{"index":0,"frame":60,"amount":0},"frames":[0,60,120],"view":"Right"}
 ```
 
-The zero-based index refers to the resulting layer stack. Choose one visible layer, an integer frame 1–119 and an absolute strength 0–1. `layerPulse` edits only the selected track. Unrigged models receive a stationary root. The reported `pulse` is `[frame,target]` or `[frame,target,start,end]`; layer `amount` remains the resting value. The animated GLB includes one target per scheduled visible layer with affected points at the exported level. Reinspect on return: those layers are renumbered from 0 in stack order. Use the project for full editing. `clay_pick` returns the saved surface in `rest` and the morphed, skinned location in `posed`.
+### Repeated expressions on one layer
+
+This tested job replaces Blink’s timing but leaves Smile alone. It closes fully at frame 45, then reaches 80% of the same deformation at 75:
+
+```json
+{"expressive":true,"layerPulse":{"index":1,"start":39,"frame":45,"end":51,"amount":1,"keys":[[70,0],[75,0.8],[80,0]]},"focusJoint":3,"frames":[45,70,75,80]}
+```
+
+Optional `keys` contains 1–118 strictly increasing `[frame, fraction]` pairs. Use integer frames 1–119 excluding start, target frame and end. Fractions range from 0 (rest) to 1 (target). Extra keys may precede or follow the initial pulse. Omitting `keys` when replacing a track removes its extra keys. Read the fifth `pulse` element for the saved pairs; if absent, there are none. Ordinary joint keys use degrees instead.
+
+The zero-based index refers to the resulting layer stack. Choose one visible layer, an integer frame 1–119 and an absolute strength 0–1. `layerPulse` edits only the selected track. Unrigged models receive a stationary root. The reported `pulse` is `[frame,target]`, `[frame,target,start,end]` or `[frame,target,start,end,keys]`; layer `amount` remains the resting value. The animated GLB includes one target per scheduled visible layer with affected points at the exported level. Reinspect on return: those layers are renumbered from 0 in stack order. Use the project for full editing. `clay_pick` returns the saved surface in `rest` and the morphed, skinned location in `posed`.
 
 ### Add an independently keyed rotation
 
@@ -295,7 +305,7 @@ To commit the earlier 80% strength, remove the slider and refine the mesh, use a
 
 Regression: two splits of two disconnected triangles yield 30 points and 32 faces. A single offset expands to ten entries; baking at zero returns the plane. A separate joint-binding plus layer-creation test catches stale rig metadata that previously caused the GLB to omit the new joint.
 
-`clay_inspect` and `clay_build` report `layers` in zero-based order with `name`, `amount` and `points`. `layerEdit` adjusts one existing layer from 0 to 1 without replacing the other layers. If used with `shapeMix`, the adjustment runs first. A locked point blocks an edit of its layer. Later masks do not change the stored offsets. Use up to eight layers, 48 UTF-16 units per name and 32,000 total point entries. The offsets are fixed in working space. Only the editable project stores the whole stack. An animated GLB can restore the single pulsed layer. PNG reflects the requested pose. Sculpt layers are distinct from the capped Layer brush.
+`clay_inspect` and `clay_build` report `layers` in zero-based order with `name`, `amount` and `points`. `layerEdit` adjusts one existing layer from 0 to 1 without replacing the other layers. If used with `shapeMix`, the adjustment runs first. A locked point blocks an edit of its layer. Later masks do not change the stored offsets. Use up to eight layers, 48 UTF-16 units per name and 32,000 total point entries. The offsets are fixed in working space. Only the editable project stores the whole stack. An animated GLB can restore up to four exported tracks and their active-level layers. PNG reflects the requested pose. Sculpt layers are distinct from the capped Layer brush.
 
 ### Load an existing attachment for retouching
 

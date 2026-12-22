@@ -416,7 +416,7 @@ function inkDancer(expressive=false){
   hinges[middle]=[0,-57/246];hinges[lower]=[2,-57/246];
   hinges[panel]=[2,57/246];hinges[tuft]=[2,50/246];hinges[head]=[1,8/246];hinges[leg]=[0,10/246];hinges[hand]=[0,45/246];
   if(expressive)result.levels[0].layers=[{name:'Smile',amount:0,delta:smile,pulse:[65,1]},
-    {name:'Blink',amount:0,delta:blink,pulse:[45,1,39,51]}];
+    {name:'Blink',amount:0,delta:blink,pulse:[45,1,39,51,[[55,0],[59,.85],[64,0]]]}];
   result.paint.set(colors);Object.assign(result.levels[0],{name:expressive?'Ink Dancer · Glance':'Ink Dancer',rig:{joints,runs,hinges}});
   return result;
 }

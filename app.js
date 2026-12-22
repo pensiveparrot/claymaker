@@ -933,7 +933,8 @@ canvas.onpointerdown=e=>{
 };
 canvas.onpointermove=e=>{
   if(drag&&drag.id!==e.pointerId)return;
-  if(drag?.center)showForce(e);
+  if(drag?.center||e.pointerType==='keyboard')showForce(e);
+  else if(!drag)$('ring').style.removeProperty('--force');
   const clearTap=drag?.tool==='Clear mask'&&!drag.moved;
   const freehand=drag?.center&&!drag.imprint&&drag.tool!=='Move';
   const samples=clearTap||freehand?e.getCoalescedEvents?.():null;

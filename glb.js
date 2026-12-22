@@ -120,8 +120,9 @@ function riggedClip(doc,geometry,model,{joints,runs,hinges,parentWeights},local=
     const mesh=doc.meshes[0],targets=[],controls=[],times=new Set([0,120]);
     const base=new Float32Array(count*3);normals(model,base);
     for(const {name,amount,pulse,delta} of layers){
-    const [peak,target,start=0,finish=120]=pulse;
+    const [peak,target,start=0,finish=120,keys]=pulse;
     times.add(start).add(peak).add(finish);
+    if(keys)for(const [frame] of keys)times.add(frame);
     const offset=new Float32Array(count*3),end=model.p.slice();
     let length=0;
     while(length<delta.length&&delta[length]<count){
@@ -148,7 +149,7 @@ function riggedClip(doc,geometry,model,{joints,runs,hinges,parentWeights},local=
     else doc.extras.clayMotion.layers=controls;
     // A single glTF weights channel samples all targets at each distinct corner.
     const frames=[...times].sort((a,b)=>a-b),values=[];
-    for(const frame of frames)for(const {pulse:[peak,,start,end]} of layers)values.push(pulseWeight(peak,frame,start,end));
+    for(const frame of frames)for(const {pulse:[peak,,start,end,keys]} of layers)values.push(pulseWeight(peak,frame,start,end,keys));
     const input=timeInput(Float32Array.from(frames,f=>f/30));
     clip.channels.push({sampler:clip.samplers.length,target:{node:0,path:'weights'}});
     clip.samplers.push({input,output:append(new Float32Array(values),'SCALAR',1),interpolation:'LINEAR'});

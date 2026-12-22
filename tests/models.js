@@ -209,7 +209,8 @@ async function verifyFigure(figure,name,file,lines){
     const weight=smile?Math.min(frame/65,(120-frame)/55):0;
     if(smile){
       const [a,b]=skinned.morphTargetInfluences,geometry=skinned.geometry;
-      const close=Math.max(0,1-Math.abs(frame-45)/6);
+      const repeat=.85*Math.min((frame-55)/4,(64-frame)/5);
+      const close=Math.max(0,1-Math.abs(frame-45)/6,repeat);
       if(Math.abs(a-weight)>1e-6||Math.abs(b-close)>1e-6)throw Error('Facial timing mismatch');
       reference.set(figure.p);
       for(const [layer,t] of [[smile,weight],[blink,close]]){

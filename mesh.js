@@ -219,20 +219,42 @@ function shapeMixer(model,target){
 }
 // The project OBJ is always the evaluated surface. Sparse working-space
 // offsets let a layer change by (new amount - previous amount) after edits.
-function pulseWeight(peak,frame,start=0,end=120){
+function pulseWeight(peak,frame,start=0,end=120,keys){
+  if(keys){
+    // Bound the search by the surrounding anchors before considering extra keys.
+    if(frame===start||frame===end)return 0;
+    if(frame===peak)return 1;
+    let a=frame<start?0:frame<peak?start:frame<end?peak:end;
+    let b=frame<start?start:frame<peak?peak:frame<end?end:120;
+    let x=a===peak?1:0,y=b===peak?1:0;
+    const i=keyIndex(keys,frame);
+    if(i&&keys[i-1][0]>a)[a,x]=keys[i-1];
+    if(i<keys.length&&keys[i][0]<b)[b,y]=keys[i];
+    return x+(y-x)*(frame-a)/(b-a);
+  }
   if(frame<=start||frame>=end)return 0;
   return frame<=peak?(frame-start)/(peak-start):(end-frame)/(end-peak);
 }
 function validPulse(pulse){
-  if(!Array.isArray(pulse)||![2,4].includes(pulse.length))return false;
-  const [frame,amount,start=0,end=120]=pulse;
+  if(!Array.isArray(pulse)||![2,4,5].includes(pulse.length))return false;
+  const [frame,amount,start=0,end=120,keys]=pulse;
+  if(pulse.length===5){
+    if(!Array.isArray(keys)||!keys.length||keys.length>118)return false;
+    let last=0;
+    for(const key of keys){
+      if(!Array.isArray(key)||key.length!==2)return false;
+      const [f,w]=key;
+      if(!Number.isInteger(f)||f<=last||f>=120||f===frame||f===start||f===end||!Number.isFinite(w)||w<0||w>1)return false;
+      last=f;
+    }
+  }
   return [start,frame,end].every(Number.isInteger)&&start>=0&&start<frame&&frame<end&&end<=120&&Number.isFinite(amount)&&amount>=0&&amount<=1;
 }
-function setPulse(layers,index,frame,amount,start=0,end=120){
+function setPulse(layers,index,frame,amount,start=0,end=120,keys){
   if(index===-1){for(const layer of layers||[])delete layer.pulse;return}
-  const layer=layers?.[index],pulse=start===0&&end===120?[frame,amount]:[frame,amount,start,end];
+  const layer=layers?.[index],pulse=keys?[frame,amount,start,end,keys]:start===0&&end===120?[frame,amount]:[frame,amount,start,end];
   if(!layer||layer.restoreAmount!==undefined)throw Error('Choose a visible layer.');
-  if(!validPulse(pulse))throw Error('Start must be before the target and end after it. Use 0–100% strength.');
+  if(!validPulse(pulse))throw Error('Start must be before the target and end after it. Use distinct ordered keys outside the anchor frames and 0–100% strength.');
   if(!layer.pulse&&layers.filter(l=>l.pulse).length>=4)throw Error('Disable another track first. Four animated layers maximum.');
   layer.pulse=pulse;
 }

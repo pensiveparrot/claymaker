@@ -361,6 +361,9 @@ try {
   }
   aim=null;
   keyPress('Home');check($('status').textContent.includes('90%'),'announce keyboard pressure');
+  canvas.onpointermove({...e,pointerType:'pen'});
+  check(!$('ring').style.getPropertyValue('--force'),'pen hover clears keyboard pressure without blur');
+  keyPress('ArrowLeft');check(!!$('ring').style.getPropertyValue('--force'),'keyboard aim restores pressure feedback');
   canvas.blur();check(!$('ring').style.getPropertyValue('--force'),'blur clears keyboard pressure halo before mouse hover');canvas.focus();
   for(let i=0;i<12;i++)keyPress('Home');
   keyPress('Enter');check(drag.pressure===.1,'keyboard pressure lower bound');

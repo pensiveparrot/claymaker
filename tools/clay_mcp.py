@@ -51,7 +51,9 @@ source = dict(type='string', description='Workspace-relative model or previous p
 expressive = dict(type='boolean',description='Use the 21-joint Glance demo with animated gaze and brows. Not valid with source or primitives.')
 camera = dict(source=source, expressive=expressive, follow=dict(type='boolean',description='Track focusJoint through movement at fixed magnification. Match for picking.'), focusJoint=dict(**integer(0,127), description='Fit only this joint’s directly bound points. Match this setting for pixel picking.'), frame=integer(0,120), view=dict(enum=['Front','Right','Left','Back','Top','Bottom','Isometric']),
               frames=dict(type='array', minItems=2, maxItems=8, items=integer(0,120)))
-pulse = obj(dict(index=integer(0,7),start=integer(0,118),frame=integer(1,119),end=integer(2,120),amount=dict(type='number',minimum=0,maximum=1)),['index','frame','amount'])
+morph_keys = dict(type='array',minItems=1,maxItems=118,description='Sorted [integer frame 1–119, fraction 0–1] pairs, distinct from start, peak and end.',
+                  items=dict(type='array',minItems=2,maxItems=2,items=dict(type='number')))
+pulse = obj(dict(index=integer(0,7),keys=morph_keys,start=integer(0,118),frame=integer(1,119),end=integer(2,120),amount=dict(type='number',minimum=0,maximum=1)),['index','frame','amount'])
 schemas = {
     'clay_inspect': obj(dict(source=source, expressive=expressive, firstPart=integer(1,65538))),
     'clay_pick': obj(dict(**camera, pixels=dict(type='array', minItems=1, maxItems=128,

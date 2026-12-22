@@ -16,8 +16,8 @@ function blendPatch(rig,faces,p,layers=null){
 function poseRig(rig,frame,rest,out,restNormals,normalsOut,faces,layers=null){
   if(layers){
     out.set(rest);
-    for(const {delta,amount,pulse:[peak,target,start,end]} of layers){
-      const scale=(target-amount)*pulseWeight(peak,frame,start,end);
+    for(const {delta,amount,pulse:[peak,target,start,end,keys]} of layers){
+      const scale=(target-amount)*pulseWeight(peak,frame,start,end,keys);
       if(!scale)continue;
       for(let i=0;i<delta.length&&delta[i]*3<out.length;i+=4){
         const j=delta[i]*3;
@@ -266,6 +266,7 @@ function bindIsland(model,rig,id,parent,name){
     const frame=Number(time.value);
     loopControls(frame);
     keyControls(frame);
+    if(layerMenu.length)pulseKeyFields(frame);
     time.style.setProperty('--progress',frame/1.2+'%');
     $('frameValue').value=frame+' / 120';time.setAttribute('aria-valuetext',frame+' of 120');
     matrices=poseRig(rig,frame,preview.original.positions,mesh.positions,restNormals,n,mesh.faces,preview.pulses);
@@ -615,9 +616,35 @@ function bindIsland(model,rig,id,parent,name){
   };
   const layerMenu=$('pulseLayer'),peak=$('pulseFrame'),target=$('pulseAmount');
   const begin=$('pulseStart'),end=$('pulseEnd'),togglePulse=$('togglePulse'),hint=$('pulseHint');
-  const pausedTracks=new WeakMap();
+  const pausedTracks=new WeakMap(),keyValue=$('pulseKey'),addKey=$('setPulseKey'),dropKey=$('removePulseKey');
+  function pulseKeyFields(frame){
+    const track=mesh.levels[0].layers[+layerMenu.value].pulse;
+    const [f,,start=0,finish=120,keys]=track||[];
+    const fixed=!track||frame===0||frame===120||frame===f||frame===start||frame===finish;
+    $('pulseAt').textContent=frame;
+    keyValue.disabled=addKey.disabled=fixed;
+    dropKey.disabled=!keys||keys[keyIndex(keys,frame)]?.[0]!==frame;
+    keyValue.value=track?Number((100*pulseWeight(f,frame,start,finish,keys)).toFixed(8)):0;
+  }
+  function editPulseKey(remove){
+    pause();
+    if(!remove&&!keyValue.reportValidity())return;
+    const layers=mesh.levels[0].layers,index=+layerMenu.value,frame=+time.value;
+    const [f,amount,start,end,old=[]]=layers[index].pulse;
+    const keys=old.slice(),i=keyIndex(keys,frame);
+    if(remove)keys.splice(i,1);
+    else keys.splice(i,Number(keys[i]?.[0]===frame),[frame,+keyValue.value/100]);
+    setPulse(layers,index,f,amount,start,end,keys.length?keys:undefined);
+    pulseFields();show();addKey.focus({preventScroll:true});
+    hint.textContent=`${layers[index].name} · ${remove?'Removed':'Set'} key at ${frame}. Save motion to keep.`;
+  }
+  keyValue.onfocus=pause;
+  keyValue.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();addKey.click()}};
+  addKey.onclick=()=>editPulseKey(false);dropKey.onclick=()=>editPulseKey(true);
   function pulseFields(){
     const layer=mesh.levels[0].layers[+layerMenu.value],track=layer.pulse||pausedTracks.get(layer);
+    pulseKeyFields(+time.value);
+    $('pulseKeys').textContent='Extra keys: '+(track?.[4]?.map(k=>k[0]).join(', ')||'none')+'. Scrub to a non-anchor frame.';
     togglePulse.setAttribute('aria-pressed',!!layer.pulse);
     begin.disabled=end.disabled=peak.disabled=target.disabled=!layer.pulse;
     begin.value=track?.[2]??0;end.value=track?.[3]??120;
@@ -635,7 +662,9 @@ function bindIsland(model,rig,id,parent,name){
   begin.onchange=end.onchange=peak.onchange=target.onchange=()=>{
     pause();
     if(![begin,peak,end,target].every(field=>field.reportValidity()))return;
-    try{setPulse(mesh.levels[0].layers,+layerMenu.value,+peak.value,+target.value/100,+begin.value,+end.value)}
+    const layer=mesh.levels[0].layers[+layerMenu.value];
+    const keys=(layer.pulse||pausedTracks.get(layer))?.[4];
+    try{setPulse(mesh.levels[0].layers,+layerMenu.value,+peak.value,+target.value/100,+begin.value,+end.value,keys)}
     catch(error){pulseFields();hint.textContent=error.message;return}
     if(!preview.pulses?.includes(mesh.levels[0].layers[+layerMenu.value]))preview.pulses=activePulses(mesh);
     pulseFields();show();

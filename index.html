@@ -397,6 +397,10 @@
     <label for="pulseFrame">Target frame</label><input type="number" id="pulseFrame" min="1" max="119" required>
     <label for="pulseEnd">End frame</label><input type="number" id="pulseEnd" min="2" max="120" required>
     <label for="pulseAmount">Target strength (%)</label><input type="number" id="pulseAmount" min="0" max="100" step="any" required>
+    <label for="pulseKey">At frame <span id="pulseAt"></span> · % of effect</label>
+    <input type="number" id="pulseKey" min="0" max="100" step="any" required aria-describedby="pulseKeys">
+    <button id="setPulseKey">Set layer key</button><button id="removePulseKey">Remove layer key</button>
+    <p id="pulseKeys"></p>
     <p id="pulseHint" role="status">From saved strength to target and back. Save motion to keep.</p>
   </details>
   <label for="timeline">Frame <output id="frameValue"></output></label>

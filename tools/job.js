@@ -231,9 +231,9 @@ function runJob(){
     if(job.layerPulse&&job.layerPulses)throw Error('Choose layerPulse or layerPulses');
     const layers=model.levels[0].layers,seen=new Set();
     if(job.layerPulses)setPulse(layers,-1);
-    for(const {index,frame,amount,start,end} of job.layerPulses||[job.layerPulse]){
+    for(const {index,frame,amount,start,end,keys} of job.layerPulses||[job.layerPulse]){
       if(seen.has(index))throw Error('Choose each layer only once');
-      seen.add(index);setPulse(layers,index,frame,amount,start,end);
+      seen.add(index);setPulse(layers,index,frame,amount,start,end,keys);
     }
     model.levels[0].rig??={joints:[['Root',-1,0,0,0]],runs:[[model.weights.length,0]]};
   }
