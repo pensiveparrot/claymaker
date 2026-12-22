@@ -343,8 +343,22 @@ try {
     keyPress('Enter');
     check(drag?.center?.every((v,k)=>Math.abs(v-atHover[k])<1e-6),'Enter uses visible '+pointerType+' brush position');
     keyPress('Escape');check(encode(mesh)===initial,'handoff cancellation '+pointerType);
+    const endPoint={...e,pointerType,clientX:e.clientX-21,clientY:e.clientY+15};
+    canvas.onpointerdown({...e,pointerType});canvas.onpointermove(endPoint);keyPress('Escape');
+    const visibleAim=hit(x-21,y+15);keyPress('Enter');
+    check(drag?.center?.every((v,k)=>Math.abs(v-visibleAim[k])<1e-6),'keyboard targets ring after pointer cancellation '+pointerType);
+    keyPress('Escape');
   }
   aim=null;
+  keyPress('Home');check($('status').textContent.includes('90%'),'announce keyboard pressure');
+  for(let i=0;i<12;i++)keyPress('Home');
+  keyPress('Enter');check(drag.pressure===.1,'keyboard pressure lower bound');
+  const lightKey=mesh.p.slice();keyPress('End');
+  check(mesh.p.every((v,i)=>v===lightKey[i]),'pressure change without buildup');
+  keyPress('ArrowRight');check(drag.pressure===.2,'keyboard stroke follows force change');keyPress('Escape');
+  for(let i=0;i<10;i++)keyPress('End');aim=null;keyPress('Enter');
+  check(drag.pressure===1&&mesh.p[14]>lightKey[14],'full pressure deposits more than light contact');
+  keyPress('Escape');check(encode(mesh)===initial,'keyboard pressure cancellation');
   const previousRadius=radius();
   canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'}',shiftKey:true,bubbles:true}));
   check(radius()===previousRadius+1&&$('status').textContent.includes(radius()+' px'),'announce fine keyboard radius');
@@ -587,6 +601,12 @@ try {
   check(n.every((v,i)=>v===freshNormals[i]),'Move shading matches full reconstruction');
   canvas.onpointercancel({...e,type:'pointercancel'});
   $('moveFree').click();
+  canvas.onpointerdown(e);
+  const comparisonCount=drag.ids.length,historyCount=past.length;
+  let fullPass=false;
+  mesh.p.every=function(...args){fullPass=true;return Float32Array.prototype.every.apply(this,args)};
+  try{canvas.onpointerup({...e,type:'pointerup'})}finally{delete mesh.p.every}
+  check(comparisonCount>0&&comparisonCount<points&&!fullPass&&past.length===historyCount,'stationary Move only compares affected points');
   const flick={...e,pointerType:'pen',pressure:.32},release={...flick,clientX:e.clientX+28,clientY:e.clientY+17};
   canvas.onpointerdown(flick);canvas.onpointermove(release);const expectedMove=mesh.p.slice();
   canvas.onpointercancel({...e,type:'pointercancel'});

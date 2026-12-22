@@ -173,6 +173,14 @@ For example, after inspecting a robot with an unrigged, disconnected part 2:
 - `view`: `Front` (default), `Right`, `Left`, `Back`, `Top`, `Bottom` or `Isometric`. `frame` defaults to 0 and renders a single 768 × 768 image. Instead, `frames` takes 2–8 frame numbers in the requested order, inclusive range 0–120. Sheets use 384 × 384 tiles, up to four per row, left to right then down. By default one camera fit covers all requested poses; `follow:true` pans between them at constant scale. Separate jobs refit independently, so exported pixels are not a fixed-camera numerical comparison between jobs.
 - The PNG uses the active subdivision level. The GLB uses that level and the full animation if present. The project keeps editable rest geometry, levels and motion. The frame request never bakes a pose. MCP returns a JSON text content block and one PNG image block. CLI returns only the JSON report; the PNG is on disk either way.
 
+### Load an existing attachment for retouching
+
+```json
+{"maskFromJoint":4,"changes":[{"joint":4,"blendFromMask":true}],"frames":[0,39,96]}
+```
+
+This converts Left ribbon’s radial blend into painted weights. To retouch an existing ClayMaker project or animation GLB, add `source` and use an existing zero-based joint with a radius or painted weights. `maskFromJoint` loads the parent contribution into the editable mask on that binding across all available levels. It leaves other masks unchanged. Missing, rigid and unrigged targets fail. It runs before transforms and strokes, so the recovered mask can also protect geometry. Use Mask strokes for corrections, then `blendFromMask:true` in `changes` to capture them. Omit the recapture to leave the rig unchanged. Radial values round to bytes on capture; already painted values retain their precision. GLB does not include unrelated protection masks.
+
 ### Paint parent weights with a Mask stroke
 
 ```json
@@ -230,7 +238,7 @@ Use `clay_inspect` to look up zero-based joint IDs on the intended source. This 
 
 ### Construct and position pieces
 
-With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → transforms → strokes → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
+With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → optional maskFromJoint → transforms → strokes → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
 
 ```json
 {

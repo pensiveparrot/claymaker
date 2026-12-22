@@ -193,6 +193,7 @@ function pixelHits(model,poses,frames,matrix,size,cols){
 }
 function runJob(){
   const model=loadModel(),base=model.levels[0];
+  if(job.maskFromJoint!==undefined)maskFromJoint(model,base.rig,job.maskFromJoint);
   for(const transform of job.transforms||[])transformPartJob(model,transform);
   const scratch={bytes:0};
   const effects=(job.strokes||[]).map(stroke=>applyStroke(model,stroke,scratch));

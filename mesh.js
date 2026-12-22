@@ -509,6 +509,19 @@ function captureWeights(rig,id,mask){
   }
   return count;
 }
+// Apply only this binding. The rest-position falloff is evaluated even on
+// finer cages, which aren't visible while editing a coarse level.
+function maskFromJoint(model,rig,id){
+  const hinge=rig?.hinges?.[id];
+  if(!hinge?.[2])throw Error('Choose a joint with painted weights or a positive blend radius.');
+  let start=0;
+  for(const [end,bone] of rig.runs){
+    if(bone===id)for(let v=start;v<end;v++){
+      model.weights[v]=1-hingeWeight(model.positions,v*3,rig.joints[id],hinge,rig.parentWeights);
+    }
+    start=end;
+  }
+}
 function validateRig(rig,count){
   const fail=()=>{throw Error('Invalid animation rig')};
   if(!rig||!Array.isArray(rig.joints)||!Array.isArray(rig.runs)||!rig.joints.length||rig.joints.length>128||rig.runs.length>count)fail();

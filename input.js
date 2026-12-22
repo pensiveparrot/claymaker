@@ -57,7 +57,9 @@ $('strokePreset').onchange=e=>{
   $('falloff').querySelector(`[data-curve="${values[3]}"]`).click();
   e.target.value=name;sliders();
 };
+let keyForce=10;
 function strokePressure(e){
+  if(e.pointerType==='keyboard')return keyForce/10;
   if(e.pointerType!=='pen')return 1;
   const p=Math.min(1,Math.max(0,e.pressure??1));
   switch($('pressureMode').value){
@@ -148,6 +150,10 @@ function canvasKey(e){
       aim[1]=Math.max(0,Math.min(canvas.clientHeight-1,aim[1]+dir[1]*step));
       canvas.onpointermove(keyPointer(e,'pointermove'));
     }
+  }else if(!preview&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&(e.key==='Home'||e.key==='End')){
+    keyForce=Math.max(1,Math.min(10,keyForce+(e.key==='Home'?-1:1)));
+    showForce(keyPointer(e,'pointermove'));
+    $('status').textContent=`Keyboard pressure · ${keyForce*10}%`;
   }else if(!drag&&!preview&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&['PageUp','PageDown'].includes(e.key)){
     const buttons=$('brushes').children,count=buttons.length;
     const current=Array.from(buttons).findIndex(b=>b.textContent===brush);

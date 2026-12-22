@@ -215,9 +215,19 @@ function inkDancer(){
     const dx=(u-x)*.04,dy=(v-y)*.04;
     sweep(color,[[x,y,0],[x+dx,y+dy,r],[u-dx,v-dy,r],[u,v,0]],z,16);
   }
-  rod(114,319,311,92,5,red,55);rod(283,126,312,91,8,gold,55);rod(301,101,314,90,9,light,55);
+  rod(114,319,311,92,5,red,55);
+  const capStart=p.length/3;
+  rod(283,126,312,91,8,gold,55);rod(301,101,314,90,9,light,55);
   rod(101,339,173,255,11,gold,55);rod(128,307,169,259,6,light,64);
   for(const [x,y,r] of [[170,256,10],[138,294,12],[126,309,14],[104,333,20]])oval(gold,x,y,58,r,r*.86,r);
+  // Warm bronze edges and pale brass highlights along the staff fittings.
+  for(let v=capStart;v<p.length/3;v++){
+    const t=Math.min(1,Math.max(0,(p[v*3+2]*246-48)/16));
+    const bright=colors[v*4+1]===218?20:0;
+    colors[v*4]=Math.min(255,163+Math.round(92*t)+bright);
+    colors[v*4+1]=99+Math.round(126*t)+bright;
+    colors[v*4+2]=42+Math.round(109*t*t)+bright;
+  }
   bone=tuft;
   const bristleStart=p.length/3;
   sweep(cream,[[111,331,0],[92,347,27],[76,367,36],[56,396,30],[33,434,0]],50,32);

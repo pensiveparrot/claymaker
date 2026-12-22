@@ -686,7 +686,10 @@ function cursor(e,rect=canvas.getBoundingClientRect()){
   pointer=[e.clientX,e.clientY];
   const x=e.clientX-rect.left,y=e.clientY-rect.top;
   // Switching to keyboard input must not jump back to a stale target.
-  if(!drag&&!preview&&document.activeElement===canvas&&(e.pointerType==='mouse'||e.pointerType==='pen'))aim=[x,y];
+  if(!preview&&document.activeElement===canvas&&(e.pointerType==='mouse'||e.pointerType==='pen')){
+    // Escape can end a pointer stroke without another hover or release.
+    aim??=[0,0];aim[0]=x;aim[1]=y;
+  }
   if(!guideQueued){guideQueued=true;requestAnimationFrame(showCopies)}
   const ring=$('ring');ring.hidden=!!preview||navMode!=='Draw'||(regionActive()&&!e.ctrlKey&&e.pointerType!=='keyboard');ring.style.left=x+'px';ring.style.top=y+'px';
   ring.style.borderColor=e.ctrlKey?'#fff':e.shiftKey?'#7edbff':reversed(e,brush)?'#ff6767':brush==='Paint'?$('pigment').value:'#ffab80';
@@ -902,7 +905,7 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
   if(e.type==='pointerup'&&(drag.center||navigate)&&moved&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){
     if(movePointer(e,drag.pressure))refresh(true,drag.partPatch);
   }
-  const {before,tool,sign,imprint}=drag;drag=null;
+  const {before,tool,sign,imprint,ids,partIds}=drag;drag=null;
   $('ring').style.removeProperty('--force');
   if(imprint)sliders();
   $('guide').hidden=true;
@@ -910,7 +913,16 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
   if(!before){draw();return}
   if(e.type==='pointercancel'){install(before);return}
   const field=tool==='Paint'?'paint':tool==='Mask'?'mask':'p';
-  if(mesh[field].every((v,i)=>v===before[field][i]))return;
+  // No stroke can write outside its frozen eligibility. Compare before
+  // propagation, which can change additional levels after a real edit.
+  const eligible=ids??partIds,after=mesh[field],prior=before[field];
+  if(eligible){
+    const width=field==='paint'?4:field==='mask'?1:3;
+    if(eligible.every(v=>{
+      for(let i=v*width,end=i+width;i<end;i++)if(after[i]!==prior[i])return false;
+      return true;
+    }))return;
+  }else if(after.every((v,i)=>v===prior[i]))return;
   if(tool!=='Paint')propagate(mesh,before);
   const label=imprint?`Stamp ${imprint.name} · ${tool}`:`${tool} · Level ${mesh.level+1}`;
   checkpoint(`${sign<0?'− ':''}${label}`,before);controls();

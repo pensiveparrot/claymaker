@@ -537,6 +537,7 @@ function bindIsland(model,rig,id,parent,name){
     $('blendRadius').value=painted?'':mode??0;
     $('blendRadius').placeholder=painted?'Painted':'0';
     $('clearBlend').disabled=!mode;
+    $('editWeights').disabled=!mode||!activeCounts[joint.selectedIndex];
     $('blendInfo').textContent=painted?'Painted parent weights':mode?'Radial parent blend':'Rigid attachment';
   }
   $('maskBlend').onclick=()=>{
@@ -597,14 +598,15 @@ function bindIsland(model,rig,id,parent,name){
     if(inspecting)joint.focus({preventScroll:true});
   }
   function finish(mode){
-    pause();const saved=preview,bake=mode==='bake',focus=mode==='focus';
+    pause();const saved=preview,bake=mode==='bake',focus=mode==='focus'||mode==='weights';
     const result=bake?mesh:focus?snapshot(saved.original):saved.original;
     if(bake&&result.positions.some(v=>!Number.isFinite(v)||Math.abs(v)>=10000)){
       $('rigTitle').textContent='Pose exceeds coordinate limits.';return;
     }
     grab=null;dialog.close();overlay.replaceChildren();toggle.setAttribute('aria-pressed','false');preview=null;
     if(mode){
-      const label=mode==='lock'?'Lock · '+current()[0]:focus?'Sculpt · '+current()[0]:bake?'Bake pose':'Save motion';
+      if(mode==='weights')maskFromJoint(result,rig,joint.selectedIndex);
+      const label=mode==='weights'?'Edit weights · '+current()[0]:mode==='lock'?'Lock · '+current()[0]:focus?'Sculpt · '+current()[0]:bake?'Bake pose':'Save motion';
       checkpoint(label,saved.original);
       const levels=result.levels.slice();levels[0]={...levels[0],rig:bake?undefined:rig};
       if(mode==='lock'){
@@ -627,13 +629,15 @@ function bindIsland(model,rig,id,parent,name){
   $('lockJoint').onclick=()=>{
     finish('lock');notify('Motion saved · '+mesh.levels[0].locks.filter(Boolean).length+' parts locked. I to unlock.');
   };
-  $('sculptJoint').onclick=()=>{
-    const selected=jointScope(),name=current()[0];
-    if($('sculptJoint').disabled)return;
-    finish('focus');
+  $('editWeights').onclick=()=>startEditing(true);
+  $('sculptJoint').onclick=()=>startEditing(false);
+  function startEditing(weights){
+    const selected=weights?{[joint.selectedIndex]:true}:jointScope(),name=current()[0];
+    if($(weights?'editWeights':'sculptJoint').disabled)return;
+    finish(weights?'weights':'focus');
     let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity,start=0;
     for(const [end,id] of rig.runs){
-      mesh.weights.fill(selected[id]?0:1,start,end);
+      if(!weights)mesh.weights.fill(selected[id]?0:1,start,end);
       if(selected[id])for(let i=start*3;i<Math.min(end*3,mesh.p.length);i+=3){
         const x=mesh.p[i],y=mesh.p[i+1];
         left=Math.min(left,x);right=Math.max(right,x);bottom=Math.min(bottom,y);top=Math.max(top,y);
@@ -643,9 +647,9 @@ function bindIsland(model,rig,id,parent,name){
     maskVisible=true;dirty|=MASK;yaw=pitch=0;
     zoom=Math.min(25,2/Math.max(.01,right-left,top-bottom));
     camera();panX=-scale*(left+right)/2;panY=scale*(bottom+top)/2;
-    $('brushes').firstElementChild.click();controls();draw();canvas.focus({preventScroll:true});
-    notify(name+' · Other joints masked. F frames the full sculpt.');
-  };
+    $(weights?'maskShapes':'brushes').firstElementChild.click();controls();draw();canvas.focus({preventScroll:true});
+    notify(name+(weights?' · Edit the mask, then Animate → Use mask as weights.':' · Other joints masked. F frames the full sculpt.'));
+  }
   $('exportMotion').onclick=()=>{
     pause();
     try{download((mesh.levels[0].name||'Sculpt')+'-motion.glb',animatedGLB(preview.original,clay,rig))}
