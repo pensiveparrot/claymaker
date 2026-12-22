@@ -3,6 +3,24 @@ function check(condition,label){if(!condition)throw Error(label)}
 try {
   const x=canvas.clientWidth/2,y=canvas.clientHeight/2;
   const initial=encode(mesh);
+  $('symY').click();$('symZ').click();
+  check(symmetry.matrices.length===8,'eight mirror combinations');
+  const octants=new Float32Array(symmetry.matrices.flatMap(m=>mapped(m,[1,1,1])));
+  const sampleMesh={p:octants,mask:new Float32Array(8)};
+  dab(sampleMesh,octants,'Move',[1,1,1],.2,1,symmetry,[.25,.25,.25]);
+  check(octants.every(v=>Math.abs(v)===1.25),'mirrored move vectors');
+  $('noSym').click();$('radialMode').click();$('symZ').click();
+  $('copies').value=4;$('copies').dispatchEvent(new Event('input',{bubbles:true}));
+  check(symmetry.matrices.length===4,'radial count');
+  const radialPoints=new Float32Array([1,0,0,0,1,0,-1,0,0,0,-1,0,0,0,0]);
+  const demo={positions:radialPoints,weights:new Float32Array(5),paint:new Uint8Array(20)};
+  paintDab(demo,[255,0,0],.5,[1,0,0],.1,symmetry);
+  check([3,7,11,15].every(i=>demo.paint[i]===128),'radial paint');
+  paintDab(demo,[255,0,0],.5,[0,0,0],.1,symmetry);
+  check(demo.paint[19]===128,'center receives paint once');
+  dab({p:radialPoints,mask:demo.weights},radialPoints,'Move',[1,0,0],.1,1,symmetry,[.25,0,0]);
+  check(radialPoints[0]===1.25&&radialPoints[4]===1.25&&radialPoints[6]===-1.25&&radialPoints[10]===-1.25,'rotated move vectors');
+  $('mirrorMode').click();
   $('transform').click();
   moves[0].value=.25;turns[2].value=90;sizes[0].value=150;sizes[0].oninput();
   check(sizes.every(i=>i.value==='150'),'linked scale');
@@ -87,7 +105,10 @@ try {
   check(mesh.weights[0]&&mesh.weights[2]&&mesh.weights.slice(mesh.mask.length).some(Boolean),'mirrored box across levels');
   $('maskVisibility').click();check(!maskVisible&&mesh.weights[0],'hide without clearing');
   selectRegion(box,true);check(!mesh.weights.some(Boolean)&&maskVisible,'subtract box');
-  $('undo').click();$('undo').click();$('higher').click();$('sym').click();
+  $('undo').click();$('undo').click();$('higher').click();
+  $('radialMode').click();selectRegion(box);
+  check(mesh.weights.slice(0,4).every(Boolean),'four-way radial region mask');
+  $('undo').click();$('mirrorMode').click();$('sym').click();
   $('maskShapes').children[2].click();$('maskDepth').value='front';
   selectRegion([[-.3,-.3],[.3,.3]]);
   check(mesh.weights[4]&&!mesh.weights[5],'front-facing ellipse');$('undo').click();

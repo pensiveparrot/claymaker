@@ -53,11 +53,14 @@ function finishRegion(e){
     facing=new Float32Array(p.length);
     normals({p,faces:mesh.levels.at(-1).faces},facing);
   }
-  // Mirror in object space before projection, not across the screen center.
-  function inside(i,side){
-    const m=rotation;
-    if(facing&&m[2]*side*facing[i]+m[5]*facing[i+1]+m[8]*facing[i+2]<=0)return false;
-    const x=side*p[i],y=p[i+1],z=p[i+2];
+  // Project through the inverse of each symmetry transform (its transpose).
+  const views=symmetry.matrices.map(s=>rotation.map((_,i)=>{
+    const k=i%3,j=i-k;
+    return rotation[k]*s[j]+rotation[k+3]*s[j+1]+rotation[k+6]*s[j+2];
+  }));
+  function inside(i,m){
+    if(facing&&m[2]*facing[i]+m[5]*facing[i+1]+m[8]*facing[i+2]<=0)return false;
+    const x=p[i],y=p[i+1],z=p[i+2];
     const u=Math.floor(w/2+panX+scale*(m[0]*x+m[3]*y+m[6]*z));
     const v=Math.floor(h/2+panY-scale*(m[1]*x+m[4]*y+m[7]*z));
     return u>=0&&v>=0&&u<w&&v<h&&pixels[4*(v*w+u)+3]>=128;
@@ -65,7 +68,7 @@ function finishRegion(e){
   const value=selection.subtract?0:1;
   let before=null;
   for(let i=0;i<weights.length;i++){
-    if(weights[i]===value||!(inside(i*3,1)||(symmetry&&inside(i*3,-1))))continue;
+    if(weights[i]===value||!views.some(m=>inside(i*3,m)))continue;
     if(!before)before=snapshot(mesh);
     weights[i]=value;
   }

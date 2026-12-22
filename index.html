@@ -19,7 +19,7 @@
 <main>
   <nav id="brushes" aria-label="Sculpting brushes"></nav>
   <section>
-    <canvas aria-label="Sculpting viewport"></canvas><canvas id="outline" hidden aria-hidden="true"></canvas><div hidden id="ring"></div><div hidden id="guide"></div>
+    <canvas aria-label="Sculpting viewport"></canvas><canvas id="outline" hidden aria-hidden="true"></canvas><div hidden id="ring"></div><div id="echoes" aria-hidden="true"></div><div hidden id="guide"></div>
     <div class="views" aria-label="Orthographic views">
       <button id="front" title="Front · 1">Front</button><button id="side" title="Right · 3">Right</button><button id="topView" title="Top · 7">Top</button>
     </div>
@@ -122,7 +122,12 @@
         <button data-curve="0.5" title="Firm falloff"><svg viewBox="0 0 32 14"><path d="M1 13C6 13 3 2 9 2H23C29 2 26 13 31 13"/></svg>Firm</button>
       </div>
       </div>
-      <button id="sym" title="Toggle mirror · X">X symmetry <i></i></button>
+      <div id="symmetryPanel">
+        <h2>Symmetry <output id="copyCount"></output></h2>
+        <div id="symModes" role="group" aria-label="Symmetry mode"><button id="noSym">Off</button><button id="mirrorMode">Mirror</button><button id="radialMode">Radial</button></div>
+        <div id="symAxes" role="group" aria-label="Symmetry axes"><button id="sym" title="X axis · X">X</button><button id="symY" title="Y axis · Y">Y</button><button id="symZ" title="Z axis · Z">Z</button></div>
+        <div id="radialSettings" hidden><label for="copies">Repeats <output id="copiesValue"></output></label><input type="range" id="copies" min="2" max="16" value="6"></div>
+      </div>
      </div>
     </div>
     <div>

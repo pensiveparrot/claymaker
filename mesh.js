@@ -237,16 +237,49 @@ function filterMask(mesh,action){
     if(blur) for(let i=0;i<weights.length;i++) weights[i]=(weights[i]+source[i])/(2+counts[i]);
   }
 }
+// Object-space transforms shared by brushes, region masks and cursor guides.
+// Each row maps a point (or displacement) to one symmetry copy.
+function symmetryGroup(mirrors=0,axis=2,repeats=1){
+  const matrices=[];
+  for(let i=0;i<(repeats>1?repeats:8);i++){
+    if(repeats===1&&(i&mirrors)!==i)continue;
+    const m=[1,0,0,0,1,0,0,0,1];
+    if(repeats===1){
+      for(let k=0;k<3;k++)if(i&(1<<k))m[k*4]=-1;
+    }else{
+      const a=(axis+1)%3,b=(axis+2)%3,t=2*Math.PI*i/repeats;
+      m[4*a]=m[4*b]=Math.cos(t);m[3*a+b]=-Math.sin(t);m[3*b+a]=Math.sin(t);
+    }
+    matrices.push(m);
+  }
+  return {matrices,mirrors:repeats===1?mirrors:0,axis:repeats===1?-1:axis};
+}
+function mapped(m,v){
+  return [0,3,6].map(i=>m[i]*v[0]+m[i+1]*v[1]+m[i+2]*v[2]);
+}
+// Use only the nearest stamp per vertex. Copies that overlap must not stack
+// pressure, paint opacity, or smoothing along the symmetry seams.
+function nearestStamp(p,i,stamps,radius2){
+  let best=-1;
+  for(let j=0;j<stamps.length;j++){
+    const c=stamps[j],x=p[i]-c[0],y=p[i+1]-c[1],z=p[i+2]-c[2];
+    const d=x*x+y*y+z*z;
+    if(d<radius2){radius2=d;best=j}
+  }
+  return best;
+}
 // Premultiplied RGBA lets erasing reveal the current viewport material.
-function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,mirror=false,falloff=1){
+function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,group=symmetryGroup(),falloff=1){
+  const stamps=center&&group.matrices.map(m=>mapped(m,center));
   for(let v=0;v<weights.length;v++){
     const i=3*v,j=4*v;
     let amount=Math.abs(strength)*(1-weights[v]);
     if(!amount) continue;
     if(center){
-      const x=positions[i],dx=mirror?Math.abs(x)-Math.abs(center[0]):x-center[0];
-      const d=(dx*dx+(positions[i+1]-center[1])**2+(positions[i+2]-center[2])**2)/(radius*radius);
-      if(d>=1)continue;
+      const index=nearestStamp(positions,i,stamps,radius*radius);
+      if(index<0)continue;
+      const c=stamps[index];
+      const d=((positions[i]-c[0])**2+(positions[i+1]-c[1])**2+(positions[i+2]-c[2])**2)/(radius*radius);
       amount*=(1-d)**(2*falloff);
     }
     for(let k=0;k<4;k++){
@@ -302,7 +335,7 @@ function pick({p,faces},m,x,y,view) {
   }
   return Number.isFinite(depth)?unrotate(m,x,y,depth):null;
 }
-function dab({p,mask,faces},n,tool,center,radius,strength,symmetry,delta,falloff=1) {
+function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1) {
   let sum,count,plane;
   if(tool==='Flatten'||tool==='Clay') {
     plane=[0,0,0];
@@ -324,27 +357,32 @@ function dab({p,mask,faces},n,tool,center,radius,strength,symmetry,delta,falloff
       }
     }
   }
-  const [x,y,z]=center;
+  const stamps=group.matrices.map(m=>mapped(m,center));
+  const directions=(plane||delta)&&group.matrices.map(m=>mapped(m,plane||delta));
+  const axis=group.axis,u=(axis+1)%3,v=(axis+2)%3;
+  const centered=axis>=0&&Math.hypot(center[u],center[v])<1e-7;
   for(let a=0;a<mask.length;a++) {
-    const i=a*3, side=symmetry&&p[i]*x<0?-1:1;
-    const dx=x*side-p[i],dy=y-p[i+1],dz=z-p[i+2];
+    const i=a*3,j=nearestStamp(p,i,stamps,radius*radius);
+    if(j<0)continue;
+    const c=stamps[j],direction=directions?.[j];
+    const dx=c[0]-p[i],dy=c[1]-p[i+1],dz=c[2]-p[i+2];
     const d=(dx*dx+dy*dy+dz*dz)/(radius*radius);
-    if(d>=1) continue;
     const w=(tool==='Clay'?1-d*d:1-d)**(2*falloff)*strength;
     if(tool==='Mask') {mask[a]=Math.max(0,Math.min(1,mask[a]+w));continue}
     const amount=w*(1-mask[a]);
-    const height=plane ? dx*plane[0]*side+dy*plane[1]+dz*plane[2] : 0;
+    const height=plane ? dx*direction[0]+dy*direction[1]+dz*direction[2] : 0;
+    const onAxis=axis>=0&&Math.abs(p[i+u])+Math.abs(p[i+v])<1e-7;
     for(let k=0;k<3;k++) {
+      const mirror=group.mirrors&(1<<k);
+      if((mirror&&Math.abs(p[i+k])<1e-7)||(onAxis&&k!==axis))continue;
       let shift=n[i+k]*radius*.095;
-      if(tool==='Move') shift=delta[k]*(k===0&&symmetry?(p[i]===0||x===0?0:side):1);
+      if(tool==='Move') shift=((mirror&&Math.abs(center[k])<1e-7)||(centered&&k!==axis))?0:direction[k];
       if(tool==='Smooth') shift=count[a]?sum[i+k]/count[a]-p[i+k]:0;
       if(tool==='Pinch') shift=[dx,dy,dz][k]*.25;
       if(tool==='Crease') shift=[dx,dy,dz][k]*.22-n[i+k]*radius*.11*(1-d)**4;
       if(plane){
-        const axis=plane[k]*(k===0&&symmetry?(p[i]===0?0:side):1);
-        shift=axis*(tool==='Clay'?Math.max(0,radius*.13+height*Math.sign(strength))*.55:height*.65);
+        shift=direction[k]*(tool==='Clay'?Math.max(0,radius*.13+height*Math.sign(strength))*.55:height*.65);
       }
-      if(symmetry&&k===0&&p[i]===0) shift=0;
       p[i+k]+=shift*amount;
     }
   }
