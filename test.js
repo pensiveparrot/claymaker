@@ -167,6 +167,12 @@ try {
   check(!$('islandOptions').hidden&&$('partNumber').max==='2'&&$('symmetryPanel').hidden,'part controls');
   $('nextPart').click();check($('partNumber').value==='2'&&$('nextPart').disabled,'step to last part');
   $('prevPart').click();check($('partNumber').value==='1'&&$('prevPart').disabled,'step to first part');
+  $('partAction').value='select';$('partAction').onchange();const beforeSelect=past.length;
+  selectRegion([[0,0]]);
+  check($('partNumber').value==='2'&&$('applyPart').hidden&&!mesh.weights.some(Boolean)&&past.length===beforeSelect,'select without masking');
+  $('partNumber').value='';$('partNumber').oninput();
+  check($('duplicatePart').disabled&&$('removePart').disabled&&$('exportPart').disabled,'no part actions without valid number');
+  $('partNumber').value='1';$('partAction').value='add';$('partAction').onchange();
   selectRegion([[0,0]],false,true);check(!mesh.weights.some(Boolean),'cancel island');
   selectRegion([[0,0],[1.5,0]]);check(!mesh.weights.some(Boolean),'release outside cancels part selection');
   keyPress('Enter');check(!drag&&mesh.weights[3]===1,'single-enter island mask');$('undo').click();
@@ -198,7 +204,13 @@ try {
   check(mesh.mask.slice(9).some(Boolean)&&!mesh.mask.slice(0,9).some(Boolean),'temporary Ctrl mask brush respects part lock');
   $('stayOnPart').click();
   $('partAction').value='add';jumpTo(0);check(!$('islandExample').hidden,'example offered on single part');
+  check($('removePart').disabled,'last part protected');
   $('islandExample').click();check(meshIslands(mesh).groups.length===11&&$('islandExample').hidden,'multipart example');
+  const woodlandStart=encode(mesh);$('copyDirection').value='+X';$('duplicatePart').click();
+  check(meshIslands(mesh).groups.length===12&&$('partNumber').value==='12'&&partLock,'new copy targeted');
+  const copied=encode(mesh);$('removePart').click();check(encode(mesh)===woodlandStart,'remove only copy');
+  $('undo').click();check(encode(mesh)===copied,'undo remove');$('undo').click();check(encode(mesh)===woodlandStart,'undo copy');
+  $('redo').click();check(encode(mesh)===copied,'redo copy');$('undo').click();$('stayOnPart').click();
   check(encode(decode(encode(mesh)))===encode(mesh),'example project round trip');
   $('undo').click();check(encode(mesh)===initial,'example is undoable');
   $('maskShapes').firstElementChild.click();$('brushes').firstElementChild.click();

@@ -580,7 +580,7 @@ function normals({p,faces},n,patch=null) {
 function unrotate(m,x,y,z){return [0,3,6].map(i=>m[i]*x+m[i+1]*y+m[i+2]*z)}
 // Nearby triangles usually share a subdivision parent. Cull groups of 64
 // before doing exact intersections, without reordering the artist's mesh.
-const pickBlock=64*3;
+const pickBlock=64*3,clusterSize=16;
 function projectPoint(p,m,view,i){
   for(let k=0;k<3;k++)view[i+k]=m[k]*p[i]+m[k+3]*p[i+1]+m[k+6]*p[i+2];
 }
@@ -596,14 +596,34 @@ function indexView({p,faces},m,view){
     }
     bounds[j]=x0;bounds[j+1]=x1;bounds[j+2]=y0;bounds[j+3]=y1;
   }
+  // One more bound per 16 consecutive blocks. Reuse the same conservative
+  // displacement padding at both levels; never reorder equal-depth hits.
+  if(bounds.length>=4*clusterSize*2){
+    const clusters=view.clusters??=new Float32Array(4*Math.ceil(bounds.length/(4*clusterSize)));
+    for(let k=0,start=0;k<clusters.length;k+=4,start+=4*clusterSize){
+      let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
+      const end=Math.min(start+4*clusterSize,bounds.length);
+      for(let j=start;j<end;j+=4){
+        xmin=Math.min(xmin,bounds[j]);xmax=Math.max(xmax,bounds[j+1]);
+        ymin=Math.min(ymin,bounds[j+2]);ymax=Math.max(ymax,bounds[j+3]);
+      }
+      clusters[k]=xmin;clusters[k+1]=xmax;clusters[k+2]=ymin;clusters[k+3]=ymax;
+    }
+  }
   view.matrix=m;view.padding=0;
 }
 function pick(mesh,m,x,y,view,selection=null) {
   const {faces}=mesh;
   if(view.matrix!==m||view.padding>.12)indexView(mesh,m,view);
-  const bounds=view.bounds,pad=view.padding;
+  const bounds=view.bounds,pad=view.padding,clusters=view.clusters;
   let depth=-Infinity;
   for(let start=0,j=0;start<faces.length;start+=pickBlock,j+=4){
+    if(clusters&&j%(4*clusterSize)===0){
+      const k=j/clusterSize;
+      if(x<clusters[k]-pad||x>clusters[k+1]+pad||y<clusters[k+2]-pad||y>clusters[k+3]+pad){
+        start+=pickBlock*(clusterSize-1);j+=4*(clusterSize-1);continue;
+      }
+    }
     if(x<bounds[j]-pad||x>bounds[j+1]+pad||y<bounds[j+2]-pad||y>bounds[j+3]+pad)continue;
     const end=Math.min(start+pickBlock,faces.length);
     for(let i=start;i<end;i+=3) {
@@ -700,6 +720,57 @@ function extractPart(mesh,id){
       level.parents=new Uint32Array(parents);
     }
     return level;
+  });
+  return atLevel({positions,weights,paint,levels},mesh.level);
+}
+function partCapacity(mesh,id){
+  const fine=mesh.levels.at(-1),part=islandPatch(mesh,id,mesh.levels.length-1);
+  return fine.count+part.vertices.length<=65538&&fine.faces.length+3*part.offsets.length<=393216;
+}
+function duplicatePart(mesh,id,direction){
+  if(!partCapacity(mesh,id))throw Error('Copy exceeds the mesh limit.');
+  if(!/^[+-][XYZ]$/.test(direction))throw Error('Choose a copy direction.');
+  const axis='XYZ'.indexOf(direction[1]);
+  let low=Infinity,high=-Infinity;
+  for(const v of meshIslands(mesh).groups[id]){
+    const x=mesh.positions[3*v+axis];low=Math.min(low,x);high=Math.max(high,x);
+  }
+  const shift=(direction[0]==='+'?1:-1)*Math.max(.1,1.1*(high-low));
+  if(Math.max(Math.abs(Math.fround(low+shift)),Math.abs(Math.fround(high+shift)))>=10000)throw Error('Copy is outside the editable range.');
+  return rebuildParts(mesh,id,axis,shift);
+}
+function removePart(mesh,id){
+  if(meshIslands(mesh).groups.length<2)throw Error('Keep at least one part.');
+  return rebuildParts(mesh,id);
+}
+// Each cage is a prefix of the next one. Append only NEW vertices per level,
+// originals first, then copies, so subdividing the saved base recreates the
+// exact same edge order. Never weld coincident vertices or resample detail.
+function rebuildParts(mesh,id,axis=-1,shift=0){
+  const copy=axis!==-1,{labels}=meshIslands(mesh);
+  const size=mesh.weights.length+(copy?1:-1)*islandPatch(mesh,id,mesh.levels.length-1).vertices.length;
+  const positions=new Float32Array(3*size),weights=new Float32Array(size),paint=new Uint8Array(4*size);
+  const original=new Uint32Array(mesh.weights.length),duplicate=copy?new Uint32Array(mesh.weights.length):null;
+  let count=0,previous=0;
+  const levels=mesh.levels.map((level,l)=>{
+    const part=islandPatch(mesh,id,l),parents=[],faces=new Uint32Array(level.faces.length+(copy?3:-3)*part.offsets.length);
+    function append(v,map){
+      const target=count++;map[v]=target;weights[target]=mesh.weights[v];
+      for(let k=0;k<3;k++)positions[3*target+k]=mesh.positions[3*v+k]+(map===duplicate&&k===axis?shift:0);
+      for(let k=0;k<4;k++)paint[4*target+k]=mesh.paint[4*v+k];
+      if(l){
+        const j=2*(v-previous);
+        parents.push(map[level.parents[j]],map[level.parents[j+1]]);
+      }
+    }
+    for(let v=previous;v<level.count;v++)if(copy||labels[v]!==id)append(v,original);
+    if(copy)for(const v of part.vertices)if(v>=previous)append(v,duplicate);
+    let cursor=0;
+    function triangle(i,map){for(let k=0;k<3;k++)faces[cursor++]=map[level.faces[i+k]]}
+    for(let i=0;i<level.faces.length;i+=3)if(copy||labels[level.faces[i]]!==id)triangle(i,original);
+    if(copy)for(const i of part.offsets)triangle(i,duplicate);
+    previous=level.count;
+    return l?{faces,count,parents:new Uint32Array(parents)}:{...level,faces,count};
   });
   return atLevel({positions,weights,paint,levels},mesh.level);
 }

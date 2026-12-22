@@ -1,7 +1,11 @@
 Assimp part-1.clay.obj: 1 part, 64 triangles, max coordinate error 0
-Part 1: 64 triangles in original placement, 3 levels, editable round trip passed
+Part 1: 64 triangles in expected placement, 3 levels, editable round trip passed
 Assimp part-2.clay.obj: 1 part, 64 triangles, max coordinate error 0
-Part 2: 64 triangles in original placement, 3 levels, editable round trip passed
+Part 2: 64 triangles in expected placement, 3 levels, editable round trip passed
+Assimp part-3.clay.obj: 1 part, 192 triangles, max coordinate error 2.3841857821338408e-8
+Part 3: 192 triangles in expected placement, 3 levels, editable round trip passed
+Assimp part-4.clay.obj: 1 part, 128 triangles, max coordinate error 2.3841857821338408e-8
+Part 4: 128 triangles in expected placement, 3 levels, editable round trip passed
 Assimp islands.clay.obj: 1 part, 8 triangles, max coordinate error 0
 islands via Three STLExporter: 8 welded vertices, max coordinate error 0
 Assimp islands.obj: 1 part, 8 triangles, max coordinate error 0
@@ -90,4 +94,4 @@ detailed via Three PLYExporter LE: 1026 RGB triples, max coordinate error 5.9604
 detailed via Three PLYExporter BE: 1026 RGB triples, max coordinate error 5.960464477539063e-8
 detailed color OBJ: 6144 corner RGB triples verified
 detailed: 65538 points, 131072 project triangles, 2048 export triangles, 7285101 project bytes
-94 independent geometry imports; 8 STL returns; 16 color PLY returns; 8 GLB returns; 10 editable round trips. PASS
+100 independent geometry imports; 8 STL returns; 16 color PLY returns; 8 GLB returns; 12 editable round trips. PASS

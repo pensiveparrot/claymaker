@@ -31,12 +31,40 @@ function updatePartControls(){
 function showPartSize(){
   const id=partNumber.valueAsNumber-1,group=meshIslands(mesh).groups[id];
   $('partSize').value=group?group.length.toLocaleString()+' points · all levels':'Choose a valid part';
+  const fits=!!group&&partCapacity(mesh,id);
+  $('duplicatePart').disabled=!fits;
+  $('copyDirection').disabled=!fits;
+  $('duplicatePart').textContent=group?`Duplicate part ${id+1}`:'Duplicate';
+  $('removePart').disabled=!group||Number(partNumber.max)<2;
+  $('removePart').textContent=group?`Remove part ${id+1}`:'Remove';
+  $('copyHint').textContent=group&&!fits?'Copy exceeds the mesh limit.':'Copies keep paint and masks. Undo restores removed parts.';
+  $('applyPart').hidden=$('partAction').value==='select';
   $('applyPart').disabled=!group;
   $('exportPart').disabled=!group;
   $('exportPart').textContent=group?`Save part ${id+1}`:'Save part';
   $('prevPart').disabled=!group||id===0;
   $('nextPart').disabled=!group||id+1===Number(partNumber.max);
 }
+function editPart(copy){
+  const id=partNumber.valueAsNumber-1,count=meshIslands(mesh).groups.length;
+  if(drag||preview||!meshIslands(mesh).groups[id])return;
+  let next;
+  try{next=copy?duplicatePart(mesh,id,$('copyDirection').value):removePart(mesh,id)}
+  catch(error){notify(error.message,true);return}
+  // The rebuild owns fresh buffers. Transfer the untouched assembly to undo.
+  checkpoint(`${copy?'Duplicate':'Remove'} part ${id+1}`,mesh);
+  partNumber.value=copy?count+1:Math.min(count-1,id+1);
+  if(copy)setPartLock(true);
+  install(next);
+  if(copy){
+    frame();
+    if($('copyDirection').value.endsWith('Z'))$('side').click();
+  }
+  partNumber.focus();
+  notify(copy?`Part ${count+1} added · Stay on part enabled.`:`Part ${id+1} removed · Undo to restore.`);
+}
+$('duplicatePart').onclick=()=>editPart(true);
+$('removePart').onclick=()=>editPart(false);
 $('islandExample').onclick=()=>{
   $('partAction').value='only';partNumber.value=2;
   replace(woodland(),'Example · Woodland');
@@ -59,6 +87,9 @@ function applyIsland(id,action){
   const {groups,labels}=meshIslands(mesh),group=groups[id];
   if(!group)return;
   partNumber.value=id+1;
+  if(action==='select'){
+    showPartSize();notify(`Part ${id+1} selected · Mask unchanged.`);return;
+  }
   const value=action==='add'?1:0,only=action==='only';
   const {weights}=mesh;
   const changed=only?weights.some((v,i)=>v!==Number(labels[i]!==id)):group.some(i=>weights[i]!==value);

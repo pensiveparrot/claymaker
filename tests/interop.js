@@ -8,9 +8,10 @@ function verify(label,mesh,positions,indices,reverse=false){
   for(let i=0;i<faces.length;i++){
     const slot=reverse?i+[0,1,-1][i%3]:i,vertex=indices?indices[slot]:slot;
     for(let k=0;k<3;k++){
-      const x=p[3*faces[i]+k],expected=Math.fround(source?x*source.scale+source.center[k]:x);
+      const x=p[3*faces[i]+k],expected=source?x*source.scale+source.center[k]:x;
       const actual=positions[3*vertex+k];
-      check(Number.isFinite(actual)&&actual===expected,`${label} corner ${i} axis ${k}: ${actual} vs ${expected}`);
+      // Babylon can retain the full OBJ decimal, while Three stores Float32.
+      check(Number.isFinite(actual)&&(actual===expected||actual===Math.fround(expected)),`${label} corner ${i} axis ${k}: ${actual} vs ${expected}`);
     }
   }
 }
@@ -60,10 +61,21 @@ async function run(){
   // not against the extraction code that produced the files.
   const pair=subdivide(subdivide(islands));
   pair.paint.set([101,45,8,128],16);pair.positions[pair.positions.length-1]+=.125;
-  for(let id=0;id<2;id++){
-    const file=encode(extractPart(atLevel(pair,0),id)),back=decode(file);
-    const half=pair.faces.length/2,expected={...pair,faces:pair.faces.slice(id*half,(id+1)*half)};
-    check(back.level===0&&back.levels.length===3&&back.weights.every(v=>v===1-id)&&encode(back)===file,'extracted project data');
+  const duplicated=duplicatePart(atLevel(pair,0),0,'+Y');
+  const removed=removePart(duplicated,1);
+  // Original left tetrahedron has height 1 in source units. Place the copy
+  // 1.1 units above it and compare against the original face order.
+  const shifted=pair.p.slice();
+  for(let i=1;i<shifted.length;i+=3)shifted[i]+=1.1/pair.levels[0].source.scale;
+  const half=pair.faces.length/2,left=pair.faces.slice(0,half),right=pair.faces.slice(half);
+  const copyFaces=left.map(i=>i+pair.weights.length);
+  for(const [id,data] of [extractPart(atLevel(pair,0),0),extractPart(atLevel(pair,0),1),duplicated,removed].entries()){
+    const file=encode(data),back=decode(file);
+    const expected=id<2?{...pair,faces:id?right:left}:{...pair,p:new Float32Array([...pair.p,...shifted]),
+      faces:new Uint32Array([...(id===2?pair.faces:left),...copyFaces])};
+    check(back.level===0&&back.levels.length===3&&encode(back)===file,'edited project data');
+    if(id<2)check(back.weights.every(v=>v===1-id),'extracted mask');
+    else check(meshIslands(back).groups.length===(id===2?3:2),'assembly count');
     if(id===1)check(back.paint[0]===101&&back.paint[3]===128,'part paint');
     verifyAssimp(api,`part-${id+1}.clay.obj`,file,expected);
     const objPart=new THREE.OBJLoader().parse(file);
@@ -73,7 +85,7 @@ async function run(){
     check(objPart.children.length===1&&loaded.meshes.length===1,'part mesh count');
     verify('Babylon extracted',expected,part.getVerticesData('position'),part.getIndices(),true);
     part.dispose();comparisons+=3;
-    log(`Part ${id+1}: ${half/3} triangles in original placement, ${back.levels.length} levels, editable round trip passed`);
+    log(`Part ${id+1}: ${expected.faces.length/3} triangles in expected placement, ${back.levels.length} levels, editable round trip passed`);
   }
   for(const [name,mesh] of Object.entries(cases)){
     const project=encode(mesh),fine=atLevel(mesh,mesh.levels.length-1);
@@ -171,7 +183,7 @@ async function run(){
     verify('Three STL',mesh,stl.attributes.position.array);comparisons++;
     log(`${name}: ${fine.p.length/3} points, ${fine.faces.length/3} project triangles, ${mesh.faces.length/3} export triangles, ${project.length} project bytes`);
   }
-  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} GLB returns; ${Object.keys(cases).length+2} editable round trips. PASS`);
+  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} GLB returns; ${Object.keys(cases).length+4} editable round trips. PASS`);
 }
 run().catch(e=>log('FAIL: '+e.stack)).finally(()=>fetch('/report',{
   method:'POST',body:document.getElementById('report').textContent

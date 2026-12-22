@@ -577,10 +577,13 @@ function showCopies(){
     dot.style.top=canvas.clientHeight/2+panY-project(1)+'px';
   }
 }
-$('stayOnPart').onclick=()=>{
-  partLock=!partLock;
+function setPartLock(enabled){
+  partLock=enabled;
   $('stayOnPart').setAttribute('aria-pressed',partLock);
   $('stayOnPart').firstElementChild.textContent=partLock?'On':'Off';
+}
+$('stayOnPart').onclick=()=>{
+  setPartLock(!partLock);
   controls();notify(partLock?'Strokes affect only the connected part where they start.':'Strokes can affect nearby parts.');
 };
 const reverseStroke=$('reverseStroke');

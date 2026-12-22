@@ -199,5 +199,29 @@ test('part grid excludes nearby points even for broad brush fallback',()=>{
   const grid=strokeIndex(points,ids);
   for(const radius of [.01,10])assert(grid([[0,0,0]],radius).join()===ids.join());
 });
+test('part edits preserve interleaved cages, fine offsets and project data',()=>{
+  const src=importOBJ('v 10 0 0\nv 11 0 0\nv 10 2 0\nv 11 2 0\nv 10 0 2\nv 11 0 2\nf 1 3 5\nf 2 4 6');
+  const original=atLevel(subdivide(subdivide(src)),1);
+  original.positions[original.positions.length-1]+=.125;original.weights[1]=.5;original.paint.set([20,30,40,128],4);
+  const before=encode(original),copy=duplicatePart(original,1,'-Y'),part=extractPart(copy,2);
+  assert(encode(original)===before&&copy.level===1&&part.weights[0]===.5&&part.paint[1]===30);
+  assert(part.positions.at(-1)===original.positions.at(-1)&&Math.abs(part.p[1]-original.p[4]+2.2)<1e-6);
+  assert(encode(decode(encode(copy)))===encode(copy)&&encode(removePart(copy,2))===before);
+  const one=removePart(original,0);assert(encode(one)===encode(extractPart(original,1)));
+  for(const run of [()=>removePart(one,0),()=>duplicatePart(one,5,'+X'),()=>duplicatePart(one,0,'bad'),()=>duplicatePart(subdivide(sphere()),0,'+X')]){
+    let failed=false;try{run()}catch{failed=true}assert(failed);
+  }
+});
+test('hierarchical picking skips blocks without changing nearest hits or padded edges',()=>{
+  const m=sphere(),r=[1,0,0,0,1,0,0,0,1],view=new Float32Array(m.p.length);
+  indexView(m,r,view);assert(view.clusters?.length>4);
+  const clusters=view.clusters;
+  for(const pad of [0,.08])for(let j=0;j<81;j++){
+    view.padding=pad;const x=(j%9-4)/4,y=(Math.floor(j/9)-4)/4,a={},b={};
+    view.clusters=null;const full=pick(m,r,x,y,view,a);
+    view.clusters=clusters;const fast=pick(m,r,x,y,view,b);
+    assert(a.vertex===b.vertex&&String(full)===String(fast));
+  }
+});
 document.title=failures.join('; ')||'PASS';
 </script>

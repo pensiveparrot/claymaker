@@ -162,11 +162,22 @@
         </div>
         <div id="islandOptions" hidden>
           <label for="partAction">On selection</label>
-          <select id="partAction"><option value="add">Add mask</option><option value="remove">Remove mask</option><option value="only">Edit only</option></select>
+          <select id="partAction" aria-describedby="islandHelp"><option value="add">Add mask</option><option value="remove">Remove mask</option><option value="only">Edit only</option><option value="select">Select only</option></select>
           <label for="partNumber">Part <output id="partCount"></output></label>
           <div class="partStepper"><button id="prevPart" aria-label="Previous part">−</button><input id="partNumber" type="number" min="1" value="1" step="1"><button id="nextPart" aria-label="Next part">+</button></div>
           <output id="partSize" for="partNumber"></output>
           <button id="applyPart" aria-describedby="islandHelp">Apply to part</button>
+          <div id="partEdit">
+            <label for="copyDirection">Copy direction</label>
+            <select id="copyDirection" aria-describedby="copyHint">
+              <option value="+X">Right · +X</option><option value="-X">Left · −X</option>
+              <option value="+Y">Up · +Y</option><option value="-Y">Down · −Y</option>
+              <option value="+Z">Front · +Z</option><option value="-Z">Back · −Z</option>
+            </select>
+            <button id="duplicatePart" aria-describedby="copyHint">Duplicate</button>
+            <button id="removePart" aria-describedby="copyHint">Remove</button>
+            <p id="copyHint"></p>
+          </div>
           <div id="partExport">
             <label for="partFormat">Export part</label>
             <select id="partFormat" aria-describedby="partHint"></select>
@@ -174,7 +185,7 @@
             <button id="exportPart" aria-describedby="partHint">Save part</button>
           </div>
           <button id="islandExample" hidden title="Replace the current mesh with Woodland. Undo returns to your sculpt.">Open example · undoable</button>
-          <p id="islandHelp">Tap a part, press Enter on the canvas or choose its number. Edit only replaces the mask and protects other parts. Symmetry is ignored.</p>
+          <p id="islandHelp">Tap or press Enter on the canvas. Select only keeps masks unchanged. Edit only protects other parts. Symmetry is ignored.</p>
         </div>
         <div id="regionOptions" hidden>
           <div id="maskOp" role="group" aria-label="Mask operation"><button aria-pressed="true">Add</button><button>Subtract</button></div>
