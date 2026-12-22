@@ -195,6 +195,16 @@ The reference here is the finished study. `layer` saves the masked position diff
 {"source":"layered.clay.obj","layerEdit":{"index":0,"amount":0.8}}
 ```
 
+To commit that strength, remove the slider and refine the mesh, use a source with room for one more level:
+
+```json
+{"source":"layered.clay.obj","layerEdit":{"index":0,"amount":0.8,"bake":true},"subdivisions":1}
+```
+
+`bake` defaults to false. At zero strength, baking discards the offset. Reinspect layer indices afterward. `subdivisions` adds 1–3 linear splits starting at the finest level and makes the new finest level active. Omit it to retain the current level. Remaining layers inherit mean endpoint offsets. The four-level, 65,538-point, 131,072-triangle and 32,000-layer-entry limits still apply. Mixing happens **before** refinement, so use matching source cages. After refinement, inspect again before targeting small features.
+
+Regression: two splits of two disconnected triangles yield 30 points and 32 faces. A single offset expands to ten entries; baking at zero returns the plane. A separate joint-binding plus layer-creation test catches stale rig metadata that previously caused the GLB to omit the new joint.
+
 `clay_inspect` and `clay_build` report `layers` in zero-based order with `name`, `amount` and `points`. `layerEdit` adjusts one existing layer from 0 to 1 without replacing the other layers. If used with `shapeMix`, the adjustment runs first. A locked point blocks an edit of its layer. Later masks do not change the stored offsets. Use up to eight layers, 48 UTF-16 units per name and 32,000 total point entries. The offsets are fixed in working space. Only the editable project stores layer controls. The GLB and PNG reflect the evaluated result. These layers are not animation tracks or the capped Layer brush.
 
 ### Load an existing attachment for retouching
@@ -262,7 +272,7 @@ Use `clay_inspect` to look up zero-based joint IDs on the intended source. This 
 
 ### Construct and position pieces
 
-With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → optional maskFromJoint → optional layerEdit → optional shapeMix → transforms → strokes → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
+With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → optional maskFromJoint → optional layerEdit → optional shapeMix → optional subdivisions → transforms → strokes → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
 
 ```json
 {

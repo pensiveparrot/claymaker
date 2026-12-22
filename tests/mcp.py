@@ -128,6 +128,15 @@ with tempfile.TemporaryDirectory() as folder:
             halfway,_=call('clay_build',**mix)
             layered,_=call('clay_build',source=mix['source'],shapeMix=dict(mix['shapeMix'],layer='Detail'))
             assert layered['layers']==[dict(name='Detail',amount=.5,points=1)]
+            joint_layer,_=call('clay_build',source=mix['source'],shapeMix=dict(mix['shapeMix'],layer='Tip'),changes=[dict(part=2,parent=0,name='Fin')])
+            assert len(joint_layer['joints'])==2,'rig lost in combined shape layer and bind job'
+            glb_rig,_=call('clay_inspect',source=joint_layer['files']['glb']);assert glb_rig['joints']==joint_layer['joints']
+            refined,_=call('clay_build',source=layered['files']['project'],subdivisions=2)
+            assert refined['vertices']==30 and refined['triangles']==32 and refined['layers'][0]['points']==10
+            flat,_=call('clay_build',source=refined['files']['project'],layerEdit=dict(index=0,amount=0,bake=True))
+            assert not flat['layers'] and all(abs(v[2])<1e-6 for v in vertices(flat))
+            for n in [3,4]:
+                call('clay_build',fail=True,source=refined['files']['project'],subdivisions=n)
             faded,_=call('clay_build',source=layered['files']['project'],layerEdit=dict(index=0,amount=0))
             assert abs(vertices(faded)[3][2])<1e-6 and faded['layers'][0]['amount']==0
             for edit in [dict(index=1,amount=0),dict(index=0,amount=-1)]:
@@ -232,6 +241,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 42 invalid jobs, editable sculpt layers, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 44 invalid jobs, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

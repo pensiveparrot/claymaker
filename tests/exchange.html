@@ -291,6 +291,33 @@ test('OBJ projected fans and invalid turns',()=>{
     let failed=false;try{importOBJ(poly+face)}catch{failed=true}assert(failed);
   }
 });
+test('layer expansion limit is atomic and selective bake keeps other layers',()=>{
+  const m=sphere(),wide=snapshot(m),tiny=snapshot(m);
+  for(let i=0;i<wide.p.length;i+=3)wide.p[i]+=.1;
+  keepLayer(m,shapeMixer(m,wide),'Wide',0);tiny.p[2]+=.125;
+  keepLayer(m,shapeMixer(m,tiny),'Tip',1);
+  const before=encode(m);let blocked=false;
+  try{subdivide(m)}catch(e){blocked=e.message.includes('32,000')}
+  assert(blocked&&encode(m)===before);bakeLayer(m,0);
+  assert(m.levels[0].layers.length===1&&subdivide(m).levels[0].layers[0].name==='Tip');
+});
+test('sparse layer follows subdivision, extraction, copy and removal',()=>{
+  const m=importOBJ('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 2 0 0\nv 3 0 0\nv 2 1 0\nf 1 2 3\nf 4 5 6');
+  const before=encode(m),target=snapshot(m);target.p[2]=1;target.p[5]=-1;
+  keepLayer(m,shapeMixer(m,target),'Fold',.5);const original=encode(m);
+  const fine=subdivide(m),delta=fine.levels[0].layers[0].delta;
+  assert(delta.join()==='0,0,0,1,1,0,0,-1,7,0,0,-0.5,8,0,0,0.5');
+  const copy=duplicatePart(fine,0,'+X');assert(copy.levels[0].layers[0].delta.length===32);
+  const part=extractPart(copy,2);assert(part.levels[0].layers[0].delta.length===16);
+  assert(!extractPart(copy,1).levels[0].layers);
+  const remaining=removePart(copy,0);assert(remaining.levels[0].layers[0].delta.length===16);
+  assert(!removePart(remaining,1).levels[0].layers);
+  for(const changed of [fine,copy,remaining,part]){
+    const reopened=decode(encode(changed));adjustLayer(reopened,0,0);
+    assert(reopened.positions.every((v,i)=>i%3!==2||Math.abs(v)<1e-6));
+  }
+  assert(encode(m)===original&&before!==original);
+});
 test('independent sparse layers, locks and malformed deltas',()=>{
   const m=importOBJ('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3');
   const first=snapshot(m);first.p[2]=.6;m.mask[0]=.5;

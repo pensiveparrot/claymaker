@@ -28,6 +28,7 @@ async function testFigure(){
   verify(partLock&&symmetry.matrices.length===1,'asymmetric figure starts with isolated brush');
   const cheeks=meshIslands(mesh).groups.find(g=>g.length>900&&partJoint(rig,g[0])===3&&mesh.paint[4*g[0]]===255);
   verify(meshIslands(mesh).groups.filter(g=>partJoint(rig,g[0])===3&&new Set(g.map(v=>mesh.paint[4*v+2])).size>=8).length>=3,'both irises have graduated pigment');
+  verify(meshIslands(mesh).groups.filter(g=>partJoint(rig,g[0])===3&&mesh.paint[g[0]*4]>145&&mesh.paint[g[0]*4+2]<145&&new Set(g.map(v=>mesh.paint[4*v])).size>=6).length>=2,'graduated twin hair ornaments');
   verify(cheeks.some(v=>Math.abs(mesh.p[v*3]*246+197-226)<2&&Math.abs(250-mesh.p[v*3+1]*246-77)<2&&mesh.p[v*3+2]*246>35),'modeled nose bridge on face');
   verify(cheeks&&new Set(cheeks.map(v=>mesh.paint[4*v+1])).size>=12,'continuous cheek pigment on the face itself');
   const rect=canvas.getBoundingClientRect(),tap={pointerId:-1,button:0,pointerType:'keyboard',preventDefault(){},
@@ -52,6 +53,14 @@ async function testFigure(){
   $('sculptLayers').querySelector('button').click();$('mixAmount').value=100;$('mixAmount').oninput();$('applyMix').click();
   verify(mesh.p.every((v,i)=>Math.abs(v-rest[i])<1e-6)&&mesh.levels[0].rig===rig,'adjust saved layer without replacing rig');
   $('undo').click();verify(encode(mesh)===layeredText,'undo layer slider');
+  verify(!!$('bakeLayer'),'individual layer bake control');
+  $('sculptLayers').firstElementChild.click();$('mixAmount').value=70;$('mixAmount').oninput();const bakedSurface=mesh.p.slice();$('bakeLayer').click();
+  verify(!mesh.levels[0].layers&&mesh.p.every((v,i)=>v===bakedSurface[i])&&document.activeElement===$('pinName'),'bake displayed strength and focus');
+  $('undo').click();verify(encode(mesh)===layeredText,'undo individual bake');
+  const facialPiece=extractPart(mesh,meshIslands(mesh).labels[cheeks[0]]);
+  verify(facialPiece.levels[0].layers?.[0].amount===.35,'extracted face keeps sculpt layer');
+  const fineFace=subdivide(facialPiece);
+  verify(fineFace.levels[0].layers[0].delta.length>facialPiece.levels[0].layers[0].delta.length&&fineFace.levels[0].rig.joints.length===17,'refined face keeps layers and rig');
   $('flattenLayers').click();verify(!mesh.levels[0].layers&&mesh.p.every((v,i)=>v===layered.p[i]),'flatten preserves evaluated coordinates');
   $('undo').click();$('undo').click();verify(mesh.p.every((v,i)=>v===fullStudy[i]),'undo layer creation');
   $('pins').querySelector('button:last-child').click();$('sculptMode').click();

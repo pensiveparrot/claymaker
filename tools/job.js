@@ -192,18 +192,33 @@ function pixelHits(model,poses,frames,matrix,size,cols){
   return {hits,indexedTiles:tiles.size};
 }
 function runJob(){
-  const model=loadModel(),base=model.levels[0];
-  if(job.maskFromJoint!==undefined)maskFromJoint(model,base.rig,job.maskFromJoint);
-  if(job.layerEdit)adjustLayer(model,job.layerEdit.index,job.layerEdit.amount);
+  let model=loadModel();
+  if(job.maskFromJoint!==undefined)maskFromJoint(model,model.levels[0].rig,job.maskFromJoint);
+  if(job.layerEdit){
+    const {index,amount,bake}=job.layerEdit;
+    adjustLayer(model,index,amount);
+    if(bake)bakeLayer(model,index);
+  }
   let mixedPoints=0;
   if(job.shapeMix){
     const mix=shapeMixer(model,loadModel(job.shapeMix)),{layer,amount}=job.shapeMix;
     mixedPoints=layer?keepLayer(model,mix,layer,amount):mix.apply(model,amount);
   }
+  if(job.subdivisions){
+    if(model.levels.length+job.subdivisions>4)throw Error('At most four subdivision levels');
+    model=atLevel(model,model.levels.length-1);
+    for(let i=0;i<job.subdivisions;i++){
+      if(model.faces.length>98304)throw Error('Subdivision exceeds triangle limit');
+      model=subdivide(model);
+      if(model.weights.length>65538)throw Error('Subdivision exceeds point limit');
+    }
+  }
   for(const transform of job.transforms||[])transformPartJob(model,transform);
   const scratch={bytes:0};
   const effects=(job.strokes||[]).map(stroke=>applyStroke(model,stroke,scratch));
   if(job.changes?.length)changeRig(model,job.changes);
+  // Layer and topology edits replace base metadata; read it only after binding.
+  const base=model.levels[0];
   if(job.pixels)return renderJob(model,base.rig);
   const rig=base.rig,{groups}=meshIslands(model),first=(job.firstPart??1)-1;
   const joints=(rig?.joints||[]).map(([name,parent,x,y,swing,keys,curve],id)=>{

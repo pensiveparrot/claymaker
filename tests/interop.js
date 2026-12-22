@@ -75,7 +75,12 @@ async function run(){
   let comparisons=0,returns=0;
   // Compare part exports against the original assembly's triangle streams,
   // not against the extraction code that produced the files.
-  const pair=subdivide(subdivide(islands));
+  const layered=snapshot(islands),raisedRight=snapshot(islands);
+  for(let v=4;v<8;v++)raisedRight.p[3*v+2]+=.25;
+  keepLayer(layered,shapeMixer(layered,raisedRight),'Right lift',.5);
+  const pair=subdivide(subdivide(layered));
+  const originalPair=subdivide(subdivide(islands));
+  for(const v of meshIslands(originalPair).groups[1])check(Math.abs(pair.p[3*v+2]-originalPair.p[3*v+2]-.125)<1e-6,'refined right offset');
   pair.paint.set([101,45,8,128],16);pair.positions[pair.positions.length-1]+=.125;
   const duplicated=duplicatePart(atLevel(pair,0),0,'+Y');
   const removed=removePart(duplicated,1);
@@ -97,6 +102,9 @@ async function run(){
     const expected=id===4?{...pair,p:reference}:id<2?{...pair,faces:id?right:left}:{...pair,p:new Float32Array([...pair.p,...shifted]),
       faces:new Uint32Array([...(id===2?pair.faces:left),...copyFaces])};
     check(back.level===0&&back.levels.length===3&&encode(back)===file,'edited project data');
+    const entries=back.levels[0].layers?.[0].delta.length/4||0;
+    check(entries===[0,34,34,0,34][id],'layer entries follow topology');
+    log(`Part ${id+1}: ${entries} right-lift offsets after two subdivisions and part edit`);
     check(back.levels[0].partNames.join()===['Left 🎨','右','Left 🎨,右,Left 🎨','Left 🎨,Left 🎨','Left 🎨,右'][id],'labels follow topology');
     check((back.levels[0].locks?.join()||'')===['true','','true,false,true','true,true','true,false'][id],'locks follow topology');
     if(id<2)check(back.weights.every(v=>v===1-id),'extracted mask');

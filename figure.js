@@ -191,7 +191,13 @@ function inkDancer(){
     flowing(gold,[[ear,97,0],[ear,98,1.4],[ear,103,1],[ear+s,108,0]],24,10);
     bone=head;
     const b=226+s*36;
-    oval(black,b,37,0,15,19,17,-s*6);oval(gold,b,37,13,13,14,6);
+    oval(black,b,37,0,15,19,17,-s*6);
+    const bezel=p.length/3;
+    oval(gold,b,37,13,13,14,6);
+    for(let v=bezel;v<p.length/3;v++){
+      const t=(p[3*v+1]*246-199)/28;
+      colors[4*v]=Math.round(165+90*t);colors[4*v+1]=Math.round(94+124*t);colors[4*v+2]=Math.round(43+84*t);
+    }
     oval(hair,b,37,18,10,12,5);oval(light,b,37,24,4,5,3);
     for(let j=0;j<5;j++)oval(gold,b+8*Math.cos(j*1.257),37+8*Math.sin(j*1.257),22,2.6,3.4,2,0,10);
     // Crossed hairpins and a second chain behind the enamel rosette.

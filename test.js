@@ -592,7 +592,8 @@ try {
     if(dz>.0001){check(Math.abs(dx*direction[2]-sign*dz*direction[0])<2e-6,'frozen normal displacement and mirror seam');movedAlong++}
   }
   check(movedAlong>0,'normal Move reaches surface');
-  canvas.onpointermove({...angled,clientX:e.clientX+82,clientY:e.clientY-19});
+  uploadedBytes();canvas.onpointermove({...angled,clientX:e.clientX+82,clientY:e.clientY-19});
+  check(uploadedBytes()===0,'normal Move ignores sideways jitter without GPU uploads');
   check(mesh.p.every((v,i)=>v===displaced[i]),'normal Move ignores lateral drift');
   canvas.onpointercancel({...e,type:'pointercancel'});check(encode(mesh)===initial,'undo normal Move preview');
   $('moveVertical').click();uploadedBytes();canvas.onpointerdown(e);
@@ -674,6 +675,7 @@ try {
   check(mesh.levels[0].layers[0].amount===0&&mesh.positions.every((p,i)=>p===startMix[i]),'store inactive layer');
   $('sculptLayers').firstElementChild.click();mixAt(50);$('applyMix').click();
   check(mesh.levels[0].layers[0].amount===.5&&document.activeElement===$('sculptLayers').firstElementChild,'layer focus after adjustment');
+  $('divide').click();check(mesh.levels.length===4&&mesh.levels[0].layers[0].amount===.5,'subdivide without flattening a layer');$('undo').click();
   $('undo').click();$('undo').click();check(encode(mesh)===branch,'layer metadata undo isolation');
   mix.click();mixAt(50);$('applyMix').click();check(encode(mesh)===halfShape&&encode(pins[0].data)===edited,'apply shape mix preserves pin');
   $('undo').click();check(encode(mesh)===branch,'undo shape mix');

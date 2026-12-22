@@ -1,13 +1,18 @@
 Part locks: project flags restored; four invalid lock fixtures rejected.
 Named parts: Unicode project labels restored; four invalid label fixtures rejected.
+Part 1: 0 right-lift offsets after two subdivisions and part edit
 Assimp part-1.clay.obj: 1 part, 64 triangles, max coordinate error 0
 Part 1: 64 triangles in expected placement, 3 levels, editable round trip passed
+Part 2: 34 right-lift offsets after two subdivisions and part edit
 Assimp part-2.clay.obj: 1 part, 64 triangles, max coordinate error 0
 Part 2: 64 triangles in expected placement, 3 levels, editable round trip passed
+Part 3: 34 right-lift offsets after two subdivisions and part edit
 Assimp part-3.clay.obj: 1 part, 192 triangles, max coordinate error 2.3841857821338408e-8
 Part 3: 192 triangles in expected placement, 3 levels, editable round trip passed
+Part 4: 0 right-lift offsets after two subdivisions and part edit
 Assimp part-4.clay.obj: 1 part, 128 triangles, max coordinate error 2.3841857821338408e-8
 Part 4: 128 triangles in expected placement, 3 levels, editable round trip passed
+Part 5: 34 right-lift offsets after two subdivisions and part edit
 Assimp part-5.clay.obj: 1 part, 128 triangles, max coordinate error 0
 Part 5: 128 triangles in expected placement, 3 levels, editable round trip passed
 Quad: 4-point sculpt layer at 50%; reopened layer returns to original plane at 0%.

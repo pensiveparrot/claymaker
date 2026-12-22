@@ -19,7 +19,6 @@ function rigRemap(rig){
 }
 // Subdivision shares edge midpoints, including at the symmetry plane.
 function subdivide({p, faces, mask, levels=[],paint}, spherical=false) {
-  if(levels[0]?.layers)throw Error('Flatten sculpt layers in History before subdividing.');
   const v=Array.from(p), weights=Array.from(mask), indices=[], edges=new Map(),parents=[];
   function midpoint(a,b) {
     const key=Math.min(a,b)*mask.length+Math.max(a,b);
@@ -47,6 +46,7 @@ function subdivide({p, faces, mask, levels=[],paint}, spherical=false) {
     }
   }
   const cages=[...levels,next];
+  if(cages[0]?.layers)cages[0]={...cages[0],layers:remapLayers(cages[0].layers,mask.length,null,parents)};
   const bindings=rigRemap(cages[0]?.rig);
   if(bindings){
     for(let v=0;v<mask.length;v++)bindings.append(v);
@@ -236,6 +236,41 @@ function validateLayers(layers,count){
     }
   }
   return layers;
+}
+// A single index table is reused across layers. Zero means absent;
+// positive entries index the first coordinate of a sparse XYZ offset.
+function remapLayers(layers,count,order,parents=null){
+  const lookup=new Uint32Array(count),result=[];
+  let entries=0;
+  for(const layer of layers){
+    const src=layer.delta,delta=order?[]:src.slice();
+    for(let i=0;i<src.length;i+=4)lookup[src[i]]=i+1;
+    if(order){
+      for(let v=0;v<order.length;v++){
+        const a=lookup[order[v]];
+        if(a)delta.push(v,src[a],src[a+1],src[a+2]);
+      }
+    }else{
+      for(let i=0;i<parents.length;i+=2){
+        const a=lookup[parents[i]],b=lookup[parents[i+1]];
+        if(!a&&!b)continue;
+        const x=((a&&src[a])+(b&&src[b]))/2;
+        const y=((a&&src[a+1])+(b&&src[b+1]))/2;
+        const z=((a&&src[a+2])+(b&&src[b+2]))/2;
+        if(x||y||z)delta.push(count+i/2,x,y,z);
+      }
+    }
+    for(let i=0;i<src.length;i+=4)lookup[src[i]]=0;
+    entries+=delta.length/4;
+    if(entries>32000)throw Error('Topology would exceed 32,000 layer entries. Bake a layer first.');
+    if(delta.length)result.push({...layer,delta});
+  }
+  return result.length?result:undefined;
+}
+function bakeLayer(model,index){
+  const layers=model.levels[0].layers;
+  if(!layers?.[index])throw Error('Choose an existing sculpt layer.');
+  storeLayers(model,layers.length===1?undefined:layers.filter((_,i)=>i!==index));
 }
 function storeLayers(model,layers){
   model.levels=model.levels.slice();model.levels[0]={...model.levels[0],layers};
@@ -1150,6 +1185,7 @@ function extractPart(mesh,id){
     }
     return level;
   });
+  if(mesh.levels[0].layers)levels[0].layers=remapLayers(mesh.levels[0].layers,mesh.weights.length,vertices);
   return atLevel({positions,weights,paint,levels},mesh.level);
 }
 function partCapacity(mesh,id){
@@ -1176,17 +1212,18 @@ function removePart(mesh,id){
 // originals first, then copies, so subdividing the saved base recreates the
 // exact same edge order. Never weld coincident vertices or resample detail.
 function rebuildParts(mesh,id,axis=-1,shift=0){
-  if(mesh.levels[0].layers)throw Error('Flatten sculpt layers in History before changing topology.');
   const copy=axis!==-1,{labels}=meshIslands(mesh),bindings=rigRemap(mesh.levels[0].rig);
   const size=mesh.weights.length+(copy?1:-1)*islandPatch(mesh,id,mesh.levels.length-1).vertices.length;
   const positions=new Float32Array(3*size),weights=new Float32Array(size),paint=new Uint8Array(4*size);
+  const order=mesh.levels[0].layers?new Uint32Array(size):null;
   const original=new Uint32Array(mesh.weights.length),duplicate=copy?new Uint32Array(mesh.weights.length):null;
   let count=0,previous=0;
   const levels=mesh.levels.map((level,l)=>{
     const part=islandPatch(mesh,id,l),parents=[],faces=new Uint32Array(level.faces.length+(copy?3:-3)*part.offsets.length);
     function append(v,map){
       bindings?.append(v);
-      const target=count++;map[v]=target;weights[target]=mesh.weights[v];
+      const target=count++;if(order)order[target]=v;
+      map[v]=target;weights[target]=mesh.weights[v];
       for(let k=0;k<3;k++)positions[3*target+k]=mesh.positions[3*v+k]+(map===duplicate&&k===axis?shift:0);
       for(let k=0;k<4;k++)paint[4*target+k]=mesh.paint[4*v+k];
       if(l){
@@ -1208,6 +1245,7 @@ function rebuildParts(mesh,id,axis=-1,shift=0){
     if(copy)locks?.push(locks[id]);else locks?.splice(id,1);
     return {...level,partNames,locks:locks?.some(Boolean)?locks:undefined,rig:bindings?.rig,faces,count};
   });
+  if(order)levels[0].layers=remapLayers(mesh.levels[0].layers,mesh.weights.length,order);
   return atLevel({positions,weights,paint,levels},mesh.level);
 }
 // A positive view-space Z normal faces the orthographic camera. This is

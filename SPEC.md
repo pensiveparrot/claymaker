@@ -2,7 +2,7 @@
 
 [Back to the user guide](README.md)
 
-The remaining sections describe targets, not current support. The prototype currently edits one mesh and supports vertex painting and up to eight sparse additive sculpt layers on fixed topology but does not yet include remeshing, texture painting, or native ZBrush project support.
+The remaining sections describe targets, not current support. The prototype currently edits one mesh and supports vertex painting and up to eight sparse additive sculpt layers with individual baking, linear subdivision and part remapping but does not yet include remeshing, texture painting, or native ZBrush project support.
 
 ## What counts as parity?
 

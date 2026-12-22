@@ -136,7 +136,8 @@ async function runModels(){
       // Only use the raw ASCII cross-check on its pinned fixtures. PCL's
       // binary cube.ply shares a filename with Assimp's ASCII quad cube.
       if(['d180897405e3/cube.ply','f16bdf736cb9/cube_uv.ply','c7911cc2f592/Wuson.ply'].includes(path))reference=plyQuadReference(input,reference);
-      if(name==='Spider_binary.stl'){
+      const cleanup={'267fdc458d85/Spider_binary.stl':[1368,56],'fec8baaeffb3/wrist1.stl':[3672,184],'08a578aa50bb/forearm.stl':[4934,132]}[path];
+      if(cleanup){
         // Independent check on the expanded Three.js stream, before welding.
         const valid=[];
         for(let i=0;i<reference.length;i+=9){
@@ -144,8 +145,9 @@ async function runModels(){
           const unique=new Set([0,3,6].map(j=>triangle.slice(j,j+3).join(',')));
           if(unique.size===3)valid.push(...triangle);
         }
-        if((reference.length-valid.length)/9!==56||model.skippedFaces!==56)throw Error('unexpected STL cleanup');
-        lines.push('Spider_binary.stl: 56 of 1368 triangles have repeated corners; compare remaining triangles only.');
+        const [total,skipped]=cleanup;
+        if(reference.length!==total*9||(reference.length-valid.length)/9!==skipped||model.skippedFaces!==skipped)throw Error('unexpected STL cleanup');
+        lines.push(`${path}: ${skipped} of ${total} triangles have repeated corners; compare remaining triangles only.`);
         reference=valid;
       }
       const errors=await exchange(model,reference);
