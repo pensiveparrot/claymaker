@@ -455,6 +455,10 @@
     <label for="editParent">Parent</label><select id="editParent" aria-describedby="parentHelp"></select>
     <p id="parentHelp">Choose an earlier joint to inherit its motion, or no parent. Keys and rest pivot stay unchanged.</p>
     <button id="applyJoint">Update joint</button>
+    <label for="extraAxis">Additional rotation</label>
+    <select id="extraAxis"><option value="0">X · Tilt</option><option value="1">Y · Turn</option><option value="2">Z · Roll</option></select>
+    <button id="insertAxis" aria-describedby="axisHelp">Add parent axis</button>
+    <p id="axisHelp">Adds a neutral controller at this pivot. This and later joint IDs increase by one. The new parent also receives any parent blend.</p>
     <p id="editResult" role="status"></p>
   </details>
   <details id="rigTools">

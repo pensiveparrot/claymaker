@@ -173,6 +173,20 @@ For example, after inspecting a robot with an unrigged, disconnected part 2:
 - `view`: `Front` (default), `Right`, `Left`, `Back`, `Top`, `Bottom` or `Isometric`. `frame` defaults to 0 and renders a single 768 × 768 image. Instead, `frames` takes 2–8 frame numbers in the requested order, inclusive range 0–120. Sheets use 384 × 384 tiles, up to four per row, left to right then down. By default one camera fit covers all requested poses; `follow:true` pans between them at constant scale. Separate jobs refit independently, so exported pixels are not a fixed-camera numerical comparison between jobs.
 - The PNG uses the active subdivision level. The GLB uses that level and the full animation if present. The project keeps editable rest geometry, levels and motion. The frame request never bakes a pose. MCP returns a JSON text content block and one PNG image block. CLI returns only the JSON report; the PNG is on disk either way.
 
+### Add an independently keyed rotation
+
+This `clay_build` request adds a nod without replacing Ink Dancer’s head turn:
+
+```json
+{"insertAxis":{"joint":3,"axis":"X"},"changes":[{"joint":3,"keys":[[24,12],[84,-9]]}],"focusJoint":4,"frames":[0,24,84]}
+```
+
+![Rendered result at frames 0, 24 and 84](../compound.png)
+
+`insertAxis` requires an existing rig and a direction different from that joint's current axis. Use X, Y or Z. Insertion happens after strokes and before `changes`. The new neutral parent takes ID 3 here; old Head 3 becomes 4, and every later ID increases by one. `maskFromJoint` uses the original IDs. `changes` (including parent and copy source) and `focusJoint` use the updated IDs. Focus the inner Head, not its unbound controller. Use `clay_inspect` on the returned project before the next job.
+
+Each insertion uses one of 128 joint slots. Both pivots initially coincide. A child rotates before its new parent; painted or radial influence now blends toward that parent. Use the returned project as a new source to add a third axis. The animated GLB uses standard hierarchical rotation tracks, not a custom multi-axis player.
+
 ### Mix two shape studies
 
 ```json
@@ -306,7 +320,7 @@ Use `clay_inspect` to look up zero-based joint IDs on the intended source. This 
 
 ### Construct and position pieces
 
-With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → optional maskFromJoint → optional layerVisibility → optional layerEdit → optional shapeMix → optional subdivisions → transforms → strokes (optional recordLayer or resumeLayer) → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
+With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → optional maskFromJoint → optional layerVisibility → optional layerEdit → optional shapeMix → optional subdivisions → transforms → strokes (optional recordLayer or resumeLayer) → optional insertAxis → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
 
 ```json
 {

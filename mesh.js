@@ -708,6 +708,22 @@ function maskFromJoint(model,rig,id){
     start=end;
   }
 }
+// Insert a neutral outer rotation at the same rest pivot. Keep the existing
+// local track and skin on the inner joint; replace runs to invalidate caches.
+function insertAxis(rig,id,axis){
+  if(!Number.isInteger(id)||!rig?.joints[id])throw Error('Choose an existing joint.');
+  if(rig.joints.length>=128)throw Error('Limit: 128 joints.');
+  const hinges=rig.hinges??rig.joints.map(()=>[2,0]);
+  if(![0,1,2].includes(axis)||axis===hinges[id][0])throw Error('Choose a different rotation axis.');
+  const inner=rig.joints[id],[name,parent,x,y]=inner;
+  const title=['Tilt','Turn','Roll'][axis]+' · '+name.slice(0,41).replace(/[\uD800-\uDBFF]$/,'');
+  const runs=rig.runs.map(([end,j])=>[end,j>=id?j+1:j]);
+  for(const joint of rig.joints)if(joint[1]>=id)joint[1]++;
+  inner[1]=id;
+  rig.joints.splice(id,0,[title,parent,x,y,0]);
+  hinges.splice(id,0,[axis,hinges[id][1]]);
+  rig.hinges=hinges;rig.runs=runs;
+}
 function validateRig(rig,count){
   const fail=()=>{throw Error('Invalid animation rig')};
   if(!rig||!Array.isArray(rig.joints)||!Array.isArray(rig.runs)||!rig.joints.length||rig.joints.length>128||rig.runs.length>count)fail();

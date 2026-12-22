@@ -154,7 +154,11 @@ function canvasKey(e){
     keyForce=Math.max(1,Math.min(10,keyForce+(e.key==='Home'?-1:1)));
     const contact=keyPointer(e,'pointermove');
     if(drag?.tool==='Move'||drag?.imprint)canvas.onpointermove(contact);
-    else showForce(contact);
+    else{
+      // Start the next interpolated segment at the chosen force, without a dab.
+      if(drag?.center)drag.pressure=strokePressure(contact);
+      showForce(contact);
+    }
     $('status').textContent=`Keyboard pressure · ${keyForce*10}%`;
   }else if(!drag&&!preview&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&['PageUp','PageDown'].includes(e.key)){
     const buttons=$('brushes').children,count=buttons.length;

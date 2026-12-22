@@ -195,6 +195,25 @@ async function testFigure(){
   $('saveMotion').click();const revisedRig=decode(encode(mesh)).levels[0].rig;
   verify(revisedRig.joints[15][1]===1&&revisedRig.joints[15][0]==='Ink · 弧'&&JSON.stringify(revisedRig.runs)===JSON.stringify(rig.runs),'joint edit saved without rebinding');
   $('undo').click();verify(encode(mesh)===text,'joint edit single undo');
+  verify(!!$('insertAxis'),'secondary rotation control');
+  const saturated={joints:Array.from({length:128},(_,i)=>['Joint',i-1,0,0,0]),runs:[[1,127]]};
+  const fullRig=JSON.stringify(saturated);let rejectedAxis=false;
+  try{insertAxis(saturated,80,0)}catch{rejectedAxis=true}
+  verify(rejectedAxis&&JSON.stringify(saturated)===fullRig,'controller capacity refusal is atomic');
+  $('animate').click();$('joint').selectedIndex=3;$('joint').onchange();$('timeline').value=24;$('timeline').oninput();
+  const headPose=mesh.p.slice();$('editJoint').open=true;$('editJoint').ontoggle();$('extraAxis').value='0';$('insertAxis').click();
+  verify($('joint').options.length===18&&$('joint').selectedIndex===3&&$('hingeAxis').value==='0','insert tilt before turning head');
+  verify(document.activeElement===$('joint')&&$('includeChildren').checked&&+$('timeline').value===24,'focus new controller and preserve time');
+  verify(mesh.p.every((v,i)=>Math.abs(v-headPose[i])<1e-6),'neutral axis preserves pose');
+  $('swing').value=12;$('swing').oninput();verify(mesh.p.some((v,i)=>Math.abs(v-headPose[i])>.001),'tilt and turn together');
+  const combinedPose=mesh.p.slice();$('saveMotion').click();
+  const compound=decode(encode(mesh)).levels[0].rig;
+  verify(compound.joints[4][1]===3&&compound.joints[5][1]===4&&compound.hinges[5][2]===.3,'ribbon and blend remapped');
+  verify(compound.runs.every(([end,id],i)=>end===rig.runs[i][0]&&id===rig.runs[i][1]+(rig.runs[i][1]>=3?1:0)),'every binding remapped');
+  const twoAxis=importGLB(animatedGLB(mesh,clay,compound)),twoPose=twoAxis.p.slice();poseRig(twoAxis.levels[0].rig,24,twoAxis.p,twoPose,[],[]);
+  verify(twoPose.every((v,i)=>Math.abs(v-combinedPose[i])<1e-6),'compound GLB pose return');
+  $('undo').click();verify(encode(mesh)===text,'undo additional axis');
+  verify(meshIslands(mesh).groups.filter(g=>partJoint(rig,g[0])===1&&mesh.paint[4*g[0]]<100&&new Set(g.map(v=>mesh.paint[4*v+2])).size>=8).length>=7,'graduated silk panels');
   const tuft=rig.joints.findIndex(j=>j[0]==='Bristles');
   verify(tuft>0&&rig.joints[tuft][1]===8&&rig.joints[tuft][5].length>=4,'keyed bristles follow staff');
   const tab=rig.joints.findIndex(j=>j[0]==='Brocade');

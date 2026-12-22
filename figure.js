@@ -117,8 +117,15 @@ function inkDancer(){
   bone=body;
   sweep(black,[[219,160,0],[220,174,20],[224,190,33],[233,219,56,30],[240,240,70,31],[240,247,59,25],[240,252,0]],0,32);
   for(let i=-3;i<=3;i++){
-    const x=224+i*6,b=240+i*20;
+    const x=224+i*6,b=240+i*20,fold=p.length/3;
     sweep(i%2?silk:black,[[x,172,0],[x,184,6],[b-i*7,214,12],[b,239,13],[b+3,253-Math.abs(i)*4,0]],35-Math.abs(i)*5,16);
+    // Cool reflected light along the raised silk folds below the belt.
+    for(let v=fold;v<p.length/3;v++){
+      const t=Math.max(0,Math.min(1,(p[3*v+2]*246-22+Math.abs(i)*5)/26)),shade=i%2?12:0;
+      colors[4*v]=24+shade+Math.round(29*t*t);
+      colors[4*v+1]=21+shade+Math.round(24*t*t);
+      colors[4*v+2]=32+shade+Math.round(41*t);
+    }
     line(gold,51-Math.abs(i)*5,1,x,183,b-i*6,213,b,240,b+5,246-Math.abs(i)*3);
   }
   line(light,53,1.7,176,234,205,246,241,251,278,246,306,233);

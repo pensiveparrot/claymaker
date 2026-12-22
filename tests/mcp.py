@@ -60,6 +60,12 @@ with tempfile.TemporaryDirectory() as folder:
             assert grouped['joints'][3]['parent']==2
             check_rig,_=call('clay_inspect',source=grouped['files']['glb'])
             assert check_rig['joints']==grouped['joints']
+            axis_job=dict(source=grouped['files']['project'],insertAxis=dict(joint=2,axis='X'),changes=[dict(joint=2,keys=[[30,15],[90,-15]])])
+            compound,_=call('clay_build',**axis_job)
+            assert compound['joints'][2]['axis']=='X' and compound['joints'][3]['parent']==2 and compound['joints'][4]['parent']==3
+            compound_back,_=call('clay_inspect',source=compound['files']['glb']);assert compound_back['joints']==compound['joints']
+            for bad in [dict(joint=127,axis='X'),dict(joint=2,axis=grouped['joints'][2]['axis'])]:
+                call('clay_build',fail=True,source=axis_job['source'],insertAxis=bad)
             linked,_=call('clay_build',source=grouped['files']['project'],changes=[dict(joint=3,name='Fin',parent=1)])
             assert linked['joints'][3]==dict(grouped['joints'][3],parent=1,name='Fin')
             assert linked['components']==grouped['components']
@@ -259,6 +265,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 52 invalid jobs, layer visibility and resumption, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 54 invalid jobs, compound rotation, layer visibility and resumption, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

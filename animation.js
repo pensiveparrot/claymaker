@@ -461,7 +461,13 @@ function bindIsland(model,rig,id,parent,name){
     $('editName').value=current()[0];$('editResult').textContent='';
     const choices=rig.joints.slice(0,joint.selectedIndex).map(([name],id)=>new Option(`${id} · ${name}`,id));
     $('editParent').replaceChildren(new Option('No parent · independent',-1),...choices);
-    $('editParent').value=current()[1];
+    $('editParent').value=current()[1];axisFields();
+  }
+  function axisFields(){
+    const axis=rig.hinges?.[joint.selectedIndex]?.[0]??2;
+    for(const option of $('extraAxis').options)option.disabled=+option.value===axis;
+    $('extraAxis').value=axis===0?1:0;
+    $('insertAxis').disabled=rig.joints.length>=128;
   }
   $('editJoint').ontoggle=()=>{if($('editJoint').open){pause();editFields()}};
   $('applyJoint').onclick=()=>{
@@ -479,6 +485,15 @@ function bindIsland(model,rig,id,parent,name){
       show();refit();
     }else updateOverlay();
     $('editResult').textContent=`${current()[0]} updated. Save motion to keep changes.`;
+  };
+  $('insertAxis').onclick=()=>{
+    pause();const id=joint.selectedIndex;
+    try{insertAxis(rig,id,Number($('extraAxis').value))}
+    catch(error){$('editResult').textContent=error.message;return}
+    overlay.replaceChildren();$('includeChildren').checked=true;
+    $('showInfluence').setAttribute('aria-pressed','false');
+    listJoints(id);show();refit();joint.focus();
+    $('editResult').textContent=`${current()[0]} added. Adjust Swing or keys. Original joint is now ${id+1}.`;
   };
   $('parentJoint').onclick=()=>{
     joint.selectedIndex=current()[1];joint.onchange();joint.focus();
@@ -556,6 +571,7 @@ function bindIsland(model,rig,id,parent,name){
   };
   $('hingeAxis').onchange=()=>{
     pause();hinge()[0]=Number($('hingeAxis').value);refreshHinge();
+    if($('editJoint').open)axisFields();
   };
   for(const [axis,id] of ['pivotX','pivotY','pivotZ'].entries())$(id).onchange=()=>{
     pause();const field=$(id),value=field.valueAsNumber;

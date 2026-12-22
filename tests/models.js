@@ -245,6 +245,26 @@ async function runModels(){
   }
   if(!(worstPaint<1e-6))throw Error('Painted skin mismatch '+worstPaint);
   lines.push(`Three.js painted attachment: 120 poses x 3 vertices; max error ${worstPaint}`);
+  // Independent composition: Z roll first (attenuated by painted weights),
+  // then a full X tilt around the same origin, including the parent-only point.
+  const stacked=structuredClone(painted);
+  insertAxis(stacked,1,0);stacked.joints[1][4]=-20;
+  const stackedBytes=animatedGLB(patch,[1,1,1],stacked);
+  const outer=await new Promise((ok,fail)=>new THREE.GLTFLoader().parse(stackedBytes,'',ok,fail));
+  const mix3=new THREE.AnimationMixer(outer.scene),surface=outer.scene.getObjectByProperty('isSkinnedMesh',true);
+  mix3.clipAction(outer.animations[0]).play();let worstStack=0;
+  for(let f=0;f<120;f++){
+    mix3.setTime(f/30);outer.scene.updateMatrixWorld(true);
+    const t=Math.sin(f*Math.PI/60),a=Math.PI/6*t,b=-Math.PI/9*t;
+    for(let i=0;i<3;i++){
+      const x=patch.p[3*i],y=patch.p[3*i+1],w=[1,127/255,0][i];
+      const u=x+w*((Math.cos(a)-1)*x-Math.sin(a)*y),v=y+w*(Math.sin(a)*x+(Math.cos(a)-1)*y);
+      surface.boneTransform(i,actual);
+      worstStack=Math.max(worstStack,Math.abs(actual.x-u),Math.abs(actual.y-v*Math.cos(b)),Math.abs(actual.z-v*Math.sin(b)));
+    }
+  }
+  if(!(worstStack<1e-6))throw Error('Compound rotation mismatch '+worstStack);
+  lines.push(`Three.js painted Z roll under X tilt: 120 poses x 3 vertices; max error ${worstStack}`);
   // Independent subframe sampling: the two sparse tracks must not inherit
   // the default smoothstep approximation or spend 121 samples per joint.
   for(const mode of ['Linear','Hold']){

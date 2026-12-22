@@ -365,6 +365,7 @@ try {
   keyPress('Enter');check(drag.pressure===.1,'keyboard pressure lower bound');
   const lightKey=mesh.p.slice();keyPress('End');
   check(mesh.p.every((v,i)=>v===lightKey[i]),'pressure change without buildup');
+  check(drag.pressure===.2,'keyboard pressure change seeds next segment before travel');
   keyPress('ArrowRight');check(drag.pressure===.2,'keyboard stroke follows force change');keyPress('Escape');
   for(let i=0;i<10;i++)keyPress('End');aim=null;keyPress('Enter');
   check(drag.pressure===1&&mesh.p[14]>lightKey[14],'full pressure deposits more than light contact');

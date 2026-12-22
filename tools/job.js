@@ -227,6 +227,7 @@ function runJob(){
   const scratch={bytes:prior?.byteLength||0};
   const effects=(job.strokes||[]).map(stroke=>applyStroke(model,stroke,scratch));
   if(prior)recordLayer(model,prior,append?.name??job.recordLayer,null,append);
+  if(job.insertAxis)insertAxis(model.levels[0].rig,job.insertAxis.joint,'XYZ'.indexOf(job.insertAxis.axis));
   if(job.changes?.length)changeRig(model,job.changes);
   // Layer and topology edits replace base metadata; read it only after binding.
   const base=model.levels[0];
