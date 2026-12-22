@@ -1,5 +1,5 @@
 'use strict';
-// Static, single-mesh glTF. Do not evaluate extensions or resolve network URIs.
+// Flatten static glTF geometry. Do not evaluate extensions or resolve network URIs.
 function requireGLB(ok,reason){if(!ok)throw Error('GLB: '+reason)}
 function glbTransform(node){
   const vector=(values,n)=>Array.isArray(values)&&values.length===n&&values.every(Number.isFinite);
@@ -17,37 +17,41 @@ function glbTransform(node){
     s[1]*2*(x*y-z*w),s[1]*(1-2*(x*x+z*z)),s[1]*2*(y*z+x*w),0,
     s[2]*2*(x*z+y*w),s[2]*2*(y*z-x*w),s[2]*(1-2*(x*x+y*y)),0,...t,1];
 }
-// Exporters often wrap a single mesh in one or more transformed groups.
-function glbWorldTransform(doc){
-  const roots=doc.scenes?.[doc.scene??0]?.nodes;
-  requireGLB(roots?.length===1&&Array.isArray(doc.nodes),'expected a single scene root.');
-  let id=roots[0],world;
-  const seen=new Set();
-  while(true){
-    const node=doc.nodes[id];
-    requireGLB(Number.isInteger(id)&&id>=0&&node&&!seen.has(id)&&!node.extensions?.EXT_mesh_gpu_instancing,'invalid or instanced node chain.');
-    seen.add(id);
-    const local=glbTransform(node);
-    if(!world)world=local;
-    else{
+// Iterative preorder preserves scene order without a recursion-depth limit.
+// Different nodes may instance the same mesh; a node cannot have two parents.
+function* glbInstances(doc){
+  const scene=doc.scene??0,roots=doc.scenes?.[scene]?.nodes;
+  requireGLB(Number.isInteger(scene)&&scene>=0&&Array.isArray(roots)&&roots.length&&Array.isArray(doc.nodes),'expected a default scene.');
+  const stack=[],seen=new Set();
+  function schedule(ids,parent){
+    requireGLB(Array.isArray(ids),'invalid child list.');
+    for(let i=ids.length-1;i>=0;i--){
+      const id=ids[i];
+      requireGLB(Number.isInteger(id)&&id>=0&&doc.nodes[id]&&!seen.has(id),'invalid, cyclic or repeated node.');
+      seen.add(id);stack.push({node:doc.nodes[id],parent});
+    }
+  }
+  schedule(roots,null);
+  while(stack.length){
+    const {node,parent}=stack.pop();
+    requireGLB(!node.extensions?.EXT_mesh_gpu_instancing&&node.skin===undefined,'unsupported instancing or skin.');
+    if(node.camera!==undefined)requireGLB(Number.isInteger(node.camera)&&node.camera>=0&&doc.cameras?.[node.camera],'invalid camera node.');
+    let m=glbTransform(node);
+    if(parent){
       const product=new Array(16).fill(0);
       for(let col=0;col<16;col+=4)for(let row=0;row<4;row++){
-        for(let k=0;k<4;k++)product[col+row]+=world[4*k+row]*local[col+k];
+        for(let k=0;k<4;k++)product[col+row]+=parent[4*k+row]*m[col+k];
       }
-      world=product;
+      m=product;
     }
-    // Some static assets (Khronos Duck) include a leaf camera next to the
-    // mesh. Ignore only validated camera leaves, never another mesh or branch.
-    requireGLB(node.children===undefined||Array.isArray(node.children),'invalid child list.');
-    const children=(node.children||[]).filter(child=>{
-      const leaf=doc.nodes[child];
-      if(leaf?.camera===undefined||leaf.mesh!==undefined||leaf.children!==undefined)return true;
-      requireGLB(Number.isInteger(child)&&child>=0&&!seen.has(child)&&Number.isInteger(leaf.camera)&&leaf.camera>=0&&doc.cameras?.[leaf.camera],'invalid camera node.');
-      seen.add(child);return false;
-    });
-    if(node.mesh===0&&!children.length&&seen.size===doc.nodes.length)return world;
-    requireGLB(node.mesh===undefined&&children.length===1,'export a single mesh without sibling meshes.');
-    id=children[0];
+    if(node.mesh!==undefined){
+      const primitives=doc.meshes?.[node.mesh]?.primitives;
+      requireGLB(Number.isInteger(node.mesh)&&node.mesh>=0&&Array.isArray(primitives)&&primitives.length,'invalid mesh reference.');
+      const det=m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5]);
+      requireGLB(Number.isFinite(det)&&det!==0,'collapsed node transform.');
+      yield {primitives,m,det};
+    }
+    if(node.children!==undefined)schedule(node.children,m);
   }
 }
 function importGLB(bytes){
@@ -63,11 +67,6 @@ function importGLB(bytes){
     !doc.animations?.length&&!doc.skins?.length,'use an uncompressed static glTF 2.0 mesh.');
   const buffer=doc.buffers?.[0];
   requireGLB(doc.buffers?.length===1&&buffer&&buffer.uri===undefined&&Number.isInteger(buffer.byteLength)&&buffer.byteLength>0&&u32(end)-buffer.byteLength>=0&&u32(end)-buffer.byteLength<=3,'expected one embedded buffer.');
-  const primitives=doc.meshes?.[0]?.primitives;
-  requireGLB(doc.meshes?.length===1&&Array.isArray(primitives)&&primitives.length,'export one mesh with triangle primitives.');
-  const m=glbWorldTransform(doc);
-  const det=m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5]);
-  requireGLB(Number.isFinite(det)&&det!==0,'collapsed node transform.');
   function accessor(id,kind){
     const a=doc.accessors?.[id],v=doc.bufferViews?.[a?.bufferView];
     const index=kind==='indices',position=kind==='position';
@@ -88,23 +87,45 @@ function importGLB(bytes){
       return index?value:value/(size===1?255:65535);
     }};
   }
-  const target={p:[],faces:[],colors:[],lo:[Infinity,Infinity,Infinity],hi:[-Infinity,-Infinity,-Infinity]};
-  for(const prim of primitives)appendGLBPrimitive(prim,accessor,m,det,target);
+  const target={p:[],faces:[],colors:[],lo:[Infinity,Infinity,Infinity],hi:[-Infinity,-Infinity,-Infinity],remap:new Uint32Array(65538)};
+  let instances=0;
+  for(const {primitives,m,det} of glbInstances(doc)){
+    instances++;
+    for(const prim of primitives)appendGLBPrimitive(prim,accessor,m,det,target);
+  }
+  requireGLB(instances,'no triangle meshes in the default scene.');
   const {p,faces,colors,lo,hi}=target;
-  return importedMesh(p,faces,lo,hi,colors.length?colors:undefined);
+  const model=importedMesh(p,faces,lo,hi,colors.length?colors:undefined);
+  model.instances=instances;return model;
 }
 // Each primitive has its own accessor-local index space. Preserve seams and
 // reserve transparent paint for any primitives without a color attribute.
-function appendGLBPrimitive(prim,accessor,m,det,{p,faces,lo,hi,colors}){
+function appendGLBPrimitive(prim,accessor,m,det,{p,faces,lo,hi,colors,remap}){
   requireGLB(prim&&(prim.mode??4)===4&&!prim.targets?.length,'expected static triangle primitives.');
   const base=p.length/3,xyz=accessor(prim.attributes?.POSITION,'position');
   const rgb=prim.attributes.COLOR_0===undefined?null:accessor(prim.attributes.COLOR_0,'color');
   const indices=prim.indices===undefined?null:accessor(prim.indices,'indices');
   const count=indices?.count??xyz.count;
   requireGLB(count%3===0&&(!rgb||rgb.count===xyz.count),'inconsistent vertex, color or triangle counts.');
-  requireGLB(base+xyz.count<=65538&&faces.length+count<=393216,'combined primitives exceed mesh limits.');
+  requireGLB(faces.length+count<=393216,'combined triangles exceed mesh limits.');
+  // A material batch may reference a small slice of a large shared accessor.
+  // Collect referenced IDs once. Preserve original numbering for dense inputs.
+  const used=[],start=faces.length;
+  for(let i=0;i<count;i+=3){
+    const a=indices?indices.read(i):i,b=indices?indices.read(i+1):i+1,c=indices?indices.read(i+2):i+2;
+    requireGLB(Math.max(a,b,c)<xyz.count&&a!==b&&b!==c&&a!==c,'invalid triangle indices.');
+    if(det<0)faces.push(a,c,b);else faces.push(a,b,c);
+    if(indices)for(let j=faces.length-3;j<faces.length;j++){
+      const id=faces[j];if(!remap[id])remap[id]=used.push(id);
+    }
+  }
+  const size=indices?used.length:xyz.count,sparse=size!==xyz.count;
+  requireGLB(base+size<=65538,'combined vertices exceed mesh limits.');
+  for(let j=start;j<faces.length;j++)faces[j]=base+(sparse?remap[faces[j]]-1:faces[j]);
+  for(const id of used)remap[id]=0;
   if(rgb&&!colors.length)for(let j=0;j<base;j++)colors.push(0,0,0,0);
-  for(let i=0;i<xyz.count;i++){
+  for(let vertex=0;vertex<size;vertex++){
+    const i=sparse?used[vertex]:vertex;
     const x=xyz.read(i),y=xyz.read(i,1),z=xyz.read(i,2);
     for(let k=0;k<3;k++){
       const value=x*m[k]+y*m[k+4]+z*m[k+8]+m[k+12];
@@ -117,10 +138,5 @@ function appendGLBPrimitive(prim,accessor,m,det,{p,faces,lo,hi,colors}){
       }
     }
     if(rgb)colors.push(255);else if(colors.length)colors.push(0,0,0,0);
-  }
-  for(let i=0;i<count;i+=3){
-    const a=indices?indices.read(i):i,b=indices?indices.read(i+1):i+1,c=indices?indices.read(i+2):i+2;
-    requireGLB(Math.max(a,b,c)<xyz.count&&a!==b&&b!==c&&a!==c,'invalid triangle indices.');
-    if(det<0)faces.push(base+a,base+c,base+b);else faces.push(base+a,base+b,base+c);
   }
 }

@@ -2,7 +2,8 @@
 <pre id="result"></pre><script src="../mesh.js"></script><script src="../duel.js"></script><script>
 'use strict';
 // Same selected part for both paths. Compare to a full masked scan with full normals.
-const duel=location.search==='?duel',original=duel?dragonDuel():woodland();
+const options=new URLSearchParams(location.search),duel=options.has('duel'),original=duel?dragonDuel():woodland();
+const tool=options.has('polish')?'Polish':'Standard';
 const patch=islandPatch(original,duel?16:2),sym=symmetryGroup();
 const center=original.p.slice(3*patch.vertices[0],3*patch.vertices[0]+3);
 function run(local){
@@ -11,7 +12,7 @@ function run(local){
   const subset=local?()=>patch.vertices:null;
   const t=performance.now();
   for(let i=0;i<80;i++){
-    dab(m,n,'Standard',center,.17,.15,sym,null,1,null,null,subset);
+    dab(m,n,tool,center,.17,.15,sym,null,1,null,null,subset);
     normals(m,n,local?patch:null);
   }
   return {ms:performance.now()-t,p:m.p,n};
@@ -23,5 +24,5 @@ for(let i=0;i<8;i++){
   if(!b.p.some((v,j)=>v!==original.p[j]))throw Error('No deformation');
   if(i){times[0].push(a.ms);times[1].push(b.ms)}
 }
-result.textContent=`PASS · ${patch.vertices.length} / ${original.mask.length} vertices · 80 dabs + normals · median full vs local: ${times.map(t=>t.sort((a,b)=>a-b)[3].toFixed(2)).join(' vs ')} ms`;
+result.textContent=`PASS · ${tool} · ${patch.vertices.length} / ${original.mask.length} vertices · 80 dabs + normals · median full vs local: ${times.map(t=>t.sort((a,b)=>a-b)[3].toFixed(2)).join(' vs ')} ms`;
 </script>

@@ -853,16 +853,24 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   const stamps=group.matrices.map(m=>mapped(m,center));
   const subset=tool==='Move'?stroke?.ids:indexForStroke?.(stamps,radius);
   const total=subset?subset.length:mask.length;
-  if(tool==='Flatten'||tool==='Clay') {
+  const polish=tool==='Polish';let planeOffset=0;
+  if(tool==='Flatten'||tool==='Clay'||polish) {
     plane=[0,0,0];
+    let sum=0,x=0,y=0,z=0;
     for(let point=0;point<total;point++){
       const i=3*(subset?subset[point]:point);
       const dist=(p[i]-center[0])**2+(p[i+1]-center[1])**2+(p[i+2]-center[2])**2;
-      const weight=Math.max(0,1-dist/(radius*radius));
-      for(let k=0;k<3;k++) plane[k]+=n[i+k]*weight;
+      if(dist>=radius*radius)continue;
+      const weight=(1-dist/(radius*radius))*(polish?1-mask[i/3]:1);
+      for(let k=0;k<3;k++)plane[k]+=n[i+k]*weight;
+      if(polish){sum+=weight;x+=p[i]*weight;y+=p[i+1]*weight;z+=p[i+2]*weight}
     }
     const len=Math.hypot(...plane)||1;
     plane=plane.map(x=>x/len);
+    if(polish){
+      if(!sum)return;
+      planeOffset=(x/sum-center[0])*plane[0]+(y/sum-center[1])*plane[1]+(z/sum-center[2])*plane[2];
+    }
   }
   const relax=tool==='Relax';
   if(tool==='Smooth'||relax) {
@@ -907,7 +915,8 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
         sx-=normal*n[i];sy-=normal*n[i+1];sz-=normal*n[i+2];
       }
     }
-    const height=plane ? dx*direction[0]+dy*direction[1]+dz*direction[2] : 0;
+    const height=plane ? dx*direction[0]+dy*direction[1]+dz*direction[2]+planeOffset : 0;
+    if(polish&&height*strength>=0)continue;
     const onAxis=axis>=0&&Math.abs(p[i+u])+Math.abs(p[i+v])<1e-7;
     for(let k=0;k<3;k++) {
       const mirror=group.mirrors&(1<<k);
@@ -918,7 +927,8 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
       if(tool==='Pinch') shift=[dx,dy,dz][k]*.25;
       if(tool==='Crease') shift=[dx,dy,dz][k]*.22-n[i+k]*radius*.11*(1-d)**4;
       if(plane){
-        shift=direction[k]*(tool==='Clay'?Math.max(0,radius*.13+height*Math.sign(strength))*.55:height*.65);
+        const step=tool==='Clay'?Math.max(0,radius*.13+height*Math.sign(strength))*.55:height*.65;
+        shift=direction[k]*(polish?-Math.abs(step):step);
       }
       p[i+k]=source[i+k]+shift*amount;
     }

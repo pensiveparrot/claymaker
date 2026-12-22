@@ -1,3 +1,10 @@
+content.glb: 5972 bytes; 208 vertices; 130 triangles; max errors project/GLB/PLY/STL: 4.3561e-8 / 4.3561e-8 / 4.3561e-8 / 4.3561e-8
+CornellBox.glb: 10212 bytes; 74 vertices; 36 triangles; max errors project/GLB/PLY/STL: 0.000022888 / 0.000022888 / 0.000022888 / 0.000022888
+teapot.obj: 152604 bytes; 1292 vertices; 2464 triangles; max errors project/GLB/PLY/STL: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7
+AnisotropyDiscTest.glb: 541360 bytes; 3279 vertices; 2788 triangles; max errors project/GLB/PLY/STL: 1.5219e-7 / 1.5219e-7 / 1.5219e-7 / 1.5219e-7
+cakeBirthday.glb: 99476 bytes; 2436 vertices; 1332 triangles; max errors project/GLB/PLY/STL: 1.9917e-8 / 1.9917e-8 / 1.9917e-8 / 1.9917e-8
+pirate.obj: 368962 bytes; 2889 vertices; 5010 triangles; max errors project/GLB/PLY/STL: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7
+RocketShip.glb: 58468 bytes; 1464 vertices; 732 triangles; max errors project/GLB/PLY/STL: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8
 mushroom.glb: 6080 bytes; 93 vertices; 80 triangles; max errors project/GLB/PLY/STL: 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 7.4506e-9
 rounded_cube.obj: 44150 bytes; 294 vertices; 584 triangles; max errors project/GLB/PLY/STL: 0.0000 / 0.0000 / 0.0000 / 0.0000
 temp_tower-step.stl: 129284 bytes; 1292 vertices; 2584 triangles; max errors project/GLB/PLY/STL: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073
@@ -17,4 +24,4 @@ box.STL: 447784 bytes; 4455 vertices; 8954 triangles; max errors project/GLB/PLY
 armadillo.obj: 4036311 bytes; 43243 vertices; 86482 triangles; max errors project/GLB/PLY/STL: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8
 spot.obj: 330624 bytes; 2930 vertices; 5856 triangles; max errors project/GLB/PLY/STL: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7
 Additional generated Dragon Duel: 130464 triangles; max errors project/GLB/PLY/STL: 0.0000 / 0.0000 / 0.0000 / 0.0000
-16 models; 64 geometry comparisons; 1 expected rejection. PASS
+23 models; 92 geometry comparisons; 1 expected rejection. PASS

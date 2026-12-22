@@ -139,8 +139,22 @@ test('GLB import colors, node transforms and validation',()=>{
   }
   const multi=importGLB(edited(j=>j.meshes[0].primitives.push({attributes:{POSITION:0},indices:j.meshes[0].primitives[0].indices})));
   assert(multi.faces.join()==='0,1,2,3,4,5'&&multi.paint[3]===255&&multi.paint[15]===0);
+  const orphan=singleLevel(new Float32Array([500,0,0,1,0,0,0,1,0,0,0,0]),new Float32Array(4),new Uint32Array([1,2,3]));
+  orphan.paint.set([45,50,60,255],4);
+  const compact=importGLB(binaryGLB(orphan,[0,0,0]));
+  assert(compact.weights.length===3&&compact.levels[0].source.scale===.5&&compact.paint[4*compact.faces[0]]===45);
   const plain=importGLB(bytes);
   assert(obj(plain)===obj(tri)&&plain.paint[0]===10&&plain.paint[6]===137&&plain.paint[11]===255);
+  const assembly=importGLB(edited(j=>{
+    j.nodes.push({children:[0,2],translation:[1,0,0]},{mesh:0,scale:[-1,1,1]},{mesh:0,translation:[0,2,0]});
+    j.scenes[0].nodes=[1,3];
+  }));
+  assert(assembly.instances===3&&assembly.faces.join()==='0,1,2,3,5,4,6,7,8');
+  const coords=sourceCoordinates(assembly.p,assembly.levels);
+  assert(Math.abs(coords(0)-3)<1e-6&&Math.abs(coords(9)+1)<1e-6&&Math.abs(coords(19)-2)<1e-6);
+  for(const change of [j=>j.scenes[0].nodes.push(0),j=>j.nodes[0].mesh=7,j=>j.nodes[0].children=[0]]){
+    let bad=false;try{importGLB(edited(change))}catch{bad=true}assert(bad);
+  }
   const nested=importGLB(edited(j=>{
     j.nodes.push({children:[0],translation:[2,1,0],rotation:[0,0,1,0]});j.scenes[0].nodes=[1];
     j.nodes[0].translation=[1,0,0];
@@ -247,6 +261,17 @@ test('ASCII STL welds corners and rejects incomplete or non-finite facets',()=>{
   for(const value of [file.replace('1e0','Infinity'),file.replace('endloop',''),file.replace('endsolid','bad'),file+'\nvertex 0 0 0']){
     let failed=false;try{parse(value)}catch{failed=true}assert(failed);
   }
+});
+test('Polish levels peaks or fills valleys without moving the other side',()=>{
+  const p=new Float32Array([0,0,.2,0,0,-.2,0,0,.5]),n=new Float32Array([0,0,1,0,0,1,0,0,1]);
+  const run=power=>{
+    const m=singleLevel(p.slice(),new Float32Array([0,0,1]),new Uint32Array([0,1,2]));
+    dab(m,n,'Polish',[0,0,0],1,power,symmetryGroup());return m.p;
+  };
+  const cut=run(1),fill=run(-1);
+  assert(cut[2]>0&&cut[2]<p[2]&&cut[5]===p[5]&&cut[8]===p[8]);
+  assert(fill[2]===p[2]&&fill[5]>p[5]&&fill[5]<0&&fill[8]===p[8]);
+  assert(Math.abs(run(.5)[2]-(cut[2]+p[2])/2)<1e-6);
 });
 document.title=failures.join('; ')||'PASS';
 </script>

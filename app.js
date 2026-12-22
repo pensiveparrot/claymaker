@@ -188,6 +188,8 @@ function controls(){
   $('currentBrush').textContent=brush;
   $('reverseStroke').hidden=regionActive()||brush==='Move'||brush==='Smooth'||brush==='Relax';
   $('relaxHelp').hidden=brush!=='Relax';
+  $('polishHelp').hidden=brush!=='Polish';
+  if(brush==='Polish')$('polishHelp').textContent=reversed({},brush)?'Fill valleys below the local plane. Turn Reverse off to trim peaks.':'Trim peaks above the local plane. Reverse to fill valleys.';
   $('stayOnPart').hidden=regionActive();
   for(const item of $('brushes').children)item.setAttribute('aria-pressed',item.textContent===brush);
   $('stampTools').hidden=brush!=='Stamp';
@@ -208,6 +210,7 @@ function controls(){
   $('stats').textContent=`${mesh.mask.length.toLocaleString()} points  ·  ${(mesh.faces.length/3).toLocaleString()} triangles`;
   $('stlCount').textContent=(mesh.faces.length/3).toLocaleString()+' triangles';
   let mode=brush+(reversed({},brush)?' · Reverse':'');
+  if(brush==='Polish')mode=reversed({},brush)?'Polish · Fill valleys':'Polish · Trim peaks';
   if(regionActive())mode=`${maskShape} · ${subtractMask?'Subtract':'Add'}`;
   if(island)mode='Island · '+$('partAction').selectedOptions[0].textContent;
   if(brush==='Move')mode='Move · '+$(moveMode).textContent+(fineMove?' · ¼ speed':'');
@@ -463,6 +466,7 @@ const brushIcons={
   Mask:'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 3v18 M5 7h7M3 11h9M4 15h8M7 19h5',
   Pinch:'M2 12h7l-4-4m4 4-4 4M22 12h-7l4-4m-4 4 4 4M12 4v16',
   Flatten:'M3 18h18M5 14h14M12 3v8m-4-4 4 4 4-4',
+  Polish:'M2 19l5-6h10l5 6M2 10h20M9 7l3-4 3 4',
   Stamp:'M4 18v-3q0-2 3-2h3V9a4 4 0 1 1 4 0v4h3q3 0 3 2v3zM5 21h14',
   Paint:'M12 2C6 2 2 6 2 12s4 10 10 10c3 0 4-2 2-4s0-4 2-4h2c6 0 5-12-6-12z M7 11h1M10 7h1M15 7h1M18 10h1'
 };
@@ -473,13 +477,15 @@ for(const [name,path] of Object.entries(brushIcons)){
   if(name==='Paint'){button.id='paintBrush';button.title='Vertex paint · P'}
   if(name==='Mask'){button.id='maskBrush';button.title='Mask tools · M'}
   if(name==='Move'){button.id='moveBrush';button.title='Move · Free or constrained drag'}
+  if(name==='Polish'){button.id='polishBrush';button.title='Polish · Trim peaks or fill valleys';button.setAttribute('aria-describedby','polishHelp')}
   if(name==='Relax'){button.id='relaxBrush';button.title='Relax · Even out spacing along the surface';button.setAttribute('aria-describedby','relaxHelp')}
   if(name==='Layer'){button.id='layerBrush';button.title='Layer · Limit buildup within each stroke · B';button.setAttribute('aria-describedby','layerHelp')}
   button.classList.toggle('active',name===brush);
   button.onclick=()=>{
     $('brushes').querySelector('.active').classList.remove('active');button.classList.add('active');brush=name;controls();
+    button.scrollIntoView({block:'nearest',inline:'nearest'});
     $('navDraw').click();
-    if(['Stamp','Paint','Mask','Layer','Move','Relax'].includes(brush))$('sculptMode').click();
+    if(['Stamp','Paint','Mask','Layer','Move','Relax','Polish'].includes(brush))$('sculptMode').click();
   };
   $('brushes').append(button);
   const shortcut=button.cloneNode(true);shortcut.removeAttribute('id');
@@ -819,6 +825,7 @@ function reviewImport(data,format='obj'){
   $('repairNote').hidden=!data.skippedFaces;
   $('repairNote').textContent=data.skippedFaces?`Skipped ${data.skippedFaces.toLocaleString()} STL ${data.skippedFaces===1?'triangle':'triangles'} with repeated corners. Cancel to keep the original sculpt.`:'';
   $('importFormat').textContent=meshReaders[format].title;
+  $('glbCount').textContent=format==='glb'?`${data.instances} mesh instance${data.instances===1?'':'s'} in the default scene.`:'';
   for(const id of Object.keys(meshReaders))$(id+'Notes').hidden=id!==format;
   $('colorOption').hidden=!data.paint.some(Boolean);
   $('keepColors').checked=true;

@@ -32,15 +32,28 @@ async function liveDuel(report){
     const start=past.length;
     verify(verifyGPU(),'initial WebGL data');
     let changed=0;
-    for(const name of ['Standard','Clay','Relax','Smooth','Pinch','Layer','Move','Paint','Mask']){
-      choose(name);report.textContent=`Dragon Duel · ${changed+1}/9 · ${name}`;
+    // Exercise tentative input without adding history or leaving GPU edits.
+    aim=[rect.width/2-.64*scale,rect.height/2-.13*scale];
+    const key=key=>canvasKey({key,preventDefault(){}});
+    key('Enter');key('ArrowRight');verify(!!drag?.partPatch,'keyboard started');key('Escape');
+    verify(!drag&&past.length===start&&encode(mesh)===baseline&&verifyGPU(),'keyboard Escape rollback');
+    const touch=(type,id)=>canvas.dispatchEvent(new PointerEvent(type,{...pointer(-.64,.13,.5),pointerType:'touch',pointerId:id,bubbles:true}));
+    touch('pointerdown',21);verify(!!drag?.partPatch,'touch started');touch('pointerdown',22);
+    verify(drag?.tool==='Gesture','two-finger takeover');touch('pointerup',21);touch('pointerup',22);
+    verify(!drag&&past.length===start&&encode(mesh)===baseline&&verifyGPU(),'touch rollback');
+    const brushes=Array.from($('brushes').children,b=>b.textContent).filter(name=>name!=='Mask');
+    brushes.push('Mask');
+    verify(brushes.includes('Polish'),'Polish available');
+    for(const name of brushes){
+      choose(name);report.textContent=`Dragon Duel · ${changed+1}/${brushes.length} · ${name}`;
       await new Promise(resolve=>setTimeout(resolve,220));
       const before=snapshot(mesh);
-      canvas.onpointerdown(pointer(-.64,.13,.3));
+      const sample=(x,y,p)=>({...pointer(x,y,p),pointerType:name==='Stamp'?'mouse':'pen'});
+      canvas.onpointerdown(sample(-.64,.13,.3));
       verify(!!drag?.partPatch,name+' locked start');
       const selected=drag.partPatch.vertices;
-      for(let i=1;i<=12;i++)canvas.onpointermove(pointer(-.64+i*.009,.13+i*.002,.3+i*.05));
-      canvas.onpointerup({...pointer(-.532,.154,.9),type:'pointerup'});
+      for(let i=1;i<=12;i++)canvas.onpointermove(sample(-.64+i*.009,.13+i*.002,.3+i*.05));
+      canvas.onpointerup({...sample(-.532,.154,.9),type:'pointerup'});
       const ids=new Set(selected),stride=name==='Paint'?4:name==='Mask'?1:3;
       const field=name==='Paint'?'paint':name==='Mask'?'weights':'positions';
       let edits=0;

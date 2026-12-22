@@ -50,6 +50,7 @@ async function runModels(){
         throw Error('animation silently discarded');
       }
       const model=({obj:importOBJ,ply:importPLY,stl:importSTL,glb:importGLB})[ext](input);
+      if(ext==='glb'&&new Set(model.faces).size!==model.weights.length)throw Error(`${model.weights.length-new Set(model.faces).size} unreferenced GLB vertices`);
       let reference=await corners(ext,input);
       if(name==='Spider_binary.stl'){
         // Independent check on the expanded Three.js stream, before welding.

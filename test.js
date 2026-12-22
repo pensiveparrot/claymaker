@@ -430,6 +430,11 @@ try {
   stroke(0,{ctrlKey:true});check(mesh.mask.some(Boolean),'mask');
   check(encode(decode(encode(mesh)))===encode(mesh),'round trip');
   $('clearMask').click();check(!mesh.mask.some(Boolean),'clear');
+  $('brushes').scrollLeft=0;$('brushes').scrollTop=0;
+  $('polishBrush').click();check(brush==='Polish'&&!$('polishHelp').hidden&&!$('reverseStroke').hidden,'Polish controls');
+  const rail=$('brushes').getBoundingClientRect(),activeBrush=$('polishBrush').getBoundingClientRect();
+  check(activeBrush.left>=rail.left&&activeBrush.right<=rail.right&&activeBrush.bottom<=rail.bottom,'selected brush visible after palette selection');
+  $('reverseStroke').click();check($('polishHelp').textContent.includes('Fill valleys'),'Polish reverse help');$('reverseStroke').click();
   $('relaxBrush').click();check(brush==='Relax'&&$('reverseStroke').hidden,'tangential Relax controls');
   for(const b of $('brushes').children){
     b.click();const before=encode(mesh);stroke(30);check(before!==encode(mesh),b.textContent);
@@ -532,7 +537,7 @@ try {
       check(mesh.paint[0]===255&&mesh.paint[3]===255,'PLY color import resets option');
       $('undo').click();check(encode(mesh)===previous,'undo PLY');
       await openModel(new File([binaryGLB(legacy,[1,0,0])],'painted.GLB'));
-      check(importDialog.open&&!$('glbNotes').hidden&&$('keepColors').checked,'GLB preview');
+      check(importDialog.open&&!$('glbNotes').hidden&&$('keepColors').checked&&$('glbCount').textContent.includes('1 mesh'),'GLB preview');
       $('confirmImport').click();check(mesh.paint[0]===255&&mesh.paint[1]===0,'GLB paint import');
       $('undo').click();check(encode(mesh)===previous,'undo GLB');
       document.title='PASS';

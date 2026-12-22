@@ -127,6 +127,7 @@
     <div id="dock">
      <div id="settings">
       <h2>Brush <span id="currentBrush"></span></h2>
+      <p id="polishHelp" role="status" hidden></p>
       <p id="relaxHelp" hidden>Slide points along the surface to even out spacing. Use low strength to keep ridges sharp.</p>
       <button id="stayOnPart" aria-pressed="false" title="Keep each stroke and its symmetry copies on the connected part where it starts">Stay on part <span aria-hidden="true">Off</span></button>
       <button id="reverseStroke" aria-pressed="false" title="Reverse brush direction without holding Alt. Alt temporarily flips this setting.">Reverse stroke <span aria-hidden="true">Off</span></button>
@@ -325,7 +326,7 @@
   <div id="summary"><span><output id="vertexCount"></output>Vertices</span><span><output id="triangleCount"></output>Triangles</span></div>
   <label id="colorOption" hidden><input type="checkbox" id="keepColors" checked> Import vertex colors</label>
   <p id="plyNotes" hidden>Triangles and quads become one sculpt. RGB is imported as opaque paint. Alpha, UVs and custom normals are not retained.</p>
-  <p id="glbNotes" hidden>Static glTF mesh in meters. Triangle primitives are combined without welding. Node transforms are applied. Vertex RGB becomes opaque paint. Textures, materials, alpha and custom normals are not retained.</p>
+  <p id="glbNotes" hidden><strong id="glbCount"></strong> Imported as one sculpt in meters. Transforms are applied without welding pieces together. Scene hierarchy is not retained. Vertex RGB becomes opaque paint. Textures, materials, alpha and custom normals are not retained.</p>
   <p id="repairNote" role="status" hidden></p>
   <p id="stlNotes" hidden>Matching corners are welded into shared vertices, even across touching shells. Normals are rebuilt. STL does not specify units or preserve paint.</p>
   <p id="objNotes">Import as one sculpt. Quads become triangles. Normalized RGB vertex colors are supported. UVs, materials, groups and custom normals are not retained.</p>

@@ -30,11 +30,11 @@ ClayMaker is designed with interoperability in mind. ClayMaker clayfiles should 
 | Vertices | 65,528 of 65,538 allowed |
 | Triangles | 130,464 of 131,072 allowed |
 | Connected painted parts | 148 |
-| Desktop, 1280 × 820 | 41/41 checks passed |
-| Compact, 660 × 760 | 41/41 checks passed |
+| Desktop, 1280 × 820 | 59/59 checks passed |
+| Compact, 660 × 760 | 59/59 checks passed |
 | Edited project | About 10.27 MB; stroke footprint varies with viewport size |
 
-**What did those checks prove?** [The live test](tests/duel.js) opens the example through the New panel. It sends nine pressure-varying synthetic pen strokes through the canvas handlers: Standard, Clay, Relax, Smooth, Pinch, Layer, Move, Paint and Mask. Every stroke must change its target without editing other parts. The test recomputes full normals and reads back the WebGL position, normal, mask and paint buffers after each stroke. It checks one undo step per stroke, exact undo/redo of the project text, and capacity guards for subdivision and an oversized duplicate.
+**What did those checks prove?** [The live test](tests/duel.js) opens the example through the New panel. It exercises **all 13 brushes** through the canvas handlers. Synthetic pen strokes vary pressure on Standard, Move, Clay, Layer, Crease, Smooth, Relax, Mask, Pinch, Flatten, Polish and Paint. Stamp uses mouse input. Before those strokes, the test starts a keyboard stroke and cancels it with Escape, then interrupts a touch stroke with a second finger. Both must restore the original project and GPU buffers without adding history. Every stroke must change its target without editing other parts. The test recomputes full normals and reads back the WebGL position, normal, mask and paint buffers after each stroke. It checks one undo step per stroke, exact undo/redo of the project text, and capacity guards for subdivision and an oversized duplicate.
 
 The edited assembly returns through ClayMaker’s OBJ, GLB, PLY and STL readers with all triangle corners within `0.000001` model units. **Independently**, `python tests/interop.py --models` uses Three.js to read the original, unedited duel as `.clay.obj`, GLB, PLY and STL. All four streams matched the [generator](duel.js) with zero measured coordinate error ([raw results](tests/models-results.txt)). This is a correctness test, not a frame-rate guarantee or a physical tablet test.
 
@@ -83,7 +83,7 @@ Keep your original `.clay.obj`. ClayMaker stores editing data in OBJ comments th
 Drop a file onto the workspace or press **Ctrl+O**. Check the counts and select **Import mesh**. ClayMaker centers the model for sculpting and restores its scale and placement on export.
 
 - **OBJ:** Use triangles or convex quads. Quads are split into triangles. All objects become one mesh.
-- **GLB:** choose a static glTF 2.0 binary with one mesh and one or more triangle primitives. Each primitive contributes its own vertices; coincident seams are not welded. ClayMaker applies the node transforms, including parent groups, and corrects face winding for mirrored transforms. Keep **Import vertex colors** checked to convert linear `COLOR_0` RGB to opaque paint. Materials, textures, alpha and custom normals are not imported.
+- **GLB:** choose a static glTF 2.0 binary. The review reports how many mesh instances were found in its default scene. Multiple roots, nested assemblies and repeated references to the same mesh become **one sculpt** in world coordinates. Each triangle primitive contributes its own referenced vertices; coincident seams are not welded. Use **I → Select only** to pick a connected piece. Part numbers reflect connectivity, not original node names. ClayMaker applies the node transforms, including parent groups, and corrects face winding for mirrored transforms. Keep **Import vertex colors** checked to convert linear `COLOR_0` RGB to opaque paint. Materials, textures, alpha and custom normals are not imported.
 - **ASCII or binary PLY:** import indexed triangles or convex quads with optional 8-bit RGB. Leave **Import vertex colors** checked to keep the paint, or turn it off to sculpt bare geometry. Color OBJ offers the same choice. Importing is undoable.
 - **ASCII or binary STL:** ClayMaker joins corners with exactly matching coordinates so you can sculpt across triangles. Touching shells may share vertices. Nearby but unequal coordinates stay separate. The import review reports skipped triangles with repeated corners. Files with no remaining triangles are rejected. This does not repair all invalid geometry. ASCII input expects one `solid`, lowercase facet keywords, a normal and three vertex lines per triangle. Output remains binary.
 - UVs, materials, groups, and custom normals aren’t imported. Make sure faces point outward.
@@ -93,7 +93,7 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 ![Color PLY import with an option to keep or discard vertex colors](ply.png)
 
-**GLB compatibility:** one embedded buffer, one mesh node or a single parent chain (leaf cameras beside the mesh are ignored), float XYZ and optional float or normalized 8/16-bit unsigned color channels. Indexed and non-indexed triangles are supported. `KHR_texture_transform` can be ignored for geometry-only import; textures and their transforms are not preserved. Flatten multi-object scenes and remove animation, skins, morphs and compression before exporting. ClayMaker does not load external buffers, sparse accessors or separate `.gltf` files. [See the GLB import review](glb-open.png).
+**GLB compatibility:** one embedded buffer, static triangle meshes (cameras are ignored), float XYZ and optional float or normalized 8/16-bit unsigned color channels. Indexed and non-indexed triangles are supported. `KHR_texture_transform` can be ignored for geometry-only import; textures and their transforms are not preserved. Remove animation, skins, morphs, GPU instancing and compression before exporting. Only the default scene (first if unspecified) is read. Its node hierarchy is not retained. Geometry limits apply after expanding instances. ClayMaker does not load external buffers, sparse accessors or separate `.gltf` files. [See the GLB import review](glb-open.png).
 
 **PLY compatibility:** ASCII 1.0 (one vertex or face per line, up to 65,536 characters) or binary 1.0 (little- or big-endian), header up to 16 KB, vertices before faces. XYZ can be floats or doubles; `red`, `green`, `blue` must be unsigned bytes if present. Other scalar vertex attributes, including alpha, are ignored. Faces must have just one `vertex_indices` or `vertex_index` list with an unsigned byte count and 32-bit integer indices. Point clouds and extra face properties are not supported. [See the STL import dialog](stl.png).
 
@@ -101,10 +101,17 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 ### Downloaded models: what really came back?
 
-**17 files from ten public repositories.** Sixteen imported, reopened as editable projects and passed **64/64 geometry comparisons**. One unsupported animation was correctly rejected, not counted as a successful import. This suite is separate from the generated fixtures below. These are complete public sample files, not tests performed inside the original desktop software.
+**24 files from 16 public repositories.** Twenty-three imported, reopened as editable projects and passed **92/92 geometry comparisons**. One unsupported animation was correctly rejected, not counted as a successful import. This suite is separate from the generated fixtures below. These are complete public sample files, not tests performed inside the original desktop software.
 
 | Source and sample | Input | Triangles checked | Largest absolute coordinate difference¹ |
 |---|---|---:|---:|
+| [Cesium bounding-box content](https://github.com/CesiumGS/cesium/tree/b982cf73c94432673bc351dd681e7554687ff6e7/Apps/SampleData/Cesium3DTiles/BoundingBoxTests/tileset0000) | GLB, six meshes | 130 | 4.3561e−8 |
+| [Bevy Cornell Box](https://github.com/bevyengine/bevy/tree/10bb7712cb5ccf16070f49fc0795b0def5e97d86/assets/models/CornellBox) | GLB, four roots | 36 | 2.2888e−5 |
+| [Pixar OpenUSD example teapot](https://github.com/PixarAnimationStudios/OpenUSD/tree/e6b4ddd586c93d16bb55a1c14b5509191f72976d/extras/usd/examples/usdObj) | OBJ, not USD | 2,464 | 1.1921e−7 |
+| [PlayCanvas anisotropy discs](https://github.com/PlayCanvas/engine/tree/6880e93fe7a5d5763e94e84bd2b2b39c5f70df0e/examples/assets/models) | GLB, twelve meshes | 2,788 | 1.5219e−7 |
+| [Bevy birthday cake](https://github.com/bevyengine/bevy/tree/10bb7712cb5ccf16070f49fc0795b0def5e97d86/assets/models/AlienCake) | GLB, six meshes | 1,332 | 1.9917e−8 |
+| [meshoptimizer pirate](https://github.com/zeux/meshoptimizer/tree/67a14bf4845963b35b67f857234ab3baf62260d9/demo) | OBJ, quads and triangles | 5,010 | 1.1921e−7 |
+| [Google model-viewer rocket](https://github.com/google/model-viewer/tree/5bdb3e823c5883feeaef87c6a76646a4c176c80a/packages/shared-assets/models) | GLB, five meshes | 732 | 1.4901e−8 |
 | [Godot mushroom](https://github.com/godotengine/godot-demo-projects/tree/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/3d/kinematic_character/models) | GLB, three primitives | 80 | 7.4506e−9 |
 | [Godot rounded cube](https://github.com/godotengine/godot-demo-projects/tree/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/3d/soft_body_physics) | OBJ, Blender 4.4.3 header | 584 | 0 |
 | [PrusaSlicer temperature tower step](https://github.com/Prusa3D/PrusaSlicer/tree/e45e1e9d08781ef3aac1bfaed6af4be1e14b23fb/resources/lua/com.prusa3d.slicer.calibration) | Binary STL | 2,584 | 1.9073e−6 |
@@ -128,12 +135,14 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 **Reproduce:** run `python tests/interop.py --models` from the repository root with Python 3, curl and Edge, or append a Chromium executable path. The runner downloads each model from `https://raw.githubusercontent.com/` plus its manifest path, verifies the exact bytes, and serves the temporary files only on localhost. If an upstream branch changes its sample, verification stops rather than silently testing a different file. Expected final line:
 
 ```text
-16 models; 64 geometry comparisons; 1 expected rejection. PASS
+23 models; 92 geometry comparisons; 1 expected rejection. PASS
 ```
 
-**What counts as passing?** Three.js r128 independently reads the original sample, applying GLB world transforms. ClayMaker imports the same bytes, saves a `.clay.obj`, reopens it and must reproduce identical project text. Three.js then reads that project as OBJ plus fresh GLB, PLY and STL exports from the reopened project. Each of the four paths must match the reference corner count, order and XYZ positions. That covers **250,187 triangles per path (1,000,748 across the four outputs, excluding Dragon Duel)**. The maximum absolute error must not exceed `0.000001 × max(1, largest absolute source coordinate)` for that model. This measures geometry, not textures, animation, vertex identity, colors or third-party preservation of editing metadata.
+**What counts as passing?** Three.js r128 independently reads the original sample, applying GLB world transforms. ClayMaker imports the same bytes, saves a `.clay.obj`, reopens it and must reproduce identical project text. Three.js then reads that project as OBJ plus fresh GLB, PLY and STL exports from the reopened project. Each of the four paths must match the reference corner count, order and XYZ positions. That covers **262,679 triangles per path (1,050,716 across the four outputs, excluding Dragon Duel)**. The maximum absolute error must not exceed `0.000001 × max(1, largest absolute source coordinate)` for that model. This measures geometry, not textures, animation, vertex identity, colors or third-party preservation of editing metadata.
 
-**What failed at first?** Godot’s mushroom had three primitives, OpenSCAD’s projection was text STL, and the Babylon ceiling declared a required texture transform. All three previously failed. The new geometry paths keep the original triangle order, not the materials. Duck’s sibling camera blocked a valid mesh. The bunny used text rather than binary PLY. Spider stopped at triangle 925. A separate scan of the expanded Spider input found 56 triangles with repeated corners. The test requires ClayMaker to report exactly 56 skips, and compares every remaining triangle. No other model receives that exception. CesiumMilkTruck still requires conversion to one static mesh.
+**Why test real assemblies?** Five newly sampled GLBs failed the original single-mesh restriction. Once scene traversal worked, the Bevy birthday cake exposed another problem: the first implementation copied 14,616 vertices, but only 2,436 appeared in the triangle indices. Unused points can distort framing and waste brush work. The loader now skips those 12,180 unused points. All 1,332 triangles still matched through all four outputs. The [test](tests/models.js) now requires every imported GLB vertex to be referenced. The [offline tests](tests/exchange.html) also check a mirrored instance, a translated parent, repeated mesh references, an unused outlier, cycles and duplicate parentage.
+
+**What else failed at first?** Godot’s mushroom had three primitives, OpenSCAD’s projection was text STL, and the Babylon ceiling declared a required texture transform. All three previously failed. The new geometry paths keep the original triangle order, not the materials. Duck’s sibling camera blocked a valid mesh. The bunny used text rather than binary PLY. Spider stopped at triangle 925. A separate scan of the expanded Spider input found 56 triangles with repeated corners. The test requires ClayMaker to report exactly 56 skips, and compares every remaining triangle. No other model receives that exception. CesiumMilkTruck still requires conversion to a static scene without animation.
 
 ### Generated fixtures and independent readers
 
@@ -245,6 +254,16 @@ Press **L** to open Studio and choose **Create model sheet**. Start with **Techn
 ClayMaker centers the active subdivision level in each tile at a shared scale. Paint, material, and lighting are included. Choose a dark, light, or transparent background and toggle labels before downloading. Your working camera stays in place.
 
 ![Model sheet preview with four views of a twisted column](sheet.png)
+
+## Polish raised areas without filling the grooves
+
+Choose **Polish** beside Flatten, or press **Space** and select it from the palette. Start with low strength and a radius wide enough to cover the ridge and its surroundings. Each dab estimates a local plane from nearby positions and normals. Fully masked vertices do not contribute. Polish trims only points above that plane; **Reverse stroke** fills only the low side. Hold **Alt** to flip the mode temporarily. Use **Stay on part** near overlapping surfaces.
+
+The active brush scrolls into view even on compact screens. The panel and footer distinguish **Trim peaks** from **Fill valleys**, so the current setting is visible without relying on color.
+
+![Polish selected in the compact workspace with Stay on part enabled](compact-polish.png)
+
+**Reproduce the Polish benchmark:** open `tests/part-benchmark.html?duel&polish`. On the Dragon Duel skull, 80 dabs plus normals took **298.80 ms** scanning the whole masked assembly versus **15.50 ms** using cached part data. Both paths ended with identical positions and normals. These are seven-run Edge medians after warmup, excluding setup, picking, history and rendering. Fitting the plane is a linear pass over candidate vertices. The improvement comes from considering 2,802 points instead of 65,528, not a faster worst case on a single connected surface.
 
 ## Even out point spacing with Relax
 
