@@ -150,7 +150,10 @@ function canvasKey(e){
   }else if(e.key==='Enter'){
     if(!e.repeat){
       if(drag)canvas.onpointerup(keyPointer(e,'pointerup'));
-      else canvas.onpointerdown(keyPointer(e,'pointerdown'));
+      else {
+        canvas.onpointerdown(keyPointer(e,'pointerdown'));
+        if(drag?.region==='Island')canvas.onpointerup(keyPointer(e,'pointerup'));
+      }
       if(drag)$('status').textContent=`${drag.tool||drag.region} started. Enter to finish, Escape to cancel.`;
       else controls();
     }

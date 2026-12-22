@@ -48,7 +48,11 @@ async function run(){
   scene.useRightHandedSystem=true;
   const painted=subdivide(sphere());
   painted.positions[0]+=.125;painted.weights[3]=.75;painted.paint.set([20,50,70,128]);
-  const cases={quad:importOBJ('v 12 -4 3\nv 14 -4 3\nv 14 0 3\nv 12 0 3\nf -4 -3 -2 -1'),
+  const islands=importOBJ('o Left\nv -2 0 0\nv -1 0 0\nv -2 1 0\nv -2 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\no Right\nv 1 0 0\nv 2 0 0\nv 1 1 0\nv 1 0 1\nf 5 7 6\nf 5 6 8\nf 5 8 7\nf 6 7 8');
+  islands.weights.fill(1,0,4);
+  const reopened=decode(encode(islands));
+  check(meshIslands(reopened).groups.length===2&&reopened.weights.join()==='1,1,1,1,0,0,0,0','masked disconnected project');
+  const cases={islands,quad:importOBJ('v 12 -4 3\nv 14 -4 3\nv 14 0 3\nv 12 0 3\nf -4 -3 -2 -1'),
     sphere:sphere(),box:primitive('Box'),torus:torus(),cylinder:primitive('Cylinder'),capsule:primitive('Capsule'),
     detailed:atLevel(painted,0)};
   let comparisons=0,returns=0;

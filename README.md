@@ -76,37 +76,38 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 ## Interoperability evidence
 
-**77 independent geometry imports, 14 color PLY returns, 7 GLB returns, 7 STL returns and 7 editable project round trips passed.** These are parser tests in Edge, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
+**128 checks passed: 88 independent geometry imports, 16 color PLY returns, 8 GLB returns, 8 STL returns and 8 editable project round trips.** These are parser tests in Edge, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
 
 ### What passed
 
-- **Assimp via assimpjs 0.0.10 (WebAssembly):** 7/7 `.clay.obj` projects, 7/7 plain `.obj` exports and 7/7 `.glb` exports. The largest project came back as two mesh parts, not one. No triangles were lost.
-- **Three.js r128:** OBJLoader read 7/7 `.clay.obj` projects and 7/7 plain `.obj` exports. STLLoader read 7/7 binary `.stl` exports. PLYLoader read 7/7 binary color `.ply` exports, OBJLoader read 7/7 color `.obj` exports, and GLTFLoader read 7/7 `.glb` exports.
-- **Babylon.js 6.49.0:** OBJFileLoader read 7/7 `.clay.obj` projects and 7/7 plain `.obj` exports in a right-handed scene.
-- **ClayMaker:** all 7 projects reopened and saved again with byte-for-byte identical project text. This checks ClayMaker editing data separately from the geometry seen by other software.
+- **Assimp via assimpjs 0.0.10 (WebAssembly):** 24/24 imports across `.clay.obj`, plain OBJ and GLB. The largest project came back as two mesh parts, not one. No triangles were lost.
+- **Three.js r128:** 48/48 imports across `.clay.obj`, plain OBJ, color OBJ, binary STL, color PLY and GLB.
+- **Babylon.js 6.49.0:** 16/16 imports across `.clay.obj` and plain OBJ in a right-handed scene.
+- **ClayMaker:** all 8 projects reopened and saved again with byte-for-byte identical project text. This checks ClayMaker editing data separately from the geometry seen by other software.
 
 ### Why these cases matter
 
-The [recorded run](tests/interop-results.txt) gives exact file sizes and triangle counts. Every case went through eleven external import paths. Of those, three read the editable `.clay.obj` file directly as OBJ geometry: **21 successful project imports** across Assimp, Three.js and Babylon.js. The other eight paths tested exported geometry, not the editable project.
+The [recorded run](tests/interop-results.txt) gives exact file sizes and triangle counts. Every case went through eleven external import paths. Of those, three read the editable `.clay.obj` file directly as OBJ geometry: **24 successful project imports** across Assimp, Three.js and Babylon.js. The other eight paths tested exported geometry, not the editable project.
 
+- **Two disconnected pieces:** the `islands` fixture contains two tetrahedra with one masked. Each OBJ reader recovered all eight triangles in the correct locations. Assimp reported one mesh part with zero measured coordinate error. ClayMaker reopened the project with both connected components and exactly the original four masked vertices. This does not mean other readers understand the mask or preserve separate object names.
 - **Offset quad:** negative OBJ indices, a nonzero origin, and a non-square extent. The readers had to recover the original coordinates of both triangles, not ClayMaker’s normalized working space.
 - **Five built-in shapes:** sphere, cylinder and capsule (32,768 triangles each), welded box (27,648), and torus (16,384). This includes curved surfaces, hard corners and a hole through the mesh.
 - **Four-level sculpt:** 65,538 points, a displaced vertex, partial mask and paint. All three OBJ readers saw **131,072 triangles** in the 7,285,101-byte project. Plain OBJ, RGB OBJ, GLB, PLY and STL contained **2,048 triangles** each because the coarsest level was active. The project kept the fine geometry.
 
 The [test code](tests/interop.js) checks **every triangle corner’s X, Y and Z**, not just the bounding box or face count. Three.js and Babylon.js receive the writer output in memory. The test expands indexed geometry and accounts for Babylon’s A–C–B corner order, requiring exact agreement at 32-bit float precision.
 
-**Assimp check:** the runner gives Assimp UTF-8 bytes with `.clay.obj` and `.obj` filenames and reads its AssJSON conversion. It walks every part in order, checks for triangles and compares the combined corner stream with the source mesh. The allowed absolute difference is 0.000001 model units to accommodate decimal output. The largest measured difference across 21 files was below **0.000000500**. The [raw log](tests/interop-results.txt) records part count, triangle count and maximum error for each file. If your importer splits a model, check that all parts are selected before editing. File pickers, materials, unit conventions and third-party preservation of editing data are **not** covered.
+**Assimp check:** the runner gives Assimp UTF-8 bytes with `.clay.obj` and `.obj` filenames and reads its AssJSON conversion. It walks every part in order, checks for triangles and compares the combined corner stream with the source mesh. The allowed absolute difference is 0.000001 model units to accommodate decimal output. The largest measured difference across 24 files was below **0.000000500**. The [raw log](tests/interop-results.txt) records part count, triangle count and maximum error for each file. If your importer splits a model, check that all parts are selected before editing. File pickers, materials, unit conventions and third-party preservation of editing data are **not** covered.
 
 ### What did the GLB readers see?
 
-**14/14 geometry reads passed.** Both Three.js and Assimp read seven single-file GLBs with no external buffers. Assimp reported one mesh part per file. The torus, for example, returned all 16,384 triangles, with maximum absolute coordinate error below 0.000000500 model units. See the `.glb` entries in the [recorded measurements](tests/interop-results.txt).
+**16/16 geometry reads passed.** Both Three.js and Assimp read eight single-file GLBs with no external buffers. Assimp reported one mesh part per file. The torus, for example, returned all 16,384 triangles, with maximum absolute coordinate error below 0.000000500 model units. See the `.glb` entries in the [recorded measurements](tests/interop-results.txt).
 
-Three.js also checked **72,206 unit-length normals and RGB triples**. The test converts glTF’s linear vertex colors back to sRGB and compares each channel with the known 8-bit values below. A separate [binary layout test](tests/exchange.html) checks chunk alignment, position bounds and every index in a 65,538-vertex fixture, including indices too large for 16 bits. These tests do not certify identical shading in different viewers. GLB carries the visible color, not ClayMaker’s masks, paint opacity or editing history.
+Three.js also checked **72,214 unit-length normals and RGB triples**. The test converts glTF’s linear vertex colors back to sRGB and compares each channel with the known 8-bit values below. A separate [binary layout test](tests/exchange.html) checks chunk alignment, position bounds and every index in a 65,538-vertex fixture, including indices too large for 16 bits. These tests do not certify identical shading in different viewers. GLB carries the visible color, not ClayMaker’s masks, paint opacity or editing history.
 
-**Did the GLBs come back with their colors? Yes, 7/7.** Three.js loaded each ClayMaker GLB and used its own GLTFExporter to write a new binary. ClayMaker imported those new files, including the parent groups added by the exporter. The [return test](tests/interop.js) checked every face index, coordinate and RGB triple at the active subdivision level.
+**Did the GLBs come back with their colors? Yes, 8/8.** Three.js loaded each ClayMaker GLB and used its own GLTFExporter to write a new binary. ClayMaker imported those new files, including the parent groups added by the exporter. The [return test](tests/interop.js) checked every face index, coordinate and RGB triple at the active subdivision level.
 
-- All **72,206 RGB triples** matched the expected 8-bit values and all face indices stayed in order.
-- The quad, sphere, torus and capsule had zero measured coordinate difference. The largest difference for the other three was **below 0.000000030 model units**, against a failure threshold of 0.000001. See the `via Three GLTFExporter` lines in the [run log](tests/interop-results.txt).
+- All **72,214 RGB triples** matched the expected 8-bit values and all face indices stayed in order.
+- The two-piece mesh, quad, sphere, torus and capsule had zero measured coordinate difference. The largest difference for the other three was **below 0.000000030 model units**, against a failure threshold of 0.000001. See the `via Three GLTFExporter` lines in the [run log](tests/interop-results.txt).
 - These are geometry and vertex color checks. The original `.clay.obj` remains the editable master.
 
 ![Studio GLB export with a painted torus](glb.png)
@@ -119,35 +120,35 @@ Three.js also checked **72,206 unit-length normals and RGB triples**. The test c
 - Partial paint → blended **(45, 101, 146)**.
 - Opaque paint → **(237, 16, 7)**.
 
-All **72,206 PLY vertex colors** and **433,158 color OBJ triangle-corner colors** matched at 8-bit precision. The counts differ because this OBJ reader expands shared vertices into triangle corners. These are numeric color checks; other viewers may apply different lighting or color management. Neither format retains editable paint opacity.
+All **72,214 PLY vertex colors** and **433,182 color OBJ triangle-corner colors** matched at 8-bit precision. The counts differ because this OBJ reader expands shared vertices into triangle corners. These are numeric color checks; other viewers may apply different lighting or color management. Neither format retains editable paint opacity.
 
 ### Can another program send the colors back?
 
-**14/14 PLY returns passed.** Three.js read each of the seven active-level PLY exports, then wrote a new file twice with PLYExporter: once little-endian and once big-endian. ClayMaker imported each file and wrote it back. Three.js read the result again.
+**16/16 PLY returns passed.** Three.js read each of the eight active-level PLY exports, then wrote a new file twice with PLYExporter: once little-endian and once big-endian. ClayMaker imported each file and wrote it back. Three.js read the result again.
 
-- All **144,412 returned RGB triples** matched the expected 8-bit colors. ClayMaker retained the vertex counts and exact face indices.
+- All **144,428 returned RGB triples** matched the expected 8-bit colors. ClayMaker retained the vertex counts and exact face indices.
 - Largest absolute coordinate difference: **0.000000060 model units or less**. The test fails above 0.000001. The [run log](tests/interop-results.txt) lists both byte orders separately for every fixture.
 - PLY tests use the **active** level. The `.clay.obj` project tests use full detail. Returning RGB is not the same as restoring subdivision history or masks.
 
 ### Can another program send the geometry back?
 
-**Yes, for all seven tested meshes through Three.js.** This is a separate check from ClayMaker reopening its own file:
+**Yes, for all eight tested meshes through Three.js.** This is a separate check from ClayMaker reopening its own file:
 
 1. Three.js reads the full `.clay.obj` project with OBJLoader and writes a **new binary STL** with STLExporter.
 2. ClayMaker reads that STL, joins matching corners and normalizes the mesh for sculpting. It exports another STL in the original coordinate system.
 3. Three.js reads the returned STL. The test compares its triangle count and every corner coordinate in order against the first OBJ import. The failure threshold is **0.000001 model units**.
 
-The quad, sphere, torus and capsule had **zero measured coordinate difference**. The box and cylinder differed by at most 0.000000030 units. The largest sculpt returned with all 65,538 vertices and 131,072 triangles, with a maximum difference under **0.000000060** units. See the [raw measurements](tests/interop-results.txt). These are absolute differences for the fixtures, not a precision guarantee at every possible scale. STL returns geometry, **not** paint, masks or subdivision history.
+The two-piece mesh, quad, sphere, torus and capsule had **zero measured coordinate difference**. The box and cylinder differed by at most 0.000000030 units. The largest sculpt returned with all 65,538 vertices and 131,072 triangles, with a maximum difference under **0.000000060** units. See the [raw measurements](tests/interop-results.txt). These are absolute differences for the fixtures, not a precision guarantee at every possible scale. STL returns geometry, **not** paint, masks or subdivision history.
 
 ### Reproduce the checks
 
-From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader and exporter scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. A temporary loopback server serves only the test files and receives the report when the exporters finish. It does not upload your projects. Only this optional verification needs internet access. Expect `77 independent geometry imports; 7 STL returns; 14 color PLY returns; 7 GLB returns; 7 editable round trips. PASS`.
+From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader and exporter scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. A temporary loopback server serves only the test files and receives the report when the exporters finish. It does not upload your projects. Only this optional verification needs internet access. Expect `88 independent geometry imports; 8 STL returns; 16 color PLY returns; 8 GLB returns; 8 editable round trips. PASS`.
 
 ## Useful shortcuts
 
 - **Space** opens the brush menu at your cursor. **[** and **]** resize the brush.
 - **B** selects Layer. **A** selects Stamp. **P** selects Paint.
-- **M** opens Mask tools. **Ctrl** paints a mask. **Ctrl+I** inverts it. **V** hides or shows mask shading.
+- **M** opens Mask tools. **I** selects Island. **Ctrl** paints a mask. **Ctrl+I** inverts it. **V** hides or shows mask shading.
 - **X / Y / Z** select symmetry axes. **W** shows wireframe. **F** frames the mesh.
 - **T** opens Transform. **G** opens Deform. **Escape** cancels the preview.
 - **1 / 3 / 7** switch to front, right, and top views. Hold **Shift** for back, left, and bottom. **5** selects isometric.
@@ -188,6 +189,18 @@ Open **Symmetry** in the Sculpt panel or press **Space** over the viewport. Choo
 Try **Front → Radial → Z** with eight repeats. Draw one curved line with Clay, then use Crease to cut a groove down the center. The orange dots show the projected centers of the other brushes. Each stroke is one undo step, and overlapping copies don’t build up extra strength.
 
 ![Eight radial copies of a curved stroke with guide dots](symmetry.png)
+
+## Edit one connected part
+
+Press **I** or choose **Mask → Island**. Select **Add mask**, **Remove mask** or **Edit only**. Edit only replaces the existing mask and protects every other part. Switch back to a sculpting brush to work on the unmasked geometry.
+
+- Tap a surface, or focus the canvas and press **Enter** once. Release outside the part to cancel. Only the frontmost hit is selected, even with symmetry enabled.
+- For a hidden part or a small target, choose a number with **− / +** or type it, then select **Apply to part**. Numbering follows vertex order, not object names.
+- Parts are connected by shared vertex indices. Touching surfaces with separate indices remain independent. This is one mesh with masks, not a stack of separate objects. Each change covers all subdivision levels and is undoable.
+
+**Try it:** from the starting sphere, press **I → Open example → Apply to part**. The Woodland example has 11 parts. Only its cap is editable; the stem and nine spots are protected. Undo twice to return to the sphere.
+
+![Woodland example with only the mushroom cap editable](islands.png)
 
 ## Protect part of a sculpt
 
@@ -283,6 +296,8 @@ Smooth now caches triangle neighbors per topology. With **V** vertices, **F** tr
 **Move benchmark:** [tests/move-benchmark.html](tests/move-benchmark.html) compares 100 mirrored drag samples on 65,538 vertices. Both paths cache the selection and include deformation, setup and normal recalculation. In Edge the median of seven runs was **253.00 ms** rebuilding all normals versus **9.40 ms** updating affected normals. Final positions and normals matched exactly. Picking, GPU uploads and rendering are not timed.
 
 For K selected points, selection and neighborhood setup cost O(V × S + F) time and O(V + F) extra space. Subsequent samples cost O(K × S + A), where A counts affected vertices and their incident triangles. A brush covering most of the model falls back to a full normal update; the worst case remains O(V × S + F). GLB export takes O(V + F) time and space.
+
+**Mask filters:** [tests/filter-benchmark.html](tests/filter-benchmark.html) times ten cycles of Grow, Blur and Shrink on 65,538 points. Median of seven runs in Edge: **229.90 ms** traversing triangle edges vs **31.10 ms** with cached neighbors. Final weights matched exactly. This measures repeated filtering after setup, not history snapshots or rendering. Each pass remains O(V + F), but reuses scratch storage. Island discovery also costs O(V + F) once per topology. A cached surface hit maps to its part in O(1); changing a mask still needs an undo snapshot.
 
 **Local brush benchmark:** open [tests/paint-benchmark.html](tests/paint-benchmark.html) in Edge. For 100 mirrored dabs on 65,538 vertices, the median of seven runs including grid construction was:
 

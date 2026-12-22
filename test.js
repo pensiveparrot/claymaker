@@ -160,6 +160,28 @@ try {
   $('maskDepth').value='through';$('maskShapes').firstElementChild.click();
   $('front').click();$('sym').click();$('brushes').firstElementChild.click();
   check(encode(mesh)===initial&&!past.length,'region history');
+  const pieces=subdivide(importOBJ('v -1 -1 -1\nv 1 -1 -1\nv 0 1 -1\nv -1 -1 1\nv 1 -1 1\nv 0 1 1\nf 1 2 3\nf 4 5 6'));
+  const keyPress=key=>canvas.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+  replace(atLevel(pieces,0),'Two parts');canvas.focus();keyPress('i');
+  check(brush==='Mask'&&maskShape==='Island','Island keyboard shortcut');
+  check(!$('islandOptions').hidden&&$('partNumber').max==='2'&&$('symmetryPanel').hidden,'part controls');
+  $('nextPart').click();check($('partNumber').value==='2'&&$('nextPart').disabled,'step to last part');
+  $('prevPart').click();check($('partNumber').value==='1'&&$('prevPart').disabled,'step to first part');
+  selectRegion([[0,0]],false,true);check(!mesh.weights.some(Boolean),'cancel island');
+  selectRegion([[0,0],[1.5,0]]);check(!mesh.weights.some(Boolean),'release outside cancels part selection');
+  keyPress('Enter');check(!drag&&mesh.weights[3]===1,'single-enter island mask');$('undo').click();
+  selectRegion([[0,0]]);
+  check(mesh.weights.join()==='0,0,0,1,1,1,0,0,0,1,1,1'&&$('partNumber').value==='2','front island only, through subdivision');
+  const islandStep=past.length;selectRegion([[0,0]]);check(past.length===islandStep,'skip redundant part mask');
+  $('partAction').value='only';$('applyPart').click();
+  check(mesh.weights.join()==='1,1,1,0,0,0,1,1,1,0,0,0','edit only selected part');
+  $('partAction').value='remove';$('partNumber').value=1;$('applyPart').click();check(!mesh.weights.some(Boolean),'choose hidden part without pointing');
+  $('partAction').value='add';jumpTo(0);check(!$('islandExample').hidden,'example offered on single part');
+  $('islandExample').click();check(meshIslands(mesh).groups.length===11&&$('islandExample').hidden,'multipart example');
+  check(encode(decode(encode(mesh)))===encode(mesh),'example project round trip');
+  $('undo').click();check(encode(mesh)===initial,'example is undoable');
+  $('maskShapes').firstElementChild.click();$('brushes').firstElementChild.click();
+  jumpTo(0);frame();check(encode(mesh)===initial,'undo island workflow');
   function stroke(offset,options={}){
     const e={clientX:rect.left+x+offset,clientY:rect.top+y,button:0,pointerId:1,preventDefault(){},...options};
     canvas.onpointerdown(e);canvas.onpointermove({...e,clientY:e.clientY+24});canvas.onpointerup(e);
@@ -201,7 +223,6 @@ try {
     $('pressureMode').value=mode;
     check(strokePressure({pointerType:'pen',pressure:.25})===expected,'pressure '+mode);
   }
-  const keyPress=key=>canvas.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
   canvas.focus();aim=null;keyPress('Enter');keyPress('ArrowRight');
   check(drag?.id===-1&&hit(x,y)[2]>1,'keyboard stroke');
   keyPress('Escape');check(!drag&&encode(mesh)===initial,'cancel keyboard stroke');

@@ -150,5 +150,30 @@ test('GLB import colors, node transforms and validation',()=>{
     let rejected=false;try{importGLB(bad)}catch(e){rejected=e.message.includes('GLB')}assert(rejected);
   }
 });
+test('islands follow shared indices, not coincident coordinates',()=>{
+  const m=importOBJ('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 0\nv 0 -1 0\nv -1 0 0\nv 1 1 0\nf 1 2 3\nf 4 5 6\nf 2 7 3');
+  const parts=meshIslands(m);
+  assert(parts===meshIslands(snapshot(m))&&parts.groups.length===2);
+  assert(parts.labels.join()==='0,0,0,1,1,1,0');
+  assert(meshIslands(subdivide(m)).groups.length===2);
+});
+test('cached filters match edge traversal at coarse levels',()=>{
+  const m=atLevel(sphere(),0),faces=m.levels.at(-1).faces;
+  for(const action of ['grow','shrink','blur']){
+    for(let i=0;i<m.weights.length;i++)m.weights[i]=(i*31%113)/113;
+    const expected=m.weights.slice(),blur=action==='blur',combine=action==='grow'?Math.max:Math.min;
+    for(let pass=0;pass<4;pass++){
+      const src=expected.slice(),count=new Uint32Array(src.length);
+      for(let i=0;i<faces.length;i++){
+        const a=faces[i],b=faces[i%3===2?i-2:i+1];count[a]++;count[b]++;
+        expected[a]=blur?expected[a]+src[b]:combine(expected[a],src[b]);
+        expected[b]=blur?expected[b]+src[a]:combine(expected[b],src[a]);
+      }
+      if(blur)for(let i=0;i<src.length;i++)expected[i]=(expected[i]+src[i])/(2+count[i]);
+    }
+    filterMask(m,action);assert(expected.every((x,i)=>m.weights[i]===x));
+    assert(smoothLinks(faces,m.weights.length).maskScratch instanceof Float32Array);
+  }
+});
 document.title=failures.join('; ')||'PASS';
 </script>

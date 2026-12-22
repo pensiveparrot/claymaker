@@ -1,3 +1,14 @@
+Assimp islands.clay.obj: 1 part, 8 triangles, max coordinate error 0
+islands via Three STLExporter: 8 welded vertices, max coordinate error 0
+Assimp islands.obj: 1 part, 8 triangles, max coordinate error 0
+Assimp islands.glb: 1 part, 8 triangles, max coordinate error 0
+islands GLB: 8 RGB triples and unit normals verified
+islands via Three GLTFExporter: 8 RGB triples, max coordinate error 0
+islands PLY: 8 RGB triples verified
+islands via Three PLYExporter LE: 8 RGB triples, max coordinate error 0
+islands via Three PLYExporter BE: 8 RGB triples, max coordinate error 0
+islands color OBJ: 24 corner RGB triples verified
+islands: 8 points, 8 project triangles, 8 export triangles, 334 project bytes
 Assimp quad.clay.obj: 1 part, 2 triangles, max coordinate error 0
 quad via Three STLExporter: 4 welded vertices, max coordinate error 0
 Assimp quad.obj: 1 part, 2 triangles, max coordinate error 0
@@ -75,4 +86,4 @@ detailed via Three PLYExporter LE: 1026 RGB triples, max coordinate error 5.9604
 detailed via Three PLYExporter BE: 1026 RGB triples, max coordinate error 5.960464477539063e-8
 detailed color OBJ: 6144 corner RGB triples verified
 detailed: 65538 points, 131072 project triangles, 2048 export triangles, 7285101 project bytes
-77 independent geometry imports; 7 STL returns; 14 color PLY returns; 7 GLB returns; 7 editable round trips. PASS
+88 independent geometry imports; 8 STL returns; 16 color PLY returns; 8 GLB returns; 8 editable round trips. PASS

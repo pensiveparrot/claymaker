@@ -157,6 +157,17 @@
           <button><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="1"/></svg>Box</button>
           <button><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="7"/></svg>Ellipse</button>
           <button><svg viewBox="0 0 24 24"><path d="M7 16C-4 10 8 2 15 4s10 12-1 13-10-6-4-4 2 8-2 9"/></svg>Lasso</button>
+          <button id="islandShape" title="Mask one connected part · I"><svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5l9-2 3 8-7 4-5-4zM15 16l5-4 2 7-6 2z"/></svg>Island</button>
+        </div>
+        <div id="islandOptions" hidden>
+          <label for="partAction">On selection</label>
+          <select id="partAction"><option value="add">Add mask</option><option value="remove">Remove mask</option><option value="only">Edit only</option></select>
+          <label for="partNumber">Part <output id="partCount"></output></label>
+          <div class="partStepper"><button id="prevPart" aria-label="Previous part">−</button><input id="partNumber" type="number" min="1" value="1" step="1"><button id="nextPart" aria-label="Next part">+</button></div>
+          <output id="partSize" for="partNumber"></output>
+          <button id="applyPart" aria-describedby="islandHelp">Apply to part</button>
+          <button id="islandExample" hidden title="Replace the current mesh with Woodland. Undo returns to your sculpt.">Open example · undoable</button>
+          <p id="islandHelp">Tap a part, press Enter on the canvas or choose its number. Edit only replaces the mask and protects other parts. Symmetry is ignored.</p>
         </div>
         <div id="regionOptions" hidden>
           <div id="maskOp" role="group" aria-label="Mask operation"><button aria-pressed="true">Add</button><button>Subtract</button></div>

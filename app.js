@@ -193,7 +193,11 @@ function controls(){
   $('maskTools').hidden=brush!=='Mask';
   $('layerOptions').hidden=brush!=='Layer';
   $('moveOptions').hidden=brush!=='Move';
-  $('regionOptions').hidden=maskShape==='Brush';
+  const island=regionActive()&&maskShape==='Island';
+  $('regionOptions').hidden=maskShape==='Brush'||island;
+  $('islandOptions').hidden=!island;
+  $('symmetryPanel').hidden=island;
+  if(island)updatePartControls();
   $('strokeSettings').hidden=brush==='Mask'&&maskShape!=='Brush';
   $('maskVisibility').textContent=maskVisible?'Visible':'Hidden';
   $('maskVisibility').setAttribute('aria-pressed',maskVisible);
@@ -203,8 +207,9 @@ function controls(){
   $('stlCount').textContent=(mesh.faces.length/3).toLocaleString()+' triangles';
   let mode=brush+(reversed({},brush)?' · Reverse':'');
   if(regionActive())mode=`${maskShape} · ${subtractMask?'Subtract':'Add'}`;
+  if(island)mode='Island · '+$('partAction').selectedOptions[0].textContent;
   if(brush==='Move')mode='Move · '+$(moveMode).textContent+(fineMove?' · ¼ speed':'');
-  $('status').textContent=preview?'Preview  /  '+preview.kind:mode+(count>1?'  /  '+symLabel:'')+(maskVisible?'':'  /  Mask hidden');
+  $('status').textContent=preview?'Preview  /  '+preview.kind:mode+(count>1&&!island?'  /  '+symLabel:'')+(maskVisible?'':'  /  Mask hidden');
 }
 function install(data){
   mesh=data;n=new Float32Array(mesh.p.length);view=new Float32Array(mesh.p.length);
@@ -551,14 +556,14 @@ $('settings').oninput=e=>{
   if(e.target.closest('#strokeSettings .fineControl'))$('strokePreset').value='custom';
   sliders();
 };
-function hit(x,y){return pick(mesh,rotation,(x-canvas.clientWidth/2-panX)/scale,(canvas.clientHeight/2-y-panY)/scale,view)}
+function hit(x,y,selection){return pick(mesh,rotation,(x-canvas.clientWidth/2-panX)/scale,(canvas.clientHeight/2-y-panY)/scale,view,selection)}
 // Project secondary brush centers once per frame instead of per pen sample.
 let guideQueued=false;
 function showCopies(){
   guideQueued=false;
   const layer=$('echoes'),ring=$('ring');
   layer.hidden=true;
-  if(ring.hidden||!pointer||symmetry.matrices.length<2)return;
+  if(ring.hidden||!pointer||symmetry.matrices.length<2||(regionActive()&&maskShape==='Island'))return;
   const center=hit(parseFloat(ring.style.left),parseFloat(ring.style.top));
   if(!center)return;
   layer.hidden=false;
@@ -841,7 +846,7 @@ window.onkeydown=e=>{
   if(key===' '&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('select,button:focus-visible')){
     e.preventDefault();if(!e.repeat) showQuick(pointer);return;
   }
-  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',b:'layerBrush',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
+  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',b:'layerBrush',i:'islandShape',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   if(!drag&&(key==='['||key===']')){$('radius').value=radius()+(key==='['?-5:5);$('strokePreset').value='custom';sliders()}
 };

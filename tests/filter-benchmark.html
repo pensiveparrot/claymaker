@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>Mask filter benchmark</title>
+<pre id="result"></pre><script src="../mesh.js"></script>
+<script>
+// Compare the previous edge pass with repeated filters on the same topology.
+const model=subdivide(sphere()),faces=model.faces,weights=model.weights;
+function edgePass(action){
+  const blur=action==='blur',combine=action==='grow'?Math.max:Math.min;
+  const counts=new Uint32Array(weights.length),src=weights.slice();
+  if(blur)for(const index of faces)counts[index]+=2;
+  for(let j=0;j<faces.length;j++){
+    const a=faces[j],b=faces[j%3===2?j-2:j+1];
+    weights[a]=blur?weights[a]+src[b]:combine(weights[a],src[b]);
+    weights[b]=blur?weights[b]+src[a]:combine(weights[b],src[a]);
+  }
+  if(blur)for(let i=0;i<weights.length;i++)weights[i]=(weights[i]+src[i])/(2+counts[i]);
+}
+function run(filter){
+  for(let i=0;i<weights.length;i++)weights[i]=model.p[3*i]>.25?1:0;
+  const start=performance.now();
+  for(let i=0;i<10;i++){filter('grow');filter('blur');filter('shrink')}
+  return performance.now()-start;
+}
+const cached=action=>filterMask(model,action),median=values=>values.sort((a,b)=>a-b)[3].toFixed(2);
+run(edgePass);const expected=weights.slice();run(cached);
+const old=[],warm=[];
+for(let i=0;i<7;i++){
+  old.push(run(edgePass));warm.push(run(cached));
+  if(!weights.every((v,j)=>v===expected[j]))throw Error('Mask mismatch');
+}
+document.title=document.getElementById('result').textContent=`30 passes, median of 7: edge ${median(old)} ms, cached ${median(warm)} ms. Identical weights.`;
+</script>

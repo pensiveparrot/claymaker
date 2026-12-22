@@ -4,6 +4,7 @@
 const outline=$('outline'),ink=outline.getContext('2d',{willReadFrequently:true});
 for(const button of $('maskShapes').children){
   button.onclick=()=>{
+    if(brush!=='Mask'||navMode!=='Draw')$('maskBrush').click();
     maskShape=button.textContent;
     for(const item of $('maskShapes').children)item.setAttribute('aria-pressed',item===button);
     controls();
@@ -17,7 +18,56 @@ for(const button of $('maskOp').children){
   };
 }
 $('maskVisibility').onclick=()=>{maskVisible=!maskVisible;controls();draw()};
+const partNumber=$('partNumber');
+function updatePartControls(){
+  const {groups}=meshIslands(mesh);
+  $('islandExample').hidden=groups.length!==1;
+  partNumber.max=groups.length;
+  if(!partNumber.value||!partNumber.validity.valid)partNumber.value=1;
+  $('partCount').value='of '+groups.length.toLocaleString();
+  showPartSize();
+}
+function showPartSize(){
+  const id=partNumber.valueAsNumber-1,group=meshIslands(mesh).groups[id];
+  $('partSize').value=group?group.length.toLocaleString()+' points · all levels':'Choose a valid part';
+  $('applyPart').disabled=!group;
+  $('prevPart').disabled=!group||id===0;
+  $('nextPart').disabled=!group||id+1===Number(partNumber.max);
+}
+$('islandExample').onclick=()=>{
+  $('partAction').value='only';partNumber.value=2;
+  replace(woodland(),'Example · Woodland');
+  $('applyPart').focus();notify('Apply to part 2 to protect everything except the cap.');
+};
+partNumber.oninput=showPartSize;
+$('prevPart').onclick=()=>{partNumber.stepDown();showPartSize()};
+$('nextPart').onclick=()=>{partNumber.stepUp();showPartSize()};
+$('partAction').onchange=controls;
+$('applyPart').onclick=()=>applyIsland(partNumber.valueAsNumber-1,$('partAction').value);
+function applyIsland(id,action){
+  const {groups,labels}=meshIslands(mesh),group=groups[id];
+  if(!group)return;
+  partNumber.value=id+1;
+  const value=action==='add'?1:0,only=action==='only';
+  const {weights}=mesh;
+  const changed=only?weights.some((v,i)=>v!==Number(labels[i]!==id)):group.some(i=>weights[i]!==value);
+  if(changed){
+    checkpoint(`Part ${id+1} · ${only?'Edit only':value?'Add mask':'Remove mask'}`);
+    if(only)weights.fill(1);
+    for(const i of group)weights[i]=value;
+    dirty|=MASK;
+  }
+  maskVisible=true;controls();draw();
+  notify(`Part ${id+1} · ${changed?(only?'Other parts protected':value?'Masked':'Unmasked'):'Mask unchanged'}`);
+}
 function beginRegion(e,x,y){
+  if(maskShape==='Island'){
+    const selection={};
+    if(!hit(x,y,selection)){drag={id:e.pointerId,x,y,tool:'Orbit'};return}
+    const action=$('partAction').value;
+    drag={id:e.pointerId,region:'Island',vertex:selection.vertex,action};
+    return;
+  }
   outline.width=canvas.clientWidth;outline.height=canvas.clientHeight;outline.hidden=false;
   drag={id:e.pointerId,region:maskShape,x,y,subtract:subtractMask!==!!e.altKey,
     front:$('maskDepth').value==='front',path:new Path2D()};
@@ -28,6 +78,7 @@ function beginRegion(e,x,y){
   ink.setLineDash([5,3]);
 }
 function traceRegion(x,y){
+  if(drag.region==='Island')return;
   const dx=x-drag.x,dy=y-drag.y;
   if(drag.region==='Lasso') drag.path.lineTo(x,y);
   else {
@@ -39,6 +90,15 @@ function traceRegion(x,y){
   ink.fill(drag.path,'evenodd');ink.stroke(drag.path);
 }
 function finishRegion(e){
+  if(drag.region==='Island'){
+    const {vertex,action}=drag;drag=null;
+    if(e?.type==='pointerup'){
+      const end={},labels=meshIslands(mesh).labels;
+      if(hit(...cursor(e),end)&&labels[end.vertex]===labels[vertex])applyIsland(labels[vertex],action);
+      else notify('Part selection canceled.');
+    }
+    return;
+  }
   const commit=e?.type==='pointerup'&&outline.width===canvas.clientWidth&&outline.height===canvas.clientHeight;
   if(commit)traceRegion(...cursor(e));
   const selection=drag;drag=null;outline.hidden=true;

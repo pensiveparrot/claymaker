@@ -129,6 +129,28 @@ function primitive(kind){
   }
   return data;
 }
+// A small example for exploring disconnected parts without an external file.
+function woodland(){
+  const seed=sphere(),points=[],faces=[],colors=[];
+  const cream=[255,218,169];
+  function piece(level,rgb,shape){
+    const part=atLevel(seed,level),start=points.length/3;
+    for(let i=0;i<part.p.length;i+=3){
+      points.push(...shape(part.p[i],part.p[i+1],part.p[i+2]));colors.push(...rgb,255);
+    }
+    for(const id of part.faces)faces.push(start+id);
+  }
+  piece(1,cream,(x,y,z)=>[.37*(1-.32*y)*x,-.29+.72*y,.37*(1-.32*y)*z]);
+  piece(2,[232,98,64],(x,y,z)=>[x,.27+(y<0 ? .15 : .76)*y,z]);
+  const spots=[[-.62,.73,.1],[.15,.59,.16],[.59,.94,.12],[-.25,.97,.105],[-.32,.36,.097],
+    [.71,.34,.085],[.15,1.32,.085],[-1.24,.52,.078],[1.28,.6,.07]];
+  for(const [u,v,r] of spots){
+    const sx=Math.sin(u)*Math.cos(v),sy=Math.sin(v),sz=Math.cos(u)*Math.cos(v);
+    piece(0,cream,(x,y,z)=>[sx+r*x,.27+.76*sy+r*.86*y,sz+r*z]);
+  }
+  const demo=singleLevel(new Float32Array(points),new Float32Array(points.length/3),new Uint32Array(faces));
+  demo.paint.set(colors);demo.levels[0].name='Woodland';return demo;
+}
 function snapshot({positions,weights,paint,levels,level}) {
   return atLevel({positions:positions.slice(),weights:weights.slice(),paint:paint.slice(),levels},level);
 }
@@ -345,18 +367,27 @@ function filterMask(mesh,action){
   // Filter on the finest graph. A coarse edge spans twice as many hops per level.
   const {faces}=levels.at(-1);
   const passes=2**(levels.length-1-level),blur=action==='blur';
-  const combine=action==='grow'?Math.max:Math.min;
-  const counts=new Uint32Array(weights.length);
-  if(blur) for(const index of faces) counts[index]+=2;
+  const links=smoothLinks(faces,weights.length),{offsets,neighbors}=links;
+  const scratch=links.maskScratch??=new Float32Array(weights.length);
+  let src=weights,dest=scratch;
   for(let pass=0;pass<passes;pass++){
-    const source=weights.slice();
-    for(let j=0;j<faces.length;j++){
-      const a=faces[j],b=faces[j%3===2?j-2:j+1];
-      weights[a]=blur?weights[a]+source[b]:combine(weights[a],source[b]);
-      weights[b]=blur?weights[b]+source[a]:combine(weights[b],source[a]);
+    for(let a=0;a<weights.length;a++){
+      const start=offsets[a],end=offsets[a+1];
+      let value=src[a];
+      if(blur){
+        // Match the Float32 rounding and repeated edges of the original filter.
+        for(let j=start;j<end;j++)value=Math.fround(value+src[neighbors[j]]);
+        value=(value+src[a])/(2+end-start);
+      }else if(action==='grow'){
+        for(let j=start;j<end&&value<1;j++)value=Math.max(value,src[neighbors[j]]);
+      }else{
+        for(let j=start;j<end&&value>0;j++)value=Math.min(value,src[neighbors[j]]);
+      }
+      dest[a]=value;
     }
-    if(blur) for(let i=0;i<weights.length;i++) weights[i]=(weights[i]+source[i])/(2+counts[i]);
+    const swap=src;src=dest;dest=swap;
   }
+  if(src!==weights)weights.set(src);
 }
 // Object-space transforms shared by brushes, region masks and cursor guides.
 // Each row maps a point (or displacement) to one symmetry copy.
@@ -564,7 +595,7 @@ function indexView({p,faces},m,view){
   }
   view.matrix=m;view.padding=0;
 }
-function pick(mesh,m,x,y,view) {
+function pick(mesh,m,x,y,view,selection=null) {
   const {faces}=mesh;
   if(view.matrix!==m||view.padding>.12)indexView(mesh,m,view);
   const bounds=view.bounds,pad=view.padding;
@@ -578,7 +609,10 @@ function pick(mesh,m,x,y,view) {
       const det=u*t-v*s;
       if(det<=0) continue;
       const r=(dx*t-dy*s)/det,q=(dy*u-dx*v)/det;
-      if(r>=0&&q>=0&&r+q<=1) depth=Math.max(depth,(1-r-q)*view[a+2]+r*view[b+2]+q*view[c+2]);
+      if(r>=0&&q>=0&&r+q<=1){
+        const z=(1-r-q)*view[a+2]+r*view[b+2]+q*view[c+2];
+        if(z>depth){depth=z;if(selection)selection.vertex=faces[i]}
+      }
     }
   }
   return Number.isFinite(depth)?unrotate(m,x,y,depth):null;
@@ -594,10 +628,30 @@ function smoothLinks(faces,size){
   const cursor=offsets.slice();
   for(let i=0;i<faces.length;i++){
     const a=faces[i],b=faces[i%3===2?i-2:i+1];
-    neighbors[cursor[a]++]=3*b;neighbors[cursor[b]++]=3*a;
+    neighbors[cursor[a]++]=b;neighbors[cursor[b]++]=a;
   }
-  const links={offsets,neighbors,original:new Float32Array(3*size)};
+  const links={offsets,neighbors};
   smoothCache.set(faces,links);return links;
+}
+// Topology, not distance, determines connectivity. Use the finest graph so a
+// pick on a coarse triangle also selects all of its subdivision descendants.
+function meshIslands(mesh){
+  const size=mesh.weights.length,links=smoothLinks(mesh.levels.at(-1).faces,size);
+  if(links.islands)return links.islands;
+  const {offsets,neighbors}=links,labels=new Int32Array(size).fill(-1),groups=[];
+  for(let seed=0;seed<size;seed++){
+    if(labels[seed]!==-1||offsets[seed]===offsets[seed+1])continue;
+    const id=groups.length,group=[seed];labels[seed]=id;
+    for(let i=0;i<group.length;i++){
+      const a=group[i];
+      for(let j=offsets[a];j<offsets[a+1];j++){
+        const b=neighbors[j];
+        if(labels[b]===-1){labels[b]=id;group.push(b)}
+      }
+    }
+    groups.push(group);
+  }
+  return links.islands={groups,labels};
 }
 // A Move drag always deforms the same points relative to its starting mesh.
 function moveSelection(p,center,radius,group){
@@ -619,6 +673,7 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   }
   if(tool==='Smooth') {
     links=smoothLinks(faces,mask.length);
+    links.original??=new Float32Array(p.length);
     links.original.set(p);
   }
   const stamps=group.matrices.map(m=>mapped(m,center));
@@ -653,7 +708,7 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
       if(links){
         const start=links.offsets[a],end=links.offsets[a+1];
         let sum=0;
-        for(let t=start;t<end;t++)sum=Math.fround(sum+links.original[links.neighbors[t]+k]);
+        for(let t=start;t<end;t++)sum=Math.fround(sum+links.original[3*links.neighbors[t]+k]);
         shift=end>start?sum/(end-start)-p[i+k]:0;
       }
       if(tool==='Pinch') shift=[dx,dy,dz][k]*.25;
