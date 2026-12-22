@@ -25,9 +25,13 @@ Pin borders defaults off. Snapshot the switch when Move, Smooth (including Shift
 
 Automation accepts the editor’s Soft, Classic (default) and Firm profiles. Crease, Relax, Flatten and Polish update component normals between explicit centers; Steady and Layer freeze them. Pinch does not need normals. A path of K live-normal dabs pays O(K(Vpart + Fpart)) normal work. The Tide regression bounds displacement of 15 overlapping components independently of stroke order.
 
+### Wheel input
+
+Between strokes Shift + wheel controls radius and Alt + wheel controls strength on the sculpt canvas. Respect Ctrl/Meta zoom and preview modes. Accumulate 20 CSS pixels per step (16 per line, viewport height per page); use horizontal delta for Shift wheel when vertical delta is zero. Reset residuals on mode change. Ignore wheel during strokes. O(1) accumulator storage and no slider writes before a whole step.
+
 ### Atelier figurine
 
-The featured New example uses Glance topology plus appended trim, a new Crown curl track under Head and a fitted rest pose. Map the head and facial pivot coordinates together. Use only the linear portion for additive Smile and Blink vectors. Keep earlier model presets unchanged. Test projected iris bounds, rest clearance, timeline movement, cancellation and undo. Verify the animated GLB against independent Three.js playback, not against image similarity.
+The featured New example derives from Glance with a new continuous sleeve, appended trim, a Crown curl track under Head and a fitted rest pose. Glove elbow (22) inherits Glove (9). A 38-ring sweep with two poles and 20 points per ring uses quantized smoothstep parent weights across the bend. The cuff follows the elbow; the shoulder cap stays with the parent. Validate ring direction and sleeve-to-rod axis distance over 120 frames. The sleeve changes topology: older projects remain loadable but are not shape-mix targets for this revision. Map the head and facial pivot coordinates together. Use only the linear portion for additive Smile and Blink vectors. Keep earlier model presets unchanged. Test projected iris bounds, rest clearance, timeline movement, cancellation and undo. Verify the animated GLB against independent Three.js playback, not against image similarity.
 
 ### Surface dabs
 

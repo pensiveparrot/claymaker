@@ -22,7 +22,8 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   joints[head].push([[24,6],[51,1],[84,-5],[108,-2]]);
   joints[left].push([[14,-3],[39,10],[71,-2],[96,-9]]);
   joints[right].push([[18,2],[43,-11],[69,1],[99,8]]);
-  joints[wand].push([[20,-6],[38,-8],[59,2],[86,8],[104,3]]);
+  // The elbow sweeps across the rising shaft; stop short of the shoulder.
+  joints[wand].push([[20,-6],[38,-8],[59,2],[86,atelier?3:8],[104,3]]);
   joints[wind].push([[36,5],[72,-2],[96,-4]]);
   const middle=joint('Waist eddy',wind,294,275,0),lower=joint('Ankle eddy',wind,301,388,0);
   joints[middle].push([[12,3],[32,-5],[63,4],[85,-3],[109,2]]);
@@ -340,11 +341,22 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   line(gold,56,1.5,193,121,184,165,171,220);oval(red,175,230,51,9,5,7);
   for(let i=0;i<3;i++)line(i===1?red:light,54,1.2,168+i,226-i*5,185+i,231-i*5);
   oval(black,173,245,58,9,14,9,0);for(let i=0;i<4;i++)oval(silk,168+i*3,246+i,66,2,6,2,-2,10);
-  bone=hand;
+  const elbow=atelier?joint('Glove elbow',hand,242,143,0):hand;
+  bone=elbow;
   const sleeveStart=p.length/3;
-  sweep(meshSleeve,[[250,104,0],[251,116,12,13,45],[244,145,10,11,50],[237,151,0]],45,16);
-  oval(cream,253,114,50,12,12,12);oval(gold,255,116,60,7,7,5);
-  sweep(meshSleeve,[[254,145,0],[242,144,10,11,54],[220,137,10,11,59],[190,119,7,8,62],[178,114,0]],61,16);
+  if(atelier){
+    joints[elbow].push([[12,1],[30,9],[48,3],[64,-2],[80,-7],[105,3]]);
+    // One swept sleeve. The elbow rounds the turn before the wrist tapers.
+    flowing(meshSleeve,[[251,105,0,0,24],[251,115,11,18,49],[248,129,10,11,68],
+      [245,138,9,10,77],[239,144,9,10,81],[231,145,9,10,80],
+      [222,141,10,11,75],[204,128,8,9,67],[187,117,7,8,62],[177,112,0,0,62]],45,20);
+  }else sweep(meshSleeve,[[250,104,0],[251,116,12,13,45],[244,145,10,11,50],[237,151,0]],45,16);
+  const sleeveEnd=p.length/3;
+  bone=hand;
+  oval(cream,253,114,atelier?62:50,12,12,12);oval(gold,255,116,atelier?72:60,7,7,5);
+  // Keep the former forearm part number for an embroidered upper-arm seam.
+  if(atelier)line(gold,79,.9,240,122,248,127,258,126);
+  else sweep(meshSleeve,[[254,145,0],[242,144,10,11,54],[220,137,10,11,59],[190,119,7,8,62],[178,114,0]],61,16);
   // Warmer translucent-looking fabric at the elbow, fading into the cuff.
   for(let v=sleeveStart;v<p.length/3;v++){
     const j=4*v;
@@ -352,7 +364,8 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     const warmth=Math.round(34*Math.max(0,Math.min(1,(p[3*v+2]*246-42)/28)));
     colors[j]+=warmth;colors[j+1]+=Math.round(warmth*.76);colors[j+2]+=Math.round(warmth*.7);
   }
-  for(let i=0;i<3;i++)oval(i===1?red:cream,187+i*6,117+i*3,62,4,10,9,-4);
+  bone=elbow;
+  for(let i=0;i<3;i++)oval(i===1?red:cream,187+i*6,117+i*3,atelier?66+i*3:62,4,10,9,-4);
   oval(cream,176,111,63,11,7,7,5);
   // Taper each gloved finger through a bent knuckle.
   for(let i=0;i<4;i++){
@@ -405,7 +418,7 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     const x=163-9*i,y=269+11*i;
     rod(x-10,y-8,x+10,y+8,1.7,i%2?gold:light,72);
   }
-  bone=hand;
+  bone=elbow;
   line(cream,70,2.4,175,111,174,104,169,100);
   for(let i=0;i<3;i++)line(red,69,1,168-i*2,105+3*i,165-i*2,108+3*i);
   // Extra strands stay separate so the original brush and costume part
@@ -517,6 +530,19 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   hinges[panel]=[2,(atelier?68:57)/246];hinges[tuft]=[2,50/246];hinges[head]=[1,8/246];hinges[leg]=[0,10/246];hinges[hand]=[0,45/246];
   if(expressive)result.levels[0].layers=[{name:'Smile',amount:0,delta:smile,pulse:[65,1]},
     {name:'Blink',amount:0,delta:blink,pulse:[45,1,39,51,[[55,0],[59,.85],[64,0]]]}];
+  let parentWeights;
+  if(atelier){
+    hinges[elbow]=[2,81/246,'mask'];
+    parentWeights=Array(p.length/3).fill(0);
+    // Weight whole cross sections, never opposite sides of the same ring.
+    // Two corner-cutting passes yield 38 rings between the two pole vertices.
+    for(let v=sleeveStart;v<sleeveEnd-1;v++){
+      const ring=1+Math.floor((v-sleeveStart-1)/20);
+      const t=Math.min(1,Math.max(0,(ring-12)/12));
+      parentWeights[v]=Math.round(255*(1-t*t*(3-2*t)));
+    }
+  }
   result.paint.set(colors);Object.assign(result.levels[0],{name:atelier?'Ink Dancer · Atelier':kingfisher?'Ink Dancer · Kingfisher':expressive?'Ink Dancer · Glance':'Ink Dancer',rig:{joints,runs,hinges}});
+  if(parentWeights)result.levels[0].rig.parentWeights=parentWeights;
   return result;
 }

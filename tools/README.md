@@ -187,7 +187,21 @@ For the [portrait sheet](../atelier-face.png), use the same frames and fit to He
 {"atelier":true,"focusJoint":3,"frames":[0,30,45,65]}
 ```
 
-Expect 34,586 vertices, 307 components, 22 joints, Smile and Blink. Joint 21 is Crown curl here, **not** Kingfisher’s left ornament. Inspect the joint names before transferring edits. When picking, repeat the same camera and frame order. For a follow-up job set `source` to `files.project` and omit `atelier` so the agent keeps prior edits.
+Expect 35,290 vertices, 307 components, 23 joints, Smile and Blink. Joint 21 is Crown curl here, **not** Kingfisher’s left ornament. Inspect the joint names before transferring edits. When picking, repeat the same camera and frame order. For a follow-up job set `source` to `files.project` and omit `atelier` so the agent keeps prior edits.
+
+**Glove elbow.** Joint 22 inherits Glove (9) and carries a continuous sleeve with a painted transition. Use `clay_build` for the [four-frame study](../elbow.png):
+
+```json
+{"atelier":true,"focusJoint":22,"frames":[0,30,64,80]}
+```
+
+To recover the attachment for editing, copy the current `atelier.glb` to the workspace and run:
+
+```json
+{"source":"atelier.glb","maskFromJoint":22,"focusJoint":22,"frames":[0,30,80]}
+```
+
+Use the returned project for Mask strokes, then `changes` with `joint:22` and `blendFromMask:true` to commit the new weights. Check `joints[22].parent` is 9 and `blendFromMask` is true first. Older Atelier projects have no joint 22. The new continuous sleeve replaces two pieces; do not mix shapes or reuse old vertex indices across revisions.
 
 ### Tide
 

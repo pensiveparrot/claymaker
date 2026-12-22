@@ -25,6 +25,46 @@ async function testFigure(){
   $('undo').click();verify(start===encode(mesh),'fallback undo');
   $('newMesh').click();verify(!!$('atelierExample'),'Atelier figurine');$('atelierExample').click();
   const study=mesh.levels[0].rig,studyRest=mesh.p.slice();
+  verify(study.joints[22]?.[0]==='Glove elbow'&&study.joints[22][1]===9&&study.hinges[22][2]==='mask','painted elbow under shoulder');
+  const sleeveIDs=jointVertices(study.runs,mesh.mask.length,{22:true});
+  const skin=study.parentWeights,armPiece=meshIslands(mesh).groups.find(g=>g.includes(sleeveIDs[0]));
+  verify(armPiece.length>500&&armPiece.some(v=>skin[v]===255)&&armPiece.some(v=>!skin[v])&&armPiece.filter(v=>skin[v]>0&&skin[v]<255).length>=100,'single continuous sleeve with gradient');
+  // Adjacent rings must advance even along the inside of the elbow.
+  const firstRing=sleeveIDs[0]+1;
+  function forwardSleeve(points){
+    for(let ring=0;ring<37;ring++){
+      const a=3*(firstRing+ring*20),axis=[0,0,0];
+      for(let j=0;j<60;j++)axis[j%3]+=points[a+j+60]-points[a+j];
+      for(let j=a;j<a+60;j+=3){
+        let dot=0;for(let k=0;k<3;k++)dot+=axis[k]*(points[j+k+60]-points[j+k]);
+        if(dot<=0)return false;
+      }
+    }
+    return true;
+  }
+  verify(forwardSleeve(studyRest),'no inverted inner sleeve rings');
+  const free=structuredClone(study),straight=studyRest.slice(),bent=studyRest.slice(),emptyN=new Float32Array();
+  free.joints[22][5]=[[30,0]];poseRig(free,30,studyRest,straight,emptyN,emptyN);
+  poseRig(study,30,studyRest,bent,emptyN,emptyN);
+  verify(armPiece.every(v=>skin[v]!==255||[0,1,2].every(k=>straight[3*v+k]===bent[3*v+k]))&&armPiece.some(v=>skin[v]===0&&Math.abs(straight[3*v+1]-bent[3*v+1])>.01),'elbow keeps shoulder fixed while pulling wrist');
+  verify(encode(decode(encode(mesh)))===encode(mesh),'painted Atelier sleeve project return');
+  // The lacquer rod is the first closed sweep bound to Brush staff. Test
+  // the projected crossing against its 5-unit radius, not just the rest pose.
+  const rodStart=jointVertices(study.runs,mesh.mask.length,{8:true})[0];
+  const rodIDs=meshIslands(mesh).groups.find(g=>g.includes(rodStart));
+  const rodEnd=Math.max(...rodIDs);
+  let clearance=Infinity;
+  for(let f=0;f<120;f++){
+    poseRig(study,f,studyRest,bent,emptyN,emptyN);
+    verify(forwardSleeve(bent),'no sleeve fold frame '+f);
+    const a=bent.subarray(3*rodStart,3*rodStart+3),dx=bent[3*rodEnd]-a[0],dy=bent[3*rodEnd+1]-a[1],dz=bent[3*rodEnd+2]-a[2];
+    for(const v of armPiece){
+      const x=bent[3*v]-a[0],y=bent[3*v+1]-a[1],z=bent[3*v+2]-a[2];
+      const t=Math.max(0,Math.min(1,(x*dx+y*dy+z*dz)/(dx*dx+dy*dy+dz*dz)));
+      clearance=Math.min(clearance,246*Math.hypot(x-t*dx,y-t*dy,z-t*dz));
+    }
+  }
+  verify(clearance>6,'sleeve crosses staff: '+clearance);
   verify(study.joints[21][0]==='Crown curl'&&study.joints[21][1]===3,'independent crown curl');
   for(const [j,x,y] of [[17,216,68],[18,238,70],[13,111,331],[1,244,449]]){
     const [, ,u,v]=study.joints[j];verify(Math.hypot(197+246*u-x,250-246*v-y)<.5,'front landmark '+j);
@@ -775,7 +815,7 @@ async function testFigure(){
   }finally{poseRig=kernel}
   verify($('loopRange').textContent.startsWith('20–38')&&dialog.scrollWidth<=dialog.clientWidth,'staff preview fits');
   $('showRig').click();dialog.scrollTop=0;
-  document.body.dataset.figure=`${checks} checks / ${mesh.mask.length} vertices / ${mesh.faces.length/3} triangles / ${meshIslands(mesh).groups.length} parts / ${rig.joints.length} joints / max normal delta ${worst.toPrecision(5)}`;
+  document.body.dataset.figure=`${checks} checks / ${mesh.mask.length} vertices / ${mesh.faces.length/3} triangles / ${meshIslands(mesh).groups.length} parts / ${rig.joints.length} joints / max normal delta ${worst.toPrecision(5)} / Atelier sleeve to shaft axis min ${clearance.toFixed(4)}`;
   document.title='PASS';
 }
 testFigure().catch(error=>document.title='FAIL: '+(error.stack||error.message));

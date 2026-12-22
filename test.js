@@ -332,6 +332,13 @@ try {
   $('picker').children[2].click();check(brush==='Clay','quick select');
   $('picker').firstElementChild.click();popup.hidePopover();$('focusMode').click();
   check($('dock').contains($('settings'))&&canvas.clientWidth===rect.width,'restore workspace');
+  const dial=(deltaY,options={})=>canvas.onwheel({preventDefault(){},offsetX:x,offsetY:y,deltaY,...options});
+  const dialSize=radius(),dialPower=+$('power').value,dialZoom=zoom;
+  dial(-100,{shiftKey:true});check(radius()===dialSize+5&&zoom===dialZoom,'Shift wheel adjusts radius without zoom');
+  dial(0,{shiftKey:true,deltaX:100});check(radius()===dialSize,'horizontal Shift wheel fallback');
+  for(let i=0;i<4;i++)dial(-5,{altKey:true});
+  check(+$('power').value===dialPower+1&&$('power').getAttribute('aria-valuetext')===(dialPower+1)+'%'&&zoom===dialZoom,'fine trackpad strength accumulates');
+  dial(20,{altKey:true});check(+$('power').value===dialPower,'reverse trackpad strength');
   const anchor=hit(x+30,y);
   canvas.onwheel({preventDefault(){},offsetX:x+30,offsetY:y,deltaY:-150});
   check(Math.abs(hit(x+30,y)[0]-anchor[0])<1e-6,'cursor zoom');frame();
@@ -339,6 +346,7 @@ try {
   const e={clientX:rect.left+x,clientY:rect.top+y,button:0,pointerId:2,preventDefault(){}};
   canvas.onpointerdown(e);
   const firstDab=mesh.p.slice();
+  dial(100,{shiftKey:true});check(radius()===dialSize&&zoom===dialZoom,'wheel cannot interrupt an active stroke');
   canvas.onpointermove({...e,clientX:e.clientX+24});
   check(mesh.p.every((v,i)=>v===firstDab[i]),'filter jitter');
   canvas.onpointermove({...e,clientX:e.clientX+75});
