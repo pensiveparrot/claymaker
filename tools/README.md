@@ -187,7 +187,7 @@ For the [portrait sheet](../atelier-face.png), use the same frames and fit to He
 {"atelier":true,"focusJoint":3,"frames":[0,30,45,65]}
 ```
 
-Expect 41,716 vertices, 307 components, 24 joints, Smile and Blink. Joint 21 is Crown curl here, **not** Kingfisher’s left ornament. Inspect the joint names before transferring edits. When picking, repeat the same camera and frame order. For a follow-up job set `source` to `files.project` and omit `atelier` so the agent keeps prior edits.
+Expect 42,124 vertices, 307 components, 24 joints, Smile and Blink. Joint 21 is Crown curl here, **not** Kingfisher’s left ornament. Inspect the joint names before transferring edits. When picking, repeat the same camera and frame order. For a follow-up job set `source` to `files.project` and omit `atelier` so the agent keeps prior edits.
 
 **Glove elbow.** Joint 22 inherits Glove (9) and carries a continuous sleeve with a painted transition. Use `clay_build` for the [four-frame study](../elbow.png):
 
@@ -203,6 +203,20 @@ To recover the attachment for editing, copy the current `atelier.glb` to the wor
 
 Use the returned project for Mask strokes, then `changes` with `joint:22` and `blendFromMask:true` to commit the new weights. Check `joints[22].parent` is 9 and `blendFromMask` is true first. Older Atelier projects have no joint 22. The new continuous sleeve replaces two pieces; do not mix shapes or reuse old vertex indices across revisions.
 
+### Stagger a pair of joints
+
+Use `clay_build` to reproduce the right pendant’s animation from the left. Copy the source keys, shift each five frames later and render four tracked views:
+
+```json
+{"atelier":true,"changes":[{"joint":12,"copyFrom":11,"frameOffset":5}],"focusJoint":12,"follow":true,"frames":[0,36,53,99]}
+```
+
+![Tracking the right pendant](../pendant.png)
+
+Check `joints[12].keys`: frames 17, 36, 53, 75, 99 and 116. The −13° key moved from 31 to 36. The returned animated GLB matches the bundled file byte for byte. With a fresh Atelier, try `joint:11`, `copyFrom:12`, `frameOffset:-5` to go the other way. No points need rebinding: each pendant retains its own 1,078 direct assignments and painted gradient.
+
+`frameOffset` requires `copyFrom`. It is a whole frame count; omitted means zero. For ordered keys with first frame A and last B, valid offsets are **1−A through 119−B**. The server rejects out-of-range keys rather than clipping or wrapping. Nonzero shifts require keyed motion, not an unkeyed Swing. The endpoints remain at rest at frames 0 and 120, so the lead-in and return durations change. Use `invert:true` to negate the copied angles as well. Edits are ordered and the tracks are independent after copying.
+
 ### Inspect a rig before editing
 
 `boundPoints` counts direct, active-level vertex assignments on every joint, including points fully weighted to the parent. It is not the number of points that move. A controller with zero direct bindings can still move descendants. Sum the counts across joints to check coverage on a rigged asset. `firstPart` pages the component list, not the joint totals.
@@ -211,7 +225,7 @@ Use the returned project for Mask strokes, then `changes` with `joint:22` and `b
 {"atelier":true,"firstPart":201}
 ```
 
-Run that with `clay_inspect`. Expect 41,716 total; Bristles (13) has 4,350. Now use `clay_build` to clear the painted binding, rebuild it along the shaft and follow the joint:
+Run that with `clay_inspect`. Expect 42,124 total; Bristles (13) has 4,350. Now use `clay_build` to clear the painted binding, rebuild it along the shaft and follow the joint:
 
 ```json
 {"atelier":true,"changes":[{"joint":13,"blendRadius":0},{"joint":13,"blendAlong":[[-0.3902439024390244,-0.3821138211382114,0],[-0.5487804878048781,-0.5914634146341463,0]]}],"focusJoint":13,"follow":true,"frames":[0,12,49,73]}

@@ -31,6 +31,10 @@ Between strokes Shift + wheel controls radius and Alt + wheel controls strength 
 
 ### Atelier figurine
 
+For freehand spacing changes rescale unspent travel by newSpacing/oldSpacing. At zero distance update pressure without picking or dividing. For coalesced input, replay distinct historical samples but update the visible cursor and stabilizer only for the final event. O(samples) path processing plus dabs, O(1) cursor publications per event.
+
+Motion copy accepts a signed whole-frame key offset, default zero. Require keys for nonzero offsets and validate both end keys before modifying the destination. Never wrap, clip or move rest endpoints. Copy in O(K) time and space. MCP frameOffset requires copyFrom. Atelier pendant 12 copies 11 with +5 frames. Each drop uses 391 mixed points and a fixed stud. Check shoulder cap versus right drop in front projection for all 120 poses. The revised chains keep part IDs but change vertex order.
+
 My setup stores [radius, power, stabilize, falloff, moveCore, layerHeight]. Accept validated four-value legacy saves without changing brush-specific values. Reject partial or out-of-range records. Mark edited stored controls Custom across keyboard, fine buttons and wheel. Built-in setups only own the first four controls.
 
 Automation strokes may supply one pressure per path center in [0,1]. Multiply signed strength before each dab. Skip zero force; compute frozen normals at the first contributing sample. Select Move on unmodified coordinates and copy only selected positions at the finest level. Compare effects on the same selection. Keep full backups below the finest level for propagation. Scratch allocation remains proportional to channel length.

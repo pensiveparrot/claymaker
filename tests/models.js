@@ -203,7 +203,7 @@ async function verifyFigure(figure,name,file,lines){
   if(smile&&(!skinned.morphTargetInfluences||skinned.morphTargetDictionary.Smile!==0||skinned.morphTargetDictionary.Blink!==1))throw Error('Missing facial targets');
   if(!skinned||clip.duration!==4||clip.tracks.length!==rig.joints.length+Number(!!smile))throw Error('Missing rig or clip');
   const mixer=new THREE.AnimationMixer(asset.scene);mixer.clipAction(clip).play();
-  let maxPoseError=0,blended=0,painted=0,knee=0,brocade=0,nib=0;
+  let maxPoseError=0,blended=0,painted=0,knee=0,brocade=0,nib=0,drops=[0,0];
   if(rig.hinges[4][2]!==.3)throw Error('Expected soft ribbon attachment');
   for(let frame=0;frame<120;frame++){
     mixer.setTime(frame/30);asset.scene.updateMatrixWorld(true);
@@ -251,7 +251,7 @@ async function verifyFigure(figure,name,file,lines){
             const t=Math.min(1,Math.hypot(ox-px,oy-py,oz-pz)/radius);
             w=3*t*t-2*t*t*t;
           }
-          if(!frame&&w>0&&w<1){if(radius!=='mask')blended++;else if(id===23)knee++;else if(id===14)brocade++;else if(id===13)nib++;else painted++}
+          if(!frame&&w>0&&w<1){if(radius!=='mask')blended++;else if(id===23)knee++;else if(id===14)brocade++;else if(id===13)nib++;else if(id===11||id===12)drops[id-11]++;else painted++}
           x=ox+w*(x-ox);y=oy+w*(y-oy);z=oz+w*(z-oz);
         }
       }
@@ -263,6 +263,8 @@ async function verifyFigure(figure,name,file,lines){
     if(knee!==264)throw Error('Missing knee gradient: '+knee);
     if(brocade!==2097)throw Error('Missing brocade gradient: '+brocade);
     if(nib!==1717)throw Error('Missing flexible bristles: '+nib);
+    if(drops[0]!==391||drops[0]!==drops[1])throw Error('Missing pendant weights: '+drops);
+    lines.push(`Two-weight pendant vertices: ${drops.join(' / ')}`);
     lines.push(`Two-weight sleeve vertices: ${painted}; knee vertices: ${knee}; brocade vertices: ${brocade}; bristle vertices: ${nib}`);
   }
   if(!blended)throw Error('No blended vertices');

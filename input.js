@@ -4,6 +4,7 @@ const settingsKey='ClayMaker:input:'+location.pathname;
 function applyInputOptions(save){
   for(const id of ['leftHand','largeUI','contrastUI'])document.body.classList.toggle(id,$(id).checked);
   $('spacingText').value=$('spacing').value+'% of radius';
+  $('spacing').setAttribute('aria-valuetext',$('spacingText').value);
   $('spacing').style.setProperty('--progress',($('spacing').value-5)/55*100+'%');
   if(!save||location.search==='?test')return;
   const prefs={};

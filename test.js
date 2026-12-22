@@ -457,9 +457,11 @@ try {
     function replay(batch){
       canvas.onpointerdown(pen);
       if(batch){
-        const measure=canvas.getBoundingClientRect;let reads=0;
+        const measure=canvas.getBoundingClientRect,renderCursor=cursor;let reads=0,writes=0;
+        cursor=(...args)=>{writes++;return renderCursor(...args)};
         canvas.getBoundingClientRect=()=>{reads++;return measure.call(canvas)};
-        try{canvas.onpointermove({...pen,getCoalescedEvents:()=>path})}finally{delete canvas.getBoundingClientRect}
+        try{canvas.onpointermove({...pen,getCoalescedEvents:()=>path})}finally{delete canvas.getBoundingClientRect;cursor=renderCursor}
+        check(writes===1&&parseFloat($('ring').style.left)===x,'one cursor update per 16-sample batch: '+writes);
         check(reads===1,'one viewport measurement per coalesced brush event');
       }
       else path.forEach(sample=>canvas.onpointermove(sample));
@@ -595,6 +597,20 @@ try {
   check(typeof drag.indexForStroke==='function','mask uses active-level grid');
   canvas.onpointercancel({...penMask,type:'pointercancel'});
   check(!$('ring').style.getPropertyValue('--force'),'force indicator resets');
+  // Shrink while most of a wide spacing interval is still in the accumulator.
+  $('spacing').dispatchEvent(new Event('input',{bubbles:true}));
+  check($('spacing').getAttribute('aria-valuetext')==='14% of radius','announce stroke spacing units');
+  const priorRadius=radius(),spacingHit=hit,queries=[];
+  $('radius').value=100;sliders();canvas.onpointerdown(penMask);
+  canvas.onpointermove({...penMask,clientX:e.clientX+12});
+  try{
+    hit=(u,...rest)=>{queries.push(u);return spacingHit(u,...rest)};
+    $('radius').value=25;sliders();
+    canvas.onpointermove({...penMask,clientX:e.clientX+12});
+    check(!queries.length,'shrinking spacing at rest never picks a phantom dab');
+    canvas.onpointermove({...penMask,clientX:e.clientX+13});
+    check(queries.length===1&&Math.abs(queries[0]-x-12.5)<.01,'spacing retains fractional travel, never samples backwards');
+  }finally{hit=spacingHit;canvas.onpointercancel({...penMask,type:'pointercancel'});$('radius').value=priorRadius;sliders()}
   $('maskBrush').click();$('maskShapes').firstElementChild.click();canvas.focus();aim=[x,y];keyPress('Enter');
   const maskSize=radius(),maskHold=mesh.mask.slice(),stepKey=maskSize>25?'[':']';keyPress(stepKey);
   check(radius()!==maskSize&&parseFloat($('ring').style.width)===radius()*2&&mesh.mask.every((v,i)=>v===maskHold[i]),'resize active keyboard mask without extra dab');

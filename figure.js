@@ -29,7 +29,8 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   joints[middle].push([[12,3],[32,-5],[63,4],[85,-3],[109,2]]);
   joints[lower].push([[19,-2],[42,6],[68,-4],[94,5],[112,-1]]);
   joints[leftDrop].push([[12,-8],[31,-13],[48,6],[70,2],[94,12],[111,-4]]);
-  joints[rightDrop].push([[15,-4],[36,-10],[50,5],[75,1],[90,11],[106,-2]]);
+  if(atelier)joints[rightDrop][4]=joints[leftDrop][4];
+  joints[rightDrop].push(atelier?joints[leftDrop][5].map(([f,a])=>[f+5,a]):[[15,-4],[36,-10],[50,5],[75,1],[90,11],[106,-2]]);
   // Optional facial controllers reuse the same painted pieces and rest pose.
   const gaze=[],brows=[];
   if(expressive){
@@ -287,7 +288,8 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     const ear=226+s*30;
     bone=s<0?leftDrop:rightDrop;
     oval(gold,ear,76,24,2,2,2);
-    line(light,24,.65,ear,76,ear,94);
+    if(atelier)flowing(light,[[ear,76,0],[ear,78,.5],[ear,82,.56],[ear,86,.52],[ear,90,.55],[ear,94,0]],24,10);
+    else line(light,24,.65,ear,76,ear,94);
     for(let k=0;k<3;k++)oval(k===1?jade:gold,ear,80+k*4,24,1.4,1.8,1.5,0,10);
     oval(gold,ear,94,24,3,5,2);
     // Domed enamel, darker at the rim with a pale upper reflection.
@@ -580,6 +582,15 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     let v=0;
     for(const [end,id] of runs)for(;v<end;v++){
       const i=3*v,x=p[i]*246+197,y=250-p[i+1]*246;
+      if(id===leftDrop||id===rightDrop){
+        // Shorten around the stud before fitting the head, keeping the
+        // hanging tip above the shoulder throughout the original clip.
+        p[i+1]=Y(75+(y-75)*.63);
+        const ear=id===leftDrop?196:256;
+        p[i]=X(ear+(x-ear)*.8);
+        const t=Math.min(1,Math.max(0,(y-78)/12));
+        parentWeights[v]=Math.round(255*(1-t*t*(3-2*t)));
+      }
       if(headGroup.has(id))tilt(p,i);
       if(id===left||id===right){
         // Follow the fitted pin at the root without shifting the full tail.
@@ -633,6 +644,7 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     blendRings(sleeveStart,sleeveEnd,20,12,24);
     blendRings(thighStart,calfEnd,24,22,34);
     hinges[panel][2]='mask';
+    for(const id of [leftDrop,rightDrop])hinges[id]=[2,24/246,'mask'];
   }
   result.paint.set(colors);Object.assign(result.levels[0],{name:atelier?'Ink Dancer · Atelier':kingfisher?'Ink Dancer · Kingfisher':expressive?'Ink Dancer · Glance':'Ink Dancer',rig:{joints,runs,hinges}});
   if(parentWeights){

@@ -29,6 +29,7 @@ change = obj(dict(blendAlong=dict(type='array', minItems=2, maxItems=2, items=po
                                  description='Smooth painted binding along two rest XYZ points: parent at first, child at second. Requires a parent. Do not combine with blendRadius or blendFromMask.'),
                   blendFromMask=dict(type='boolean',description='Capture painted mask as parent weights on this joint. Use instead of blendRadius.'),
                   blendRadius=dict(type='number',minimum=0,maximum=20,description='Rest-space radius for parent blending near pivot. Zero is rigid; positive requires parent.'),
+                  frameOffset=dict(**integer(-118,118),description='Shift copied keys by whole frames. Positive delays. All keys must stay in 1–119. Requires copyFrom.'),
                   copyFrom=integer(0,127), invert=dict(type='boolean'), curve=dict(enum=['Smooth','Linear','Hold']), joint=integer(0, 127), part=integer(1, 65538), parent=integer(-1, 127),
                   parts=dict(type='array', minItems=1, maxItems=128, items=integer(1,65538)),
                   name=dict(type='string', minLength=1, maxLength=48), axis=dict(enum=['X','Y','Z']),

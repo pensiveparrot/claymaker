@@ -991,17 +991,23 @@ canvas.onpointermove=e=>{
       drag.moved=samples.some(p=>Math.hypot(p.clientX-left-drag.x,p.clientY-top-drag.y)>6);
       movePointer(e,1,viewport);
     }else{
-      for(const point of samples)if(movePointer(point,strokePressure(point),viewport))changed=true;
-      const last=samples.at(-1);
-      if(last.clientX!==e.clientX||last.clientY!==e.clientY||last.pressure!==e.pressure){
-        if(movePointer(e,strokePressure(e),viewport))changed=true;
+      // Replay the full path, but publish only the final cursor and leash.
+      const last=samples.at(-1),same=last.clientX===e.clientX&&last.clientY===e.clientY&&last.pressure===e.pressure;
+      const historyCount=samples.length-Number(same);
+      for(let i=0;i<historyCount;i++){
+        const point=samples[i];
+        if(movePointer(point,strokePressure(point),viewport,true))changed=true;
       }
+      if(movePointer(e,strokePressure(e),viewport))changed=true;
     }
   }else changed=movePointer(e);
   if(changed)refresh(true,drag.partPatch);
 };
-function movePointer(e,force=strokePressure(e),viewport){
-  let [x,y]=cursor(e,viewport);if(!drag) return;
+function movePointer(e,force=strokePressure(e),viewport,historical=false){
+  let x,y;
+  if(historical){x=e.clientX-viewport.left;y=e.clientY-viewport.top}
+  else [x,y]=cursor(e,viewport);
+  if(!drag)return;
   if(drag.tool==='Clear mask'){
     if(Math.hypot(x-drag.x,y-drag.y)>6)drag.moved=true;
     return;
@@ -1022,11 +1028,13 @@ function movePointer(e,force=strokePressure(e),viewport){
   if(drag.center&&drag.tool!=='Move'&&drag.leash){
     const dx=x-drag.x,dy=y-drag.y,distance=Math.hypot(dx,dy);
     const length=Math.min(drag.leash,distance);
-    const angle=Math.atan2(dy,dx),ratio=distance?length/distance:0;
+    const ratio=distance?length/distance:0;
     x-=ratio*dx;y-=ratio*dy;
-    const guide=$('guide');guide.hidden=false;
-    guide.style.width=length+'px';guide.style.transform=`rotate(${angle}rad)`;
-    guide.style.left=$('ring').style.left=x+'px';guide.style.top=$('ring').style.top=y+'px';
+    if(!historical){
+      const guide=$('guide');guide.hidden=false;
+      guide.style.width=length+'px';guide.style.transform=`rotate(${Math.atan2(dy,dx)}rad)`;
+      guide.style.left=$('ring').style.left=x+'px';guide.style.top=$('ring').style.top=y+'px';
+    }
     // While the tip is held still, track pressure without depositing clay.
     if(distance<=drag.leash){drag.pressure=force;return}
   }
@@ -1051,7 +1059,13 @@ function movePointer(e,force=strokePressure(e),viewport){
     const pressure=force;
     // Sum the sampled path, not the chord from the last dab. Even a turn
     // shorter than one spacing contributes to every freehand brush.
-    const carry=drag.travel||0,total=carry+distance,steps=Math.floor(total/spacing);
+    // Keep the completed fraction of a spacing interval across size edits.
+    // Old pixel carry can exceed the new spacing and produce negative t.
+    if(!distance){drag.pressure=pressure;return}
+    let carry=drag.travel||0;
+    if(carry&&spacing!==drag.lastSpacing)carry*=spacing/drag.lastSpacing;
+    drag.lastSpacing=spacing;
+    const total=carry+distance,steps=Math.floor(total/spacing);
     const count=Math.min(steps,drag.load?256:24),surface=drag.surface;
     if(drag.load)drag.flow=Math.min(1,spacing/(drag.fixedRadius*scale*.14));
     let changed=false;

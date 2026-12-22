@@ -476,7 +476,9 @@
     <summary>Copy motion</summary>
     <label for="motionSource">From joint</label><select id="motionSource" aria-describedby="transferHelp"></select>
     <label id="invertLabel"><input type="checkbox" id="invertMotion">Invert angles</label>
-    <p id="transferHelp">Replace this joint’s Swing, keys and timing. Keep its parent, axis and pivot.</p>
+    <label for="copyOffset">Key offset (frames)</label>
+    <input id="copyOffset" type="number" min="-118" max="118" step="1" value="0" aria-describedby="transferHelp">
+    <p id="transferHelp">Positive delays keys; negative starts earlier. Keep keys within 1–119. Use 0 for Swing. Replaces motion only, not the parent, axis or pivot.</p>
     <button id="copyMotion">Copy to selected joint</button>
     <p role="status" id="copyResult"></p>
   </details>

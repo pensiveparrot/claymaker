@@ -87,9 +87,15 @@ async function testFigure(){
   const stiff=structuredClone(study);stiff.joints[13][5]=[[12,0]];
   poseRig(stiff,12,studyRest,straight,emptyN,emptyN);poseRig(study,12,studyRest,bent,emptyN,emptyN);
   verify(Math.abs(straight[3*tip]-bent[3*tip])>.015&&nib.every(v=>skin[v]!==255||straight[3*v]===bent[3*v]),'bristle flex without socket slip');
-  let clearance=Infinity,kneeGap=Infinity;
+  const shoulderCap=meshIslands(mesh).groups.find(g=>g.includes(sleeveIDs[0]+armPiece.length));
+  const rightChain=jointVertices(study.runs,mesh.mask.length,{12:true});
+  let clearance=Infinity,kneeGap=Infinity,dropGap=Infinity;
   for(let f=0;f<120;f++){
     poseRig(study,f,studyRest,bent,emptyN,emptyN);
+    let capTop=-Infinity,chainEnd=Infinity;
+    for(const v of shoulderCap)capTop=Math.max(capTop,bent[3*v+1]);
+    for(const v of rightChain)chainEnd=Math.min(chainEnd,bent[3*v+1]);
+    dropGap=Math.min(dropGap,246*(chainEnd-capTop));
     verify(forwardSleeve(bent),'no sleeve fold frame '+f);
     verify(forwardRings(bent,nib[0],962,32),'no bristle fold frame '+f);
     verify(forwardRings(bent,panelIDs[0],fabric.length,20),'no brocade fold frame '+f);
@@ -112,6 +118,16 @@ async function testFigure(){
   }
   verify(Number.isFinite(kneeGap)&&kneeGap>1,'raised knee overlaps standing leg in projection: '+kneeGap);
   verify(clearance>6,'sleeve crosses staff: '+clearance);
+  verify(dropGap>1,'pendant hidden by shoulder: '+dropGap);
+  verify(study.joints[11][5].every(([f,a],i)=>study.joints[12][5][i][0]===f+5&&study.joints[12][5][i][1]===a),'right pendant trails left by five frames');
+  for(const id of [11,12]){
+    const chain=jointVertices(study.runs,mesh.mask.length,{[id]:true});
+    verify(study.hinges[id][2]==='mask'&&chain.filter(v=>skin[v]>0&&skin[v]<255).length>100,'painted pendant chain '+id);
+    const locked=structuredClone(study);locked.joints[id][5]=[[31,0]];
+    poseRig(locked,31,studyRest,straight,emptyN,emptyN);poseRig(study,31,studyRest,bent,emptyN,emptyN);
+    verify(chain.some(v=>skin[v]===255)&&chain.every(v=>skin[v]!==255||[0,1,2].every(k=>straight[3*v+k]===bent[3*v+k])),'ear stud fixed '+id);
+    verify(chain.some(v=>skin[v]===0&&Math.abs(straight[3*v]-bent[3*v])>.015),'pendant tip swings '+id);
+  }
   const grin=mesh.levels[0].layers[0],faceSet=new Set(meshIslands(mesh).groups[86]);
   const lifts=[0,0];
   for(let i=0;i<grin.delta.length;i+=4){
@@ -361,7 +377,13 @@ async function testFigure(){
   verify(new Set(metal.map(v=>mesh.paint[4*v+1])).size>5,'staff cap has graduated gold');
   verify(!!$('copyMotion'),'track transfer controls');
   $('animate').click();$('joint').selectedIndex=5;$('joint').onchange();$('timeline').value=39;$('timeline').oninput();
-  $('motionSource').value=4;$('invertMotion').checked=true;$('copyMotion').click();
+  $('motionSource').value=4;$('invertMotion').checked=true;
+  verify($('copyOffset')?.value==='0','default motion offset');
+  $('copyOffset').value=24;$('copyMotion').click();
+  verify($('copyResult').textContent.includes('119'),'reject shifted closing key');
+  $('copyOffset').value=5;$('copyMotion').click();$('timeline').value=44;$('timeline').oninput();
+  verify(+$('swing').value===-10,'delayed inverted ribbon');
+  $('copyOffset').value=0;$('copyMotion').click();$('timeline').value=39;$('timeline').oninput();
   verify(+$('timeline').value===39&&+$('swing').value===-10,'opposite ribbon at same frame');
   $('swing').value=-11;$('swing').oninput();$('saveMotion').click();
   const copied=decode(encode(mesh)).levels[0].rig;
@@ -872,7 +894,7 @@ async function testFigure(){
   }finally{poseRig=kernel}
   verify($('loopRange').textContent.startsWith('20–38')&&dialog.scrollWidth<=dialog.clientWidth,'staff preview fits');
   $('showRig').click();dialog.scrollTop=0;
-  document.body.dataset.figure=`${checks} checks / ${mesh.mask.length} vertices / ${mesh.faces.length/3} triangles / ${meshIslands(mesh).groups.length} parts / ${rig.joints.length} joints / max normal delta ${worst.toPrecision(5)} / Atelier sleeve to shaft axis min ${clearance.toFixed(4)} / knee gap ${kneeGap.toFixed(4)}`;
+  document.body.dataset.figure=`${checks} checks / ${mesh.mask.length} vertices / ${mesh.faces.length/3} triangles / ${meshIslands(mesh).groups.length} parts / ${rig.joints.length} joints / max normal delta ${worst.toPrecision(5)} / Atelier sleeve to shaft axis min ${clearance.toFixed(4)} / knee gap ${kneeGap.toFixed(4)} / pendant gap ${dropGap.toFixed(4)}`;
   document.title='PASS';
 }
 testFigure().catch(error=>document.title='FAIL: '+(error.stack||error.message));

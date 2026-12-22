@@ -81,8 +81,8 @@ function changeRig(model,changes){
     if(edit.blendRadius!==undefined)setBlend(rig,id,edit.blendRadius);
     if(edit.copyFrom!==undefined){
       if(edit.keys!==undefined)throw Error('Choose copyFrom or keys, not both');
-      transferTrack(rig,id,edit.copyFrom,edit.invert);
-    }else if(edit.invert!==undefined)throw Error('Invert requires copyFrom');
+      transferTrack(rig,id,edit.copyFrom,edit.invert,edit.frameOffset);
+    }else if(edit.invert!==undefined||edit.frameOffset!==undefined)throw Error('Invert and frameOffset require copyFrom');
     if(edit.keys) {
       if(edit.keys.length)j[5]=edit.keys;else j.length=5;
     }

@@ -148,12 +148,16 @@ function reviseJoint(rig,id,{name,parent}){
   if(parent!==undefined)j[1]=parent;
   if(name!==undefined)j[0]=name.trim();
 }
-function transferTrack(rig,to,from,invert=false){
+function transferTrack(rig,to,from,invert=false,offset=0){
   const target=rig.joints[to],source=rig.joints[from];
   if(!target||!source||to===from)throw Error('Select two different joints.');
-  const sign=invert?-1:1;
+  if(!Number.isInteger(offset))throw Error('Enter a whole number of frames.');
+  const keys=source[5],sign=invert?-1:1;
+  if(offset&&!keys?.length)throw Error('Add keys to the source before shifting motion.');
+  if(offset&&(keys[0][0]+offset<1||keys.at(-1)[0]+offset>119))
+    throw Error(`Keep keys in frames 1–119. Use an offset from ${1-keys[0][0]} to ${119-keys.at(-1)[0]}.`);
   target.length=5;target[4]=sign*source[4];
-  if(source[5])target.push(source[5].map(([frame,angle])=>[frame,sign*angle]));
+  if(keys)target.push(keys.map(([frame,angle])=>[frame+offset,sign*angle]));
   if(source[6])target.push(source[6]);
 }
 function bindIsland(model,rig,id,parent,name){
@@ -474,9 +478,11 @@ function bindIsland(model,rig,id,parent,name){
   $('transferMotion').ontoggle=()=>{if($('transferMotion').open)pause()};
   $('copyMotion').onclick=()=>{
     pause();const from=$('motionSource').selectedIndex;
-    transferTrack(rig,joint.selectedIndex,from,$('invertMotion').checked);
+    const offset=$('copyOffset').valueAsNumber;
+    try{transferTrack(rig,joint.selectedIndex,from,$('invertMotion').checked,offset)}
+    catch(error){$('copyResult').textContent=error.message;return}
     rebuildKeys();updateCurve();show();
-    $('copyResult').textContent=`Copied ${rig.joints[from][0]} to ${current()[0]}. Save motion to keep it.`;
+    $('copyResult').textContent=`Copied ${rig.joints[from][0]} to ${current()[0]}${offset?` (${offset>0?'+':''}${offset} frames)`:''}. Save motion to keep it.`;
   };
   function editFields(){
     $('editName').value=current()[0];$('editResult').textContent='';
@@ -694,7 +700,7 @@ function bindIsland(model,rig,id,parent,name){
     $('weightTools').open=false;$('showInfluence').setAttribute('aria-pressed','false');
     $('spotlight').setAttribute('aria-pressed',inspecting);
     toggle.setAttribute('aria-pressed',inspecting);
-    $('transferMotion').open=false;$('invertMotion').checked=false;
+    $('transferMotion').open=false;$('invertMotion').checked=false;$('copyOffset').value=0;
     $('motionSource').replaceChildren();delete $('motionSource').dataset.previous;
     $('editJoint').open=false;$('rigTools').open=false;$('bindPart').removeAttribute('max');
     $('alsoBind').value='';$('alsoBind').removeAttribute('aria-invalid');
