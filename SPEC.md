@@ -25,9 +25,19 @@ Pin borders defaults off. Snapshot the switch when Move, Smooth (including Shift
 
 Automation accepts the editor’s Soft, Classic (default) and Firm profiles. Crease, Relax, Flatten and Polish update component normals between explicit centers; Steady and Layer freeze them. Pinch does not need normals. A path of K live-normal dabs pays O(K(Vpart + Fpart)) normal work. The Tide regression bounds displacement of 15 overlapping components independently of stroke order.
 
+### Brush sampling and history
+
+Ordinary freehand strokes process up to 128 scheduled dabs per segment, Steady up to 256. Beyond that budget sample evenly distributed integer step indices ending at the last due dab. Retain fractional travel even on overflow. With 2 px spacing and constant pressure the mask after a 201 px move must equal three successive 67 px moves.
+
+Brush contact copies one full finest-level channel (weights, paint or positions), selected by effective target including Stamp. Keep other channels read-only. Coarse propagation skips unchanged arrays. On commit store that channel, immutable levels, active level and history label. Reverse a stroke by exchanging its channel and metadata, not by reconstructing deltas. Mixed history must support full snapshots, jumps, redo, cancellation and recording layers.
+
 ### Wheel input
 
 Between strokes Shift + wheel controls radius and Alt + wheel controls strength on the sculpt canvas. Respect Ctrl/Meta zoom and preview modes. Accumulate 20 CSS pixels per step (16 per line, viewport height per page); use horizontal delta for Shift wheel when vertical delta is zero. Shift + Alt + wheel adjusts Move core or Layer height independently of radius. Clear excess motion at slider limits. Refresh only the changed slider for individual input; announce radial repeats as a count without units. Reset residuals on mode change, reversed timestamps or an event gap over 400 ms. Ignore wheel during strokes. O(1) accumulator storage and no slider writes before a whole step.
+
+### Layer key navigation
+
+Previous and Next layer key pause playback and visit the selected active track’s interior anchors and extra keys, never 0 or 120. Resolve strictly earlier and later neighbors via one binary search plus constant-time anchor comparisons. Do not mutate timing. Disable missing directions and return focus to the timeline if the activated button becomes disabled. Announce layer, frame and effect fraction on manual jumps only.
 
 ### Atelier figurine
 

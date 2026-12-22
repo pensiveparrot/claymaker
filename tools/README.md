@@ -175,6 +175,14 @@ For example, after inspecting a robot with an unrigged, disconnected part 2:
 
 ### Atelier
 
+To review every interior Blink stop plus the rest pose and Smile peak, use `clay_build`:
+
+```json
+{"atelier":true,"focusJoint":3,"follow":true,"frames":[0,39,45,51,55,59,64,65]}
+```
+
+[Rendered sheet](../atelier-keys.png). Read left to right, four frames per row. In Animate, start at 0, select Blink and press Next layer key six times to visit the six middle tiles. For a client generating its own list, read `layers[].pulse` via `clay_inspect`, combine the peak, start, end and extra key frames, then exclude 0 and 120 and sort numerically. Build accepts at most eight frames per sheet. Changing the camera or frame list does not trim the exported clip; this job produced a byte-identical `atelier.glb`.
+
 Pass `atelier:true` to `clay_inspect`, `clay_pick` or `clay_build` instead of `source`, `primitives`, `expressive` or `kingfisher`. The default remains Ink Dancer for existing clients. Reproduce the [full-body sheet](../atelier.png) and [animated GLB](../atelier.glb):
 
 ```json

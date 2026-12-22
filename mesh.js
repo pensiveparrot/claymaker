@@ -88,15 +88,19 @@ function singleLevel(p,weights,faces){
 }
 function propagate(mesh,before){
   const {levels,level,positions,weights}=mesh;
+  // Brush snapshots share the untouched channel. Never rewrite its fine data.
+  const move=positions!==before.positions,mask=weights!==before.weights;
   // Keep each fine vertex's offset from its parent edge midpoint.
   const change=(values,old,x,y)=>(values[x]-old[x]+(values[y]-old[y]))*.5;
   for(let l=level+1;l<levels.length;l++){
     const {parents,count}=levels[l];
     for(let i=levels[l-1].count,j=0;i<count;i++){
       const a=parents[j++],b=parents[j++];
-      const dm=change(weights,before.weights,a,b);
-      weights[i]=Math.min(1,Math.max(0,weights[i]+dm));
-      for(let k=0;k<3;k++) positions[3*i+k]+=change(positions,before.positions,3*a+k,3*b+k);
+      if(mask){
+        const dm=change(weights,before.weights,a,b);
+        weights[i]=Math.min(1,Math.max(0,weights[i]+dm));
+      }
+      if(move)for(let k=0;k<3;k++) positions[3*i+k]+=change(positions,before.positions,3*a+k,3*b+k);
     }
   }
 }

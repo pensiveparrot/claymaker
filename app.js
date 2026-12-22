@@ -284,6 +284,11 @@ function install(data){
   pendingAttributes.length=0;dirty=MASK|PAINT;
   uploadFaces();refresh();controls();
 }
+// A brush changes only one channel. Transfer that array between history
+// stacks, retaining the level and immutable metadata (including sculpt layers).
+function brushState(model,channel){
+  return {channel,values:model[channel],levels:model.levels,level:model.level};
+}
 function checkpoint(label,before=snapshot(mesh)){
   past.push({...before,edit:currentEdit});
   if(past.length>32) past.shift();
@@ -296,8 +301,10 @@ function jumpTo(index){
   const [from,to]=index<past.length?[past,future]:[future,past];
   const count=Math.abs(index-past.length);
   for(let i=0;i<count;i++){
-    to.push({...mesh,edit:currentEdit});
-    mesh=from.pop();currentEdit=mesh.edit;
+    const step=from.pop(),{channel}=step;
+    to.push({...(channel?brushState(mesh,channel):mesh),edit:currentEdit});
+    mesh=channel?atLevel({...mesh,[channel]:step.values,levels:step.levels},step.level):step;
+    currentEdit=step.edit;
   }
   install(mesh);window.recovery?.changed();
 }
@@ -950,7 +957,9 @@ canvas.onpointerdown=e=>{
         drag.partIds=unlockedVertices(mesh,allLevels);drag.surface={locks,labels};
       }
     }
-    drag.before=snapshot(mesh);drag.pressure=strokePressure(e);showForce(e);
+    drag.channel=target==='Paint'?'paint':target==='Mask'?'weights':'positions';
+    drag.before=atLevel({...mesh,[drag.channel]:mesh[drag.channel].slice()},mesh.level);
+    drag.pressure=strokePressure(e);showForce(e);
     drag.lastX=e.clientX;drag.lastY=e.clientY;
     if(frontOnly){
       // Freeze facing once, so changing normals cannot switch sides mid-stroke.
@@ -1091,11 +1100,14 @@ function movePointer(e,force=strokePressure(e),viewport,historical=false){
     if(carry&&spacing!==drag.lastSpacing)carry*=spacing/drag.lastSpacing;
     drag.lastSpacing=spacing;
     const total=carry+distance,steps=Math.floor(total/spacing);
-    const count=Math.min(steps,drag.load?256:24),surface=drag.surface;
+    const count=Math.min(steps,drag.load?256:128),surface=drag.surface;
     if(drag.load)drag.flow=Math.min(1,spacing/(drag.fixedRadius*scale*.14));
     let changed=false;
     for(let i=1;i<=count;i++){
-      const t=steps>count?i/count:(i*spacing-carry)/distance;
+      // On very long jumps thin the scheduled dabs, not the spacing grid.
+      // Always include the last due dab, never deposit early at the endpoint.
+      const step=steps>count?Math.ceil(i*steps/count):i;
+      const t=(step*spacing-carry)/distance;
       const forceAtDab=drag.pressure+(pressure-drag.pressure)*t;
       if(forceAtDab<=0)continue; // Preserve spacing, skip picking and brush work.
       const point=hit(drag.x+dx*t,drag.y+dy*t,surface,drag.load?drag:null,viewport);
@@ -1106,7 +1118,7 @@ function movePointer(e,force=strokePressure(e),viewport,historical=false){
       }
       stamp(point,e,null,forceAtDab);changed=true;
     }
-    drag.travel=steps>count?0:total-steps*spacing;
+    drag.travel=total-steps*spacing;
     drag.x=x;drag.y=y;drag.pressure=pressure;
     return changed&&drag.tool!=='Mask'&&drag.tool!=='Paint';
   }
@@ -1135,7 +1147,7 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
   if(e.type==='pointerup'&&(drag.center||navigate)&&moved&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){
     if(movePointer(e,drag.pressure))refreshStroke();
   }
-  const {before,tool,sign,imprint,ids,partIds,fixedRadius}=drag;drag=null;
+  const {before,tool,sign,imprint,ids,partIds,fixedRadius,channel}=drag;drag=null;
   $('ring').style.removeProperty('--force');
   if(imprint)sliders();
   else if(fixedRadius)$('ring').style.width=$('ring').style.height=radius()*2+'px';
@@ -1172,7 +1184,7 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
     edit=`Record · ${name}`;
     if(!multiple)notify(`Recorded ${name} at 100% · Adjust in History`);
   }
-  checkpoint(edit,before);controls();
+  checkpoint(edit,brushState(before,channel));controls();
 };
 function zoomAt(factor,x=0,y=0){
   if(drag)return;

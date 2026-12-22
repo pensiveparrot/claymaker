@@ -524,6 +524,12 @@ try {
     return bytes;
   }
   const points=mesh.mask.length;
+  const checkBackup=channel=>{
+    const saved=past.at(-1);
+    check(saved.channel===channel&&saved.values.byteLength===mesh[channel].byteLength&&
+      !saved.positions&&!saved.weights&&!saved.paint,'history stores only '+channel);
+    return saved.values.byteLength;
+  };
   check(uploadedBytes()===points*32,'full upload after install');
   function checkAttribute(index,expected,partial=true){
     const sent=uploadedBytes(),full=points*4;
@@ -533,9 +539,9 @@ try {
     check(data.every((v,i)=>v===expected[i]),'GPU attribute matches CPU '+index);
     return sent;
   }
-  stroke(0,{ctrlKey:true});const maskSent=checkAttribute(2,mesh.mask);$('undo').click();
+  stroke(0,{ctrlKey:true});const maskSent=checkAttribute(2,mesh.mask),maskBackup=checkBackup('weights');$('undo').click();
   uploadedBytes();$('radius').value=24;sliders();stroke(0);
-  const sentSculpt=uploadedBytes();document.body.dataset.sculptBytes=sentSculpt+'/'+(points*24);
+  const geometryBackup=checkBackup('positions'),sentSculpt=uploadedBytes();document.body.dataset.sculptBytes=sentSculpt+'/'+(points*24);
   check(sentSculpt>0&&sentSculpt<points*24,'partial Standard upload across queued events: '+sentSculpt);
   const standardNormals=new Float32Array(n.length);normals(mesh,standardNormals);
   for(const [i,expected] of [mesh.p,standardNormals].entries()){
@@ -590,7 +596,8 @@ try {
   canvas.onpointermove({...e,clientX:e.clientX+45});
   check(typeof drag.indexForStroke==='function','moving paint brush uses grid');
   canvas.onpointerup({...e,type:'pointerup',clientX:e.clientX+45});
-  const paintSent=checkAttribute(3,mesh.paint);
+  const paintSent=checkAttribute(3,mesh.paint),paintBackup=checkBackup('paint');
+  document.body.dataset.backups=[maskBackup,paintBackup,geometryBackup,points*20].join('/');
   document.body.dataset.tintBytes=maskSent+'/'+paintSent+'/'+(points*4);
   stroke(-35);$('fillPaint').click();checkAttribute(3,mesh.paint,false);$('undo').click();$('undo').click();
   const swatches=$('pigments').children,priorColor=$('pigment').value;
@@ -647,6 +654,26 @@ try {
   $('spacing').dispatchEvent(new Event('input',{bubbles:true}));
   check($('spacing').getAttribute('aria-valuetext')==='14% of radius','announce stroke spacing units');
   const priorRadius=radius(),spacingHit=hit,queries=[];
+  $('radius').value=8;sliders();
+  for(const stops of [[201],[67,134,201],[601]]){
+    canvas.onpointerdown(penMask);queries.length=0;
+    try{
+      hit=u=>{queries.push(u);return null};
+      for(const d of stops)canvas.onpointermove({...penMask,clientX:e.clientX+d});
+      check(queries.length===(stops[0]===601?128:100)&&drag.travel===1,'fast pen spacing and carry '+queries.length);
+      if(stops[0]!==601)check(queries.every((u,i)=>Math.abs(u-x-2*i-2)<.01),'same path for split pointer packets');
+      canvas.onpointermove({...penMask,clientX:e.clientX+stops.at(-1)+1});
+      check(Math.abs(queries.at(-1)-x-stops.at(-1)-1)<.01,'resume on spacing grid');
+    }finally{hit=spacingHit;canvas.onpointercancel({...penMask,type:'pointercancel'})}
+  }
+  const paintedPath=stops=>{
+    const start={...penMask,clientX:e.clientX-100};canvas.onpointerdown(start);
+    for(const d of stops)canvas.onpointermove({...start,clientX:start.clientX+d});
+    const values=mesh.mask.slice();canvas.onpointercancel({...penMask,type:'pointercancel'});return values;
+  };
+  const singlePacket=paintedPath([201]),splitPackets=paintedPath([67,134,201]);
+  check(singlePacket.some((v,i)=>v!==mesh.mask[i])&&singlePacket.every((v,i)=>v===splitPackets[i]),'fast mask geometry independent of event split');
+  queries.length=0;
   $('radius').value=100;sliders();canvas.onpointerdown(penMask);
   canvas.onpointermove({...penMask,clientX:e.clientX+12});
   try{
@@ -884,9 +911,9 @@ try {
     b.click();const before=encode(mesh);stroke(30);check(before!==encode(mesh),b.textContent);
   }
   $('clearMask').click();$('clearPaint').click();
-  const unpainted=encode(mesh);
+  const unpainted=encode(mesh),unpaintedPositions=mesh.positions.slice();
   $('paintBrush').click();stroke(30);
-  check(mesh.paint.some(Boolean)&&mesh.positions.every((x,i)=>x===past.at(-1).positions[i]),'paint without deformation');
+  check(mesh.paint.some(Boolean)&&mesh.positions.every((x,i)=>x===unpaintedPositions[i]),'paint without deformation');
   const painted=encode(mesh);
   check(encode(decode(painted))===painted,'paint project round trip');
   $('undo').click();check(encode(mesh)===unpainted,'undo paint');
@@ -913,7 +940,7 @@ try {
   $('undo').click();$('reverseStroke').click();stroke(30,eraser);
   check(encode(mesh)===erased&&panX===cameraBefore[0]&&panY===cameraBefore[1],'pen eraser matches subtract without panning or double reversal');
   $('reverseStroke').click();$('undo').click();$('invertMask').click();
-  stroke(30,{...eraser,ctrlKey:true});check(mesh.mask.some(v=>v<1)&&mesh.paint.every((v,i)=>v===past.at(-1).paint[i]),'Ctrl eraser removes mask only');
+  const preErasePaint=mesh.paint.slice();stroke(30,{...eraser,ctrlKey:true});check(mesh.mask.some(v=>v<1)&&mesh.paint.every((v,i)=>v===preErasePaint[i]),'Ctrl eraser removes mask only');
   $('undo').click();$('clearPaint').click();
   check(mesh.paint.some(Boolean),'full mask protects paint');
   $('clearMask').click();$('fillPaint').click();

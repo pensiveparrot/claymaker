@@ -25,6 +25,9 @@ for page, size in [('index.html?test#figure','1280,820'), ('index.html?test#figu
             print(figure[1])
         if duel:
             print(duel[1].replace('·', '/'))
+        backups = re.search(rb'data-backups="([0-9/]+)"', result)
+        if backups:
+            print('Stroke backup bytes (Mask/Paint/geometry/full):', backups[1].decode())
         sculpt = re.search(rb'data-sculpt-bytes="(\d+/\d+)"', result)
         tint = re.search(rb'data-tint-bytes="([0-9/]+)"', result)
         if tint:

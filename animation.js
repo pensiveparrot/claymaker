@@ -623,13 +623,26 @@ function bindIsland(model,rig,id,parent,name){
   const layerMenu=$('pulseLayer'),peak=$('pulseFrame'),target=$('pulseAmount');
   const begin=$('pulseStart'),end=$('pulseEnd'),togglePulse=$('togglePulse'),hint=$('pulseHint');
   const pausedTracks=new WeakMap(),keyValue=$('pulseKey'),addKey=$('setPulseKey'),dropKey=$('removePulseKey');
+  const previousLayerKey=$('prevPulseKey'),nextLayerKey=$('nextPulseKey');
+  for(const button of [previousLayerKey,nextLayerKey])button.onclick=()=>{
+    time.value=button.value;time.oninput();
+    const layer=mesh.levels[0].layers[+layerMenu.value];
+    hint.textContent=`${layer.name} · Frame ${time.value} · ${keyValue.value}% of effect`;
+    if(button.disabled)time.focus({preventScroll:true});
+  };
   function pulseKeyFields(frame){
     const track=mesh.levels[0].layers[+layerMenu.value].pulse;
     const [f,,start=0,finish=120,keys]=track||[];
     const fixed=!track||frame===0||frame===120||frame===f||frame===start||frame===finish;
     $('pulseAt').textContent=frame;
     keyValue.disabled=addKey.disabled=fixed;
-    dropKey.disabled=!keys||keys[keyIndex(keys,frame)]?.[0]!==frame;
+    const i=keys?keyIndex(keys,frame):0,exact=keys?.[i]?.[0]===frame;
+    dropKey.disabled=!exact;
+    // Merge adjacent extra keys with the three anchors, not the closing copies.
+    const prev=Math.max(keys?.[i-1]?.[0]??0,frame>finish?finish:frame>f?f:frame>start?start:0);
+    const next=Math.min(keys?.[i+Number(exact)]?.[0]??120,frame<start?start:frame<f?f:frame<finish?finish:120);
+    previousLayerKey.disabled=!track||!prev;nextLayerKey.disabled=!track||next===120;
+    previousLayerKey.value=prev;nextLayerKey.value=next;
     keyValue.value=track?Number((100*pulseWeight(f,frame,start,finish,keys)).toFixed(8)):0;
   }
   function editPulseKey(remove){
@@ -650,7 +663,7 @@ function bindIsland(model,rig,id,parent,name){
   function pulseFields(){
     const layer=mesh.levels[0].layers[+layerMenu.value],track=layer.pulse||pausedTracks.get(layer);
     pulseKeyFields(+time.value);
-    $('pulseKeys').textContent='Extra keys: '+(track?.[4]?.map(k=>k[0]).join(', ')||'none')+'. Scrub to a non-anchor frame.';
+    $('pulseKeys').textContent='Extra keys: '+(track?.[4]?.map(k=>k[0]).join(', ')||'none')+'. Jump between interior anchors and keys. Scrub to a non-anchor frame to edit.';
     togglePulse.setAttribute('aria-pressed',!!layer.pulse);
     begin.disabled=end.disabled=peak.disabled=target.disabled=!layer.pulse;
     begin.value=track?.[2]??0;end.value=track?.[3]??120;

@@ -180,6 +180,17 @@ async function testFigure(){
   verify(Math.min(...Array.from(panelIDs,v=>mesh.p[3*v+2]*246))>62,'brocade clears lacquer shaft at rest');
   $('animate').click();$('joint').selectedIndex=21;$('joint').onchange();$('timeline').value=30;$('timeline').oninput();
   verify(mesh.p.some((x,i)=>x!==studyRest[i]&&partJoint(study,Math.floor(i/3))===21),'animated forelock');
+  for(const [index,frames] of [[0,[65]],[1,[39,45,51,55,59,64]],[2,[24,48,72]],[3,[30,54,78]]]){
+    $('pulseLayer').value=index;$('pulseLayer').onchange();$('timeline').value=0;$('timeline').oninput();
+    verify($('prevPulseKey').disabled,'stop at opening frame '+index);
+    for(const frame of frames){
+      $('nextPulseKey').click();
+      poseRig(study,frame,studyRest,bent,emptyN,emptyN,null,activePulses(mesh,mesh.mask.length));
+      verify(+$('timeline').value===frame&&mesh.p.every((x,i)=>x===bent[i]),'Atelier layer jump reproduces full pose '+index+':'+frame);
+    }
+    verify($('nextPulseKey').disabled&&document.activeElement===$('timeline'),'last anchor returns focus to timeline');
+    $('togglePulse').click();verify($('nextPulseKey').disabled&&$('prevPulseKey').disabled,'paused layer navigation off');$('togglePulse').click();
+  }
   $('cancelMotion').click();verify(mesh.p.every((x,i)=>x===studyRest[i]),'Atelier exact rest restore');
   $('undo').click();verify(start===encode(mesh),'undo Atelier');
   $('newMesh').click();verify(!!$('kingfisherExample'),'Kingfisher example');$('kingfisherExample').click();
@@ -211,6 +222,14 @@ async function testFigure(){
   const accents=meshIslands(mesh).groups.filter(g=>mesh.paint[g[0]*4]===255&&mesh.paint[g[0]*4+1]===206&&mesh.paint[g[0]*4+2]===244);
   verify(accents.length===2&&accents.every(g=>g.every(v=>blinkIds.has(v)&&blinkIds.has(v+g.length))),'lower eye glints and outer lashes follow blink');
   verify(!!$('pulseKey')&&!!$('setPulseKey'),'independent morph keys');
+  verify(!!$('nextPulseKey')&&!!$('prevPulseKey'),'navigate layer keys');
+  const keyedFace=JSON.stringify(mesh.levels[0].layers);
+  $('timeline').value=0;$('timeline').oninput();
+  for(const frame of [39,45,51,55,59,64]){
+    $('nextPulseKey').click();verify(+$('timeline').value===frame,'next Blink anchor or key '+frame);
+  }
+  verify($('nextPulseKey').disabled&&JSON.stringify(mesh.levels[0].layers)===keyedFace,'last layer key stops without changing rest project');
+  $('prevPulseKey').click();verify(+$('timeline').value===59,'return to second blink');
   $('timeline').value=59;$('timeline').oninput();const secondBlink=mesh.p.slice();
   verify(+$('pulseKey').value===85&&!$('removePulseKey').disabled,'second blink at 85 percent');
   $('removePulseKey').click();verify($('removePulseKey').disabled&&mesh.p.some((v,i)=>v!==secondBlink[i]),'remove second blink');
