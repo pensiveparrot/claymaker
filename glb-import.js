@@ -78,7 +78,7 @@ function importGLB(bytes){
     const size=type===5121?1:type===5123?2:4,width=channels*size;
     const offset=v.byteOffset??0,local=a.byteOffset??0,stride=v.byteStride??width;
     requireGLB([offset,local,stride,v.byteLength,a.count].every(x=>Number.isSafeInteger(x)&&x>=0)&&
-      a.count>0&&a.count<=(index?393216:65538)&&offset+v.byteLength<=buffer.byteLength&&
+      a.count>0&&a.count<=(index?MAX_INDICES:MAX_POINTS)&&offset+v.byteLength<=buffer.byteLength&&
       stride>=width&&stride<=252&&(offset+local)%size===0&&stride%size===0&&local+(a.count-1)*stride+width<=v.byteLength,'invalid or oversized '+kind+' buffer.');
     return {count:a.count,read(i,k=0){
       const at=bin+offset+local+i*stride+k*size;
@@ -87,7 +87,7 @@ function importGLB(bytes){
       return index?value:value/(size===1?255:65535);
     }};
   }
-  const target={p:[],faces:[],colors:[],lo:[Infinity,Infinity,Infinity],hi:[-Infinity,-Infinity,-Infinity],remap:new Uint32Array(65538)};
+  const target={p:[],faces:[],colors:[],lo:[Infinity,Infinity,Infinity],hi:[-Infinity,-Infinity,-Infinity],remap:new Uint32Array(MAX_POINTS)};
   if(motion?.version===1){
     // Reject edited or stale extras: reconstruct the complete expected clip
     // and skin using the original geometry bytes, without re-quantizing RGB.
@@ -125,7 +125,7 @@ function appendGLBPrimitive(prim,accessor,m,det,{p,faces,lo,hi,colors,remap},kee
   const indices=prim.indices===undefined?null:accessor(prim.indices,'indices');
   const count=indices?.count??xyz.count;
   requireGLB(count%3===0&&(!rgb||rgb.count===xyz.count),'inconsistent vertex, color or triangle counts.');
-  requireGLB(faces.length+count<=393216,'combined triangles exceed mesh limits.');
+  requireGLB(faces.length+count<=MAX_INDICES,'combined triangles exceed mesh limits.');
   // A material batch may reference a small slice of a large shared accessor.
   // Collect referenced IDs once. Preserve original numbering for dense inputs.
   const used=[],start=faces.length;
@@ -138,7 +138,7 @@ function appendGLBPrimitive(prim,accessor,m,det,{p,faces,lo,hi,colors,remap},kee
     }
   }
   const size=indices&&!keepOrder?used.length:xyz.count,sparse=size!==xyz.count;
-  requireGLB(base+size<=65538,'combined vertices exceed mesh limits.');
+  requireGLB(base+size<=MAX_POINTS,'combined vertices exceed mesh limits.');
   for(let j=start;j<faces.length;j++)faces[j]=base+(sparse?remap[faces[j]]-1:faces[j]);
   for(const id of used)remap[id]=0;
   if(rgb&&!colors.length)for(let j=0;j<base;j++)colors.push(0,0,0,0);

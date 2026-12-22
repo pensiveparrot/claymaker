@@ -19,6 +19,12 @@ Use an independent implementation and original artwork, icons, presets, and samp
 
 ## A sculpt from start to finish
 
+### Capacity and pressure calibration
+
+Limit the assembly to 98,316 points, 196,608 triangles and four levels. Accept input files up to 32,000,000 bytes. Apply the same mesh limits to project replay, OBJ, OFF, STL, PLY, GLB, duplicate, subdivision and MCP assembly. Preserve existing small projects. Report remaining room on the finest topology. Reject oversized splits before installing them. Cache distinct edge counts by immutable faces or component patch when a worst-case bound cannot certify fit. Allocate typed triangle output directly, then size attributes from the actual edge count.
+
+Full strength at maps a selectable 25–100% of pen force to the chosen strength. Normalize and clamp before Linear, Light touch or Firm. Constant bypasses calibration. Persist with input options and reset to 100%. Do not change keyboard, mouse or touch behavior.
+
 ### Border-aware smoothing and automation
 
 Pin borders defaults off. Snapshot the switch when Move, Smooth (including Shift) or Relax begins. For Move, skip pinned vertices before displacement without changing symmetry ownership or graph reachability. Pin a vertex if any undirected incident edge occurs once or more than twice. Read pinned neighbors normally. Reuse smoothLinks adjacency; count occurrences per vertex and clear only touched counters. First request O(V + F) time with 4V bytes temporary and V bytes retained per face buffer, then one indexed check per candidate. This is edge incidence, not a full manifold test.

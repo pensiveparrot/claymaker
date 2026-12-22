@@ -13,7 +13,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSIONS = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
-LIMIT = 16_000_000
+LIMIT = 32_000_000
 
 
 def obj(properties, required=()):
@@ -130,7 +130,7 @@ def read_source(root, name):
     with path.open('rb') as f:
         data = f.read(LIMIT+1)
     if not 0 < len(data) <= LIMIT:
-        raise ValueError('Expected a nonempty model up to 16 MB')
+        raise ValueError('Expected a nonempty model up to 32 MB')
     return base64.b64encode(data).decode()
 
 

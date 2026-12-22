@@ -39,14 +39,30 @@ with tempfile.TemporaryDirectory() as folder:
             assert not list(root.glob('job-*'))
             seed=dict(shape='Box',size=[2,1,.5],name='Base',rgb=[80,45,180])
             for bad in [dict(source='pair.obj',primitives=[seed]),dict(primitives=[dict(seed,size=[1,0,1])]),
-                        dict(primitives=[dict(seed,detail=3)]*6),dict(transforms=[dict(part=999,move=[1,0,0])])]:
+                        dict(primitives=[dict(seed,detail=3)]*8),dict(transforms=[dict(part=999,move=[1,0,0])])]:
                 call('clay_build',fail=True,**bad)
             assert not list(root.glob('job-*'))
+            six=[dict(shape='Sphere',size=[1,1,1],detail=3,center=[i*2,0,0]) for i in range(6)]
+            ceiling,_=call('clay_build',primitives=six)
+            assert (ceiling['vertices'],ceiling['triangles'])==(98316,196608)
+            for field in ['project','glb']:
+                restored,_=call('clay_inspect',source=ceiling['files'][field])
+                assert restored['vertices']==98316 and restored['triangles']==196608 and restored['parts']==6
+            print('Six spheres: 98316 vertices / 196608 triangles, project and GLB reopened')
             pieces=[seed]+[dict(shape=s,name=s,center=[0,i+1,0],size=[.6,.8,.3])
                            for i,s in enumerate(['Sphere','Torus','Cylinder','Capsule'])]
             atelier,_=call('clay_build',atelier=True,frames=[0,30,45,65])
             assert len(atelier['joints'])==24 and atelier['parts']==307
             pin=dict(brush='Move',part=87,path=[atelier['components'][86]['front']],strength=.5,radius=.012,delta=[0,.005,0])
+            dense,_=call('clay_build',bow=True,refinePart=87,subdivisions=2,focusJoint=4,follow=True,frames=[0,30,45,65])
+            assert (dense['vertices'],dense['triangles'],dense['layers'][0]['points'])==(71700,142172,2362)
+            for field in ['project','glb']:
+                reopened,_=call('clay_inspect',source=dense['files'][field])
+                assert reopened['layers']==dense['layers'] and reopened['joints']==dense['joints']
+            dense_pull,_=call('clay_build',source=dense['files']['project'],strokes=[pin])
+            # 64 selected, but vertex 60062's 1.06e-8 Y change rounds away in Float32.
+            assert dense_pull['effects']==[63] and dense_pull['strokeBytes']==64*12
+            print('Dense Bow: 71700 vertices / 142172 triangles, project and GLB controls reopened, face Move %d points' % dense_pull['effects'][0])
             touch,_=call('clay_build',atelier=True,strokes=[pin])
             assert 0<touch['effects'][0]<20 and touch['strokeBytes']==12*touch['effects'][0],(touch['effects'],touch['strokeBytes'])
             print('Atelier face Move: %d points, %d copied bytes vs %d for the whole part' % (touch['effects'][0],touch['strokeBytes'],12*atelier['components'][86]['points']))

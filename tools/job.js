@@ -14,7 +14,7 @@ function assemble(pieces){
     }
     const part=templates.get(key);
     vertices+=part.weights.length;indices+=part.faces.length;
-    if(vertices>65538||indices>3*131072)throw Error('Assembly exceeds capacity. Reduce detail or remove pieces.');
+    if(vertices>MAX_POINTS||indices>MAX_INDICES)throw Error('Assembly exceeds capacity. Reduce detail or remove pieces.');
     if(name?.length>48)throw Error('Part label exceeds 48 UTF-16 units');
     names.push(name||shape+' '+(names.length+1));
     return part;
@@ -93,7 +93,7 @@ function changeRig(model,changes){
 }
 function packBytes(data){
   const bytes=typeof data==='string'?new TextEncoder().encode(data):new Uint8Array(data);
-  if(bytes.length>16000000)throw Error('Output exceeds ClayMaker’s 16 MB input limit');
+  if(bytes.length>MAX_FILE_BYTES)throw Error('Output exceeds ClayMaker’s 32 MB input limit');
   let s='';
   for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
   return btoa(s);

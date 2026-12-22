@@ -372,6 +372,21 @@ try {
     $('pressureMode').value=mode;
     check(strokePressure({pointerType:'pen',pressure:.25})===expected,'pressure '+mode);
   }
+  check(!!$('pressureMax'),'adjustable full pen pressure');
+  const calibratedPull=(limit,pressure)=>{
+    $('pressureMax').value=limit;applyInputOptions(false);
+    const pen={...e,pointerType:'pen',pressure};canvas.onpointerdown(pen);
+    canvas.onpointermove({...pen,clientX:e.clientX+30});const result=mesh.p.slice();
+    canvas.onpointercancel({...pen,type:'pointercancel'});return result;
+  };
+  const ordinaryPull=calibratedPull(100,1),lightPull=calibratedPull(50,.5);
+  check(ordinaryPull.some((v,i)=>v!==mesh.p[i])&&ordinaryPull.every((v,i)=>v===lightPull[i]),'half-force pen matches full-force geometry');
+  check($('pressureMax').getAttribute('aria-valuetext')==='50% of pen force'&&strokePressure({pointerType:'pen',pressure:.8})===1,'clamp and announce pressure ceiling');
+  for(const [mode,expected] of [['soft',.5],['firm',.0625],['linear',.25]]){
+    $('pressureMode').value=mode;check(strokePressure({pointerType:'pen',pressure:.125})===expected,'normalize before curve '+mode);
+  }
+  check(strokePressure({pointerType:'mouse',pressure:.2})===1&&strokePressure({pointerType:'pen',pressure:0})===0,'zero pressure stays zero; mouse unaffected');
+  $('pressureMax').value=100;applyInputOptions(false);
   canvas.focus();aim=null;
   for(const pointerType of ['mouse','pen']){
     canvas.onpointermove({...e,pointerType,clientX:e.clientX+29,clientY:e.clientY-16});

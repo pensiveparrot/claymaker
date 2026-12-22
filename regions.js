@@ -150,7 +150,8 @@ function showPartSize(){
   const locks=mesh.levels[0].locks,locked=!!locks?.[id];
   const added=group?3*islandPatch(mesh,id).offsets.length:0;
   const reason=!group?'Select a part.':locked?'Unlock this part first.':mesh.levels.length>=4?'Four levels already in use.':
-    mesh.level!==mesh.levels.length-1?'Switch to the highest level first.':mesh.faces.length/3+added>131072?'Triangle limit exceeded.':'';
+    mesh.level!==mesh.levels.length-1?'Switch to the highest level first.':mesh.faces.length/3+added>MAX_TRIANGLES?'Triangle limit exceeded.':
+    !splitFitsPoints(mesh,islandPatch(mesh,id))?'Point limit exceeded.':'';
   $('refinePart').disabled=!!reason;
   $('refinePart').textContent=group?`Refine part ${id+1}`:'Refine selected part';
   $('refineHint').textContent=reason||`Add ${added.toLocaleString()} triangles on one new level. Other parts stay unchanged.`;

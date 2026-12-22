@@ -1,4 +1,6 @@
 'use strict';
+// Six detail-three spheres. All importers, assembly edits and splits share these bounds.
+const MAX_POINTS=98316,MAX_TRIANGLES=196608,MAX_INDICES=3*MAX_TRIANGLES,MAX_FILE_BYTES=32000000;
 // Rebuild runs in output vertex order without mutating the undo source.
 // Keep the whole hierarchy: even an unweighted ancestor can drive a child.
 function rigRemap(rig){
@@ -25,6 +27,26 @@ function refinePart(model,id){
   if(levels[0].locks?.[id])throw Error('Unlock this part before refining.');
   return subdivide(model,false,[id]);
 }
+const edgeCounts=new WeakMap();
+// Only count edges if even the worst case (three new points per face)
+// might overflow. Face buffers and component patches are topology-stable.
+function splitFitsPoints({mask,faces},patch=null){
+  const count=patch?patch.offsets.length:faces.length/3,room=MAX_POINTS-mask.length;
+  if(3*count<=room)return true;
+  const key=patch||faces;
+  if(!edgeCounts.has(key)){
+    const edges=new Set();
+    for(let f=0;f<count;f++){
+      const i=patch?patch.offsets[f]:3*f;
+      for(let k=0;k<3;k++){
+        const a=faces[i+k],b=faces[i+(k+1)%3];
+        edges.add(Math.min(a,b)*MAX_POINTS+Math.max(a,b));
+      }
+    }
+    edgeCounts.set(key,edges.size);
+  }
+  return edgeCounts.get(key)<=room;
+}
 // A split list refers to whole disconnected components. No edge can straddle
 // the selection. Preserve the face order so a project can replay each split.
 function subdivide(model,spherical=false,splitParts=null) {
@@ -36,27 +58,42 @@ function subdivide(model,spherical=false,splitParts=null) {
        splitParts.some((v,i)=>!Number.isInteger(v)||!islands.groups[v]||(i&&v<=splitParts[i-1])))throw Error('Invalid subdivision parts');
     selected=new Set(splitParts);labels=islands.labels;
   }
-  const v=Array.from(p), weights=Array.from(mask), indices=[], edges=new Map(),parents=[];
+  const splits=selected?splitParts.reduce((n,id)=>n+islandPatch(model,id).offsets.length,0):faces.length/3;
+  const length=faces.length+9*splits;
+  if(length>MAX_INDICES)throw Error('Subdivision exceeds triangle limit');
+  const indices=new Uint32Array(length),edges=new Map(),parents=[];
+  let cursor=0;
   function midpoint(a,b) {
     const key=Math.min(a,b)*mask.length+Math.max(a,b);
-    if(edges.has(key)) return edges.get(key);
-    const i=weights.length;
-    if(i>=65538)throw Error('Subdivision exceeds point limit');
+    const existing=edges.get(key);
+    if(existing!==undefined)return existing;
+    const i=mask.length+edges.size;
+    if(i>=MAX_POINTS)throw Error('Subdivision exceeds point limit');
     edges.set(key,i);parents.push(a,b);
-    weights.push((mask[a]+mask[b])/2);
-    const xyz=[0,1,2].map(k=>(p[3*a+k]+p[3*b+k])/2);
-    const len=spherical?Math.hypot(...xyz):1;
-    for(const x of xyz) v.push(x/len);
     return i;
   }
   for(let i=0;i<faces.length;i+=3) {
     const a=faces[i],b=faces[i+1],c=faces[i+2];
-    if(selected&&!selected.has(labels[a])){indices.push(a,b,c);continue}
-    if(indices.length+faces.length-i+9>393216)throw Error('Subdivision exceeds triangle limit');
+    if(selected&&!selected.has(labels[a])){
+      indices[cursor++]=a;indices[cursor++]=b;indices[cursor++]=c;continue;
+    }
     const d=midpoint(a,b),e=midpoint(b,c),f=midpoint(c,a);
-    indices.push(a,d,f,d,b,e,f,e,c,d,e,f);
+    indices[cursor++]=a;indices[cursor++]=d;indices[cursor++]=f;
+    indices[cursor++]=d;indices[cursor++]=b;indices[cursor++]=e;
+    indices[cursor++]=f;indices[cursor++]=e;indices[cursor++]=c;
+    indices[cursor++]=d;indices[cursor++]=e;indices[cursor++]=f;
   }
-  const next={count:weights.length,faces:new Uint32Array(indices),parents:new Uint32Array(parents)};
+  // Allocate attributes once, after unique edges establish the exact size.
+  const count=mask.length+edges.size,positions=new Float32Array(count*3),weights=new Float32Array(count);
+  positions.set(p);weights.set(mask);
+  for(let i=mask.length,j=0;i<count;i++){
+    const a=parents[j++],b=parents[j++];
+    weights[i]=(mask[a]+mask[b])/2;
+    const x=(p[3*a]+p[3*b])/2,y=(p[3*a+1]+p[3*b+1])/2,z=(p[3*a+2]+p[3*b+2])/2;
+    const len=spherical?Math.hypot(x,y,z):1;
+    positions[3*i]=x/len;positions[3*i+1]=y/len;positions[3*i+2]=z/len;
+  }
+  const next={count,faces:indices,parents:new Uint32Array(parents)};
   if(selected)next.splitParts=splitParts;
   const colors=new Uint8Array(weights.length*4);
   if(paint){
@@ -76,7 +113,7 @@ function subdivide(model,spherical=false,splitParts=null) {
     for(let i=0;i<parents.length;i+=2)bindings.append(Math.min(parents[i],parents[i+1]),Math.max(parents[i],parents[i+1]));
     cages[0]={...cages[0],rig:bindings.rig};
   }
-  return atLevel({positions:new Float32Array(v),weights:new Float32Array(weights),paint:colors,levels:cages},levels.length);
+  return atLevel({positions,weights,paint:colors,levels:cages},levels.length);
 }
 // Subdivision appends vertices, so all coarse cages are views into the same arrays.
 function atLevel({positions,weights,levels,paint=new Uint8Array(weights.length*4)},level){
@@ -471,7 +508,7 @@ function importOBJ(text){
     if(line.length>4096) throw Error(`Line ${lineNumber} is too long.`);
     const [type,...values]=line.split(/\s+/);
     if(type==='v'){
-      if(p.length>=65538*3) throw Error('Maximum 65,538 vertices. Reduce the mesh before importing.');
+      if(p.length>=MAX_POINTS*3) throw Error('Maximum 98,316 vertices. Reduce the mesh before importing.');
       for(let k=0;k<3;k++){
         const x=Number(values[k]);
         if(!Number.isFinite(x)||Math.abs(x)>1e12) throw Error(`Invalid vertex on line ${lineNumber}.`);
@@ -492,7 +529,7 @@ function importOBJ(text){
       if(new Set(ids).size!==ids.length) throw Error(`Repeated vertex on line ${lineNumber}.`);
       if(ids.length>4&&!validOBJFan(p,ids))throw Error(`Triangulate the polygon on line ${lineNumber} first.`);
       for(let i=2;i<ids.length;i++)faces.push(ids[0],ids[i-1],ids[i]);
-      if(faces.length>393216) throw Error('Maximum 131,072 triangles after triangulation.');
+      if(faces.length>MAX_INDICES) throw Error('Maximum 196,608 triangles after triangulation.');
     }
   }
   if(!faces.length) throw Error('No polygon faces found. Choose an OBJ mesh or Claymaker project.');
@@ -516,7 +553,7 @@ function importOFF(text){
   if(header.shift()!=='OFF')throw Error('Expected plain ASCII OFF.');
   const counts=header.length?header:next();
   const [vertices,polygons]=counts.map(Number);
-  if(counts.length!==3||!counts.every(x=>/^\d+$/.test(x))||vertices<3||vertices>65538||polygons<1||polygons>131072)throw Error('Invalid or oversized OFF counts.');
+  if(counts.length!==3||!counts.every(x=>/^\d+$/.test(x))||vertices<3||vertices>MAX_POINTS||polygons<1||polygons>MAX_TRIANGLES)throw Error('Invalid or oversized OFF counts.');
   const p=[],faces=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
   for(let i=0;i<vertices;i++){
     const fields=next();
@@ -532,7 +569,7 @@ function importOFF(text){
     if((size!==3&&size!==4)||ids.length!==size||!fields.every(x=>/^\d+$/.test(x))||ids.some(id=>id>=vertices)||new Set(ids).size!==size)throw Error('Expected indexed OFF triangle or quad at face '+(i+1)+'.');
     faces.push(ids[0],ids[1],ids[2]);
     if(size===4)faces.push(ids[0],ids[2],ids[3]);
-    if(faces.length>393216)throw Error('OFF exceeds 131,072 triangles.');
+    if(faces.length>MAX_INDICES)throw Error('OFF exceeds 196,608 triangles.');
   }
   if(next().length)throw Error('Unexpected trailing OFF data.');
   return importedMesh(p,faces,lo,hi);
@@ -584,14 +621,14 @@ function importSTL(bytes){
   const count=data.byteLength>=84?data.getUint32(80,true):0;
   // Some binary headers start with 'solid'; prefer the exact record length.
   const text=data.byteLength===84+count*50?null:asciiFacets(bytes);
-  if(!text&&count>131072)throw Error('STL exceeds 131,072 triangles. Reduce the mesh before importing.');
+  if(!text&&count>MAX_TRIANGLES)throw Error('STL exceeds 196,608 triangles. Reduce the mesh before importing.');
   const vertices=new Map(),p=[],faces=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
   const xyz=new Float64Array(9),keys=[];
   let face=0;
   for(;text||face<count;face++){
     const values=text?.next();
     if(values?.done)break;
-    if(face>=131072)throw Error('STL exceeds 131,072 triangles. Reduce the mesh before importing.');
+    if(face>=MAX_TRIANGLES)throw Error('STL exceeds 196,608 triangles. Reduce the mesh before importing.');
     for(let k=0;k<9;k++){
       const v=text?values.value[k]:data.getFloat32(96+50*face+4*k,true);
       if(!Number.isFinite(v)||Math.abs(v)>1e12)throw Error(`Invalid STL coordinate in triangle ${face+1}.`);
@@ -605,7 +642,7 @@ function importSTL(bytes){
       const key=keys[corner];
       let id=vertices.get(key);
       if(id===undefined){
-        if(vertices.size>=65538)throw Error('STL exceeds 65,538 unique vertices.');
+        if(vertices.size>=MAX_POINTS)throw Error('STL exceeds 98,316 unique vertices.');
         id=vertices.size;vertices.set(key,id);
         for(let k=0;k<3;k++){
           const v=xyz[3*corner+k];p.push(v);
@@ -641,7 +678,7 @@ function importPLY(bytes){
     if(kind!=='element'||label!==name||!Number.isInteger(n)||n<1||n>limit)throw Error(`Expected PLY ${name} count from 1 to ${limit.toLocaleString()}.`);
     return n;
   }
-  const vertices=element('vertex',65538),properties=new Map();
+  const vertices=element('vertex',MAX_POINTS),properties=new Map();
   const widths={char:1,uchar:1,int8:1,uint8:1,short:2,ushort:2,int16:2,uint16:2,int:4,uint:4,int32:4,uint32:4,float:4,float32:4,double:8,float64:8};
   let stride=0;
   while(lines[line]?.startsWith('property ')){
@@ -654,7 +691,7 @@ function importPLY(bytes){
   const rgb=['red','green','blue'].map(key=>properties.get(key));
   const colors=rgb.some(Boolean)?[]:undefined;
   if(colors&&!rgb.every(field=>['uchar','uint8'].includes(field?.type)))throw Error('Expected 8-bit RGB properties in PLY.');
-  const count=element('face',131072);
+  const count=element('face',MAX_TRIANGLES);
   if(lines.length!==line+1||!/^property list (uchar|uint8) (u?int|u?int32) vertex_(indices|index)$/.test(lines[line]))throw Error('Expected PLY face lists with 8-bit counts and 32-bit indices.');
   if(!ascii&&offset+vertices*stride+count*13>data.byteLength)throw Error('Truncated PLY mesh.');
   const records=ascii?new TextDecoder().decode(new Uint8Array(bytes,offset)).matchAll(/[^\r\n]+/g):null;
@@ -697,7 +734,7 @@ function importPLY(bytes){
     }
     faces.push(ids[0],ids[1],ids[2]);
     if(size===4)faces.push(ids[0],ids[2],ids[3]);
-    if(faces.length>393216)throw Error('PLY exceeds 131,072 triangles.');
+    if(faces.length>MAX_INDICES)throw Error('PLY exceeds 196,608 triangles.');
   }
   if(ascii?!records.next().done:offset!==data.byteLength)throw Error('Unexpected data after PLY faces.');
   return importedMesh(p,faces,lo,hi,colors);
@@ -869,8 +906,8 @@ function decode(text) {
     const fields=line.split(' ');
     if(fields.length!==4||fields.includes('')) throw Error('Invalid OBJ record');
     const [kind,a,b,c]=fields;
-    if(kind==='v'&&p.length<65538*3) p.push(Number(a),Number(b),Number(c));
-    else if(kind==='f'&&triangles.length<393216) triangles.push(a-1,b-1,c-1);
+    if(kind==='v'&&p.length<MAX_POINTS*3) p.push(Number(a),Number(b),Number(c));
+    else if(kind==='f'&&triangles.length<MAX_INDICES) triangles.push(a-1,b-1,c-1);
     else throw Error('Unexpected OBJ record');
   }
   const meta=JSON.parse(chunks.join(''));
@@ -902,8 +939,8 @@ function readProject({version,p,faces,mask,baseCount,depth,level,source,colors,s
        !Number.isFinite(scale)||scale<=0||!p.every(Number.isFinite)) throw Error('Invalid source transform');
     if(!local)p=p.map((v,i)=>(v-center[i%3])/scale);
   }
-  if(![1,2].includes(version) || !mask.length || mask.length>65538 ||
-    p.length!==3*mask.length || !faces.length || faces.length%3 || faces.length>393216 ||
+  if(![1,2].includes(version) || !mask.length || mask.length>MAX_POINTS ||
+    p.length!==3*mask.length || !faces.length || faces.length%3 || faces.length>MAX_INDICES ||
     !p.every(x=>Number.isFinite(x)&&Math.abs(x)<10000) || !mask.every(x=>Number.isFinite(x)&&x>=0&&x<=1) ||
     !faces.every(x=>Number.isInteger(x)&&x>=0&&x<mask.length)) throw Error('Invalid project');
   if(colors!==undefined&&(!Array.isArray(colors)||colors.length!==4*mask.length||
@@ -1473,7 +1510,7 @@ function extractPart(mesh,id){
 }
 function partCapacity(mesh,id){
   const fine=mesh.levels.at(-1),part=islandPatch(mesh,id,mesh.levels.length-1);
-  return fine.count+part.vertices.length<=65538&&fine.faces.length+3*part.offsets.length<=393216;
+  return fine.count+part.vertices.length<=MAX_POINTS&&fine.faces.length+3*part.offsets.length<=MAX_INDICES;
 }
 function duplicatePart(mesh,id,direction){
   if(!partCapacity(mesh,id))throw Error('Copy exceeds the mesh limit.');

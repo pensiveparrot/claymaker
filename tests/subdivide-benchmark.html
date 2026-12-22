@@ -1,0 +1,21 @@
+<!doctype html><meta charset="utf-8"><title>Subdivision timing</title>
+<pre id="result"></pre><script src="../mesh.js"></script><script src="../figure.js"></script><script>
+// No rendering, file IO, project encoding or virtual clock in the timed loop.
+const round=()=>performance.now();
+function measure(title,source,split){
+  const expected=encode(split(source)),times=[];
+  let model;
+  for(let r=0;r<7;r++){
+    const t=round();
+    for(let i=0;i<10;i++)model=split(source);
+    times.push(round()-t);
+    if(encode(model)!==expected)throw Error('inconsistent subdivision');
+  }
+  const bytes=new TextEncoder().encode(expected);
+  let hash=2166136261;
+  for(const b of bytes)hash=Math.imul(hash^b,16777619);
+  document.getElementById('result').textContent+=`${title}: ${model.mask.length} points, ${model.faces.length/3} triangles; ${bytes.length} bytes, FNV-1a ${(hash>>>0).toString(16)}; median of seven, 10 splits: ${times.sort((a,b)=>a-b)[3].toFixed(2)} ms. `;
+}
+measure('Full sphere',sphere(),m=>subdivide(m));
+measure('Bow face',atelierBow(),m=>refinePart(m,86));
+</script>

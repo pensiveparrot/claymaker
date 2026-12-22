@@ -201,7 +201,12 @@ function controls(){
   if(preview) Array.from($('startLevel').children).forEach((button,i)=>button.setAttribute('aria-pressed',i===mesh.level));
   $('lower').disabled=mesh.level===0;
   $('higher').disabled=mesh.level===mesh.levels.length-1;
-  $('divide').disabled=!$('higher').disabled || mesh.levels.length>=4 || mesh.faces.length>98304 || mesh.mask.length>16386;
+  const fine=mesh.levels.at(-1),room=MAX_POINTS-fine.count,trianglesLeft=MAX_TRIANGLES-fine.faces.length/3;
+  const reason=!$('higher').disabled?'Switch to the highest level.':mesh.levels.length>=4?'Four levels in use.':
+    mesh.faces.length>trianglesLeft?'Triangle limit. Try Refine part.':!splitFitsPoints(mesh)?'Point limit. Try Refine part.':'';
+  $('divide').disabled=!!reason;
+  const budget=`Room: ${room.toLocaleString()} points · ${trianglesLeft.toLocaleString()} triangles. ${reason}`;
+  if($('capacity').textContent!==budget)$('capacity').textContent=budget;
   const count=symmetry.matrices.length;
   const symLabel=radial?`${count}× radial ${'XYZ'[radialAxis]}`:Array.from('XYZ').filter((_,k)=>mirrors&(1<<k)).join('')+' mirror';
   $('copyCount').value=count>1?`${count} strokes`:'Off';
@@ -634,7 +639,6 @@ $('higher').onclick=()=>changeLevel(1);
 $('divide').onclick=()=>{
   let next;
   try{next=subdivide(mesh)}catch(error){notify(error.message,true);return}
-  if(next.mask.length>65538){notify('Subdivision would exceed the 65,538 point limit.',true);return}
   checkpoint('Subdivide · Level '+(next.level+1));install(next);
 };
 // Keep a second pointer from changing the active cage mid-stroke.
@@ -1332,7 +1336,7 @@ async function openModel(file){
   if(!file||loading||drag||preview||document.querySelector('dialog[open]'))return;
   loading=true;
   try{
-    if(file.size>16000000) throw Error('File exceeds the 16 MB limit.');
+    if(file.size>MAX_FILE_BYTES) throw Error('File exceeds the 32 MB limit.');
     const format=file.name.split('.').pop().toLowerCase();
     const reader=Object.hasOwn(meshReaders,format)?meshReaders[format]:null;
     const bytes=reader?.binary?await file.arrayBuffer():null;

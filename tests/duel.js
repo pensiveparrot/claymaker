@@ -101,7 +101,11 @@ async function liveDuel(report){
     jumpTo(start);verify(encode(mesh)===baseline,'undo all');jumpTo(start+changed);verify(encode(mesh)===edited,'redo all');
     jumpTo(start);choose('Standard');
     verify(verifyGPU(),'restored WebGL data');
-    verify(!partCapacity(mesh,0)&&$('divide').disabled,'over-limit edits blocked');
+    verify(partCapacity(mesh,0)&&$('divide').disabled,'room for component but not global split');
+    const largest=meshIslands(mesh).groups.reduce((best,g,i,all)=>g.length>all[best].length?i:best,0);
+    replace(duplicatePart(mesh,largest,'+X'),'Stress copy');
+    verify(mesh.mask.length>65538&&verifyGPU(),'expanded assembly WebGL data');
+    $('undo').click();verify(encode(mesh)===baseline&&verifyGPU(),'undo expanded assembly');
     return `${checks.length} checks · ${points} vertices · ${triangles} triangles · ${meshIslands(mesh).groups.length} parts · ${edited.length} project bytes`;
   }finally{canvas.setPointerCapture=capture}
 }

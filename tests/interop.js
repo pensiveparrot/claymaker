@@ -15,10 +15,10 @@ function verify(label,mesh,positions,indices,reverse=false){
     }
   }
 }
-async function verifyPortraitAssimp(api,text,mesh){
+async function verifyPortraitAssimp(api,text,mesh,name='porcelain.clay.obj'){
   // AssJSON prints six significant digits, too coarse for the portrait.
   // Read Assimp's binary positions instead and keep the 1e-6 threshold.
-  const files=new api.FileList();files.AddFile('porcelain.clay.obj',new TextEncoder().encode(text));
+  const files=new api.FileList();files.AddFile(name,new TextEncoder().encode(text));
   const result=api.ConvertFileList(files,'glb2');
   try{
     check(result.IsSuccess()&&result.FileCount()===1,'Assimp portrait binary conversion');
@@ -35,7 +35,7 @@ async function verifyPortraitAssimp(api,text,mesh){
         corner++;
       }
     });
-    log(`Assimp porcelain.clay.obj via GLB2: ${corner/3} triangles, max coordinate error ${error}`);
+    log(`Assimp ${name} via GLB2: ${corner/3} triangles, max coordinate error ${error}`);
     check(corner===mesh.faces.length&&error<=1e-6,'Assimp portrait coordinates');
   }finally{result.delete();files.delete()}
 }
@@ -262,7 +262,17 @@ async function run(){
   verify('Three Porcelain',character,portrait.children[0].geometry.attributes.position.array);
   part.dispose();comparisons+=3;
   log('Porcelain: 38,982 points, 76,804 triangles; Assimp, Babylon and Three direct project imports; exact editable return.');
-  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} GLB returns; ${Object.keys(cases).length+6} editable round trips. PASS`);
+  const bow=refinePart(refinePart(atelierBow(),86),86),dense=encode(bow);
+  check(encode(decode(dense))===dense&&bow.mask.length===71700&&bow.faces.length===426516,'dense Bow editable return');
+  await verifyPortraitAssimp(api,dense,bow,'dense-bow.clay.obj');
+  const denseScene=await new BABYLON.OBJFileLoader().importMeshAsync(null,scene,dense,''),body=denseScene.meshes[0];
+  const denseOBJ=new THREE.OBJLoader().parse(dense);
+  check(denseScene.meshes.length===1&&denseOBJ.children.length===1,'dense Bow mesh count');
+  verify('Babylon dense Bow',bow,body.getVerticesData('position'),body.getIndices(),true);
+  verify('Three dense Bow',bow,denseOBJ.children[0].geometry.attributes.position.array);
+  body.dispose();comparisons+=3;
+  log(`Dense Bow: 71,700 points, 142,172 triangles; ${new TextEncoder().encode(dense).length} bytes; Assimp, Babylon and Three direct project imports; exact editable return.`);
+  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} GLB returns; ${Object.keys(cases).length+7} editable round trips. PASS`);
 }
 run().catch(e=>log('FAIL: '+e.stack)).finally(()=>fetch('/report',{
   method:'POST',body:document.getElementById('report').textContent

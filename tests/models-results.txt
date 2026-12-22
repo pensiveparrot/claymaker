@@ -415,7 +415,12 @@ c08b45dce10d/l1.stl: Z hinge; 6284 bytes; 60 vertices; 124 triangles; max errors
 039d4c7b7ed3/l2.stl: X hinge; 7684 bytes; 76 vertices; 152 triangles; max errors project/GLB/PLY/STL/OFF: 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 7.1105e-7
 7310e06490a4/r1.stl: Y hinge; 6284 bytes; 60 vertices; 124 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000010073
 94fcdf63f23b/r2.stl: Z hinge; 7684 bytes; 76 vertices; 152 triangles; max errors project/GLB/PLY/STL/OFF: 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 7.1105e-7
-Downloaded models with new keyed root: 411 GLB returns; 1251818 Three.js posed vertices; max normalized error 0.0000049197199414319215
+e8dc1fbcd6ef/link1.stl: X hinge; 2261084 bytes; 22578 vertices; 45220 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000018943
+b93ad4d268d0/link4.stl: Y hinge; 1919584 bytes; 19147 vertices; 38390 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000017487
+fb1e8a0b1ed0/link5.stl: Z hinge; 1919584 bytes; 19147 vertices; 38390 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000017487
+206f03f72fb6/link6.stl: X hinge; 918084 bytes; 9150 vertices; 18360 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000011893
+f32f181c0bcb/flange.stl: Y hinge; 144484 bytes; 1364 vertices; 2888 triangles; max errors project/GLB/PLY/STL/OFF: 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 4.7684e-7
+Downloaded models with new keyed root: 416 GLB returns; 1323204 Three.js posed vertices; max normalized error 0.0000049197199414319215
 Additional generated Ink Dancer: 65284 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Animated GLB reopened with exact joint tree, keyframes, bindings and rest vertices.
 Bundled Ink Dancer matches all 2687608 bytes of the tested export.
@@ -442,4 +447,4 @@ Three.js Linear: 4 samples; 240 evaluations; max error 0.0000014039238447338676 
 Three.js Hold: 4 samples; 240 evaluations; max error 5.662111277615622e-7 degrees
 Additional generated Dragon Duel: 130464 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Assimp OFF cross-check: max AssJSON error 0.000522347 vs raw OFF coordinates
-411 models; 2055 geometry comparisons; 3 expected rejections. PASS
+416 models; 2080 geometry comparisons; 3 expected rejections. PASS
