@@ -97,6 +97,26 @@ To sample the first two tile centers of that sheet, reuse the same **three** fra
 
 The fit uses directly bound vertices only, not descendants. Other objects can still cover them. Check the returned hit joint before applying an edit. The index list is built once per request from binding runs, O(R + S) for R runs and S selected vertices. Bounds then cost O(S) per pose; posing, rendering and picking still use the whole visible assembly. The stdio test compares a two-frame focused export byte for byte with the full-scene GLB and checks both tile centers against Head.
 
+### Track a moving detail
+
+For a small moving part, set `follow` to `true` with `focusJoint`. Use `clay_inspect` first if you do not know the binding. Try this `clay_build` request:
+
+```json
+{"focusJoint":13,"follow":true,"frames":[0,20,59,86]}
+```
+
+![Tracked brush at four frames](../follow.png)
+
+Use `clay_pick` with the same settings. These are the four tile centers in the original 1536 × 384 image:
+
+```json
+{"focusJoint":13,"follow":true,"frames":[0,20,59,86],"pixels":[[192,192],[576,192],[960,192],[1344,192]]}
+```
+
+All four should hit Bristles on the built-in example. For edited scenes, add the returned project as `source` to the pick request. A camera target does not guarantee a hit: foreground objects can occlude it. Check the returned `part` and `joint` before painting at `rest`. To compare world-space travel, omit `follow` from both requests instead.
+
+Tracking fits a sphere around the directly bound vertices once, then moves its center with the joint matrix. Magnification stays fixed. Picking inverts the specific tile’s camera, not a shared offset. This is a PNG preview option: the project and GLB do not gain an animated camera. The integration test checks the tracked project against an untracked build byte for byte.
+
 ### `clay_pick`
 
 This read-only tool maps pixels in a ClayMaker render to the **rest** mesh, even on an animated multi-frame sheet. It recomputes the geometry from the same source and camera, not from PNG bytes. Give it the returned `files.project` after edits, not the original input. For the built-in, unedited Ink Dancer:
@@ -148,7 +168,7 @@ For example, after inspecting a robot with an unrigged, disconnected part 2:
 - `changes` applies in order, maximum 128 entries. Edit by `joint` **or** bind one connected `part` or a `parts` list of 1–128 distinct one-based indices to a new child of `parent`. A group shares one hinge; its default pivot averages all group vertices, not part centers. Later rebindings win without deleting earlier joints. Each new joint is appended. Binding replaces the entire part's old assignment across levels. Inspect before rebinding. There is no automatic anatomical segmentation, inverse kinematics or blended weighting.
 - `name` is an optional printable label up to 48 UTF-16 units. `axis` is `X`, `Y` or `Z`. `pivot` is `[x,y,z]` in normalized ClayMaker working coordinates, not OBJ source units or screen pixels. Leave it out to keep the existing pivot or use the component centroid for a new binding. New joints default to Z roll.
 - `keys` **replaces** the selected joint's track. Omit to preserve it. An empty list restores the original Swing. Use strictly increasing integer frames 1–119 with angles from −45 to +45 degrees. Frames 0 and 120 are rest. A clip is four seconds at 30 fps. No more than 128 joints total.
-- `view`: `Front` (default), `Right`, `Left`, `Back`, `Top`, `Bottom` or `Isometric`. `frame` defaults to 0 and renders a single 768 × 768 image. Instead, `frames` takes 2–8 frame numbers in the requested order, inclusive range 0–120. Sheets use 384 × 384 tiles, up to four per row, left to right then down. Each sheet uses one camera fit across all requested poses. Separate jobs refit independently, so exported pixels are not a fixed-camera numerical comparison between jobs.
+- `view`: `Front` (default), `Right`, `Left`, `Back`, `Top`, `Bottom` or `Isometric`. `frame` defaults to 0 and renders a single 768 × 768 image. Instead, `frames` takes 2–8 frame numbers in the requested order, inclusive range 0–120. Sheets use 384 × 384 tiles, up to four per row, left to right then down. By default one camera fit covers all requested poses; `follow:true` pans between them at constant scale. Separate jobs refit independently, so exported pixels are not a fixed-camera numerical comparison between jobs.
 - The PNG uses the active subdivision level. The GLB uses that level and the full animation if present. The project keeps editable rest geometry, levels and motion. The frame request never bakes a pose. MCP returns a JSON text content block and one PNG image block. CLI returns only the JSON report; the PNG is on disk either way.
 
 ### Construct and position pieces

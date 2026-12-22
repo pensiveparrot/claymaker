@@ -376,6 +376,10 @@ try {
   finger('pointerdown',4,x);finger('pointerdown',5,x+40);finger('pointermove',5,x+60);
   finger('pointerup',4,x);finger('pointerup',5,x+60);
   check(!drag&&zoom>1&&encode(mesh)===initial&&!past.length,'pinch rolls back first finger');frame();
+  finger('pointerdown',4,x);finger('pointerdown',5,x+40);finger('pointerup',5,x+80);finger('pointerup',4,x);
+  check(!drag&&Math.abs(zoom-2)<1e-6&&encode(mesh)===initial,'pinch includes release-only movement');frame();
+  finger('pointerdown',4,x);finger('pointerdown',5,x+40);finger('pointercancel',5,x+80);finger('pointerup',4,x);
+  check(!drag&&zoom===1,'pinch ignores cancel coordinates');
   canvas.onpointerdown(e);
   for(let i=1;i<9;i++){
     canvas.onpointermove({...e,clientX:e.clientX+i*12});
@@ -494,6 +498,13 @@ try {
   check(colorFile.name.endsWith('.glb')&&new DataView(colorFile.data).getUint32(0,true)===0x46546c67,'GLB export');
   check(exported.name.endsWith('.stl')&&exported.data.byteLength===84+50*mesh.faces.length/3,'active level STL');
   const penMask={...e,ctrlKey:true,pointerType:'pen',pressure:.5};
+  const featherStart={...penMask,pressure:0},maskAtStart=mesh.mask.slice();
+  canvas.onpointerdown(featherStart);
+  canvas.onpointermove({...featherStart,clientX:e.clientX+42});
+  check(!drag.hasDab&&!drag.grid&&mesh.mask.every((v,i)=>v===maskAtStart[i]),'zero pressure skips deposition and grid setup');
+  canvas.onpointermove({...penMask,clientX:e.clientX+80});
+  check(drag.hasDab&&mesh.mask.some((v,i)=>v!==maskAtStart[i]),'contact resumes smoothly after zero force');
+  canvas.onpointercancel({...penMask,type:'pointercancel'});
   $('stabilize').value=12;canvas.onpointerdown(penMask);
   const held=mesh.mask.slice();
   canvas.onpointermove({...penMask,clientX:e.clientX+6,pressure:1});

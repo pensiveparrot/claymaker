@@ -158,6 +158,12 @@ with tempfile.TemporaryDirectory() as folder:
             face,_=call('clay_pick',focusJoint=3,frames=[0,24],pixels=[[192,192],[576,192]])
             assert [hit['joint'] for hit in face['hits']]==[3,3]
             call('clay_pick',fail=True,focusJoint=99,pixels=[[384,384]])
+            follow=dict(focusJoint=13,follow=True,frames=[0,20,59,86])
+            tracking,_=call('clay_build',**follow)
+            centers,_=call('clay_pick',**follow,pixels=[[192+i*384,192] for i in range(4)])
+            assert [p['joint'] for p in centers['hits']]==[13]*4
+            assert (root/tracking['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
+            call('clay_build',fail=True,follow=True)
             assert dancer['parts']==290 and len(dancer['joints'])==15 and len(preview[0]['data'])>10000
             assert (root/dancer['files']['glb']).read_bytes()==(server.parents[1]/'ink-dancer.glb').read_bytes()
             updated,_ = call('clay_build',source=dancer['files']['project'],changes=[{'joint':13,'keys':[[20,10]]}],frame=20,view='Isometric')
@@ -168,6 +174,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 17 invalid jobs, joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, eight scoped brushes, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 18 invalid jobs, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, eight scoped brushes, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

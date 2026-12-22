@@ -101,16 +101,18 @@ function touchInput(e){
     if(drag)canvas.onpointercancel({type:'pointercancel',pointerId:drag.id});
     gesture=pair();drag={tool:'Gesture'};$('ring').hidden=true;
   }else if(!contacts.has(id))return;
-  else if(e.type==='pointermove'){
+  else if(e.type==='pointermove'||(gesture&&e.type==='pointerup')){
+    const previous=contacts.get(id);
     contacts.set(id,{x:e.offsetX,y:e.offsetY});
     if(!gesture)return;
-    if(contacts.size===2){
+    if(contacts.size===2&&(previous.x!==e.offsetX||previous.y!==e.offsetY)){
       const next=pair(),target=Math.max(.08,Math.min(25,zoom*next.distance/gesture.distance));
       panX=next.x-(gesture.x-panX)*target/zoom;
       panY=next.y-(gesture.y-panY)*target/zoom;
       gesture=next;zoom=target;camera();
     }
-  }else{
+  }
+  if(e.type!=='pointerdown'&&e.type!=='pointermove'){
     contacts.delete(id);
     if(!gesture)return;
     if(!contacts.size){gesture=null;drag=null;draw()}

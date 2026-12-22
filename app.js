@@ -799,7 +799,7 @@ canvas.onpointerdown=e=>{
     if(tool==='Layer'){
       drag.peak=new Float32Array(mesh.mask.length);drag.height=Number($('layerHeight').value)/100;
     }
-    if(tool!=='Move'){stamp(center,e);if(tool!=='Paint'&&tool!=='Mask')refresh(true,drag.partPatch)}
+    if(tool!=='Move'&&drag.pressure>0){stamp(center,e);if(tool!=='Paint'&&tool!=='Mask')refresh(true,drag.partPatch)}
   }
 };
 canvas.onpointermove=e=>{
@@ -864,13 +864,15 @@ function movePointer(e,force=strokePressure(e),viewport){
     let changed=false;
     for(let i=1;i<=count;i++){
       const t=steps>count?i/count:(i*spacing-carry)/distance;
+      const forceAtDab=drag.pressure+(pressure-drag.pressure)*t;
+      if(forceAtDab<=0)continue; // Preserve spacing, skip picking and brush work.
       const point=hit(drag.x+dx*t,drag.y+dy*t,surface,drag.load?drag:null,viewport);
       if(!point)continue;
       if(surface){
         const id=surface.labels[surface.vertex];
         if(surface.locks?surface.locks[id]:id!==surface.id)continue;
       }
-      stamp(point,e,null,drag.pressure+(pressure-drag.pressure)*t);changed=true;
+      stamp(point,e,null,forceAtDab);changed=true;
     }
     drag.travel=steps>count?0:total-steps*spacing;
     drag.x=x;drag.y=y;drag.pressure=pressure;

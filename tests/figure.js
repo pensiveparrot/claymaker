@@ -67,6 +67,20 @@ async function testFigure(){
   $('frameJoint').click();verify(zoom===wideZoom,'restore wide shot');$('motionClose').click();
   verify(jointCount>=15&&meshIslands(mesh).groups.length===290,'detailed articulated assembly with trailing locks and facial detail');
   const run=rig.runs.findIndex(([,id])=>id===tuft),root=rig.runs[run-1][0]*3;
+  verify(!!$('followJoint'),'tracking camera toggle');
+  $('animate').click();$('joint').selectedIndex=tuft;$('joint').onchange();$('frameJoint').click();$('followJoint').click();
+  const followBox=$('followJoint').getBoundingClientRect();
+  verify(followBox.width===followBox.height&&followBox.width>0&&$('followLabel').clientHeight>=28,'square checkbox with full-row tracking target');
+  const trackedZoom=zoom,anchorX=panX,tipIds=Array.from(headIds.keys()).filter(v=>headIds[v]===tuft);
+  const freeWidth=Math.min(rect.width,$('motion').getBoundingClientRect().left-rect.left);
+  for(let i=0;i<=120;i++){
+    $('timeline').value=i;$('timeline').oninput();
+    verify(zoom===trackedZoom&&tipIds.every(v=>Math.abs(mesh.p[3*v]*scale+panX+(rect.width-freeWidth)/2)<freeWidth/2&&Math.abs(mesh.p[3*v+1]*scale-panY)<rect.height/2),'bristles inside tracking frame '+i);
+    if(i===59)verify(Math.abs(panX-anchorX)>1,'tracking camera follows lateral travel');
+  }
+  $('frameJoint').click();verify($('followJoint').hidden&&!$('followJoint').checked,'closing close-up clears tracking');
+  $('motionClose').click();verify(encode(mesh)===text,'tracking leaves project untouched');
+  verify(tipIds.some(v=>mesh.paint[4*v]<90&&rest[3*v+1]<-.72),'bristles shade toward dark ink at the tip');
   const rotatePoint=(m,i)=>[0,4,8].map(r=>m[r]*rest[i]+m[r+1]*rest[i+1]+m[r+2]*rest[i+2]+m[r+3]);
   let flex=0;
   const matrixRig={...rig,runs:[]},empty=new Float32Array();

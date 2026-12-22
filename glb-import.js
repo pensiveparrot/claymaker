@@ -93,10 +93,12 @@ function importGLB(bytes){
     // and skin using the original geometry bytes, without re-quantizing RGB.
     const {p,faces,colors,lo,hi}=target;
     appendGLBPrimitive(doc.meshes?.[0]?.primitives?.[0],accessor,glbTransform({}),1,target,true);
-    const model=readProject({version:1,p,faces,colors,mask:new Array(p.length/3).fill(0),source:motion.source});
+    const local=motion.local===true;
+    requireGLB(!local||motion.source,'missing animation placement.');
+    const model=readProject({version:1,p,faces,colors,mask:new Array(p.length/3).fill(0),source:motion.source},local);
     const rig=validateRig(motion.rig,model.weights.length),layout=glbLayout(model,lo,hi);
     const geometry=bytes.slice(bin,bin+layout.buffers[0].byteLength);
-    const expected=new Uint8Array(riggedClip(layout,geometry,model,rig)),original=new Uint8Array(bytes);
+    const expected=new Uint8Array(riggedClip(layout,geometry,model,rig,local)),original=new Uint8Array(bytes);
     requireGLB(expected.length===original.length&&expected.every((v,i)=>v===original[i]),'animation no longer matches ClayMaker controls. Open the original project.');
     model.levels[0].rig=rig;model.instances=1;return model;
   }

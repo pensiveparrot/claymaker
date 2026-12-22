@@ -545,13 +545,13 @@ function decode(text) {
   }
   return data;
 }
-function readProject({version,p,faces,mask,baseCount,depth,level,source,colors}) {
+function readProject({version,p,faces,mask,baseCount,depth,level,source,colors},local=false) {
   if(![p,faces,mask].every(Array.isArray)) throw Error('Invalid project');
   if(source!==undefined){
     const {center,scale}=source;
     if(!Array.isArray(center)||center.length!==3||!center.every(Number.isFinite)||
        !Number.isFinite(scale)||scale<=0||!p.every(Number.isFinite)) throw Error('Invalid source transform');
-    p=p.map((v,i)=>(v-center[i%3])/scale);
+    if(!local)p=p.map((v,i)=>(v-center[i%3])/scale);
   }
   if(![1,2].includes(version) || !mask.length || mask.length>65538 ||
     p.length!==3*mask.length || !faces.length || faces.length%3 || faces.length>393216 ||

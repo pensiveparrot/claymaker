@@ -198,6 +198,7 @@ function inkDancer(){
   rod(101,339,173,255,11,gold,55);rod(128,307,169,259,6,light,64);
   for(const [x,y,r] of [[170,256,10],[138,294,12],[126,309,14],[104,333,20]])oval(gold,x,y,58,r,r*.86,r);
   bone=tuft;
+  const bristleStart=p.length/3;
   sweep(cream,[[111,331,0],[92,347,27],[76,367,36],[56,396,30],[33,434,0]],50,32);
   for(let i=-3;i<=3;i++){
     const x=i*7;
@@ -206,6 +207,17 @@ function inkDancer(){
   for(let i=-3;i<=3;i++){
     const x=i*7;
     flowing(0xb8acb3,[[94+x,342+x*.56,0,0,57],[72+x,360+x*.6,1.5,1.5,89-Math.abs(i)*3],[53+x*.8,393+x*.5,2,2,85-Math.abs(i)*3],[33,434,0,0,50]],50,8);
+  }
+  // The dipped tip fades through warm grey to deep violet ink. Keep the
+  // strand topology and original paint near the gold socket intact.
+  const ink=[53,46,62];
+  for(let v=bristleStart;v<p.length/3;v++){
+    const along=(250-246*p[3*v+1]-365)/65;
+    const t=Math.min(1,Math.max(0,along)),amount=t*t*(3-2*t);
+    for(let k=0;k<3;k++){
+      const j=4*v+k;
+      colors[j]=Math.round(colors[j]*(1-amount)+ink[k]*amount);
+    }
   }
   bone=wand;
   rod(280,125,289,115,9,light,58);rod(298,107,305,99,10,gold,58);
@@ -223,7 +235,11 @@ function inkDancer(){
   sweep(meshSleeve,[[254,145,0],[242,144,10],[220,137,11],[190,119,8],[178,114,0]],61,16);
   for(let i=0;i<3;i++)oval(i===1?red:cream,187+i*6,117+i*3,62,4,10,9,-4);
   oval(cream,176,111,63,11,7,7,5);
-  for(let i=0;i<4;i++)line(cream,65,1.9,176,109+i*2,165,102+i*4,156+i*2,99+i*5);
+  // Taper each gloved finger through a bent knuckle.
+  for(let i=0;i<4;i++){
+    const x=156+i*2,y=99+i*5;
+    sweep(cream,[[178,109+2*i,0],[175,109+2*i,2.2],[166,102+4*i,1.9],[x+2,y,1.35],[x,y+1,0]],65+i*.6,8);
+  }
   bone=wind;
   for(const [x,y,s] of [[76,100,1],[348,264,-1],[356,369,-1]]){
     for(let i=0;i<2;i++)flowing(i?teal:jade,[[x,y+i*5,0],[x+36*s,y+3+i*6,2],[x+85*s,y+4+i*7,3],[x+99*s,y+10+i*8,3],[x+86*s,y+17+i*9,4],[x+43*s,y+17+i*10,3],[x+21*s,y+15+i*9,0]],-58-i*4);

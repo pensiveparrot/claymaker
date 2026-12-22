@@ -388,6 +388,7 @@
   <label for="joint">Joint</label><select id="joint" aria-describedby="pickHint"></select>
   <p id="pickHint" role="status">Tap a surface to pause and select its joint.</p>
   <button id="frameJoint" aria-pressed="false" aria-describedby="jointCount" title="Fit the posed joint or branch. Press again for the whole model.">Joint close-up</button>
+  <label id="followLabel" hidden><input id="followJoint" hidden type="checkbox">Follow motion</label>
   <button id="spotlight" aria-pressed="false" aria-describedby="jointCount" title="Dim geometry outside the selected joint during playback">Spotlight joint</button>
   <label id="branchLabel" for="includeChildren"><input type="checkbox" id="includeChildren">Include child joints</label>
   <output id="jointCount" for="joint includeChildren" aria-live="polite"></output>

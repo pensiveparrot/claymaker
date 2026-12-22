@@ -19,7 +19,11 @@ function glbLayout({p,faces},min,max){
 }
 function binaryGLB(mesh,baseColor,rig=null){
   const {p,faces,levels,paint}=mesh,count=p.length/3,size=p.length*4;
-  const coord=sourceCoordinates(p,levels),normal=new Float32Array(p.length);
+  // Keep small details near the local origin when world-space Float32
+  // rounding would dominate the animation. Restore placement on the rig.
+  const source=levels[0].source;
+  const local=!!(rig&&source&&source.center.some(v=>Math.abs(v)>64*source.scale));
+  const coord=sourceCoordinates(p,local?null:levels),normal=new Float32Array(p.length);
   normals(mesh,normal);
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
   const doc=glbLayout(mesh,min,max),bin=new DataView(new ArrayBuffer(doc.buffers[0].byteLength));
@@ -39,7 +43,7 @@ function binaryGLB(mesh,baseColor,rig=null){
     }
   }
   for(let i=0;i<faces.length;i++)bin.setUint32(3*size+4*i,faces[i],true);
-  if(rig)return riggedClip(doc,bin.buffer,mesh,rig);
+  if(rig)return riggedClip(doc,bin.buffer,mesh,rig,local);
   return packGLB(doc,bin.buffer);
 }
 function packGLB(doc,buffer){
@@ -55,9 +59,9 @@ function packGLB(doc,buffer){
 function animatedGLB(model,color,rig){
   return binaryGLB(model,color,validateRig(rig,model.weights.length));
 }
-// One rigid weight per vertex. Bind matrices use the same source-space
-// convention as POSITION. The mesh node is separate from the joint tree.
-function riggedClip(doc,geometry,model,{joints,runs,hinges}){
+// One rigid weight per vertex. Bind matrices use the same coordinate space
+// as POSITION. The mesh node is separate from the joint tree.
+function riggedClip(doc,geometry,model,{joints,runs,hinges},local=false){
   let size=geometry.byteLength;
   const chunks=[new Uint8Array(geometry)],count=model.p.length/3;
   function append(array,type,width,extra={}){
@@ -71,13 +75,19 @@ function riggedClip(doc,geometry,model,{joints,runs,hinges}){
   for(const [end,id] of active)for(;v<end;v++){ids[4*v]=id;weights[4*v]=1}
   const attr=doc.meshes[0].primitives[0].attributes;
   attr.JOINTS_0=append(ids,'VEC4',4);attr.WEIGHTS_0=append(weights,'VEC4',4);
-  const source=model.levels[0].source,scale=source?.scale??1,origin=source?.center??[0,0,0];
+  const source=model.levels[0].source,space=local?null:source;
+  const scale=space?.scale??1,origin=space?.center??[0,0,0];
   // Preserve authoring controls alongside the standard sampled glTF clip.
   doc.extras={clayMotion:{version:1,source,rig:{joints,runs:active,hinges}}};
   const bind=new Float32Array(joints.length*16),times=Float32Array.from({length:121},(_,i)=>i/30);
   const input=append(times,'SCALAR',1,{min:[0],max:[4]});
   const clip={name:'Sway',samplers:[],channels:[]};
   doc.nodes[0].skin=0;doc.nodes.push({name:'Armature'});doc.scenes[0].nodes.push(1);
+  if(local){
+    doc.extras.clayMotion.local=true;
+    doc.nodes[1].translation=source.center;
+    doc.nodes[1].scale=Array(3).fill(source.scale);
+  }
   joints.forEach(([name,parent,x,y],i)=>{
     const px=x*scale+origin[0],py=y*scale+origin[1];
     // Older planar files bound at source Z=0. Keep their bytes stable.

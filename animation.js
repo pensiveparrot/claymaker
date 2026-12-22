@@ -72,6 +72,25 @@ function jointVertices(runs,count,selected){
   }
   return vertices;
 }
+// A sphere around the rest bounds follows a rigid joint through every
+// rotation without zoom pumping or a second scan of the posed vertices.
+function trackingSphere(p,ids){
+  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(const v of ids)for(let k=0;k<3;k++){
+    const x=p[3*v+k];lo[k]=Math.min(lo[k],x);hi[k]=Math.max(hi[k],x);
+  }
+  const center=lo.map((x,k)=>(x+hi[k])/2);
+  let radius2=0;
+  for(const v of ids){
+    const i=3*v;
+    radius2=Math.max(radius2,(p[i]-center[0])**2+(p[i+1]-center[1])**2+(p[i+2]-center[2])**2);
+  }
+  return {center,span:Math.max(.00001,2*Math.sqrt(radius2))};
+}
+function trackedCenter({center:[x,y,z]},m,r){
+  const a=m[0]*x+m[1]*y+m[2]*z+m[3],b=m[4]*x+m[5]*y+m[6]*z+m[7],c=m[8]*x+m[9]*y+m[10]*z+m[11];
+  return [r[0]*a+r[3]*b+r[6]*c,r[1]*a+r[4]*b+r[7]*c];
+}
 function bindIsland(model,rig,id,parent,name){
   const batch=bindingBatch(model,rig);
   if(!batch.add(Array.isArray(id)?id:[id],parent,name))return false;
@@ -185,6 +204,7 @@ function bindIsland(model,rig,id,parent,name){
     time.style.setProperty('--progress',frame/1.2+'%');
     $('frameValue').value=frame+' / 120';time.setAttribute('aria-valuetext',frame+' of 120');
     matrices=poseRig(rig,frame,preview.original.positions,mesh.positions,restNormals,n);
+    if(preview.tracking)track();
     updateOverlay();
     dirty|=GEOMETRY;pendingRanges=null;view.matrix=null;draw();
   }
@@ -321,20 +341,32 @@ function bindIsland(model,rig,id,parent,name){
     const button=$('spotlight');
     button.setAttribute('aria-pressed',button.getAttribute('aria-pressed')!=='true');previewScope();
   };
-  const closeUp=$('frameJoint');
+  const closeUp=$('frameJoint'),follow=$('followJoint');
+  function track(magnification=scale){
+    const [x,y]=trackedCenter(preview.tracking,matrices[joint.selectedIndex],rotation);
+    panX=preview.tracking.offset-magnification*x;panY=magnification*y;
+  }
+  follow.onchange=refit;
   function refit(){
     if(!preview?.wide)return;
-    if(closeUp.disabled||closeUp.getAttribute('aria-pressed')!=='true'){
-      closeUp.setAttribute('aria-pressed','false');
+    delete preview.tracking;
+    const off=closeUp.disabled||closeUp.getAttribute('aria-pressed')!=='true';
+    $('followLabel').hidden=follow.hidden=off;
+    if(off){
+      follow.checked=false;closeUp.setAttribute('aria-pressed','false');
       ({zoom,panX,panY}=preview.wide);delete preview.wide;
     }else{
       const vertices=jointVertices(rig.runs,mesh.mask.length,jointScope());
-      const {span,x,y}=sheetBounds(mesh.p,rotation,vertices);
+      const bounds=follow.checked?trackingSphere(preview.original.p,vertices):sheetBounds(mesh.p,rotation,vertices);
+      const {span,x,y}=bounds;
       const w=canvas.clientWidth,h=canvas.clientHeight;
       const available=Math.max(1,Math.min(w,dialog.getBoundingClientRect().left-canvas.getBoundingClientRect().left));
       const unit=Math.min(w,h)*.36;
       zoom=Math.min(25,.82*Math.min(available,h)/(unit*Math.max(.00001,span)));
-      panX=(available-w)/2-unit*zoom*x;panY=unit*zoom*y;
+      if(follow.checked){
+        preview.tracking={...bounds,offset:(available-w)/2};
+        track(unit*zoom);
+      }else{panX=(available-w)/2-unit*zoom*x;panY=unit*zoom*y;}
     }
     camera();updateOverlay();
   }
@@ -429,6 +461,7 @@ function bindIsland(model,rig,id,parent,name){
     restNormals=n.slice();install(snapshot(mesh));
     $('jointFocus').open=false;$('includeChildren').checked=false;
     closeUp.setAttribute('aria-pressed','false');
+    $('followLabel').hidden=follow.hidden=true;follow.checked=false;
     $('spotlight').setAttribute('aria-pressed',inspecting);
     toggle.setAttribute('aria-pressed',inspecting);
     $('rigTools').open=false;$('bindPart').removeAttribute('max');

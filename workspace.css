@@ -314,8 +314,9 @@ body:has(#motion[open]) :is(.viewportTools,#navBar,#inspector>*,#wire,#notice,fo
 #loopKeys{width:100%;min-height:36px;margin-top:6px}
 #previewLoop output{font-variant-numeric:tabular-nums;color:inherit}
 #previewLoop summary,#jointFocus summary{cursor:pointer;color:var(--accent);padding:7px 0}
-#motion #branchLabel{display:flex;align-items:center;justify-content:flex-start;gap:6px;font-size:12px}
-#motion #includeChildren{width:18px;height:18px;min-height:18px;accent-color:var(--accent)}
+#motion #followLabel:not([hidden]),#motion #branchLabel{display:flex;align-items:center;justify-content:flex-start;gap:6px;font-size:12px}
+#motion #followLabel,#motion #branchLabel{min-height:32px;cursor:pointer}
+#motion #followJoint,#motion #includeChildren{width:18px;height:18px;min-height:18px;accent-color:var(--accent)}
 #jointCount{display:block;color:#adddd6;font-size:12px;margin:3px 0 6px}
 #motion #frameJoint[aria-pressed=true],#motion #spotlight[aria-pressed=true]{color:#75ffe4;border-color:#75ffe4;background:#153a37}
 #sculptJoint,#lockJoint{width:100%;margin-bottom:8px}

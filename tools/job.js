@@ -137,7 +137,7 @@ function describePart(model,points){
   }
   return front===null?{}:{min,max,front:Array.from(model.p.subarray(front,front+3))};
 }
-function pixelHits(model,poses,frames,matrix,viewport,size,cols){
+function pixelHits(model,poses,frames,matrix,size,cols){
   const rig=model.levels[0].rig,labels=meshIslands(model).labels;
   const tiles=new Map(),hits=Array(job.pixels.length).fill(null);
   job.pixels.forEach(([x,y],index)=>{
@@ -152,7 +152,7 @@ function pixelHits(model,poses,frames,matrix,viewport,size,cols){
   for(const [tile,indices] of tiles){
     // Rebuild once per requested pose; reuse that pose's block index for every pixel.
     projected.matrix=null;
-    const posed=poses[tile].p,geometry={p:posed,faces:model.faces};
+    const {p:posed,viewport}=poses[tile],geometry={p:posed,faces:model.faces};
     for(const index of indices){
       const [x,y]=job.pixels[index],face={sample:true};
       const u=(2*(x%size+.5)/size-1-viewport[2])/viewport[0];
@@ -203,22 +203,30 @@ function renderJob(model,rig,report){
     focus=jointVertices(active.runs,model.mask.length,{[job.focusJoint]:true});
     if(!focus.length)throw Error('Focus joint has no active vertices');
   }
+  const sphere=job.follow?trackingSphere(model.p,focus):null;
   const normalsIn=job.build?n:new Float32Array();
   const poses=frames.map(frame=>{
     const p=model.p.slice(),norm=normalsIn.slice();
-    if(active)poseRig(active,frame,model.p,p,normalsIn,norm);
+    const world=active&&poseRig(active,frame,model.p,p,normalsIn,norm);
+    if(sphere){
+      const [x,y]=trackedCenter(sphere,world[job.focusJoint],matrix),fit=1.8/sphere.span;
+      return {p,norm,viewport:new Float32Array([fit,fit,-fit*x,-fit*y])};
+    }
     const {span,x,y}=sheetBounds(p,matrix,focus);
     left=Math.min(left,x-span/2);right=Math.max(right,x+span/2);
     bottom=Math.min(bottom,y-span/2);top=Math.max(top,y+span/2);
     return {p,norm};
   });
-  const fit=1.8/Math.max(.000001,right-left,top-bottom);
-  const viewport=new Float32Array([fit,fit,-fit*(left+right)/2,-fit*(bottom+top)/2]);
-  if(job.pixels)return pixelHits(model,poses,frames,matrix,viewport,size,cols);
+  if(!sphere){
+    const fit=1.8/Math.max(.000001,right-left,top-bottom);
+    const viewport=new Float32Array([fit,fit,-fit*(left+right)/2,-fit*(bottom+top)/2]);
+    for(const pose of poses)pose.viewport=viewport;
+  }
+  if(job.pixels)return pixelHits(model,poses,frames,matrix,size,cols);
   const image=document.createElement('canvas'),ctx=image.getContext('2d');
   image.width=size*cols;image.height=size*Math.ceil(frames.length/cols);
   canvas.width=canvas.height=size;
-  poses.forEach(({p,norm},i)=>{
+  poses.forEach(({p,norm,viewport},i)=>{
     mesh.p.set(p);n.set(norm);dirty|=GEOMETRY;pendingRanges=null;
     renderModel(matrix,viewport,false);
     if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL render failed');
