@@ -304,7 +304,9 @@ try {
   keyPress('Escape');check(!drag&&encode(mesh)===initial,'cancel keyboard stroke');
   keyPress('Enter');keyPress('ArrowLeft');keyPress('Enter');
   check(!drag&&past.length===1,'keyboard undo grouping');$('undo').click();
-  $('navPan').click();canvas.onpointerdown(e);canvas.onpointermove({...e,clientX:e.clientX+12});canvas.onpointerup(e);
+  const unpanned=hit(x,y);
+  $('navPan').click();canvas.onpointerdown(e);canvas.onpointermove({...e,clientX:e.clientX+12,clientY:e.clientY+41});canvas.onpointerup(e);
+  check(panY===41&&hit(x+12,y+41)?.every((v,i)=>Math.abs(v-unpanned[i])<1e-6),'panned brush hits rendered surface');
   check(panX===12&&encode(mesh)===initial,'pan over mesh');$('navDraw').click();frame();
   const finger=(type,pointerId,offsetX)=>canvas.dispatchEvent(new PointerEvent(type,{pointerId,pointerType:'touch',clientX:rect.left+offsetX,clientY:rect.top+y}));
   finger('pointerdown',4,x);finger('pointerdown',5,x+40);finger('pointermove',5,x+60);

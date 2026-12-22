@@ -99,6 +99,13 @@ async function runModels(){
     try{
       const bytes=await (await fetch(path)).arrayBuffer(),ext=name.split('.').pop().toLowerCase();
       const input=ext==='obj'||ext==='off'?new TextDecoder().decode(bytes):bytes;
+      if(name==='box_longline.obj'){
+        try{importOBJ(input)}catch(e){
+          if(!e.message.includes('polygon on line 24'))throw e;
+          lines.push(`${name}: expected rejection: ${e.message}`);rejected++;continue;
+        }
+        throw Error('accepted repeatedly wound polygon');
+      }
       if(name==='CesiumMilkTruck.glb'){
         try{importGLB(bytes)}catch(e){
           if(!e.message.includes('static glTF'))throw e;
@@ -193,7 +200,7 @@ async function runModels(){
   duel.faces.forEach((v,i)=>{for(let k=0;k<3;k++)reference[3*i+k]=duel.p[3*v+k]});
   lines.push(`Additional generated Dragon Duel: ${duel.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${await exchange(duel,reference)}`);
   lines.push(`Assimp OFF cross-check: max AssJSON error ${assimpError.toPrecision(6)} vs raw OFF coordinates`);
-  lines.push(`${passed} models; ${5*passed} geometry comparisons; ${rejected} expected rejection. ${passed===files.length-1&&rejected===1?'PASS':'FAIL'}`);
+  lines.push(`${passed} models; ${5*passed} geometry comparisons; ${rejected} expected rejections. ${passed===files.length-2&&rejected===2?'PASS':'FAIL'}`);
   return lines.join('\n');
 }
 runModels().catch(e=>'FAIL '+e.stack).then(body=>fetch('/report',{method:'POST',body}));

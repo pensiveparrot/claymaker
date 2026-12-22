@@ -177,6 +177,26 @@ function snapshot({positions,weights,paint,levels,level}) {
 }
 // Ordinary OBJ geometry is edited in a unit-sized local frame. Keep its
 // source transform on the shared base level for undo and all subdivisions.
+// Accept a first-corner fan only when its projected wedges turn in one
+// direction without wrapping around the anchor. Reject folds and star faces.
+function validOBJFan(p,ids){
+  const area=[0,0,0];
+  for(let i=1;i<ids.length-1;i++)for(let k=0;k<3;k++){
+    const a=(k+1)%3,b=(k+2)%3,o=3*ids[0],v=3*ids[i],w=3*ids[i+1];
+    area[k]+=(p[v+a]-p[o+a])*(p[w+b]-p[o+b])-(p[v+b]-p[o+b])*(p[w+a]-p[o+a]);
+  }
+  const axis=area.map(Math.abs).indexOf(Math.max(...area.map(Math.abs)));
+  const a=(axis+1)%3,b=(axis+2)%3,o=3*ids[0];
+  let turn=0;
+  for(let i=1;i<ids.length-1;i++){
+    const v=3*ids[i],w=3*ids[i+1];
+    const x=p[v+a]-p[o+a],y=p[v+b]-p[o+b],u=p[w+a]-p[o+a],z=p[w+b]-p[o+b];
+    const cross=x*z-y*u;
+    if(cross*area[axis]<=0)return false;
+    turn+=Math.atan2(Math.abs(cross),x*u+y*z);
+  }
+  return turn<2*Math.PI-1e-10;
+}
 function importOBJ(text){
   const p=[],faces=[],colors=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
   let lineNumber=0;
@@ -198,7 +218,7 @@ function importOBJ(text){
       if(rgb.length===3&&rgb.every(c=>c>=0&&c<=1)) colors.push(...rgb.map(c=>Math.round(c*255)),255);
       else colors.push(0,0,0,0);
     } else {
-      if(values.length!==3&&values.length!==4) throw Error(`Triangulate the polygon on line ${lineNumber} first.`);
+      if(values.length<3||values.length>64) throw Error(`Triangulate the polygon on line ${lineNumber} first.`);
       const ids=values.map(token=>{
         const index=Number(token.split('/',1)[0]);
         const id=index<0?p.length/3+index:index-1;
@@ -206,8 +226,8 @@ function importOBJ(text){
         return id;
       });
       if(new Set(ids).size!==ids.length) throw Error(`Repeated vertex on line ${lineNumber}.`);
-      faces.push(ids[0],ids[1],ids[2]);
-      if(ids.length===4) faces.push(ids[0],ids[2],ids[3]);
+      if(ids.length>4&&!validOBJFan(p,ids))throw Error(`Triangulate the polygon on line ${lineNumber} first.`);
+      for(let i=2;i<ids.length;i++)faces.push(ids[0],ids[i-1],ids[i]);
       if(faces.length>393216) throw Error('Maximum 131,072 triangles after triangulation.');
     }
   }

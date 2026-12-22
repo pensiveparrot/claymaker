@@ -378,6 +378,13 @@
     <label for="pivotY">Joint pivot Y</label><input id="pivotY" type="number" step="0.01" min="-10000" max="10000">
     <label for="pivotZ">Joint pivot Z · depth</label><input id="pivotZ" type="number" step="0.01" min="-10000" max="10000">
   </details>
+  <details id="jointFocus">
+    <summary>Sculpt by joint</summary>
+    <label for="includeChildren"><input type="checkbox" id="includeChildren">Include child joints</label>
+    <output id="jointCount" for="joint includeChildren"></output>
+    <p id="jointHint">Saves motion, replaces the mask and frames the selected rest geometry. Undo restores both edits.</p>
+    <button id="sculptJoint" aria-describedby="jointHint jointCount">Save &amp; sculpt joint</button>
+  </details>
   <button id="saveMotion">Save motion</button>
   <button id="exportMotion">Export animated GLB</button>
   <button id="bakeMotion" aria-describedby="bakeHint">Bake pose</button>

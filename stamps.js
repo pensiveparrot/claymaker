@@ -85,11 +85,16 @@ function previewStamp(pressure,x,y){
   const ring=$('ring');ring.style.left=drag.x+'px';ring.style.top=drag.y+'px';
   ring.style.width=ring.style.height=2*pixels+'px';
   // Every preview starts from the same snapshot, regardless of event frequency.
+  // The frozen eligibility list also bounds every previous preview.
+  // Restore just that attribute and those vertices, never unrelated islands.
+  const field=tool==='Paint'?'paint':tool==='Mask'?'mask':'p';
+  const width=field==='paint'?4:field==='mask'?1:3,src=before[field],dst=mesh[field];
+  if(drag.partIds){
+    for(const v of drag.partIds)for(let k=v*width;k<(v+1)*width;k++)dst[k]=src[k];
+  }else dst.set(src);
   if(tool==='Paint'){
-    mesh.paint.set(before.paint);
     paintDab(mesh,pigment,strength,center,size,symmetry,1,alpha,drag.indexForStroke);
   }else{
-    mesh.p.set(before.p);mesh.mask.set(before.mask);
     dab(mesh,drag.baseNormals||n,tool,center,size,strength,symmetry,null,1,alpha,null,drag.indexForStroke);
     if(tool==='Relief'){refresh(false,drag.partPatch);return}
   }

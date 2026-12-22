@@ -223,7 +223,24 @@ function bindIsland(model,rig,id,parent,name){
     $('hingeAxis').value=axis;$('pivotZ').value=z.toFixed(4);
     $('pivotX').value=current()[2].toFixed(4);$('pivotY').value=current()[3].toFixed(4);
   }
+  // Recount bindings only on open and rebind. Parent-first ordering lets
+  // a single pass over the joints include every descendant when browsing.
+  let activeCounts;
+  function jointScope(){
+    const selected=new Uint8Array(rig.joints.length),children=$('includeChildren').checked;
+    let count=0;
+    rig.joints.forEach(([,parent],i)=>{
+      if(i===joint.selectedIndex||children&&selected[parent]){
+        selected[i]=1;count+=activeCounts[i];
+      }
+    });
+    $('jointCount').value=count?count.toLocaleString()+' active points':'No points at this level';
+    $('sculptJoint').disabled=!count;
+    return selected;
+  }
+  $('includeChildren').onchange=jointScope;
   function updateJoint(){
+    jointScope();
     rebuildKeys();updatePivotFields();const parent=current()[1];
     $('parentJoint').textContent=parent<0?'Root joint':'Parent · '+rig.joints[parent][0];
   }
@@ -239,6 +256,13 @@ function bindIsland(model,rig,id,parent,name){
     show();
   };
   function listJoints(index){
+    activeCounts=new Uint32Array(rig.joints.length);
+    let start=0;
+    for(const [end,id] of rig.runs){
+      activeCounts[id]+=Math.min(end,mesh.mask.length)-start;
+      if(end>=mesh.mask.length)break;
+      start=end;
+    }
     $('rigTitle').textContent=(mesh.levels[0].name||'Sculpt')+' · '+rig.joints.length+' joint'+(rig.joints.length===1?'':'s');
     joint.replaceChildren(...rig.joints.map(([name])=>new Option(name)));
     joint.selectedIndex=index;updateJoint();
@@ -278,6 +302,7 @@ function bindIsland(model,rig,id,parent,name){
     preview={original:mesh,kind:'Animate',yaw,pitch,panX,panY,zoom};
     rig=structuredClone(mesh.levels[0].rig||{joints:[['Whole sculpt',-1,0,0,12]],runs:[[mesh.weights.length,0]]});
     restNormals=n.slice();install(snapshot(mesh));
+    $('jointFocus').open=false;$('includeChildren').checked=false;
     $('rigTools').open=false;$('bindPart').removeAttribute('max');
     $('bindPart').value=$('partNumber').value||1;$('jointName').value=$('bindStatus').textContent='';
     listJoints(Math.min(1,rig.joints.length-1));
@@ -286,18 +311,38 @@ function bindIsland(model,rig,id,parent,name){
     panX=-overlap/2;zoom*=1.15*Math.max(.2,1-overlap/canvas.clientWidth);camera();show();
   };
   function finish(mode){
-    pause();const saved=preview,bake=mode==='bake',result=bake?mesh:saved.original;
+    pause();const saved=preview,bake=mode==='bake',focus=mode==='focus';
+    const result=bake?mesh:focus?snapshot(saved.original):saved.original;
     if(bake&&result.positions.some(v=>!Number.isFinite(v)||Math.abs(v)>=10000)){
       $('rigTitle').textContent='Pose exceeds coordinate limits.';return;
     }
     grab=null;dialog.close();overlay.replaceChildren();toggle.setAttribute('aria-pressed','false');preview=null;
     if(mode){
-      checkpoint(bake?'Bake pose':'Save motion',saved.original);
+      checkpoint(bake?'Bake pose':focus?'Sculpt · '+current()[0]:'Save motion',saved.original);
       const levels=result.levels.slice();levels[0]={...levels[0],rig:bake?undefined:rig};
       install({...result,levels});
     }else install(result);
     ({yaw,pitch,zoom,panX,panY}=saved);camera();$('animate').focus();
   }
+  $('sculptJoint').onclick=()=>{
+    const selected=jointScope(),name=current()[0];
+    if($('sculptJoint').disabled)return;
+    finish('focus');
+    let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity,start=0;
+    for(const [end,id] of rig.runs){
+      mesh.weights.fill(selected[id]?0:1,start,end);
+      if(selected[id])for(let i=start*3;i<Math.min(end*3,mesh.p.length);i+=3){
+        const x=mesh.p[i],y=mesh.p[i+1];
+        left=Math.min(left,x);right=Math.max(right,x);bottom=Math.min(bottom,y);top=Math.max(top,y);
+      }
+      start=end;
+    }
+    maskVisible=true;dirty|=MASK;yaw=pitch=0;
+    zoom=Math.min(25,2/Math.max(.01,right-left,top-bottom));
+    camera();panX=-scale*(left+right)/2;panY=scale*(bottom+top)/2;
+    $('brushes').firstElementChild.click();controls();draw();canvas.focus({preventScroll:true});
+    notify(name+' · Other joints masked. F frames the full sculpt.');
+  };
   $('exportMotion').onclick=()=>{
     pause();
     try{download((mesh.levels[0].name||'Sculpt')+'-motion.glb',animatedGLB(preview.original,clay,rig))}

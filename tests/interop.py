@@ -8,6 +8,7 @@ from threading import Event, Thread
 import subprocess
 import sys
 import tempfile
+from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
@@ -36,7 +37,13 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         sys.argv.remove('--models')
 
     def download(url, digest):
-        data = subprocess.check_output(['curl', '-fsSL', '--retry', '2', '--max-time', '45', url])
+        # Use Python TLS for pinned CDN scripts: Windows curl can fail on
+        # offline revocation lookups. Both paths still require the SHA-256.
+        if url.startswith('https://cdn.jsdelivr.net/'):
+            with urlopen(url, timeout=45) as response:
+                data = response.read()
+        else:
+            data = subprocess.check_output(['curl', '-fsSL', '--retry', '2', '--max-time', '45', url])
         if hashlib.sha256(data).hexdigest() != digest:
             sys.exit('Unexpected content: ' + url)
         return data

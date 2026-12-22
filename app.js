@@ -584,7 +584,7 @@ $('settings').oninput=e=>{
   sliders();
 };
 function hit(x,y,selection,reference=null){
-  return pick(reference?.before||mesh,rotation,(x-canvas.clientWidth/2-panX)/scale,(canvas.clientHeight/2-y-panY)/scale,reference?.frozenView||view,selection);
+  return pick(reference?.before||mesh,rotation,(x-canvas.clientWidth/2-panX)/scale,(canvas.clientHeight/2+panY-y)/scale,reference?.frozenView||view,selection);
 }
 // Project secondary brush centers once per frame instead of per pen sample.
 let guideQueued=false;

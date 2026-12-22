@@ -29,11 +29,45 @@ async function testFigure(){
   verify(mesh.p.some((v,i)=>v!==rest[i])&&mesh.p.every((v,i)=>v===rest[i]||target.has(Math.floor(i/3))),'brush isolates one facial part');
   verify(decode(encode(mesh)).levels[0].rig.joints.length===rig.joints.length,'sculpt retains rig');
   $('undo').click();verify(encode(mesh)===text,'sculpt undo');
+  $('stampBrush').click();
+  for(const button of $('stampModes').children){
+    button.click();canvas.onpointerdown(tap);
+    let wholeCopies=0;const buffers=[mesh.p,mesh.mask,mesh.paint];
+    for(const array of buffers)array.set=function(src,...args){if(src.length===this.length)wholeCopies++;return this.constructor.prototype.set.call(this,src,...args)};
+    try{canvas.onpointermove({...tap,clientX:tap.clientX+42})}finally{for(const array of buffers)delete array.set}
+    verify(!wholeCopies,'isolated stamp avoids full buffer restores '+button.textContent);
+    const imprint=encode(mesh);
+    canvas.onpointermove({...tap,clientX:tap.clientX+85});
+    canvas.onpointermove({...tap,clientX:tap.clientX+42});
+    verify(imprint!==text&&encode(mesh)===imprint,'stamp retrace is exact '+button.textContent);
+    canvas.onpointercancel({...tap,type:'pointercancel'});verify(encode(mesh)===text,'isolated stamp cancellation');
+  }
+  $('stampModes').firstElementChild.click();$('brushes').firstElementChild.click();
   const jointCount=rig.joints.length;
   verify(jointCount>=13&&meshIslands(mesh).groups.length>=245,'detailed articulated assembly');
   verify(rig.joints.filter(j=>j[0].includes('pendant')&&rig.joints[j[1]][0]==='Head'&&j[5]?.length).length===2,'pendant follow-through');
   verify(mesh.mask.length<=65538&&mesh.faces.length<=393216&&text.length<16000000,'project capacity');
   verify(encode(decode(text))===text,'editable rig round trip');
+  for(const children of [false,true]){
+    $('animate').click();$('joint').selectedIndex=3;$('joint').onchange();
+    verify(!!$('sculptJoint'),'sculpt joint action');
+    $('jointFocus').open=true;$('includeChildren').checked=children;$('includeChildren').onchange();
+    $('timeline').value=40;$('timeline').oninput();$('sculptJoint').click();
+    verify(!preview&&mesh.p.every((v,i)=>v===rest[i])&&document.activeElement===canvas,'joint focus returns to editable rest');
+    let begin=0,free=0;
+    for(const [end,id] of rig.runs){
+      const unlocked=id===3||children&&[4,5,11,12].includes(id);
+      if(unlocked)free+=end-begin;
+      for(;begin<end;begin++)if(mesh.weights[begin]!==Number(!unlocked))throw Error('wrong protected joint '+id);
+    }
+    verify(free>0&&zoom>1&&$('jointCount').value===free.toLocaleString()+' active points','selected head framed and counted');
+    const facePoint={...tap,clientX:rect.left+rect.width/2+panX+scale*(226-197)/246,clientY:rect.top+rect.height/2+panY-scale*(250-76)/246};
+    canvas.onpointerdown(facePoint);
+    verify(drag?.tool==='Standard'&&mesh.mask[drag.partIds[0]]===0,'face hit lands inside the focused joint');
+    canvas.onpointerup({...facePoint,type:'pointerup'});
+    verify(mesh.p.some((v,i)=>v!==rest[i])&&mesh.p.every((v,i)=>!mesh.mask[Math.floor(i/3)]||v===rest[i]),'focused brush respects joint mask');
+    $('undo').click();$('undo').click();frame();verify(encode(mesh)===text,'joint selection and stroke undo');
+  }
   const invalid=structuredClone(rig);invalid.joints[1][1]=1;
   let rejected=false;try{validateRig(invalid,mesh.mask.length)}catch{rejected=true}
   verify(rejected,'cyclic parent refused');
