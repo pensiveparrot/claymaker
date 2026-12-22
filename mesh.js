@@ -402,11 +402,28 @@ function importedMesh(p,faces,lo,hi,colors){
 }
 // Bind contiguous point runs to a parent-first rigid joint tree. Accept only
 // plain, finite project data and never follow arbitrary parent references.
+// Both live playback and GLB sampling use the same closed 120-frame curve.
+function jointAngle(joint,frame){
+  const keys=joint[5];
+  if(!keys)return frame%60?joint[4]*Math.sin(frame*Math.PI/60):0;
+  let lo=0,hi=keys.length;
+  while(lo<hi){const mid=(lo+hi)>>1;if(keys[mid][0]<frame)lo=mid+1;else hi=mid}
+  const [a,x]=keys[lo-1]||[0,0],[b,y]=keys[lo]||[120,0],t=(frame-a)/(b-a);
+  return x+(y-x)*t*t*(3-2*t);
+}
 function validateRig(rig,count){
   const fail=()=>{throw Error('Invalid animation rig')};
   if(!rig||!Array.isArray(rig.joints)||!Array.isArray(rig.runs)||!rig.joints.length||rig.joints.length>128||rig.runs.length>count)fail();
   rig.joints.forEach((joint,i)=>{
-    if(!Array.isArray(joint)||joint.length!==5)fail();
+    if(!Array.isArray(joint)||![5,6].includes(joint.length))fail();
+    if(joint.length===6){
+      const keys=joint[5];let last=0;
+      if(!Array.isArray(keys)||!keys.length||keys.length>119)fail();
+      for(const key of keys){
+        if(!Array.isArray(key)||key.length!==2||!Number.isInteger(key[0])||key[0]<=last||key[0]>=120||!Number.isFinite(key[1])||Math.abs(key[1])>45)fail();
+        last=key[0];
+      }
+    }
     const [name,parent,x,y,degrees]=joint;
     if(typeof name!=='string'||name.length>48||!Number.isInteger(parent)||parent< -1||parent>=i||
       ![x,y,degrees].every(Number.isFinite)||Math.max(Math.abs(x),Math.abs(y))>10000||Math.abs(degrees)>45)fail();

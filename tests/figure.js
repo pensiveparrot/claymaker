@@ -17,12 +17,20 @@ async function testFigure(){
   verify(mesh.p.some((v,i)=>v!==rest[i])&&mesh.p.every((v,i)=>v===rest[i]||target.has(Math.floor(i/3))),'brush isolates one facial part');
   verify(decode(encode(mesh)).levels[0].rig.joints.length===rig.joints.length,'sculpt retains rig');
   $('undo').click();verify(encode(mesh)===text,'sculpt undo');
-  verify(rig.joints.length>=8&&meshIslands(mesh).groups.length>90,'articulated assembly');
+  verify(rig.joints.length>=8&&meshIslands(mesh).groups.length>=210,'detailed articulated assembly');
   verify(mesh.mask.length<=65538&&mesh.faces.length<=393216&&text.length<16000000,'project capacity');
   verify(encode(decode(text))===text,'editable rig round trip');
   const invalid=structuredClone(rig);invalid.joints[1][1]=1;
   let rejected=false;try{validateRig(invalid,mesh.mask.length)}catch{rejected=true}
   verify(rejected,'cyclic parent refused');
+  verify(rig.joints.filter(j=>j[5]?.length).length>=3,'secondary animation tracks');
+  const track=['Tip',-1,0,0,5,[[20,16],[60,-8]]];
+  verify(jointAngle(track,5)===2.5&&jointAngle(track,40)===4&&jointAngle(track,90)===-4,'smooth key interpolation');
+  for(const keys of [[[0,1]],[[3,1],[3,2]],[[3,46]],[[120,1]],[[4,1],[2,1]]]){
+    const bad=structuredClone(rig);bad.joints[0][5]=keys;
+    let refused=false;try{validateRig(bad,mesh.mask.length)}catch{refused=true}
+    verify(refused,'invalid key rejected');
+  }
   verify(!removePart(mesh,2).levels[0].rig,'topology drops stale bindings');
   $('undo').click();verify(encode(mesh)===start,'example undo');$('redo').click();
   $('animate').click();const dialog=$('motion');
@@ -60,7 +68,20 @@ async function testFigure(){
   $('animate').click();seek(30);$('bakeMotion').click();
   verify(!mesh.levels[0].rig&&mesh.p.every((v,i)=>v===posed[i]),'baked pose');
   $('undo').click();verify(encode(mesh)===text,'undo bake');
-  $('animate').click();seek(20);
+  $('animate').click();seek(60);$('setKey').click();
+  $('swing').value=8;$('swing').dispatchEvent(new Event('input'));
+  verify(Number($('timeline').value)===60&&mesh.p.some((v,i)=>v!==rest[i]),'key overrides neutral swing');
+  seek(15);$('setKey').click();$('nextKey').click();verify(Number($('timeline').value)===60,'next key sorted');
+  $('prevKey').click();verify(Number($('timeline').value)===15,'previous key');
+  $('removeKey').click();verify($('removeKey').disabled,'removed key');
+  $('saveMotion').click();verify(decode(encode(mesh)).levels[0].rig.joints[1][5][0][1]===8,'saved key round trip');
+  $('undo').click();verify(encode(mesh)===text,'undo keyed motion');
+  $('animate').click();$('joint').selectedIndex=8;$('joint').onchange();seek(20);
+  verify($('keyStrip').children.length===5&&$('keyStrip').firstElementChild.getAttribute('aria-current')==='true','active key marked');
+  verify($('keyStrip').scrollWidth<=$('keyStrip').clientWidth,'all staff keys fit without horizontal scrolling');
+  $('keyStrip').children[2].click();verify(Number($('timeline').value)===59,'direct key jump');seek(20);
+  $('showRig').click();const pivot=$('bones').querySelector('circle');seek(21);
+  verify(pivot===$('bones').querySelector('circle'),'overlay reuses nodes');$('showRig').click();seek(20);
   document.body.dataset.figure=`${checks} checks / ${mesh.mask.length} vertices / ${mesh.faces.length/3} triangles / ${meshIslands(mesh).groups.length} parts / ${rig.joints.length} joints`;
   document.title='PASS';
 }

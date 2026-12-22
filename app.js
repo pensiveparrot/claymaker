@@ -773,16 +773,29 @@ function movePointer(e){
   } else {
     const distance=Math.hypot(dx,dy),spacing=drag.spacing||Math.max(2,radius()*Number($('spacing').value)/100);
     const pressure=strokePressure(e);
-    const limit=drag.load?256:24;
-    const steps=Math.min(limit,Math.floor(distance/spacing));
+    if(drag.load){
+      // Integrate the length of the sampled polyline, not the chord from
+      // the last stamp. Short turns from arrows and pens still count.
+      const carry=drag.travel||0,total=carry+distance,steps=Math.floor(total/spacing);
+      const count=Math.min(steps,256),surface=drag.surface;
+      drag.flow=Math.min(1,spacing/(drag.fixedRadius*scale*.14));
+      for(let i=1;i<=count;i++){
+        const t=steps>count?i/count:(i*spacing-carry)/distance;
+        const point=hit(drag.x+dx*t,drag.y+dy*t,surface,drag);
+        if(point&&(!surface||surface.labels[surface.vertex]===surface.id))stamp(point,e,null,drag.pressure+(pressure-drag.pressure)*t);
+      }
+      drag.travel=steps>count?0:total-steps*spacing;
+      drag.x=x;drag.y=y;drag.pressure=pressure;
+      return count>0;
+    }
+    const limit=24,steps=Math.min(limit,Math.floor(distance/spacing));
     if(!steps) return;
     // Carry the unstamped remainder into the next pointer event.
     const stride=steps===limit?1/steps:spacing/distance;
-    if(drag.load)drag.flow=Math.min(1,spacing/(drag.fixedRadius*scale*.14));
     x=drag.x+dx*steps*stride;y=drag.y+dy*steps*stride;
     for(let i=1;i<=steps;i++){
       const surface=drag.surface;
-      const point=hit(drag.x+dx*i*stride,drag.y+dy*i*stride,surface,drag.load?drag:null);
+      const point=hit(drag.x+dx*i*stride,drag.y+dy*i*stride,surface);
       if(point&&(!surface||surface.labels[surface.vertex]===surface.id))stamp(point,e,null,drag.pressure+(pressure-drag.pressure)*i*stride);
     }
     drag.pressure+=(pressure-drag.pressure)*steps*stride;

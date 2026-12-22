@@ -104,26 +104,39 @@ async function runModels(){
   figure.faces.forEach((v,i)=>{for(let k=0;k<3;k++)corners3[3*i+k]=figure.p[3*v+k]});
   lines.push(`Additional generated Ink Dancer: ${figure.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${await exchange(figure,corners3)}`);
   const rig=figure.levels[0].rig,clipFile=animatedGLB(figure,[.5,.5,.5],rig);
+  if(!rig.joints.some(j=>j[5]))throw Error('No keyframed motion exported');
+  const bundled=new Uint8Array(await (await fetch('ink-dancer.glb')).arrayBuffer()),fresh=new Uint8Array(clipFile);
+  if(bundled.length!==fresh.length||!fresh.every((value,i)=>value===bundled[i]))throw Error('Bundled GLB differs from current animation export');
+  lines.push(`Bundled Ink Dancer matches all ${fresh.length} bytes of the tested export.`);
   const asset=await new Promise((ok,fail)=>new THREE.GLTFLoader().parse(clipFile,'',ok,fail));
   const skinned=asset.scene.getObjectByProperty('isSkinnedMesh',true),clip=asset.animations[0];
   if(!skinned||clip.duration!==4||clip.tracks.length!==rig.joints.length)throw Error('Missing rig or clip');
   const mixer=new THREE.AnimationMixer(asset.scene);mixer.clipAction(clip).play();
   let maxPoseError=0;
-  for(const frame of [0,17,30,60,90,119]){
+  const actual=new THREE.Vector3();
+  for(let frame=0;frame<120;frame++){
     mixer.setTime(frame/30);asset.scene.updateMatrixWorld(true);
     let v=0;
     for(const [end,id] of rig.runs)for(;v<end;v++){
-      const actual=skinned.boneTransform(v,new THREE.Vector3());
+      skinned.boneTransform(v,actual);
       let x=figure.p[3*v],y=figure.p[3*v+1];
       for(let i=id;i>=0;i=rig.joints[i][1]){
-        const [,,px,py,amp]=rig.joints[i],a=Math.sin(Math.PI*frame/60)*amp*Math.PI/180;
+        const [,,px,py,amp,keys]=rig.joints[i];
+        let degrees=Math.sin(Math.PI*frame/60)*amp;
+        if(keys){
+          const [first,start]=keys.filter(k=>k[0]<=frame).at(-1)||[0,0];
+          const [last,end]=keys.find(k=>k[0]>frame)||[120,0];
+          const t=(frame-first)/(last-first);
+          degrees=start+(end-start)*(3*t*t-2*t*t*t);
+        }
+        const a=degrees*Math.PI/180;
         [x,y]=[px+Math.cos(a)*(x-px)-Math.sin(a)*(y-py),py+Math.sin(a)*(x-px)+Math.cos(a)*(y-py)];
       }
       maxPoseError=Math.max(maxPoseError,Math.abs(x-actual.x),Math.abs(y-actual.y),Math.abs(figure.p[3*v+2]-actual.z));
     }
   }
   if(!(maxPoseError<1e-6))throw Error('GLB animated pose error '+maxPoseError);
-  lines.push(`Three.js animated Ink Dancer: ${clip.tracks.length} tracks; 6 poses x ${figure.mask.length} vertices; max error ${maxPoseError}`);
+  lines.push(`Three.js animated Ink Dancer: ${clip.tracks.length} tracks; 120 poses x ${figure.mask.length} vertices; max error ${maxPoseError}`);
   const duel=dragonDuel(),reference=new Float32Array(3*duel.faces.length);
   duel.faces.forEach((v,i)=>{for(let k=0;k<3;k++)reference[3*i+k]=duel.p[3*v+k]});
   lines.push(`Additional generated Dragon Duel: ${duel.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${await exchange(duel,reference)}`);

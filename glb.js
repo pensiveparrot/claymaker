@@ -72,7 +72,7 @@ function riggedClip(doc,geometry,model,{joints,runs}){
   const input=append(times,'SCALAR',1,{min:[0],max:[4]});
   const clip={name:'Sway',samplers:[],channels:[]};
   doc.nodes[0].skin=0;doc.nodes.push({name:'Armature'});doc.scenes[0].nodes.push(1);
-  joints.forEach(([name,parent,x,y,angle],i)=>{
+  joints.forEach(([name,parent,x,y],i)=>{
     const px=x*scale+origin[0],py=y*scale+origin[1];
     const translation=parent<0?[px,py,0]:[(x-joints[parent][2])*scale,(y-joints[parent][3])*scale,0];
     const node=doc.nodes.push({name,translation})-1;
@@ -80,7 +80,7 @@ function riggedClip(doc,geometry,model,{joints,runs}){
     bind.set([1,0,0,0,0,1,0,0,0,0,1,0,-px,-py,0,1],i*16);
     const q=new Float32Array(times.length*4);
     for(let f=0;f<times.length;f++){
-      const half=f%60?Math.sin(Math.PI*f/60)*angle*Math.PI/360:0;
+      const half=jointAngle(joints[i],f)*Math.PI/360;
       q[4*f+2]=Math.sin(half);q[4*f+3]=Math.cos(half);
     }
     clip.samplers.push({input,output:append(q,'VEC4',4),interpolation:'LINEAR'});

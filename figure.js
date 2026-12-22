@@ -11,6 +11,12 @@ function inkDancer(){
     leg=joint('Lifted leg',body,217,222,-6),arm=joint('Brush arm',chest,201,117,3),
     wand=joint('Brush staff',arm,173,247,-7),hand=joint('Glove',chest,249,119,-6),
     wind=joint('Ink trails',stand,201,251,4);
+  // The head leads, then the ribbons and the brush follow at different times.
+  joints[head].push([[24,6],[51,1],[84,-5],[108,-2]]);
+  joints[left].push([[14,-3],[39,10],[71,-2],[96,-9]]);
+  joints[right].push([[18,2],[43,-11],[69,1],[99,8]]);
+  joints[wand].push([[20,-6],[38,-8],[59,2],[86,8],[104,3]]);
+  joints[wind].push([[36,5],[72,-2],[96,-4]]);
   const black=0x201c2c,hair=0x292333,silk=0x383044,shine=0x504458,gold=0xe6ac51,light=0xffda83,
     skin=0xffd5bd,cream=0xfff5d9,red=0xb41934,teal=0x28b7b5,jade=0x72e5da,plum=0x563962;
   let bone=stand;
@@ -91,12 +97,25 @@ function inkDancer(){
     line(gold,54,1,x,y+6,x+side*8,y-1,x+side*5,y-5,x,y);
     oval(light,x,y,56,1.8,2.6,1,0,8);
   }
+  // Twin embroidered vines follow the flared side panels of the robe.
+  for(const s of [-1,1]){
+    for(let j=0;j<3;j++){
+      const x=231+s*(23+6*j)+3*j,y=205+j*12;
+      line(gold,44,.8,x-s*4,y-7,x+s*2,y,x+s*3,y+5);
+      line(light,45,.8,x+s*2,y,x+s*7,y-5,x+s*6,y,x+s*2,y);
+      oval(gold,x-s*2,y+3,46,1.6,4,1,s*2,8);
+    }
+    for(let i=0;i<6;i++)oval(light,240+s*(8+i*9),248-i*i*.44,55,1.35,1.35,1,0,8);
+  }
   bone=chest;
   oval(skin,226,99,0,10,20,10);
   sweep(black,[[226,94,0],[226,100,14],[225,111,31],[222,126,32],[216,155,20],[220,182,24],[221,192,0]],3,28);
   line(gold,33,1.5,210,102,231,129,219,161,201,179);line(cream,32,1,241,104,211,137,206,161);
   oval(gold,219,170,19,25,8,13,1);oval(red,219,169,28,24,5,9,1);
   oval(light,221,170,39,7,7,3);oval(teal,221,170,42,4,5,2);
+  line(light,36,1.1,210,101,217,108,225,111,235,108,241,101);
+  line(gold,36,1.3,208,103,216,112,225,115,235,112,243,104);
+  oval(gold,225,113,38,4,5,2);oval(jade,225,113,40,2,3,1);
   // Porcelain face, swept fringe, violet eyes with paired catchlights.
   bone=head;
   oval(hair,226,57,-6,36,42,32,2,32);oval(skin,226,66,10,29,31,26,-2,32);
@@ -115,13 +134,20 @@ function inkDancer(){
     oval(black,b,37,0,15,19,17,-s*6);oval(gold,b,37,13,13,14,6);
     oval(hair,b,37,18,10,12,5);oval(light,b,37,24,4,5,3);
     for(let j=0;j<5;j++)oval(gold,b+8*Math.cos(j*1.257),37+8*Math.sin(j*1.257),22,2.6,3.4,2,0,10);
+    // Crossed hairpins and a second chain behind the enamel rosette.
+    line(gold,23,1.5,b-s*10,21,b+s*9,50);
+    line(light,24,1,b+s*5,19,b-s*9,52);
+    oval(light,b+s*5,19,25,2.2,3,2,0,10);
+    line(gold,18,.75,b+s*12,38,b+s*12,54,b+s*9,73);
+    for(let k=0;k<3;k++)oval(k===2?jade:light,b+s*(12-k),55+9*k,19,1.5,2.8,1.5,0,8);
     line(gold,16,1.4,b+s*9,40,b+s*7,60,b+s*4,82);oval(light,b+s*4,84,16,2,7,2);
   }
   line(0xaa515b,36,.75,222,84,225,85,229,83);oval(skin,225,76,35,1.6,2,2);
   for(let i=-3;i<=3;i++){
     const x=226+i*5,b=226+i*9;
     flowing(i%2?hair:black,[[226,17,0],[x,25,7],[x+i*2,39,9],[b,50,6],[b+i*2,Math.abs(i)===3?77:62-Math.abs(i)*3,0]],27-Math.abs(i)*2,16);
-    line(shine,36-Math.abs(i)*2,.8,x,28,x+i*2,39,b,46);
+    line(shine,36-Math.abs(i)*2,.65,x,28,x+i*2,39,b,46);
+    flowing(i%2?black:hair,[[x+2,29,0],[x+i*2+3,45,2.6],[b+3,51,2],[b+i*2+1,Math.abs(i)===3?75:64-Math.abs(i)*3,0]],35-Math.abs(i)*2,8);
   }
   sweep(hair,[[230,25,0],[229,17,3],[230,10,2],[235,7,1],[242,11,0]],0);
   for(const s of [-1,1]){
@@ -146,11 +172,18 @@ function inkDancer(){
     const x=i*7;
     sweep(i%2?0xd6ced0:0xfffaee,[[106+x,337+x*.56,0],[85+x,350+x*.6,7],[66+x,374+x*.6,8],[48+x*.7,405+x*.45,5],[33,434,0]],83-Math.abs(i)*3,12);
   }
+  for(let i=-3;i<=3;i++){
+    const x=i*7;
+    flowing(0xb8acb3,[[94+x,342+x*.56,0],[72+x,360+x*.6,1.5],[53+x*.8,393+x*.5,2],[33,434,0]],91-Math.abs(i)*3,8);
+  }
+  rod(280,125,289,115,9,light,58);rod(298,107,305,99,10,gold,58);
   line(gold,94,5,57,320,80,339,108,348,124,373,126,396);
+  line(light,99,1.6,58,318,80,336,109,345,126,373);
   line(light,88,3,84,338,109,309,137,330,117,356);
   bone=arm;
   sweep(silk,[[204,107,0],[198,121,13],[191,165,10],[181,207,9],[172,240,7],[171,250,0]],44,16);
   line(gold,56,1.5,193,121,184,165,171,220);oval(red,175,230,51,9,5,7);
+  for(let i=0;i<3;i++)line(i===1?red:light,54,1.2,168+i,226-i*5,185+i,231-i*5);
   oval(black,173,245,58,9,14,9,0);for(let i=0;i<4;i++)oval(silk,168+i*3,246+i,66,2,6,2,-2,10);
   bone=hand;
   sweep(silk,[[250,104,0],[251,116,13],[244,145,11],[237,151,0]],45,16);

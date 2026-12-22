@@ -2,13 +2,16 @@
 // Parent-first planar rigid transforms. All pivots are in rest space. Rotate
 // normals with the same matrix instead of rebuilding adjacency every frame.
 function poseRig(rig,frame,rest,out,restNormals,normalsOut){
-  const phase=frame%60?Math.sin(frame*Math.PI/60)*Math.PI/180:0,world=[];
-  for(const [,parent,x,y,angle] of rig.joints){
+  const world=[];
+  let moving=false;
+  for(const joint of rig.joints){
+    const [,parent,x,y]=joint,angle=jointAngle(joint,frame)*Math.PI/180;
+    if(angle)moving=true;
     const [a,b,u,v]=world[parent]||[1,0,0,0];
-    const c=Math.cos(angle*phase),s=Math.sin(angle*phase),r=a*c-b*s,t=a*s+b*c;
+    const c=Math.cos(angle),s=Math.sin(angle),r=a*c-b*s,t=a*s+b*c;
     world.push([r,t,u+(a-r)*x-(b-t)*y,v+(b-t)*x+(a-r)*y]);
   }
-  if(!phase){out.set(rest);normalsOut.set(restNormals);return world}
+  if(!moving){out.set(rest);normalsOut.set(restNormals);return world}
   let i=0;
   for(const [end,id] of rig.runs){
     const [a,b,x,y]=world[id];
@@ -31,12 +34,12 @@ function poseRig(rig,frame,rest,out,restNormals,normalsOut){
       const [a,b,u,v]=world[i];
       return [rect.left+rect.width/2+panX+scale*(a*x-b*y+u),rect.top+rect.height/2+panY-scale*(b*x+a*y+v),parent];
     });
+    let index=0;
     const element=(name,attrs)=>{
-      const item=document.createElementNS('http://www.w3.org/2000/svg',name);
+      const item=overlay.children[index++]||document.createElementNS('http://www.w3.org/2000/svg',name);
       for(const [key,value] of Object.entries(attrs))item.setAttribute(key,value);
-      overlay.append(item);
+      if(!item.parentNode)overlay.append(item);
     };
-    overlay.replaceChildren();
     for(const [x,y,parent] of points)if(parent>=0)element('line',{x1:x,y1:y,x2:points[parent][0],y2:points[parent][1]});
     points.forEach(([cx,cy],i)=>element('circle',{cx,cy,r:i===joint.selectedIndex?7:4,class:i===joint.selectedIndex?'selected':''}));
   }
@@ -45,10 +48,11 @@ function poseRig(rig,frame,rest,out,restNormals,normalsOut){
   };
   function show(){
     const frame=Number(time.value);
+    keyControls(frame);
     time.style.setProperty('--progress',frame/1.2+'%');
     $('frameValue').value=frame+' / 120';time.setAttribute('aria-valuetext',frame+' of 120');
     const world=poseRig(rig,frame,preview.original.positions,mesh.positions,restNormals,n);
-    if(toggle.getAttribute('aria-pressed')==='true')skeleton(world);else overlay.replaceChildren();
+    if(toggle.getAttribute('aria-pressed')==='true')skeleton(world);else if(overlay.firstChild)overlay.replaceChildren();
     dirty|=GEOMETRY;pendingRanges=null;view.matrix=null;draw();
   }
   function pause(){
@@ -68,15 +72,58 @@ function poseRig(rig,frame,rest,out,restNormals,normalsOut){
   time.oninput=()=>{pause();show()};
   $('prevFrame').onclick=()=>{time.stepDown();time.oninput()};
   $('nextFrame').onclick=()=>{time.stepUp();time.oninput()};
-  joint.onchange=()=>{
-    const [,parent,,,angle]=rig.joints[joint.selectedIndex];
-    $('parentJoint').textContent=parent<0?'Root joint':'Parent · '+rig.joints[parent][0];
+  const current=()=>rig.joints[joint.selectedIndex];
+  const strip=$('keyStrip');
+  function rebuildKeys(){
+    strip.replaceChildren(...(current()[5]||[]).map(([frame])=>{
+      const button=document.createElement('button');button.textContent=frame;
+      button.setAttribute('aria-label','Go to keyframe '+frame);
+      button.onclick=()=>{time.value=frame;time.oninput()};return button;
+    }));
+  }
+  function keyControls(frame){
+    const j=current(),keys=j[5]||[],at=keys.find(k=>k[0]===frame);
+    $('prevKey').disabled=!keys.some(k=>k[0]<frame);
+    $('nextKey').disabled=!keys.some(k=>k[0]>frame);
+    $('setKey').disabled=!!at||frame===0||frame===120;
+    $('removeKey').hidden=!keys.length;
+    const active=strip.querySelector('[aria-current]');
+    if(active&&Number(active.textContent)!==frame)active.removeAttribute('aria-current');
+    if(at)strip.children[keys.indexOf(at)].setAttribute('aria-current','true');
+    $('removeKey').disabled=!at;
+    $('angleLabel').textContent=!keys.length?'Swing':at?'Key angle':'Between keys';
+    swing.disabled=!!keys.length&&!at;
+    const angle=keys.length?Math.round(jointAngle(j,frame)*2)/2:j[4];
     swing.value=angle;swing.style.setProperty('--progress',(angle+45)/.9+'%');$('swingValue').value=angle+'°';
+    swing.setAttribute('aria-valuetext',angle+' degrees');
+  }
+  for(const forward of [true,false])$(forward?'nextKey':'prevKey').onclick=()=>{
+    const frame=Number(time.value),keys=current()[5];
+    time.value=(forward?keys.find(k=>k[0]>frame):keys.findLast(k=>k[0]<frame))[0];time.oninput();
+  };
+  $('setKey').onclick=()=>{
+    pause();const j=current(),frame=Number(time.value),angle=jointAngle(j,frame);
+    (j[5]??=[]).push([frame,Math.round(angle*2)/2]);j[5].sort((a,b)=>a[0]-b[0]);
+    rebuildKeys();show();swing.focus();
+  };
+  $('removeKey').onclick=()=>{
+    pause();const j=current();j[5]=j[5].filter(k=>k[0]!==Number(time.value));
+    if(!j[5].length)j.pop();rebuildKeys();show();$('setKey').focus();
+  };
+  joint.onchange=()=>{
+    rebuildKeys();const parent=current()[1];
+    $('parentJoint').textContent=parent<0?'Root joint':'Parent · '+rig.joints[parent][0];
     if(dialog.open)show();
   };
   swing.oninput=()=>{
-    if(request===null&&Number(time.value)%60===0)time.value=30;
-    rig.joints[joint.selectedIndex][4]=Number(swing.value);joint.onchange();
+    const j=current(),frame=Number(time.value);
+    if(j[5]){
+      pause();j[5].find(k=>k[0]===frame)[1]=Number(swing.value);
+    }else{
+      if(request===null&&frame%60===0)time.value=30;
+      j[4]=Number(swing.value);
+    }
+    show();
   };
   $('animate').onclick=()=>{
     if(preview||drag||loading)return;

@@ -274,14 +274,21 @@ aside nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #motion{margin:auto 10px auto auto;width:min(240px,37vw);max-height:94vh;padding:16px;overflow:auto}
 #motion::backdrop{background:none;backdrop-filter:none}
 body:has(#motion[open]) :is(.viewportTools,#navBar,#inspector>*,#wire,#notice,footer span:last-child){visibility:hidden}
-#motion p{margin:6px 0 12px;font-size:12px}
+#motion p{margin:5px 0 8px;font-size:12px}
+#motion #parentJoint{margin-top:0}
+#motion #swing:disabled{opacity:.65}
+#motion #swing:disabled::-webkit-slider-thumb{background:#999}
 #motion label{justify-content:space-between;margin:12px 0 6px}
 #motion input,#motion select,#motion>button{width:100%;margin:4px 0;min-height:32px}
 #motion .transport{display:grid;grid-template-columns:1fr 2fr 1fr;gap:5px}
 #motion .transport button{min-height:36px;padding:4px}
+#keyStrip{display:flex;flex-wrap:wrap;gap:3px;max-height:96px;overflow-y:auto;margin-top:5px}
+#keyStrip button{flex:1 0 27px;min-height:30px;padding:2px;font-variant-numeric:tabular-nums}
+#keyStrip [aria-current=true]{border-color:var(--accent);color:var(--accent);background:#462d25}
+#motion #removeKey{margin-top:0}
 #motion #playMotion,#motion #saveMotion{background:var(--accent);color:#241c18;font-weight:600}
 #animate{color:var(--accent)}
-@media(max-width:720px){#motion{padding:10px;width:min(186px,40vw);margin-right:4px}#motion button{padding:5px}}
+@media(max-width:720px){#motion{padding:10px;width:min(198px,40vw);margin-right:4px}#motion button{padding:5px}#motion label{margin:7px 0 3px}#motion p{line-height:1.35}#motion #keyStrip button{padding:1px;min-width:0}}
 #figureExample{width:100%;min-height:40px;padding:6px;color:var(--accent);border-color:#985f48;background:linear-gradient(105deg,#422621,#1c3443)}
 #builder #figureHint{margin-bottom:14px}
 #builder p{font-size:12px;line-height:1.5;color:#b9bec9;margin:10px 0 0}

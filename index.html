@@ -351,8 +351,11 @@
   <button id="showRig" aria-pressed="false">Show skeleton</button>
   <label for="joint">Joint</label><select id="joint"></select>
   <p id="parentJoint"></p>
-  <label for="swing">Swing <output id="swingValue"></output></label>
+  <div class="transport"><button id="prevKey" aria-label="Previous keyframe">‹ ◆</button><button id="setKey">Key here</button><button id="nextKey" aria-label="Next keyframe">◆ ›</button></div>
+  <div id="keyStrip" role="group" aria-label="Jump to a keyframe"></div>
+  <label for="swing"><span id="angleLabel">Swing</span> <output id="swingValue"></output></label>
   <input id="swing" type="range" min="-45" max="45" step="0.5">
+  <button id="removeKey">Remove key</button>
   <button id="saveMotion">Save motion</button>
   <button id="exportMotion">Export animated GLB</button>
   <button id="bakeMotion" aria-describedby="bakeHint">Bake pose</button>

@@ -325,6 +325,13 @@ try {
       const result=mesh.p.slice();canvas.onpointercancel({...pen,type:'pointercancel'});
       return result;
     }
+    canvas.onpointerdown(pen);
+    const tip=mesh.p.slice();
+    // A right angle with length 4 px, but a chord shorter than 3.2 px.
+    canvas.onpointermove({...pen,clientX:pen.clientX+2});
+    canvas.onpointermove({...pen,clientX:pen.clientX+2,clientY:pen.clientY+2});
+    check(mesh.p.some((v,i)=>v!==tip[i]),name+' keeps sub-spacing corners');
+    canvas.onpointercancel({...pen,type:'pointercancel'});
     const single=replay(false),batch=replay(true);
     check(single.some((v,i)=>v!==mesh.p[i])&&single.every((v,i)=>v===batch[i]),name+' consistent across pen event batches');
     check(single.every((v,i)=>Math.abs(v-mesh.p[i])<=.35*radius()/scale),name+' bounded retracing');
