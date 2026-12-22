@@ -563,7 +563,13 @@ function smoothLinks(faces,size){
   const links={offsets,neighbors,original:new Float32Array(3*size)};
   smoothCache.set(faces,links);return links;
 }
-function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,alpha=null,projection=null,indexForStroke=null) {
+// A Move drag always deforms the same points relative to its starting mesh.
+function moveSelection(p,center,radius,group){
+  const stamps=group.matrices.map(m=>mapped(m,center)),ids=[];
+  for(let i=0;i<p.length;i+=3)if(nearestStamp(p,i,stamps,radius*radius)>=0)ids.push(i/3);
+  return ids;
+}
+function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,alpha=null,projection=null,indexForStroke=null,stroke=null) {
   let links,plane,maxChange=0;
   if(tool==='Flatten'||tool==='Clay') {
     plane=[0,0,0];
@@ -583,24 +589,30 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   const directions=(plane||delta)&&group.matrices.map(m=>mapped(m,plane||delta));
   const axis=group.axis,u=(axis+1)%3,v=(axis+2)%3;
   const centered=axis>=0&&Math.hypot(center[u],center[v])<1e-7;
-  const subset=tool==='Mask'&&indexForStroke?.(stamps,radius);
+  const layer=tool==='Layer',source=layer?stroke.base:p;
+  const subset=tool==='Move'?stroke?.ids:(tool==='Mask'||layer)&&indexForStroke?.(stamps,radius);
   const total=subset?subset.length:mask.length;
   for(let point=0;point<total;point++) {
     const a=subset?subset[point]:point;
-    const i=a*3,j=nearestStamp(p,i,stamps,radius*radius);
+    const i=a*3,j=nearestStamp(source,i,stamps,radius*radius);
     if(j<0)continue;
     const c=stamps[j],direction=directions?.[j];
-    const dx=c[0]-p[i],dy=c[1]-p[i+1],dz=c[2]-p[i+2];
+    const dx=c[0]-source[i],dy=c[1]-source[i+1],dz=c[2]-source[i+2];
     const d=(dx*dx+dy*dy+dz*dz)/(radius*radius);
     const w=strength*(alpha?alpha(j,-dx,-dy,-dz,d):(tool==='Clay'?1-d*d:1-d)**(2*falloff));
     if(tool==='Mask') {mask[a]=Math.max(0,Math.min(1,mask[a]+w));continue}
+    // Layer keeps only the strongest influence per vertex, not a running sum.
+    if(layer){
+      if(Math.abs(w)<=stroke.peak[a])continue;
+      stroke.peak[a]=Math.abs(w);
+    }
     const amount=w*(1-mask[a]);
     const height=plane ? dx*direction[0]+dy*direction[1]+dz*direction[2] : 0;
     const onAxis=axis>=0&&Math.abs(p[i+u])+Math.abs(p[i+v])<1e-7;
     for(let k=0;k<3;k++) {
       const mirror=group.mirrors&(1<<k);
       if((mirror&&Math.abs(p[i+k])<1e-7)||(onAxis&&k!==axis))continue;
-      let shift=n[i+k]*radius*.095;
+      let shift=n[i+k]*radius*(layer?stroke.height:.095);
       if(tool==='Move') shift=((mirror&&Math.abs(center[k])<1e-7)||(centered&&k!==axis))?0:direction[k];
       if(links){
         const start=links.offsets[a],end=links.offsets[a+1];
@@ -613,7 +625,7 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
       if(plane){
         shift=direction[k]*(tool==='Clay'?Math.max(0,radius*.13+height*Math.sign(strength))*.55:height*.65);
       }
-      p[i+k]+=shift*amount;
+      p[i+k]=source[i+k]+shift*amount;
     }
     if(projection?.matrix){
       const oldX=projection[i],oldY=projection[i+1];

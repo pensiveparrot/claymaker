@@ -1,43 +1,57 @@
+Assimp quad.clay.obj: 1 part, 2 triangles, max coordinate error 0
 quad via Three STLExporter: 4 welded vertices, max coordinate error 0
+Assimp quad.obj: 1 part, 2 triangles, max coordinate error 0
 quad PLY: 4 RGB triples verified
 quad via Three PLYExporter LE: 4 RGB triples, max coordinate error 0
 quad via Three PLYExporter BE: 4 RGB triples, max coordinate error 0
 quad color OBJ: 6 corner RGB triples verified
 quad: 4 points, 2 project triangles, 2 export triangles, 210 project bytes
+Assimp sphere.clay.obj: 1 part, 32768 triangles, max coordinate error 4.996337890084135e-7
 sphere via Three STLExporter: 16386 welded vertices, max coordinate error 0
+Assimp sphere.obj: 1 part, 32768 triangles, max coordinate error 4.996337890084135e-7
 sphere PLY: 16386 RGB triples verified
 sphere via Three PLYExporter LE: 16386 RGB triples, max coordinate error 0
 sphere via Three PLYExporter BE: 16386 RGB triples, max coordinate error 0
 sphere color OBJ: 98304 corner RGB triples verified
 sphere: 16386 points, 32768 project triangles, 32768 export triangles, 1641966 project bytes
+Assimp box.clay.obj: 1 part, 27648 triangles, max coordinate error 5.7220459037665705e-8
 box via Three STLExporter: 13826 welded vertices, max coordinate error 2.9802322387695312e-8
+Assimp box.obj: 1 part, 27648 triangles, max coordinate error 5.7220459037665705e-8
 box PLY: 13826 RGB triples verified
 box via Three PLYExporter LE: 13826 RGB triples, max coordinate error 2.9802322387695312e-8
 box via Three PLYExporter BE: 13826 RGB triples, max coordinate error 2.9802322387695312e-8
 box color OBJ: 82944 corner RGB triples verified
 box: 13826 points, 27648 project triangles, 27648 export triangles, 1381827 project bytes
+Assimp torus.clay.obj: 1 part, 16384 triangles, max coordinate error 4.998550415247216e-7
 torus via Three STLExporter: 8192 welded vertices, max coordinate error 0
+Assimp torus.obj: 1 part, 16384 triangles, max coordinate error 4.998550415247216e-7
 torus PLY: 8192 RGB triples verified
 torus via Three PLYExporter LE: 8192 RGB triples, max coordinate error 0
 torus via Three PLYExporter BE: 8192 RGB triples, max coordinate error 0
 torus color OBJ: 49152 corner RGB triples verified
 torus: 8192 points, 16384 project triangles, 16384 export triangles, 799332 project bytes
+Assimp cylinder.clay.obj: 1 part, 32768 triangles, max coordinate error 4.996013641400676e-7
 cylinder via Three STLExporter: 16386 welded vertices, max coordinate error 2.9802322387695312e-8
+Assimp cylinder.obj: 1 part, 32768 triangles, max coordinate error 4.996013641400676e-7
 cylinder PLY: 16386 RGB triples verified
 cylinder via Three PLYExporter LE: 16386 RGB triples, max coordinate error 2.9802322387695312e-8
 cylinder via Three PLYExporter BE: 16386 RGB triples, max coordinate error 2.9802322387695312e-8
 cylinder color OBJ: 98304 corner RGB triples verified
 cylinder: 16386 points, 32768 project triangles, 32768 export triangles, 1644444 project bytes
+Assimp capsule.clay.obj: 1 part, 32768 triangles, max coordinate error 4.998826980684434e-7
 capsule via Three STLExporter: 16386 welded vertices, max coordinate error 0
+Assimp capsule.obj: 1 part, 32768 triangles, max coordinate error 4.998826980684434e-7
 capsule PLY: 16386 RGB triples verified
 capsule via Three PLYExporter LE: 16386 RGB triples, max coordinate error 0
 capsule via Three PLYExporter BE: 16386 RGB triples, max coordinate error 0
 capsule color OBJ: 98304 corner RGB triples verified
 capsule: 16386 points, 32768 project triangles, 32768 export triangles, 1655254 project bytes
+Assimp detailed.clay.obj: 2 parts, 131072 triangles, max coordinate error 4.999771118230356e-7
 detailed via Three STLExporter: 65538 welded vertices, max coordinate error 5.960464477539063e-8
+Assimp detailed.obj: 1 part, 2048 triangles, max coordinate error 4.996337890084135e-7
 detailed PLY: 1026 RGB triples verified
 detailed via Three PLYExporter LE: 1026 RGB triples, max coordinate error 5.960464477539063e-8
 detailed via Three PLYExporter BE: 1026 RGB triples, max coordinate error 5.960464477539063e-8
 detailed color OBJ: 6144 corner RGB triples verified
 detailed: 65538 points, 131072 project triangles, 2048 export triangles, 7285101 project bytes
-49 independent geometry imports; 7 STL returns; 14 color PLY returns; 7 editable round trips. PASS
+63 independent geometry imports; 7 STL returns; 14 color PLY returns; 7 editable round trips. PASS

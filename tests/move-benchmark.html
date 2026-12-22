@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Move benchmark</title>
+<pre id="result"></pre><script src="../mesh.js"></script>
+<script>
+// Compare the deformation loop only. Both paths use the same drag samples.
+const mesh=subdivide(sphere()),base=mesh.p.slice(),group=symmetryGroup(1);
+const center=[.2,0,.98],radius=.15;
+function drag(cached){
+  mesh.p.set(base);
+  const start=performance.now();
+  const ids=cached?moveSelection(base,center,radius,group):null;
+  for(let j=0;j<100;j++){
+    if(ids){
+      for(const a of ids)for(let k=0;k<3;k++)mesh.p[3*a+k]=base[3*a+k];
+    }else mesh.p.set(base);
+    dab(mesh,base,'Move',center,radius,.6,group,[j/1000,.05,-.025],1,null,null,null,{ids});
+  }
+  return performance.now()-start;
+}
+drag(false);const expected=mesh.p.slice();drag(true);
+const full=[],cached=[];
+for(let i=0;i<7;i++){
+  full.push(drag(false));cached.push(drag(true));
+  if(!mesh.p.every((v,j)=>v===expected[j]))throw Error('Move mismatch');
+}
+const median=values=>values.sort((a,b)=>a-b)[3].toFixed(2);
+document.title=document.getElementById('result').textContent=`100 Move samples, median of 7: full ${median(full)} ms, cached ${median(cached)} ms. Identical positions.`;
+</script>

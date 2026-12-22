@@ -185,6 +185,7 @@ function controls(){
   $('stampTools').hidden=brush!=='Stamp';
   $('paintTools').hidden=brush!=='Paint'&&!(brush==='Stamp'&&stampTarget==='Paint');
   $('maskTools').hidden=brush!=='Mask';
+  $('layerOptions').hidden=brush!=='Layer';
   $('regionOptions').hidden=maskShape==='Brush';
   $('strokeSettings').hidden=brush==='Mask'&&maskShape!=='Brush';
   $('maskVisibility').textContent=maskVisible?'Visible':'Hidden';
@@ -412,6 +413,7 @@ const brushIcons={
   Standard:'M4 20l5-1L21 7l-4-4L5 15z M5 15l4 4 M14 6l4 4',
   Move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',
   Clay:'M2 9l10-5 10 5-10 5z M2 13l10 5 10-5 M2 17l10 5 10-5',
+  Layer:'M2 17h4V9h12v8h4 M2 21h20 M6 5h12 M12 2v6',
   Crease:'M2 6h5l5 14 5-14h5 M12 3v8',
   Smooth:'M2 8q5-5 10 0t10 0 M2 13q5-5 10 0t10 0 M2 18q5-5 10 0t10 0',
   Mask:'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 3v18 M5 7h7M3 11h9M4 15h8M7 19h5',
@@ -426,11 +428,12 @@ for(const [name,path] of Object.entries(brushIcons)){
   if(name==='Stamp'){button.id='stampBrush';button.title='Stamp · A'}
   if(name==='Paint'){button.id='paintBrush';button.title='Vertex paint · P'}
   if(name==='Mask'){button.id='maskBrush';button.title='Mask tools · M'}
+  if(name==='Layer'){button.id='layerBrush';button.title='Layer · Limit buildup within each stroke · B';button.setAttribute('aria-describedby','layerHelp')}
   button.classList.toggle('active',name===brush);
   button.onclick=()=>{
     $('brushes').querySelector('.active').classList.remove('active');button.classList.add('active');brush=name;controls();
     $('navDraw').click();
-    if(brush==='Stamp'||brush==='Paint'||brush==='Mask')$('sculptMode').click();
+    if(['Stamp','Paint','Mask','Layer'].includes(brush))$('sculptMode').click();
   };
   $('brushes').append(button);
   const shortcut=button.cloneNode(true);shortcut.removeAttribute('id');
@@ -497,7 +500,7 @@ $('focusMode').onclick=()=>{
   $('ring').hidden=true;
 };
 const radius=() => Number($('radius').value);
-for(const [id,name] of [['radius','radius'],['power','strength'],['stabilize','stabilizer']]){
+for(const [id,name] of [['layerHeight','layer height'],['radius','radius'],['power','strength'],['stabilize','stabilizer']]){
   const input=$(id),row=document.createElement('div');
   row.className='fineControl';input.before(row);
   function stepButton(up){
@@ -510,6 +513,7 @@ for(const [id,name] of [['radius','radius'],['power','strength'],['stabilize','s
   row.append(stepButton(false),input,stepButton(true));
 }
 function sliders(){
+  $('layerValue').value=$('layerHeight').value+'% of radius';
   $('sizeValue').value=radius()+' px';$('strengthValue').value=$('power').value+'%';
   $('stabilizeValue').value=Number($('stabilize').value)?$('stabilize').value+' px':'Off';
   for(const input of $('settings').querySelectorAll('input[type=range]')){
@@ -520,7 +524,7 @@ function sliders(){
   $('ring').style.width=$('ring').style.height=radius()*2+'px';
 }
 $('settings').oninput=e=>{
-  if(e.target.closest('.fineControl'))$('strokePreset').value='custom';
+  if(e.target.closest('#strokeSettings .fineControl'))$('strokePreset').value='custom';
   sliders();
 };
 function hit(x,y){return pick(mesh,rotation,(x-canvas.clientWidth/2-panX)/scale,(canvas.clientHeight/2-y-panY)/scale,view)}
@@ -565,14 +569,14 @@ function showForce(e){
 }
 function stamp(center,e,delta,pressure=strokePressure(e)){
   const power=pressure*Number($('power').value)/100;
-  if(drag.tool==='Paint'||drag.tool==='Mask'){
-    // Paint affects all levels; masks edit the active level before propagation.
-    const points=drag.tool==='Paint'?mesh.positions:mesh.p;
+  if(drag.tool==='Paint'||drag.tool==='Mask'||drag.tool==='Layer'){
+    // Paint affects all levels. Layer queries the frozen stroke-start surface.
+    const points=drag.tool==='Paint'?mesh.positions:drag.base||mesh.p;
     if(drag.hasDab&&points.length>=4096*3)drag.indexForStroke??=strokeIndex(points);
     drag.hasDab=true;
   }
   if(drag.tool==='Paint')paintDab(mesh,pigment,power*drag.sign,center,radius()/scale,symmetry,falloff,null,drag.indexForStroke);
-  else dab(mesh,n,drag.tool,center,radius()/scale,power*drag.sign,symmetry,delta,falloff,null,view,drag.indexForStroke);
+  else dab(mesh,drag.baseNormals||n,drag.tool,center,drag.fixedRadius||radius()/scale,power*drag.sign,symmetry,delta,falloff,null,view,drag.indexForStroke,drag);
   dirty|=drag.tool==='Paint'?PAINT:drag.tool==='Mask'?MASK:GEOMETRY;
   draw();
 }
@@ -600,6 +604,12 @@ canvas.onpointerdown=e=>{
   if(center){
     drag.before=snapshot(mesh);drag.pressure=strokePressure(e);showForce(e);
     if(tool==='Stamp'){beginStamp(e);return}
+    if(tool==='Move'||tool==='Layer')drag.fixedRadius=radius()/scale;
+    if(tool==='Move')drag.ids=moveSelection(mesh.p,center,drag.fixedRadius,symmetry);
+    if(tool==='Layer'){
+      drag.base=drag.before.p;drag.baseNormals=n.slice();
+      drag.peak=new Float32Array(mesh.mask.length);drag.height=Number($('layerHeight').value)/100;
+    }
     if(tool!=='Move'){stamp(center,e);if(tool!=='Paint'&&tool!=='Mask')refresh(true)}
   }
 };
@@ -633,7 +643,11 @@ function movePointer(e){
   else if(drag.tool==='Pan'){panX+=dx;panY+=dy;camera()}
   else if(drag.tool==='Move'){
     // Apply total displacement to the original selection, not to a moving falloff.
-    view.matrix=null;mesh.p.set(drag.before.p);
+    view.matrix=null;
+    for(const a of drag.ids){
+      const i=3*a;
+      for(let k=0;k<3;k++)mesh.p[i+k]=drag.before.p[i+k];
+    }
     stamp(drag.center,e,unrotate(rotation,dx/scale,-dy/scale,0));refresh();return;
   } else {
     const distance=Math.hypot(dx,dy),spacing=Math.max(2,radius()*Number($('spacing').value)/100);
@@ -793,7 +807,7 @@ window.onkeydown=e=>{
   if(key===' '&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('select,button:focus-visible')){
     e.preventDefault();if(!e.repeat) showQuick(pointer);return;
   }
-  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
+  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',b:'layerBrush',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   if(!drag&&(key==='['||key===']')){$('radius').value=radius()+(key==='['?-5:5);$('strokePreset').value='custom';sliders()}
 };

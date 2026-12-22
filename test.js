@@ -273,6 +273,21 @@ try {
   check(typeof drag.indexForStroke==='function','mask uses active-level grid');
   canvas.onpointercancel({...penMask,type:'pointercancel'});
   check(!$('ring').style.getPropertyValue('--force'),'force indicator resets');
+  $('hotkeys').checked=false;keyPress('b');check(brush!=='Layer','disabled Layer shortcut');
+  $('hotkeys').checked=true;keyPress('b');check(brush==='Layer'&&!$('layerOptions').hidden,'Layer shortcut and controls');
+  $('layerHeight').value=20;$('layerHeight').dispatchEvent(new Event('input',{bubbles:true}));
+  check($('layerHeight').getAttribute('aria-valuetext')==='20% of radius','layer height description');
+  canvas.onpointerdown(e);const layerStart=hit(x,y)[2];
+  canvas.onpointermove({...e,clientX:e.clientX+40});canvas.onpointermove(e);
+  check(layerStart>1&&Math.abs(hit(x,y)[2]-layerStart)<1e-6,'no layer buildup');
+  canvas.onpointerup({...e,type:'pointerup'});
+  canvas.onpointerdown(e);check(hit(x,y)[2]>layerStart,'new Layer stroke adds height');
+  canvas.onpointercancel({...e,type:'pointercancel'});check(Math.abs(hit(x,y)[2]-layerStart)<1e-6,'cancel extra Layer stroke');
+  $('undo').click();check(encode(mesh)===initial,'undo Layer');
+  $('brushes').children[1].click();canvas.onpointerdown(e);
+  canvas.onpointermove({...e,clientX:e.clientX+20});check(drag.ids.length<mesh.mask.length,'cached Move selection');
+  canvas.onpointermove(e);canvas.onpointerup({...e,type:'pointerup'});
+  check(encode(mesh)===initial,'Move returns to starting mesh');$('brushes').firstElementChild.click();
   const coverageByCurve=Array.from($('falloff').children,button=>{
     button.click();stroke(0,{ctrlKey:true});
     const amount=mesh.mask.reduce((a,b)=>a+b,0);$('undo').click();return amount;

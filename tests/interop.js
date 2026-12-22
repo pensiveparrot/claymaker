@@ -14,7 +14,36 @@ function verify(label,mesh,positions,indices,reverse=false){
     }
   }
 }
+function verifyAssimp(api,name,text,mesh){
+  const files=new api.FileList();
+  files.AddFile(name,new TextEncoder().encode(text));
+  const result=api.ConvertFileList(files,'assjson');
+  try{
+    check(result.IsSuccess()&&result.FileCount()===1,'Assimp import '+name);
+    const scene=JSON.parse(new TextDecoder().decode(result.GetFile(0).GetContent()));
+    // Assimp may split a single large input into several indexed parts.
+    const source=mesh.levels[0].source;
+    let error=0,corner=0;
+    for(const {vertices,faces} of scene.meshes){
+      for(const face of faces){
+        check(face.length===3,'Assimp triangle');
+        for(const id of face){
+          for(let k=0;k<3;k++){
+            const x=mesh.p[3*mesh.faces[corner]+k];
+            const expected=source?x*source.scale+source.center[k]:x;
+            error=Math.max(error,Math.abs(vertices[3*id+k]-expected));
+          }
+          corner++;
+        }
+      }
+    }
+    log(`Assimp ${name}: ${scene.meshes.length} part${scene.meshes.length===1?'':'s'}, ${corner/3} triangles, max coordinate error ${error}`);
+    check(corner===mesh.faces.length,'Assimp triangle count');
+    check(error<=1e-6,`Assimp ${name} error ${error}`);
+  }finally{result.delete();files.delete()}
+}
 async function run(){
+  const api=await assimpjs({wasmBinary});
   const engine=new BABYLON.NullEngine(),scene=new BABYLON.Scene(engine);
   scene.useRightHandedSystem=true;
   const painted=subdivide(sphere());
@@ -27,6 +56,7 @@ async function run(){
     const project=encode(mesh),fine=atLevel(mesh,mesh.levels.length-1);
     check(encode(decode(project))===project,name+' editable round trip');
     for(const [kind,text,expected] of [['project',project,fine],['plain',obj(mesh),mesh]]){
+      verifyAssimp(api,name+(kind==='project'?'.clay.obj':'.obj'),text,expected);comparisons++;
       const model=new THREE.OBJLoader().parse(text);
       check(model.children.length===1,'Three mesh count');
       verify('Three '+kind,expected,model.children[0].geometry.attributes.position.array);

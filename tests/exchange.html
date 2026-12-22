@@ -79,5 +79,26 @@ test('indexed masks preserve additions, erasures and symmetry',()=>{
     assert(a.mask.some(Boolean)&&a.mask.every((x,i)=>b.mask[i]===x));
   }
 });
+test('Move selection matches full scan across pressure changes',()=>{
+  const a=sphere(),b=snapshot(a),center=[.08,0,.98],group=symmetryGroup(3),radius=.25;
+  const ids=moveSelection(a.p,center,radius,group);
+  assert(ids.length>0&&ids.length<a.mask.length/4);
+  const base=a.p.slice();
+  for(const strength of [.5,.9,.2]){
+    a.p.set(base);b.p.set(base);
+    const args=[base,'Move',center,radius,strength,group,[.4,-.2,.3],1];
+    dab(a,...args);dab(b,...args,null,null,null,{ids});
+    assert(a.p.every((x,i)=>x===b.p[i]));
+  }
+});
+test('Layer caps repeated dabs, respects pressure, masks and reversal',()=>{
+  const model=sphere(),base=model.p.slice(),norm=new Float32Array(base.length);normals(model,norm);
+  const layer={base,peak:new Float32Array(model.mask.length),height:.2};
+  const apply=power=>dab(model,norm,'Layer',[0,0,1],.5,power,symmetryGroup(1),null,1,null,null,null,layer);
+  model.mask[4]=.5;apply(.4);const first=model.p.slice();apply(.4);apply(.2);
+  assert(first.every((v,i)=>v===model.p[i])&&Math.abs(model.p[14]-1.02)<1e-5);
+  apply(.8);assert(Math.abs(model.p[14]-1.04)<1e-5);
+  model.p.set(base);layer.peak.fill(0);apply(-.8);assert(Math.abs(model.p[14]-.96)<1e-5);
+});
 document.title=failures.join('; ')||'PASS';
 </script>

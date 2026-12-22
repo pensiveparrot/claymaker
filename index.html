@@ -127,6 +127,11 @@
         <button id="loadStamp">＋ Load image</button>
         <p>Drag from the center to size and rotate. Alt reverses. White applies, black skips.</p>
       </div>
+      <div id="layerOptions" hidden>
+        <label for="layerHeight">Height <output id="layerValue"></output></label>
+        <input type="range" id="layerHeight" min="1" max="50" value="15" aria-describedby="layerHelp">
+        <p id="layerHelp">Retrace without building up. Lift and start another stroke to add height. Strength and pressure scale the limit.</p>
+      </div>
       <div id="paintTools" hidden>
         <label for="pigment"><input id="pigment" type="color" value="#289d9b"><output id="hex"></output></label>
         <div id="pigments" role="group" aria-label="Paint colors"></div>

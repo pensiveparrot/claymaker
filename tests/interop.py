@@ -1,4 +1,5 @@
 """Run isolated, version-pinned third-party importer checks. No app dependencies."""
+import base64
 import hashlib
 import html
 from pathlib import Path
@@ -10,6 +11,8 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 SCRIPTS = {
+    'assimpjs@0.0.10/dist/assimpjs.js': 'b9a7702a2156c2b060fb2ba1cf67a25bd2105b7f63774ff9e66ad91ce3e98ff1',
+    'assimpjs@0.0.10/dist/assimpjs.wasm': '4dec0cd7963531ff8df7f3e99665473454ad47e612a643c3c58f9602d2f08a41',
     'three@0.128.0/build/three.min.js': '9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2',
     'three@0.128.0/examples/js/exporters/STLExporter.js': 'f4d66fe588a813ec6eda415ef965553dd290bf7b27222698fbc1da076fb9865d',
     'three@0.128.0/examples/js/loaders/OBJLoader.js': 'e3c4cf3a6b061b6956e8e8d5cc360cf95da456dcced32961f859c8be6849a579',
@@ -29,6 +32,10 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         if hashlib.sha256(data).hexdigest() != digest:
             sys.exit('Unexpected content: ' + package)
         path = temp / Path(package).name
+        if path.suffix == '.wasm':
+            # Keep the test on file:// without granting local network access.
+            path = temp / 'wasm.js'
+            data = b'const wasmBinary=Uint8Array.from(atob("' + base64.b64encode(data) + b'"),c=>c.charCodeAt(0));'
         path.write_bytes(data)
         scripts.append(path.name)
     for path in [ROOT / 'mesh.js', ROOT / 'tests/interop.js']:
