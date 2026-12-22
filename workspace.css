@@ -154,6 +154,9 @@ canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crossha
 #pigments{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 2px}
 #pigments button{padding:0;border-radius:5px;height:24px;border:1px solid #ffffff22}
 #pigments button[aria-pressed=true],#pigments button:hover{outline:1px solid white;outline-offset:2px}
+#pigments button[aria-pressed=true]::after{content:'✓';display:inline-block;color:white;background:#15181d;border-radius:50%;width:18px;line-height:18px}
+#pigments button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.largeUI #pigments button{min-height:42px}
 #paintActions{display:flex;gap:5px}
 #paintActions button,#colorOBJ,#exportPLY{width:100%;font-size:12px;padding:7px 2px}
 #colorOBJ,#exportPLY{margin-top:5px}

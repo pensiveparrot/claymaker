@@ -77,6 +77,8 @@ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
 let mesh,n,view,rotation,scale,panX,panY,yaw=0,pitch=0,zoom=1;
 // Bits follow the vertex attribute buffer order: position, normal, mask, RGBA.
 const GEOMETRY=3,MASK=4,PAINT=8;
+// Full-channel dirtiness always overrides pending freehand spans.
+const pendingAttributes=[];
 let brush='Standard',drag=null,queued=false,dirty=0,pendingRanges=null,partLock=false,frontOnly=false;
 let mirrors=1,radial=false,radialAxis=2,symmetry=symmetryGroup(1);
 let maskShape='Brush',subtractMask=false,maskVisible=true;
@@ -88,14 +90,17 @@ let light,finish,snapshotName=null;
 function renderModel(matrix,viewport,overlays){
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  if(dirty){
+  if(dirty||pendingAttributes.length){
     [mesh.p,n,preview?.highlight??mesh.mask,mesh.paint.subarray(0,mesh.mask.length*4)].forEach((data,i)=>{
-      if(!(dirty&(1<<i)))return;
+      const full=dirty&(1<<i),local=pendingAttributes[i];
+      if(!full&&!local)return;
+      const spans=i<2?pendingRanges:full?null:local.ranges();
       gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);
-      if(i<2&&pendingRanges){
-        for(const {start,length} of pendingRanges)gl.bufferSubData(gl.ARRAY_BUFFER,start*4,data,start,length);
+      if(spans){
+        const width=i===3?4:1;
+        for(const {start,length} of spans)gl.bufferSubData(gl.ARRAY_BUFFER,start*4,data,start*width,length*width);
       }else gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
-    });dirty=0;pendingRanges=null;
+    });dirty=0;pendingRanges=null;pendingAttributes.length=0;
   }
   gl.uniform4fv(uniform('viewport'),viewport);
   gl.uniformMatrix3fv(uniform('rotation'),false,matrix);
@@ -276,7 +281,7 @@ function install(data){
   if(recording)armRecording(false);
   if(solo&&(preview||data.faces!==solo.source))solo=null;
   mesh=data;n=new Float32Array(mesh.p.length);
-  dirty=MASK|PAINT;
+  pendingAttributes.length=0;dirty=MASK|PAINT;
   uploadFaces();refresh();controls();
 }
 function checkpoint(label,before=snapshot(mesh)){
@@ -685,13 +690,23 @@ function sampleSurface(x,y){
 function choosePigment(hex){
   $('pigment').value=hex;$('hex').value=hex.toUpperCase();
   pigment=hex.slice(1).match(/../g).map(pair=>parseInt(pair,16));
-  for(const swatch of $('pigments').children) swatch.setAttribute('aria-pressed',swatch.title===hex);
+  for(const swatch of $('pigments').children)swatch.setAttribute('aria-pressed',swatch.dataset.hex===hex);
   $('paintBrush').style.setProperty('--pigment',hex);
 }
-for(const hex of ['#faf1db','#262535','#9b5443','#e45650','#f4ac43','#78ae63','#289d9b','#4273c1','#835baa','#cf6998']){
-  const button=document.createElement('button');button.title=hex;button.setAttribute('aria-label',hex);
-  button.style.background=hex;button.onclick=()=>choosePigment(hex);$('pigments').append(button);
+for(const [name,hex] of Object.entries({Ivory:'#faf1db',Ink:'#262535',Umber:'#9b5443',Coral:'#e45650',Amber:'#f4ac43',Leaf:'#78ae63',Teal:'#289d9b',Blue:'#4273c1',Violet:'#835baa',Rose:'#cf6998'})){
+  const button=document.createElement('button');button.dataset.hex=hex;
+  button.title=`${name} · ${hex.toUpperCase()}`;button.setAttribute('aria-label',button.title);
+  button.style.background=hex;
+  button.onclick=()=>{choosePigment(hex);$('status').textContent='Paint · '+button.title};
+  $('pigments').append(button);
 }
+$('pigments').onkeydown=e=>{
+  if(e.altKey||e.ctrlKey||e.metaKey||e.shiftKey)return;
+  const items=$('pigments').children,i=Array.prototype.indexOf.call(items,e.target);
+  const next={ArrowRight:i+1,ArrowLeft:i-1,ArrowDown:i+5,ArrowUp:i-5,Home:0,End:items.length-1}[e.key];
+  if(i<0||next===undefined)return;
+  e.preventDefault();e.stopPropagation();items[(next+items.length)%items.length].focus();
+};
 $('pigment').oninput=e=>choosePigment(e.target.value);
 choosePigment($('pigment').value);
 function fillPaint(erase){
@@ -877,12 +892,14 @@ function stamp(center,e,delta,pressure=strokePressure(e)){
     }
     drag.hasDab=true;
   }
+  if(drag.tool==='Paint'||drag.tool==='Mask'){
+    const channel=drag.tool==='Paint'?3:2;
+    drag.attribute=pendingAttributes[channel]??=attributeEdits(mesh.mask.length);
+  }
   if(drag.tool==='Paint')paintDab(mesh,pigment,power*drag.sign,center,radius()/scale,symmetry,falloff,null,drag.indexForStroke,drag);
   else dab(mesh,drag.baseNormals||n,drag.tool,center,drag.fixedRadius||radius()/scale,power*drag.sign,symmetry,delta,falloff,null,view,drag.indexForStroke,drag);
   // Geometry uploads are queued by refresh after normal reconstruction.
-  if(drag.tool==='Paint'||drag.tool==='Mask'){
-    dirty|=drag.tool==='Paint'?PAINT:MASK;draw();
-  }
+  if(drag.attribute)draw();
 }
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerleave=()=>{$('ring').hidden=true;pointer=null};

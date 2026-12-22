@@ -31,6 +31,10 @@ Between strokes Shift + wheel controls radius and Alt + wheel controls strength 
 
 ### Atelier figurine
 
+Freehand Mask and Paint retain separate dirty intervals in 32 blocks per channel. Mark changed values after quantization, excluding hidden fine-level paint from active uploads. Merge pending edits until draw. Full writes take precedence and installation discards stale intervals. Use full transfer at ≥75% coverage. Swatches expose name and hex, distinguish focus from selection, support arrows and Home/End without applying pigment, and retain native button activation.
+
+Atelier Balance blends with Plinth from row 397 (parent) through row 337 (child). Check planted shoe drift for 120 frames and all eight strap ends against part 5. Refined boot geometry changes vertex order, not component IDs. MCP focusPart frames active component vertices across all requested poses, with consistent build and pick cameras. One-based, incompatible with focusJoint or follow:true. It does not change visibility or export content.
+
 On unrestricted freehand geometry strokes with at least 4,096 active vertices, cache vertex-to-triangle incidence by immutable face array. Store corners in original order. Deduplicate edited points, expand once to neighbors and rebuild each normal including contributions from all incident triangles with Float32 rounding. Fall back to full normals at one sixth of active vertices. Merge pending GPU spans across events in 32 blocks; never narrow a pending full upload. Check both buffers against full recomputation. With canvas focus Alt + comma/period sets stabilizer for the next stroke by 5 px, Shift by 1 px.
 
 Atelier adds Left flutter and Right flutter after Smile and Blink, retaining topology. Both displace all five lower ribbon components on their respective sides before skeletal posing. Triangular time windows [24,48,72] and [30,54,78] use all four animation slots. Verify the weights and resulting positions independently at all 120 poses.

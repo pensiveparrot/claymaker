@@ -117,6 +117,14 @@ test('GLB preserves indices above the 16-bit limit',()=>{
   assert(accessor.componentType===5125&&model.faces.includes(65537));
   assert(model.faces.every((id,i)=>view.getUint32(start+i*4,true)===id));
 });
+test('attribute blocks merge both ends, ignore hidden levels and fall back for wide changes',()=>{
+  const edits=attributeEdits(4096);
+  edits.add(4096);edits.add(8401);assert(!edits.ranges().length);
+  for(const v of [140,133,142,304,133])edits.add(v);
+  assert(JSON.stringify(edits.ranges())===JSON.stringify([{start:133,length:10},{start:304,length:1}]));
+  for(let i=0;i<4096;i+=128){edits.add(i);edits.add(i+127)}
+  assert(edits.ranges()===null);
+});
 test('freehand normals follow two rings in face order, reuse incidence and fall back on broad edits',()=>{
   const model=sphere(),n=new Float32Array(model.p.length),ref=n.slice();normals(model,n);
   const edits=normalEdits(model);

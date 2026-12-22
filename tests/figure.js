@@ -89,9 +89,13 @@ async function testFigure(){
   verify(Math.abs(straight[3*tip]-bent[3*tip])>.015&&nib.every(v=>skin[v]!==255||straight[3*v]===bent[3*v]),'bristle flex without socket slip');
   const shoulderCap=meshIslands(mesh).groups.find(g=>g.includes(sleeveIDs[0]+armPiece.length));
   const rightChain=jointVertices(study.runs,mesh.mask.length,{12:true});
+  const support=jointVertices(study.runs,mesh.mask.length,{1:true});
+  const boot=Array.from(support).filter(v=>250-246*studyRest[3*v+1]>=397);
+  let slip=0;
   let clearance=Infinity,kneeGap=Infinity,dropGap=Infinity;
   for(let f=0;f<120;f++){
     poseRig(study,f,studyRest,bent,emptyN,emptyN);
+    for(const v of boot)slip=Math.max(slip,246*Math.hypot(...[0,1,2].map(k=>bent[3*v+k]-studyRest[3*v+k])));
     let capTop=-Infinity,chainEnd=Infinity;
     for(const v of shoulderCap)capTop=Math.max(capTop,bent[3*v+1]);
     for(const v of rightChain)chainEnd=Math.min(chainEnd,bent[3*v+1]);
@@ -119,6 +123,16 @@ async function testFigure(){
   verify(Number.isFinite(kneeGap)&&kneeGap>1,'raised knee overlaps standing leg in projection: '+kneeGap);
   verify(clearance>6,'sleeve crosses staff: '+clearance);
   verify(dropGap>1,'pendant hidden by shoulder: '+dropGap);
+  verify(boot.length>500&&slip<1e-5,'support boot drift: '+slip);
+  const partsAtRest=meshIslands(mesh).groups;
+  for(const part of [9,10,305,306]){
+    const band=partsAtRest[part-1];
+    for(const v of [Math.min(...band),Math.max(...band)]){
+      const gap=Math.min(...Array.from(partsAtRest[4],w=>246*Math.hypot(...[0,1,2].map(k=>studyRest[3*v+k]-studyRest[3*w+k]))));
+      verify(gap<3,'floating strap '+part+': '+gap);
+    }
+  }
+  verify(study.hinges[1][2]==='mask'&&support.filter(v=>skin[v]>0&&skin[v]<255).length>100,'balanced shin gradient');
   verify(study.joints[11][5].every(([f,a],i)=>study.joints[12][5][i][0]===f+5&&study.joints[12][5][i][1]===a),'right pendant trails left by five frames');
   for(const id of [11,12]){
     const chain=jointVertices(study.runs,mesh.mask.length,{[id]:true});
@@ -906,7 +920,7 @@ async function testFigure(){
   }finally{poseRig=kernel}
   verify($('loopRange').textContent.startsWith('20–38')&&dialog.scrollWidth<=dialog.clientWidth,'staff preview fits');
   $('showRig').click();dialog.scrollTop=0;
-  document.body.dataset.figure=`${checks} checks / ${mesh.mask.length} vertices / ${mesh.faces.length/3} triangles / ${meshIslands(mesh).groups.length} parts / ${rig.joints.length} joints / max normal delta ${worst.toPrecision(5)} / Atelier sleeve to shaft axis min ${clearance.toFixed(4)} / knee gap ${kneeGap.toFixed(4)} / pendant gap ${dropGap.toFixed(4)}`;
+  document.body.dataset.figure=`${checks} checks / ${mesh.mask.length} vertices / ${mesh.faces.length/3} triangles / ${meshIslands(mesh).groups.length} parts / ${rig.joints.length} joints / max normal delta ${worst.toPrecision(5)} / Atelier sleeve to shaft axis min ${clearance.toFixed(4)} / knee gap ${kneeGap.toFixed(4)} / pendant gap ${dropGap.toFixed(4)} / boot drift ${slip.toFixed(6)}`;
   document.title='PASS';
 }
 testFigure().catch(error=>document.title='FAIL: '+(error.stack||error.message));

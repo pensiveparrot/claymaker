@@ -121,14 +121,34 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     colors[4*v]+=Math.round(46*sheen);colors[4*v+1]+=Math.round(24*sheen);colors[4*v+2]+=Math.round(13*sheen);
   }
   const bootStart=p.length/3;
-  sweep(black,[[246,397,0],[245,407,9,11,1],[244,425,10,12,3],[241,439,12,15,10],[235,448,12,16,18],[233,452,0]],7,20);
+  if(atelier)flowing(black,[[245,398,0,0,0],[244,403,11,12,1],[244,417,10,12,2],
+    [243,427,10,13,4],[240,437,11,14,11],[236,444,12,16,17],[234,449,11,14,19],[233,452,0,0,20]],7,20);
+  else sweep(black,[[246,397,0],[245,407,9,11,1],[244,425,10,12,3],[241,439,12,15,10],[235,448,12,16,18],[233,452,0]],7,20);
   for(let v=bootStart;v<p.length/3;v++){
     const gloss=Math.round(29*Math.max(0,p[3*v+2]*8));
     for(let k=0;k<3;k++)colors[4*v+k]+=gloss;
   }
   oval(gold,237,449,19,13,4,15);oval(black,237,445,20,13,6,16);
-  oval(0x9b776e,242,432,14,8,11,10,-3);line(black,25,1.9,234,430,241,432,251,427);
-  line(gold,20,1.6,235,421,244,425,254,419);oval(light,244,425,22,3,3,2);
+  // Sweep across the instep in the XZ plane; bury both ends in the shoe.
+  function band(color,x,y,z,rise,depth,r){
+    const first=p.length/3,path=[];
+    for(let k=0;k<=12;k++){
+      const a=Math.PI*k/12,t=Math.sin(a),width=k===0||k===12?0:r;
+      path.push([x-10*Math.cos(a),250+z+depth*t,width,width,250-y-rise*t]);
+    }
+    sweep(color,path,0,8);
+    for(let v=first;v<p.length/3;v++){
+      const i=3*v+1,old=p[i];p[i]=p[i+1];p[i+1]=-old;
+    }
+  }
+  oval(0x9b776e,242,432,14,8,11,10,-3);
+  if(atelier){
+    band(black,242,430,6,2,18,1.9);
+    band(gold,243,421,3,3,15,1.35);oval(light,243,424,19,2.6,2.6,2);
+  }else{
+    line(black,25,1.9,234,430,241,432,251,427);
+    line(gold,20,1.6,235,421,244,425,254,419);oval(light,244,425,22,3,3,2);
+  }
   bone=knee;
   const thighStart=p.length/3;
   if(atelier){
@@ -565,9 +585,9 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
       line(gold,36,.65,222,163,222+s*9,157,222+s*13,146);
     }
     bone=body;
-    line(black,26,1.8,233,424,242,418,252,415);
-    line(gold,27,.75,233,422,242,416,252,413);
-    oval(gold,236,422,28,2,2,1,0,10);
+    band(black,244,415,2,2,12,1.8);
+    band(gold,244,414,2,1.5,13,.75);
+    oval(gold,237,416,12,2,2,1,0,10);
     // Front-plane fit. Scale the temples and cant the eye line two image
     // units over 22. Transform rest pivots and morph vectors consistently.
     const headGroup=new Set([head,leftDrop,rightDrop,...gaze,...brows,curl]);
@@ -662,6 +682,9 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     const rig=result.levels[0].rig;
     rig.parentWeights=parentWeights;
     // Fix the socket and ease the tuft away from the staff along its axis.
+    // The support shoe and straps follow Plinth. Ease into Balance along
+    // the shin, below the sampled knee clearance region.
+    blendAlong(result,rig,body,[[0,Y(397),0],[0,Y(337),0]]);
     blendAlong(result,rig,tuft,[[X(101),Y(344),0],[X(62),Y(395.5),0]]);
   }
   return result;

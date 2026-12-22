@@ -1053,10 +1053,13 @@ function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,gr
     // Accumulate coverage before quantizing, so a soft pen can deposit or
     // erase less than half a byte per dab without losing the whole stroke.
     if(coverage)amount=coverage[v]+=amount*(1-coverage[v]);
+    let changed=false;
     for(let k=0;k<4;k++){
       const target=strength<0?0:k===3?255:rgb[k];
-      paint[j+k]=Math.round(source[j+k]*(1-amount)+target*amount);
+      const value=Math.round(source[j+k]*(1-amount)+target*amount);
+      if(value!==paint[j+k]){paint[j+k]=value;changed=true}
     }
+    if(changed)stroke?.attribute?.add(v);
   }
 }
 function sourceCoordinates(p,levels){
@@ -1179,6 +1182,26 @@ function normalPatch({p,faces},ids){
     if(flags[faces[i]]||flags[faces[i+1]]||flags[faces[i+2]])offsets.push(i);
   }
   return {vertices,offsets,flags,ranges:uploadRanges(vertices,p.length)};
+}
+// Paint and mask may accumulate across many pointer events before a draw.
+// Keep at most one half-open span per block, in vertex units.
+function attributeEdits(size){
+  const low=new Uint32Array(32).fill(size),high=new Uint32Array(32),block=Math.ceil(size/32);
+  function add(v){
+    if(v>=size)return; // Paint also writes hidden refinement levels.
+    const slot=Math.floor(v/block);
+    if(v<low[slot])low[slot]=v;
+    if(v>=high[slot])high[slot]=v+1;
+  }
+  function ranges(){
+    let count=0;const spans=[];
+    for(let i=0;i<32;i++)if(high[i]){
+      const length=high[i]-low[i];count+=length;
+      spans.push({start:low[i],length});
+    }
+    return count<size*.75?spans:null;
+  }
+  return {add,ranges};
 }
 function uploadRanges(vertices,positionCount){
   // Sorted dirty vertices: collapse each of 32 blocks to one span. The
@@ -1755,7 +1778,11 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
       d=(dx*dx+dy*dy+dz*dz)/(radius*radius);
       w=strength*(alpha?alpha(j,-dx,-dy,-dz,d):(tool==='Clay'?1-d*d:1-d)**(2*falloff));
     }
-    if(tool==='Mask') {mask[a]=Math.max(0,Math.min(1,mask[a]+w));continue}
+    if(tool==='Mask'){
+      const old=mask[a];mask[a]=Math.max(0,Math.min(1,old+w));
+      if(mask[a]!==old)stroke?.attribute?.add(a);
+      continue;
+    }
     // Layer keeps only the strongest influence per vertex, not a running sum.
     if(layer){
       if(Math.abs(w)<=stroke.peak[a])continue;

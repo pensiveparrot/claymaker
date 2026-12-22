@@ -26,6 +26,9 @@ for page, size in [('index.html?test#figure','1280,820'), ('index.html?test#figu
         if duel:
             print(duel[1].replace('·', '/'))
         sculpt = re.search(rb'data-sculpt-bytes="(\d+/\d+)"', result)
+        tint = re.search(rb'data-tint-bytes="([0-9/]+)"', result)
+        if tint:
+            print('Attribute bytes (Mask/Paint/full):', tint[1].decode())
         if sculpt:
             print('Standard bytes (partial/full):', sculpt[1].decode())
         if transfer:

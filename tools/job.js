@@ -296,7 +296,11 @@ function renderJob(model,rig,report){
   let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity;
   const active=rig&&{...rig,runs:activeRuns(rig.runs,model.mask.length)};
   let focus=null;
-  if(job.focusJoint!==undefined){
+  if(job.focusPart!==undefined){
+    // Use posed vertices, not a joint pivot: a part can straddle a bend.
+    focus=islandPatch(model,job.focusPart-1).vertices;
+    if(!focus.length)throw Error('Focus part has no active vertices');
+  }else if(job.focusJoint!==undefined){
     if(!active?.joints[job.focusJoint])throw Error('Select an existing focus joint');
     focus=jointVertices(active.runs,model.mask.length,{[job.focusJoint]:true});
     if(!focus.length)throw Error('Focus joint has no active vertices');

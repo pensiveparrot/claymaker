@@ -187,7 +187,7 @@ For the [portrait sheet](../atelier-face.png), use the same frames and fit to He
 {"atelier":true,"focusJoint":3,"frames":[0,30,45,65]}
 ```
 
-Expect 42,124 vertices, 307 components, 24 joints, Smile, Blink and two flutter tracks. Joint 21 is Crown curl here, **not** Kingfisher’s left ornament. Inspect the joint names before transferring edits. When picking, repeat the same camera and frame order. For a follow-up job set `source` to `files.project` and omit `atelier` so the agent keeps prior edits.
+Expect 42,900 vertices, 307 components, 24 joints, Smile, Blink and two flutter tracks. Joint 21 is Crown curl here, **not** Kingfisher’s left ornament. Inspect the joint names before transferring edits. When picking, repeat the same camera and frame order. For a follow-up job set `source` to `files.project` and omit `atelier` so the agent keeps prior edits.
 
 **Glove elbow.** Joint 22 inherits Glove (9) and carries a continuous sleeve with a painted transition. Use `clay_build` for the [four-frame study](../elbow.png):
 
@@ -202,6 +202,24 @@ To recover the attachment for editing, copy the current `atelier.glb` to the wor
 ```
 
 Use the returned project for Mask strokes, then `changes` with `joint:22` and `blendFromMask:true` to commit the new weights. Check `joints[22].parent` is 9 and `blendFromMask` is true first. Older Atelier projects have no joint 22. The new continuous sleeve replaces two pieces; do not mix shapes or reuse old vertex indices across revisions.
+
+### Frame a single part
+
+Use `focusPart` when a joint covers more than the detail you want to inspect. It also works on static meshes without joints. First use `clay_inspect` to find the **one-based** component ID. Run `clay_build`:
+
+```json
+{"atelier":true,"focusPart":5,"view":"Left","frames":[0,30,60,90]}
+```
+
+![Atelier’s planted boot from the side](../boot.png)
+
+The shared camera fits the active vertices of part 5 across the requested poses. It does not isolate the part, alter geometry, or affect the GLB. Nearby parts can still obscure the target. Do not combine `focusPart` with `focusJoint` or `follow:true`. Use the same frame order, view and focus in `clay_pick`:
+
+```json
+{"atelier":true,"focusPart":5,"view":"Left","frames":[0,30,60,90],"pixels":[[192,192],[576,192],[960,192],[1344,192]]}
+```
+
+Each center hit returns part 5, Balance joint 1 and `parentWeight:1`. All four rest and posed positions match at approximately `[0.15186235,-0.71246182,0.04579742]`. The automated test also compares the full GLB against an unfocused build byte for byte. When working on another model or revision, check the returned part before using `rest` as a stroke center.
 
 ### Ribbon follow-through
 
@@ -241,7 +259,7 @@ Check `joints[12].keys`: frames 17, 36, 53, 75, 99 and 116. The −13° key move
 {"atelier":true,"firstPart":201}
 ```
 
-Run that with `clay_inspect`. Expect 42,124 total; Bristles (13) has 4,350. Now use `clay_build` to clear the painted binding, rebuild it along the shaft and follow the joint:
+Run that with `clay_inspect`. Expect 42,900 total; Bristles (13) has 4,350. Now use `clay_build` to clear the painted binding, rebuild it along the shaft and follow the joint:
 
 ```json
 {"atelier":true,"changes":[{"joint":13,"blendRadius":0},{"joint":13,"blendAlong":[[-0.3902439024390244,-0.3821138211382114,0],[-0.5487804878048781,-0.5914634146341463,0]]}],"focusJoint":13,"follow":true,"frames":[0,12,49,73]}

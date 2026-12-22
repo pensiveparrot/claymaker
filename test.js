@@ -525,7 +525,15 @@ try {
   }
   const points=mesh.mask.length;
   check(uploadedBytes()===points*32,'full upload after install');
-  stroke(0,{ctrlKey:true});check(uploadedBytes()===points*4,'mask upload only');$('undo').click();
+  function checkAttribute(index,expected,partial=true){
+    const sent=uploadedBytes(),full=points*4;
+    check(sent>0&&(partial?sent<full:sent===full),'attribute '+index+' transfer: '+sent+'/'+full);
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffers[index]);const data=new expected.constructor(expected.length);
+    gl.getBufferSubData(gl.ARRAY_BUFFER,0,data);
+    check(data.every((v,i)=>v===expected[i]),'GPU attribute matches CPU '+index);
+    return sent;
+  }
+  stroke(0,{ctrlKey:true});const maskSent=checkAttribute(2,mesh.mask);$('undo').click();
   uploadedBytes();$('radius').value=24;sliders();stroke(0);
   const sentSculpt=uploadedBytes();document.body.dataset.sculptBytes=sentSculpt+'/'+(points*24);
   check(sentSculpt>0&&sentSculpt<points*24,'partial Standard upload across queued events: '+sentSculpt);
@@ -582,7 +590,15 @@ try {
   canvas.onpointermove({...e,clientX:e.clientX+45});
   check(typeof drag.indexForStroke==='function','moving paint brush uses grid');
   canvas.onpointerup({...e,type:'pointerup',clientX:e.clientX+45});
-  check(uploadedBytes()===points*4,'paint upload only');
+  const paintSent=checkAttribute(3,mesh.paint);
+  document.body.dataset.tintBytes=maskSent+'/'+paintSent+'/'+(points*4);
+  stroke(-35);$('fillPaint').click();checkAttribute(3,mesh.paint,false);$('undo').click();$('undo').click();
+  const swatches=$('pigments').children,priorColor=$('pigment').value;
+  check(swatches[0].getAttribute('aria-label').includes('Ivory'),'named swatch for nonvisual selection');
+  swatches[0].focus();swatches[0].dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown',bubbles:true,cancelable:true}));
+  check(document.activeElement===swatches[5]&&$('pigment').value===priorColor,'navigate palette without painting or changing pigment');
+  swatches[5].click();check($('status').textContent.includes('Leaf')&&swatches[5].getAttribute('aria-pressed')==='true','announce selected swatch');
+  choosePigment(priorColor);canvas.focus();
   $('undo').click();$('brushes').firstElementChild.click();
   $('reverseStroke').click();
   check($('status').textContent.includes('Reverse'),'reverse announced outside inspector');stroke(0);
