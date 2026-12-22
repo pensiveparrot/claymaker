@@ -187,7 +187,14 @@ function inkDancer(){
     oval(gold,ear,76,24,2,2,2);
     line(light,24,.65,ear,76,ear,94);
     for(let k=0;k<3;k++)oval(k===1?jade:gold,ear,80+k*4,24,1.4,1.8,1.5,0,10);
-    oval(gold,ear,94,24,3,5,2);oval(teal,ear,94,26,2,4,1);
+    oval(gold,ear,94,24,3,5,2);
+    // Domed enamel, darker at the rim with a pale upper reflection.
+    const gem=p.length/3;
+    oval(teal,ear,94,26,2.2,4.2,1.4);
+    for(let v=gem;v<p.length/3;v++){
+      const t=Math.max(0,Math.min(1,(p[v*3+2]*246-25)/2.8+(p[v*3+1]*246-156)*.055));
+      colors[4*v]=Math.round(13+140*t*t);colors[4*v+1]=Math.round(74+166*t);colors[4*v+2]=Math.round(93+136*t);
+    }
     flowing(gold,[[ear,97,0],[ear,98,1.4],[ear,103,1],[ear+s,108,0]],24,10);
     bone=head;
     const b=226+s*36;

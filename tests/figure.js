@@ -33,7 +33,17 @@ async function testFigure(){
   verify(cheeks&&new Set(cheeks.map(v=>mesh.paint[4*v+1])).size>=12,'continuous cheek pigment on the face itself');
   const rect=canvas.getBoundingClientRect(),tap={pointerId:-1,button:0,pointerType:'keyboard',preventDefault(){},
     clientX:rect.left+rect.width/2+scale*(226-197)/246,clientY:rect.top+rect.height/2-scale*(250-76)/246};
-  $('historyMode').click();$('pinName').value='Before nose study';$('pinMesh').click();
+  $('historyMode').click();verify(!!$('recordStroke'),'direct stroke layer control');
+  $('recordStroke').click();verify(document.activeElement===canvas&&$('recordStroke').getAttribute('aria-pressed')==='true','arm next stroke with canvas focus');
+  canvas.onpointerdown(tap);canvas.onpointerup({...tap,type:'pointerup'});
+  const captured=decode(encode(mesh)),recorded=captured.levels[0].layers[0];
+  verify(recorded.amount===1&&recorded.delta.length>0&&$('recordStroke').getAttribute('aria-pressed')==='false','one-shot geometry recording');
+  adjustLayer(captured,0,0);verify(captured.p.every((v,i)=>Math.abs(v-rest[i])<1e-6),'recorded face fades to rest');
+  $('undo').click();verify(!mesh.levels[0].layers&&mesh.p.every((v,i)=>v===rest[i]),'undo direct layer and stroke together');
+  $('recordStroke').click();canvas.onpointerdown(tap);canvas.onpointercancel({...tap,type:'pointercancel'});
+  verify(!mesh.levels[0].layers&&$('recordStroke').getAttribute('aria-pressed')==='false','cancel recording without orphan layer');
+  verify([11,12].every(id=>meshIslands(mesh).groups.some(g=>partJoint(rig,g[0])===id&&new Set(g.map(v=>mesh.paint[v*4+1])).size>=6)),'graduated pendant enamel');
+  $('pinName').value='Before nose study';$('pinMesh').click();
   canvas.onpointerdown(tap);
   const target=new Set(drag.partPatch.vertices);
   canvas.onpointerup({...tap,type:'pointerup'});

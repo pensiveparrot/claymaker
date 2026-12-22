@@ -301,7 +301,15 @@ try {
     target.click();canvas.onpointerdown(startStamp);canvas.onpointermove(endStamp);
     const imprint=encode(mesh);
     check(imprint!==initial,'preview '+target.textContent);
-    canvas.onpointermove(endStamp);canvas.onpointerup({...endStamp,type:'pointerup'});
+    const previewFn=previewStamp;let repeats=0;
+    try{previewStamp=(...args)=>{repeats++;previewFn(...args)};canvas.onpointermove(endStamp)}finally{previewStamp=previewFn}
+    check(!repeats,'unchanged Stamp avoids redundant preview');
+    if(drag.tool==='Paint'){
+      const previous=$('pigment').value;choosePigment('#217acd');canvas.onpointermove(endStamp);
+      check(encode(mesh)!==imprint,'stationary Stamp updates changed pigment');
+      choosePigment(previous);canvas.onpointermove(endStamp);
+    }
+    canvas.onpointerup({...endStamp,type:'pointerup'});
     check(encode(mesh)===imprint&&past.length===1,'stamp does not accumulate');
     $('undo').click();check(encode(mesh)===initial,'stamp undo');
     const penStart={...startStamp,pointerType:'pen',pressure:.7},penEnd={...endStamp,pointerType:'pen',pressure:.7};
@@ -563,6 +571,9 @@ try {
     nearestStamp=(...args)=>{lookups++;return nearest(...args)};
     canvas.onpointermove({...depthPen,clientY:e.clientY-25,clientX:e.clientX+16});
     check(mesh.p[14]>depthBase[14]&&mesh.p.every((v,i)=>i%3===2||v===depthBase[i]),'Move depth ignores sideways motion');
+    const oldPower=$('power').value,oldZ=mesh.p[14];$('power').value=5;
+    canvas.onpointermove({...depthPen,clientY:e.clientY-25,clientX:e.clientX+16});
+    check(mesh.p[14]!==oldZ,'stationary Move responds to changed strength');$('power').value=oldPower;
     canvas.onpointermove({...depthPen,pressure:0,clientY:e.clientY-30});
     check(mesh.p.every((v,i)=>v===depthBase[i]),'Move zero force restores original');
     check(!lookups,'Move reuses nearest symmetry assignment');

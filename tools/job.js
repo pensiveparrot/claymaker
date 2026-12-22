@@ -214,8 +214,10 @@ function runJob(){
     }
   }
   for(const transform of job.transforms||[])transformPartJob(model,transform);
-  const scratch={bytes:0};
+  const prior=job.recordLayer?model.positions.slice():null;
+  const scratch={bytes:prior?.byteLength||0};
   const effects=(job.strokes||[]).map(stroke=>applyStroke(model,stroke,scratch));
+  if(prior)recordLayer(model,prior,job.recordLayer);
   if(job.changes?.length)changeRig(model,job.changes);
   // Layer and topology edits replace base metadata; read it only after binding.
   const base=model.levels[0];

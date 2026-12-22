@@ -275,6 +275,21 @@ function bakeLayer(model,index){
 function storeLayers(model,layers){
   model.levels=model.levels.slice();model.levels[0]={...model.levels[0],layers};
 }
+// Capture evaluated displacement, not a second application of the mask.
+// Finest-level UI selections are ordered and already bound the stroke.
+function recordLayer(model,prior,name,ids=null){
+  const layers=model.levels[0].layers||[],delta=[],p=model.positions;
+  const count=ids?.length??model.weights.length;
+  for(let j=0;j<count;j++){
+    const v=ids?ids[j]:j,i=v*3;
+    const x=p[i]-prior[i],y=p[i+1]-prior[i+1],z=p[i+2]-prior[i+2];
+    if(x||y||z)delta.push(v,x,y,z);
+  }
+  if(!delta.length)throw Error('No geometry changes to record.');
+  const next=[...layers,{name,amount:1,delta}];
+  validateLayers(next,model.weights.length);
+  storeLayers(model,next);
+}
 function keepLayer(model,mix,name,amount){
   const layers=model.levels[0].layers||[];
   if(layers.length>=8)throw Error('Eight layers already stored. Flatten before adding another.');

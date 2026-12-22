@@ -183,6 +183,16 @@ Place both files in the approved workspace or substitute the two generated proje
 
 The current project supplies the paint, masks, locks, source placement and rig. The second supplies positions only. At 0.35 an unlocked point with mask 0.5 moves 17.5% toward the reference. `mixedPoints` counts changed vertices before later transforms and strokes. Each job creates a separate result. Reuse the original two endpoints rather than the last output to compare slider values without compounding changes.
 
+### Record a batch directly
+
+Use `recordLayer` in `clay_build` to capture the net position change from the entire stroke list. This example makes a raised ridge from two strokes, not two sliders:
+
+```json
+{"primitives":[{"shape":"Sphere","size":[1,1,1]}],"recordLayer":"Brow","strokes":[{"part":1,"brush":"Standard","strength":0.6,"radius":0.18,"path":[[-0.06,0,0.5]]},{"part":1,"brush":"Clay","strength":0.4,"radius":0.18,"path":[[0.06,0,0.5]]}]}
+```
+
+Open the returned project or pass its path as `source`. Inspect `layers`, then set `layerEdit` to `{"index":0,"amount":0}` to remove just the ridge. The new layer starts at 1. Its name must be nonblank and fit 48 UTF-16 units. Earlier transforms and shape mixing are outside the recording. Mask and Paint edits remain separate even when interleaved. Empty batches, no net displacement and layer-limit violations fail without writing output. The extra whole-position copy costs 12 bytes per finest vertex, included in `strokeBytes`; omit `recordLayer` when not needed.
+
 ### Create and adjust persisted sculpt layers
 
 ```json
@@ -272,7 +282,7 @@ Use `clay_inspect` to look up zero-based joint IDs on the intended source. This 
 
 ### Construct and position pieces
 
-With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → optional maskFromJoint → optional layerEdit → optional shapeMix → optional subdivisions → transforms → strokes → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
+With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → optional maskFromJoint → optional layerEdit → optional shapeMix → optional subdivisions → transforms → strokes (optional recordLayer) → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
 
 ```json
 {

@@ -235,6 +235,7 @@ function controls(){
   else if(!regionActive()&&partLock)mode+=' · One part';
   if(!regionActive()&&frontOnly)mode+=' · Front';
   if(mesh.levels[0].locks)mode+=' · Locks active';
+  if(recording)mode='Recording next sculpt stroke · '+mode;
   $('status').textContent=preview?'Preview  /  '+preview.kind:mode+(count>1&&!island?'  /  '+symLabel:'')+(maskVisible?'':'  /  Mask hidden');
 }
 function uploadFaces(){
@@ -245,7 +246,19 @@ function uploadFaces(){
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,solo?.faces||mesh.faces,gl.STATIC_DRAW);
   $('exitSolo').hidden=!solo;
 }
+let recording=false;
+function armRecording(on){
+  recording=on;
+  $('recordStroke').setAttribute('aria-pressed',on);
+  $('recordStroke').textContent=on?'Cancel recording':'Record next stroke';
+}
+$('recordStroke').onclick=()=>{
+  if(drag||preview)return;
+  armRecording(!recording);controls();
+  if(recording){canvas.focus({preventScroll:true});notify('Next geometry stroke becomes a layer. Escape cancels.')}
+};
 function install(data){
+  if(recording)armRecording(false);
   if(solo&&(preview||data.faces!==solo.source))solo=null;
   mesh=data;n=new Float32Array(mesh.p.length);
   dirty=MASK|PAINT;
@@ -275,6 +288,7 @@ $('scrub').oninput=e=>jumpTo(Number(e.target.value));
 function renderLayers(){
   const layers=mesh.levels[0].layers||[];
   $('flattenLayers').hidden=!layers.length;
+  $('recordStroke').disabled=!recording&&layers.length>=8;
   $('sculptLayers').replaceChildren(...layers.map(({name,amount},index)=>{
     const button=document.createElement('button');button.textContent=`${name} · ${Math.round(100*amount)}%`;
     button.setAttribute('aria-label',`Adjust ${name}, ${Math.round(100*amount)}%, ${layers[index].delta.length/4} layer points`);
@@ -901,6 +915,13 @@ function movePointer(e,force=strokePressure(e),viewport){
   if(drag.tool==='Sample')return;
   if(drag.region){traceRegion(x,y);return}
   if(drag.imprint){
+    const power=$('power').value,size=radius();
+    if(x===drag.stampX&&y===drag.stampY&&force===drag.pressure&&power===drag.power&&size===drag.stampSize&&
+       drag.stampGroup===symmetry&&drag.stampScale===scale&&drag.stampRotation===rotation&&drag.stampColor===pigment){
+      $('ring').style.left=drag.x+'px';$('ring').style.top=drag.y+'px';return;
+    }
+    drag.stampRotation=rotation;drag.stampColor=pigment;
+    drag.stampX=x;drag.stampY=y;drag.power=power;drag.stampSize=size;drag.stampGroup=symmetry;drag.stampScale=scale;
     drag.pressure=force;drag.lastX=e.clientX;drag.lastY=e.clientY;
     previewStamp(force,x,y);return;
   }
@@ -924,7 +945,9 @@ function movePointer(e,force=strokePressure(e),viewport){
     const depth=drag.mode==='moveDepth';
     const ignoreX=depth||drag.normal||drag.mode==='moveVertical';
     const same=(ignoreX||e.clientX===drag.lastX)&&(drag.mode==='moveHorizontal'||e.clientY===drag.lastY);
-    if(same&&force===drag.pressure){drag.lastX=e.clientX;drag.lastY=e.clientY;return}
+    const power=$('power').value;
+    if(same&&force===drag.pressure&&power===drag.power&&falloff===drag.lastFalloff){drag.lastX=e.clientX;drag.lastY=e.clientY;return}
+    drag.power=power;drag.lastFalloff=falloff;
     view.matrix=null;
     const u=depth||drag.mode==='moveVertical'?0:dx*drag.gain/scale,v=drag.mode==='moveHorizontal'?0:-dy*drag.gain/scale;
     drag.pressure=force;drag.lastX=e.clientX;drag.lastY=e.clientY;
@@ -999,7 +1022,15 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
   }else if(after.every((v,i)=>v===prior[i]))return;
   if(tool!=='Paint')propagate(mesh,before);
   const label=imprint?`Stamp ${imprint.name} · ${tool}`:`${tool} · Level ${mesh.level+1}`;
-  checkpoint(`${sign<0?'− ':''}${label}`,before);controls();
+  let edit=`${sign<0?'− ':''}${label}`;
+  if(recording&&field==='p'){
+    armRecording(false);
+    const name=`${imprint?'Stamp':tool} · ${(mesh.levels[0].layers?.length||0)+1}`;
+    try{recordLayer(mesh,before.positions,name,mesh.level===mesh.levels.length-1?eligible:null)}
+    catch(error){install(before);notify(`Stroke cancelled: ${error.message}`,true);return}
+    edit=`Record · ${name}`;notify(`Recorded ${name} at 100% · Adjust in History`);
+  }
+  checkpoint(edit,before);controls();
 };
 function zoomAt(factor,x=0,y=0){
   if(drag)return;
@@ -1133,6 +1164,7 @@ window.onkeydown=e=>{
     if(point)sampleSurface(...point);else armSample(true);
     return;
   }
+  if(key==='escape'&&!drag&&recording){armRecording(false);controls();return}
   if(key==='escape'&&!drag&&solo){$('exitSolo').click();return}
   if(key==='escape'&&drag?.region){finishRegion(null);return}
   if(key==='escape'&&(drag?.center||drag?.tool==='Clear mask')){
