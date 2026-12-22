@@ -44,6 +44,7 @@
 <li><strong>Lock part:</strong> Keep a piece visible while protecting its sculpt and paint. Search Locked or choose Unlock all. Masks and animation still work. Locks survive project saves.</li>
 <li><strong>Solo:</strong> Select part 217 on Ink Dancer, enter Solo, then W. Only the small staff fitting is drawn and pickable. F reframes it. Escape cancels a stroke first, then exits Solo. Ordinary model exports still include the assembly. Use Save part for a separate file.</li></ul>
 <p>Duplicate along a chosen direction or remove an unwanted piece. Copies retain their binding. Rebind a copy if it must move independently. Undo is safer than deleting and trying to reconstruct the original placement.</p>
+<aside>Ctrl + right drag pans without erasing your mask. To clear with a pointer, Ctrl + primary tap the empty background, then release. Escape or a movement of more than six pixels cancels the pending clear. The Clear button works without a modifier.</aside>
 <h2 id="paint">6. Paint an ornament</h2>
 <ol><li>Pick a costume component and enter Solo. Press P. Select a color with the picker or a swatch. Fill establishes a base; the mask protects untouched regions.</li>
 <li>Use short lighter strokes to layer color. Reverse reveals the material underneath. Color lives on vertices, so a coarse surface cannot hold sharp texture detail.</li>
@@ -62,6 +63,10 @@
 <li>Scrub to frame 20. Expand Preview loop → Loop key interval. Frames 20–38 repeat. Alternatively mark In and Out yourself. Reset restores the full range. Preview speed and range do not change export timing.</li>
 <li>At frame 20 adjust Key angle slightly. Earlier and Later move a key one frame without crossing its neighbors. Jump with numbered key buttons. Key here samples the current angle on an unoccupied frame.</li>
 <li>Choose Save motion to keep the animation on the rest mesh, then Save project. Export animated GLB for playback elsewhere. Bake pose instead freezes the current frame and removes the rig. Save a copy first.</li></ol>
+<h3>Find a joint without knowing its name</h3>
+<p>Play the figure and press directly on the white bristles. The preview pauses and the joint selector changes to Bristles. Enable Spotlight joint to see the affected surfaces. Press the handle to select Brush staff instead. Choosing a surface never moves the pivot. If a skeleton marker covers the surface, hide the skeleton first. A press on empty space leaves playback alone.</p>
+<figure><img src="pick-joint.png" loading="lazy" alt="The brush hairs are bright while the rest of the figure is dim, with Bristles selected"><figcaption>One joint controls 1,162 bristle vertices. Use Go to parent to inspect the staff.</figcaption></figure>
+<p>With the keyboard, use the joint selector or Tab to a skeleton marker and press Enter or Space. Arrows on a marker move its pivot, not the camera. Use the selector to reach a part behind another surface.</p>
 <aside>Frames 0 and 120 are the same rest pose. Editable keys are 1–119. Swing is sinusoidal until a first key replaces it with eased interpolation. Removing the last key restores Swing. A short preview range may jump at the boundary.</aside>
 <h2 id="rig">9. Rig a separate accessory</h2>
 <p>Use a mesh with disconnected pieces, such as a character with a separate hat. This rig uses one rigid weight per vertex and one rotation axis per joint. It does not bend a continuous elbow with blended weights.</p>
@@ -84,6 +89,10 @@
 <pre><code>echo '{}' | python tools/clay_mcp.py --workspace jobs --run clay_inspect</code></pre>
 <p>That command uses a POSIX shell. In PowerShell use <code>'{}' | python tools/clay_mcp.py --workspace jobs --run clay_inspect</code>. Omitting source selects Ink Dancer. Inspect returns names, IDs and part bindings. Build writes a new folder rather than overwriting the original.</p>
 <figure><img src="mcp-poses.png" loading="lazy" alt="Four WebGL renders of the character at frames zero, twenty, fifty-nine and eighty-six"><figcaption>One build with frames [0,20,59,86]. The camera is fixed across the sheet.</figcaption></figure>
+<h3>Pick a point in a moving image</h3>
+<p>Give a connected assistant this instruction: Render Ink Dancer at frames 0, 20, 59 and 86 in Front view. Pick pixel (1266, 300) on that original sheet. Confirm that the result belongs to Bristles, is unlocked and is not masked. Paint one blue dab at its rest position on that part only. Render the same frames and compare the color at the same pixel. Keep both projects.</p>
+<figure><img src="pixel-paint.png" loading="lazy" alt="Close-up of the selected brush point before and after adding blue paint"><figcaption>Use coordinates from the full PNG, not this enlarged crop. The orange circle is an annotation.</figcaption></figure>
+<p>The <code>clay_pick</code> tool works from the exact model and camera settings, not an uploaded photograph. Use <code>rest</code> to place the brush; <code>posed</code> tells you where that point moved. A null hit means background. If an edit changes the silhouette, pick again on the updated image.</p>
 <h3>Ask your assistant to make a reversible paint study</h3>
 <p>Ask it to inspect Ink Dancer starting at part 190, find the 15 parts attached to Bristles, and paint only their tips. Request one comparison sheet at frames 0, 20, 59 and 86. Have it report the changed point counts and confirm the joints are identical. The example below uses the recipe in the tool reference.</p>
 <figure><img src="ink-strokes.png" loading="lazy" alt="Four poses with a turquoise gradient on the brush bristles"><figcaption>Compare the brush tips with the original sheet above. The staff, hands and costume remain unpainted by this operation.</figcaption></figure>

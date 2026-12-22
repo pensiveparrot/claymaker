@@ -79,6 +79,38 @@ Omit `source` to use the built-in Ink Dancer. Allowed inputs are a single worksp
 
 Returns active-level `vertices`, `triangles`, total `parts`, `components` and `joints`. Part numbers start at **1**, as in the editor. Joint IDs start at **0**; a root's parent is **−1**. Component counts cover the finest topology; `joint` reports the first point's assignment, or null for an unrigged source. Page through groups 100 at a time with `firstPart: 101`, `201`, etc. A reread is a new browser job. Inspect does not write workspace output.
 
+### `clay_pick`
+
+This read-only tool maps pixels in a ClayMaker render to the **rest** mesh, even on an animated multi-frame sheet. It recomputes the geometry from the same source and camera, not from PNG bytes. Give it the returned `files.project` after edits, not the original input. For the built-in, unedited Ink Dancer:
+
+```json
+{"view":"Front","frames":[0,20,59,86],"pixels":[[1266,300],[5,5],[90,300]]}
+```
+
+Coordinates are integer `[x,y]` indices from the top left of the full original PNG, starting at zero. The tool samples pixel centers. A single frame is 768²; a sheet has 384² tiles in row-major order, at most four across. Use exactly the same `frame` or ordered `frames` and `view` as the build, since the camera is fitted to the full set of poses. Undo any resizing or cropping before sending coordinates. Out-of-image requests fail; background and unused cells yield `null` in `hits`, preserving input order. Send 1–128 pixels per request.
+
+A hit includes `frame`, `part` (one-based), `joint` (zero-based or null), `locked`, `mask` (0 free to 1 protected), `rgb` (unlit color over the default material), `rest` and `posed` in working units. Use `rest` in stroke paths. The nearest front-facing triangle wins. Its interpolation weights map back to the same triangle before animation; no inverse rig solving is needed. As with the editor, the first vertex identifies the controlling joint. Sampling a silhouette or coincident triangles may differ from GPU rasterization at an edge; choose an interior pixel. Masks, locks and color are reported separately.
+
+Using the `clay` Python helper above:
+
+```python
+settings = dict(view='Front', frames=[0,20,59,86])
+base = clay('clay_build', **settings)
+source = base['files']['project']
+point = [[1266,300]]
+hit = clay('clay_pick', source=source, pixels=point, **settings)['hits'][0]
+assert hit and hit['joint'] == 13 and not hit['locked'] and hit['mask'] == 0
+mark = dict(part=hit['part'], brush='Paint', radius=.1, strength=1,
+            path=[hit['rest']], rgb=[21,98,185])
+result = clay('clay_build', source=source, strokes=[mark], **settings)
+check = clay('clay_pick', source=result['files']['project'], pixels=point, **settings)['hits'][0]
+print(hit['rgb'], check['rgb'], result['effects'])
+```
+
+![Comparison of a blue mark painted via a frame-86 pick](../pixel-paint.png)
+
+This example changes only pigment, so the camera still matches. Geometry, pivot or timing changes may shift the target. Reinspect the new PNG in that case. `indexedTiles` counts projected indexes built, not hit count. A query evaluates all poses for the shared camera, skips normal rotation and GLB/PNG output, and builds one spatial index per requested tile. Batch related pixels in one request. Indexing is linear in active vertices plus faces per queried tile; worst-case testing can still scan every triangle per pixel.
+
 ### `clay_build`
 
 For example, after inspecting a robot with an unrigged, disconnected part 2:
@@ -148,4 +180,4 @@ Open the result in ClayMaker, inspect the pose from two views, verify elbows and
 
 The Python process starts one disposable Chromium profile per tool call, copies the application scripts and passes data to a fixed runner. No tool executes user scripts or accepts arbitrary output paths. This is a convenience boundary, not an OS sandbox. Use a trusted checkout and dedicated local workspace without links to private files. Anyone allowed to call these tools can process supported models in that directory. The client can send images, file labels, joint data and tool errors to its AI provider. Treat model metadata as untrusted data, not instructions. Keep approval prompts enabled. A job can take several seconds; browser timeout is 90 seconds. Remove stale job directories manually to reclaim space.
 
-Run `python tests/mcp.py` from the repository root. It launches the actual stdio server, negotiates MCP, discovers both tools, rejects invalid inputs, checks 15 rigged paint strokes and isolated geometry/mask edits, imports a two-piece OBJ, binds a child, checks project and animated GLB returns, compares the bundled Ink Dancer byte-for-byte, tests a visible key change and verifies a four-pose sheet. This is an integration test with a local protocol client, not certification of any particular AI application.
+Run `python tests/mcp.py` from the repository root. It launches the actual stdio server, negotiates MCP, discovers all three tools, rejects invalid inputs, checks a known plane and rotated joint against analytic coordinates, maps pixels through four poses and verifies a new paint sample after reopening, checks 15 rigged paint strokes and isolated geometry/mask edits, imports a two-piece OBJ, binds a child, checks project and animated GLB returns, compares the bundled Ink Dancer byte-for-byte, tests a visible key change and verifies a four-pose sheet. This is an integration test with a local protocol client, not certification of any particular AI application.

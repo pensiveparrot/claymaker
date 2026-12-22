@@ -275,7 +275,23 @@ async function testFigure(){
   const pen=selectJoint(),pose=poseRig;let passes=0;
   try{
     poseRig=(...args)=>{passes++;return pose(...args)};
-    fire('pointerdown',pen);fire('pointerup',pen);
+    for(const key of ['Enter',' ']){
+      marker.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+      verify($('joint').selectedIndex===0,'activate root with '+key);
+      targetJoint.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+      verify($('joint').selectedIndex===8,'activate staff with '+key);
+    }
+    // Pick the center of the second bristle ring, not its silhouette.
+    const mid=[0,1,2].map(k=>(mesh.p[root+3*33+k]+mesh.p[root+3*49+k])/2),screen=[];
+    projectPoint(mid,rotation,screen,0);
+    const sampleTip={clientX:rect.left+rect.width/2+panX+screen[0]*scale,clientY:rect.top+rect.height/2+panY-screen[1]*scale,button:0};
+    for(const pointerType of ['mouse','touch','pen']){
+      dialog.dispatchEvent(new PointerEvent('pointerdown',{...sampleTip,pointerType,isPrimary:true,pointerId:42}));
+      verify($('joint').selectedIndex===tuft&&$('timeline').value==='30','posed bristles selection '+pointerType);
+      verify($('pickHint').textContent.includes('Bristles'),'announce surface joint '+pointerType);
+      fire('pointerdown',pen);fire('pointerup',pen);
+      verify(!$('pickHint').textContent.includes('Bristles'),'no stale joint announcement '+pointerType);
+    }
     $('motionView').value='angle';$('motionView').onchange();
     $('motionView').value='front';$('motionView').onchange();
   }finally{poseRig=pose}

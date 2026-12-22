@@ -23,7 +23,7 @@ Open `guide.html` locally or select **ClayMaker ⓘ → User guide** in the edit
 
 ## Programmatic rendering and rigging · optional MCP server
 
-Give a tool-capable AI client a dedicated workspace, **not access to the open tab**. [The local stdio server](tools/clay_mcp.py) offers `clay_inspect` for parts, joint IDs and tracks and `clay_build` for part-scoped sculpting, masking, painting, binding components, adjusting hinges, replacing keys and rendering. It uses the same ClayMaker code as the editor. No AI provider or runtime package is required for the command-line version. Only share approved models: your AI client may send the returned pictures and metadata to its provider.
+Give a tool-capable AI client a dedicated workspace, **not access to the open tab**. [The local stdio server](tools/clay_mcp.py) offers `clay_inspect` for parts, joint IDs and tracks, `clay_pick` for mapping rendered pixels back to editable surfaces, and `clay_build` for part-scoped sculpting, masking, painting, binding components, adjusting hinges, replacing keys and rendering. It uses the same ClayMaker code as the editor. No AI provider or runtime package is required for the command-line version. Only share approved models: your AI client may send the returned pictures and metadata to its provider.
 
 **Try it:** with Python 3.10+ and Edge or Chromium available, run this in PowerShell from the checkout:
 
@@ -35,13 +35,19 @@ Give a tool-capable AI client a dedicated workspace, **not access to the open ta
 
 This is a real four-pose WebGL render. One browser process handles the sheet and one camera fit covers the requested poses. The returned `files` paths point to `preview.png`, `scene.clay.obj` and `scene.glb` in a new folder. The example character remains fully editable. For MCP, omit `--run` and use [the client configuration and tool contract](tools/README.md).
 
+**Edit what you see.** [The pixel-to-surface example](tools/README.md#clay_pick) uses the original 1536 × 384 image above. At pixel `(1266, 300)` on frame 86, `clay_pick` finds part 201, joint 13 (Bristles). The posed point is `[-0.45268, -0.65457, 0.31909]`; the editable rest point is `[-0.53766, -0.61068, 0.31909]`. Paint at the **rest** point so the mark follows the brush. No manual coordinate guessing or unposing is needed.
+
+![Magnified crops from frame 86 before and after the MCP edit, with the chosen pixel circled](pixel-paint.png)
+
+One dab changed eight vertices. Reopening the new project and picking the same pixel measured unlit RGB **(255, 245, 217) → (35, 107, 187)**. The rendered PNG pixel on this machine changed from (149, 143, 127) to (21, 63, 109) after lighting. These are 4× crops of actual CLI renders with labels and a marker added, not the input for picking. [Regression and numerical checks](tests/mcp.py).
+
 **Try an edit, not just a render.** The [stroke recipe](tools/README.md#sculpt-and-paint-a-character) finds the 15 pieces bound to the Bristles joint, paints a teal gradient from the brush tip and renders the same four poses. Compare the tip with the unedited render above. The project and rig are still editable.
 
 ![15 scoped paint strokes on Ink Dancer’s brush tip, shown at four animation frames](ink-strokes.png)
 
 The integration test reports **751 changed points**. Paint copies only affected components into a reusable before-image: **4,648 bytes** copied instead of **8,608,200** for 15 whole snapshots (28,694 points × 20 bytes × 15). This is copy volume, not peak memory or a timing claim. The global scratch buffers still require linear storage. A separate two-triangle test checks that Standard displaces only the requested part, a full mask blocks that displacement, and Paint changes the render without moving any vertices.
 
-**Proof:** `python tests/mcp.py` drives the server over stdin/stdout, not direct function calls. It discovers the tools, tests nine invalid requests, imports two disconnected triangles, binds part 2 to a new Y hinge, and reopens both outputs to check the joint tree and bindings. It verifies that the generated Ink Dancer GLB equals the bundled file, that re-keying the bristles changes the PNG, and that rendering four frames preserves the project. [Test](tests/mcp.py) · [Recorded result](tests/mcp-results.txt). This does not imply testing with a hosted model or every MCP client.
+**Proof:** `python tests/mcp.py` drives the server over stdin/stdout, not direct function calls. It discovers the tools, tests ten invalid requests, imports two disconnected triangles, binds part 2 to a new Y hinge, and reopens both outputs to check the joint tree and bindings. It verifies that the generated Ink Dancer GLB equals the bundled file, that re-keying the bristles changes the PNG, and that rendering four frames preserves the project. [Test](tests/mcp.py) · [Recorded result](tests/mcp-results.txt). This does not imply testing with a hosted model or every MCP client.
 
 ## Ink Dancer · sculpt, rig and animate
 
@@ -57,6 +63,10 @@ Choose **New → Open Ink Dancer → Animate → Play**. The new example replace
 2. Scrub with the slider, arrow keys or **−1 / +1**. On **Brush staff**, choose a numbered key (20, 38, 59, 86 or 104) and change **Key angle**. Or pause between keys and choose **Key here** to insert a pose. The diamond buttons jump to adjacent keys. Change the angle from −45° to +45° in half-degree steps. The head, twin tails, brush and ink trails each have different timing.
 3. **Save motion** keeps the rig on the rest mesh. Then use **Save project** to download an editable `.clay.obj`. **Cancel** or Escape restores the original sculpt and camera. **Bake pose** instead turns the current frame into static geometry and removes the rig. Undo restores it.
 4. **Export animated GLB** inside Animate writes a four-second glTF skin and quaternion animation at the active resolution. It includes unsaved swing adjustments. Studio’s regular GLB export remains static. Ordinary OBJ readers see geometry, not animation; keep the project for editing. **Open / Import** can reopen animated GLBs written by this version of ClayMaker. Look for the joint count in the review, confirm, then open Animate.
+
+**Pick a joint from the posed character.** Press Play, then tap the brush hairs, staff or clothing. Animate pauses on the displayed frame, selects the controlling joint and returns focus to its selector. Enable **Spotlight joint** to confirm what moves together. Skeleton dots still edit pivots; focus one and press Enter or Space to select without moving it. The joint menu works even for hidden or tiny parts.
+
+![Bristles selected from the painted character at frame 20, with skeleton and Spotlight enabled](pick-joint.png)
 
 **Follow the brush tip.** Select **Bristles** in Animate, enable **Spotlight joint** and play at ¼×. Six keys make the tuft lag the staff as it changes direction. Its pivot sits inside the gold ferrule. This is a rigid child hinge, not a strand simulation. Choose **Go to parent · Brush staff** to inspect the handle without losing the frame. Continue up through Brush arm, Torso, Balance and Plinth. Each jump returns keyboard focus to the joint selector.
 
@@ -113,7 +123,8 @@ Point counts are cached when opening or rebinding the rig. Selecting a branch ta
 
 ### Reproduce the animation tests
 
-- **In the workspace:** open `index.html?test#figure` locally. [695 checks passed on each layout](tests/browser-results.txt), including a brush stroke on one facial component, a project round trip, invalid parenting, all 120 poses plus the closing frame, stationary pedestal, frame stepping, the clock with a controlled timestamp, playback cancellation, motion edits, bake and undo. At every frame the test compares rotated normals with a full triangle-based rebuild. It also checks nested rotations around an off-center depth pivot and verifies that changing the camera moves the skeleton overlay but leaves the sculpt unchanged.
+- **In the workspace:** open `index.html?test#figure` locally. [708 checks passed on each layout](tests/browser-results.txt), including a brush stroke on one facial component, a project round trip, invalid parenting, all 120 poses plus the closing frame, stationary pedestal, frame stepping, the clock with a controlled timestamp, playback cancellation, motion edits, bake and undo. At every frame the test compares rotated normals with a full triangle-based rebuild. It also checks nested rotations around an off-center depth pivot and verifies that changing the camera moves the skeleton overlay but leaves the sculpt unchanged.
+- **Direct rig selection:** at frame 30, project the center of a bristle ring into the viewport. Send mouse, pen and touch presses at that position. Check the selected joint, unchanged frame, keyboard activation of the root and staff, and removal of stale announcements. Picking and camera switching must not run another vertex pose pass. Synthetic inputs are not physical-device certification.
 - **Does the brush come apart?** At all 121 timeline positions the live test compares the tuft’s root vertex with where the staff alone would carry it (per-axis difference under `10⁻⁶` working units). It also requires the maximum tip deviation from the rigid staff to fall between 0.01 and 0.08 working units. That catches a frozen child as well as excessive swing. This tests the anchor, not every possible intersection.
 - **Watch a repeatable playback test:** the figure test drives Play with a controlled clock for 36 steps through frames 18–23. It checks every frame number and all 28,694 vertex positions at each of six wraps (172,164 vertex comparisons per layout). It then checks key intervals before leaving Animate open on the staff with its skeleton visible. Press Play to inspect the swing yourself. These are correctness checks, not a frame-rate benchmark.
 - **Lock the animated head:** the live test saves Head with its children, then reopens the project and compares protection on all 28,694 points against five expected joint IDs. Try every non-mask brush at the locked face: no position changes or extra history entries. Scrub to frame 30: the head must still move. Cancel, unlock and undo twice to recover the exact original project. The separate overlapping-shell test checks a mirrored stroke, fill and whole-mesh transform across locked and unlocked pieces. The generated exchange suite checks flags on extraction, duplication, removal and pose, plus four malformed lock arrays.
@@ -137,6 +148,8 @@ Point counts are cached when opening or rebinding the rig. Selecting a branch ta
 **Flatten near a protected edge.** A fully masked neighbor used to tilt the brush plane even though it could not move. Flatten and classic Clay now weight each nearby normal by the unmasked fraction, as Polish already did. The [two-normal regression](tests/exchange.html) checks that a locked perpendicular surface causes no lateral Flatten drift and a half mask reduces it. This is a local plane calculation, not a guarantee against folds.
 
 **Stamp preview cost.** When Stay on part or Front faces only supplies a frozen list of eligible vertices, each preview restores only that list and only the edited attribute. Restore work is O(eligible points) instead of O(all points). The full starting snapshot, shading and GPU updates are separate costs. Unrestricted previews still restore the full edited attribute.
+
+**Mask safety.** Ctrl + right drag used to clear the mask before panning. Only a completed Ctrl + primary tap on empty space now clears it. Moving more than six pixels, Escape, lost pointer capture or a second finger cancels the pending clear. The regression compares every mask weight and the undo depth before and after cancellation.
 
 **Sample surface.** In Paint or a Paint stamp, choose **Sample surface** and tap the model, or press **C** at the cursor. Keyboard users can also arm the button, move with arrows and press Enter. Escape cancels. The sampler interpolates all three vertex colors and the base material at the hit point before lighting or mask shading. No screen capture, history step or GPU readback. The live test samples an isolated facial component and checks its color announcement, rig and project. The brush suite also checks a triangle with different red, green and blue corners.
 
@@ -261,10 +274,18 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 ### Downloaded models: what really came back?
 
-**154 files from 51 public repositories.** 151 imported, reopened as editable projects and passed **755/755 geometry comparisons**. One unsupported animation, one Draco-compressed GLB and one repeatedly wound OBJ face were rejected, not counted as successful imports. This suite is separate from the generated fixtures below. These are complete public sample files, not tests performed inside the original desktop software.
+**162 files from 51 public repositories.** 159 imported, reopened as editable projects and passed **795/795 geometry comparisons**. One unsupported animation, one Draco-compressed GLB and one repeatedly wound OBJ face were rejected, not counted as successful imports. This suite is separate from the generated fixtures below. These are complete public sample files, not tests performed inside the original desktop software.
 
 | Source and sample | Input | Triangles checked | Largest absolute coordinate difference¹ |
 |---|---|---:|---:|
+| [Unity Panda link 2](https://github.com/Unity-Technologies/Unity-Robotics-Hub) | STL | 300 | 3.7253e−9 |
+| [Unity Panda link 3](https://github.com/Unity-Technologies/Unity-Robotics-Hub) | STL | 300 | 3.7253e−9 |
+| [Unity Panda link 4](https://github.com/Unity-Technologies/Unity-Robotics-Hub) | STL | 300 | 3.7253e−9 |
+| [Unity Panda link 5](https://github.com/Unity-Technologies/Unity-Robotics-Hub) | STL | 300 | 7.4506e−9 |
+| [Unity Panda link 6](https://github.com/Unity-Technologies/Unity-Robotics-Hub) | STL | 200 | 3.7253e−9 |
+| [Unity Panda link 7](https://github.com/Unity-Technologies/Unity-Robotics-Hub) | STL | 200 | 1.8626e−9 |
+| [MuJoCo Barkour head mount](https://github.com/google-deepmind/mujoco) | STL | 3,278 | 3.7253e−9 |
+| [MuJoCo Barkour power cable](https://github.com/google-deepmind/mujoco) | STL | 23,998 | 2.0955e−9 |
 | [Unity Robotics Hub Panda finger](https://github.com/Unity-Technologies/Unity-Robotics-Hub/tree/b8d1e1d4c76c9ce75fc145cdbf55a9072cc77364/Assets/URDF-Files/Panda/moveit_resources_panda_description/meshes/collision) | STL | 32 | 6.7931e−10 |
 | [Unity Robotics Hub Panda hand](https://github.com/Unity-Technologies/Unity-Robotics-Hub) | STL | 200 | 3.0378e−9 |
 | [fogleman/ln Suzanne](https://github.com/fogleman/ln/blob/12e6c6e7445909f817f1b8d5581be4255ffa1437/examples/suzanne.obj) | OBJ | 968 | 1.1921e−7 |
@@ -425,7 +446,7 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 **Reproduce:** run `python tests/interop.py --models` from the repository root with Python 3, curl and Edge, or append a Chromium executable path. The runner downloads each model from `https://raw.githubusercontent.com/` plus its manifest path, verifies the exact bytes, and serves the temporary files only on localhost. If an upstream branch changes its sample, verification stops rather than silently testing a different file. Expected final line:
 
 ```text
-151 models; 755 geometry comparisons; 3 expected rejections. PASS
+159 models; 795 geometry comparisons; 3 expected rejections. PASS
 ```
 
 **Why did Drei’s Suzanne fail?** Its GLB requires `KHR_draco_mesh_compression`. ClayMaker does not ship a Draco decoder. The verifier checks the specific pinned file for the unsupported-GLB error, not just any failure. Use an uncompressed GLB for this workflow. No coordinates or animation are claimed for rejected files.
@@ -436,11 +457,11 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 **How do we know both bunnies were tested?** PyVista and Trimesh both publish `bunny.ply`. Storing by filename would silently overwrite one. The runner verifies each full SHA-256 and separates downloads by hash prefix. Search the [raw output](tests/models-results.txt) for `442bdd8f35bf/bunny.ply` (69,451 triangles) and `8faa052bb08c/bunny.ply` (16,301 triangles). Both passed independently. Google Draco’s two samples are ordinary OBJ files, not compressed Draco streams.
 
-**Can those downloaded models carry new animation?** For each of the 151 accepted inputs, the [verifier](tests/models.js) adds a keyed root joint with an off-center pivot `(0.25, −0.125, 0.375)` and alternates X, Y and Z axes across the sample list. It exports animated GLB and checks that ClayMaker restores the controls. Three.js independently loads each GLB and evaluates the 20° pose at one second. All **515,895 posed vertices** were compared with a separate rotation calculation after undoing source placement. Maximum component error was **6.329 × 10⁻⁶** normalized units (limit `10⁻⁵`). These 151 returns are separate from the static table. The test authors new motion; it does not recover animation from the original sample.
+**Can those downloaded models carry new animation?** For each of the 159 accepted inputs, the [verifier](tests/models.js) adds a keyed root joint with an off-center pivot `(0.25, −0.125, 0.375)` and alternates X, Y and Z axes across the sample list. It exports animated GLB and checks that ClayMaker restores the controls. Three.js independently loads each GLB and evaluates the 20° pose at one second. All **530,285 posed vertices** were compared with a separate rotation calculation after undoing source placement. Maximum component error was **5.953 × 10⁻⁶** normalized units (limit `10⁻⁵`). These 159 returns are separate from the static table. The test authors new motion; it does not recover animation from the original sample.
 
 **A real failure in the new samples:** Point Cloud Library's binary `cube.ply` initially failed `Three.js PLY source count`. The verifier selected Assimp's ASCII quad cross-check by filename. It now keys those exceptions by digest prefix and filename. The binary cube's 12 triangles match exactly through all five paths. The ASCII cube still passes its independent diagonal check. No tolerance changed.
 
-**What counts as passing?** Three.js r128 reads OBJ, GLB, PLY and STL, applying GLB world transforms. OFF uses a separate text reference and Assimp as described below. ClayMaker imports the same source bytes, saves a `.clay.obj`, reopens it and must reproduce identical project text. The test reads that project as OBJ plus fresh GLB, OFF, PLY and STL exports from the reopened project. Each of the five paths must match the reference corner count, order and XYZ positions. That covers **951,344 triangles per path (4,756,720 across the five outputs, excluding Ink Dancer and Dragon Duel)**. The maximum absolute error must not exceed `0.000001 × max(1, largest absolute source coordinate)` for that model. This measures geometry, not textures, animation, vertex identity, colors or third-party preservation of editing metadata.
+**What counts as passing?** Three.js r128 reads OBJ, GLB, PLY and STL, applying GLB world transforms. OFF uses a separate text reference and Assimp as described below. ClayMaker imports the same source bytes, saves a `.clay.obj`, reopens it and must reproduce identical project text. The test reads that project as OBJ plus fresh GLB, OFF, PLY and STL exports from the reopened project. Each of the five paths must match the reference corner count, order and XYZ positions. That covers **980,220 triangles per path (4,901,100 across the five outputs, excluding Ink Dancer and Dragon Duel)**. The maximum absolute error must not exceed `0.000001 × max(1, largest absolute source coordinate)` for that model. This measures geometry, not textures, animation, vertex identity, colors or third-party preservation of editing metadata.
 
 **Why check node order?** TextureSettingsTest initially failed with a 9.73-unit difference. The file declares children `10,9,8,7,6,5,4,3,2,1`; in one run Three.js attached the textured objects in order `5,10,9,8,7,6,4,3,1,2`. The reference reader now visits the loaded objects in declared sibling order, preserving each mesh’s index order and the original tolerance. All 72 triangles matched across all five paths within 0.000000239 units. These texture fixtures test geometry, not retention of their materials or UVs.
 

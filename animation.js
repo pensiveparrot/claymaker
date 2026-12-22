@@ -92,6 +92,19 @@ function bindIsland(model,rig,id,parent,name){
     if(rig.hinges||z)hinge()[1]=z;
     updatePivotFields();refreshHinge();
   }
+  // A modal backdrop targets its dialog. Ignore panel padding, controls and
+  // skeleton dots, which have their own capture and drag behavior.
+  dialog.onpointerdown=e=>{
+    if(grab||e.target!==dialog||e.button!==0||!e.isPrimary)return;
+    const panel=dialog.getBoundingClientRect(),rect=canvas.getBoundingClientRect();
+    const inside=r=>e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom;
+    if(inside(panel)||!inside(rect))return;
+    const face={};
+    if(!hit(e.clientX-rect.left,e.clientY-rect.top,face))return;
+    e.preventDefault();pause();
+    joint.selectedIndex=partJoint(rig,face.vertex);joint.onchange();joint.focus({preventScroll:true});
+    $('pickHint').textContent='Selected · '+current()[0];
+  };
   overlay.onpointerdown=e=>{
     if(grab||e.button!==0||!e.target.hasAttribute('data-id'))return;
     e.preventDefault();e.target.focus({preventScroll:true});
@@ -284,6 +297,7 @@ function bindIsland(model,rig,id,parent,name){
   };
   $('includeChildren').onchange=previewScope;
   function updateJoint(){
+    $('pickHint').textContent='Tap a surface to pause and select its joint.';
     previewScope();
     rebuildKeys();updatePivotFields();const parent=current()[1];
     $('parentJoint').disabled=parent<0;

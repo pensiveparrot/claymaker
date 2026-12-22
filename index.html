@@ -385,7 +385,8 @@
   <label id="rateLabel" for="playRate">Preview speed<select id="playRate" aria-label="Preview speed, does not affect export"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option></select></label>
   <button id="showRig" aria-pressed="false" aria-controls="bones">Show skeleton</button>
   <p id="pivotHelp" hidden>Select a dot to pause. Drag or use arrows to move its pivot. Shift moves 10 px. Escape cancels a drag.</p>
-  <label for="joint">Joint</label><select id="joint"></select>
+  <label for="joint">Joint</label><select id="joint" aria-describedby="pickHint"></select>
+  <p id="pickHint" role="status">Tap a surface to pause and select its joint.</p>
   <button id="spotlight" aria-pressed="false" aria-describedby="jointCount" title="Dim geometry outside the selected joint during playback">Spotlight joint</button>
   <label id="branchLabel" for="includeChildren"><input type="checkbox" id="includeChildren">Include child joints</label>
   <output id="jointCount" for="joint includeChildren" aria-live="polite"></output>

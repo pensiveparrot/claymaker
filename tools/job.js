@@ -89,11 +89,42 @@ function describePart(model,points){
   }
   return front===null?{}:{min,max,front:Array.from(model.p.subarray(front,front+3))};
 }
+function pixelHits(model,poses,frames,matrix,viewport,size,cols){
+  const rig=model.levels[0].rig,labels=meshIslands(model).labels;
+  const tiles=new Map(),hits=Array(job.pixels.length).fill(null);
+  job.pixels.forEach(([x,y],index)=>{
+    const col=Math.floor(x/size),row=Math.floor(y/size);
+    if(col>=cols||row>=Math.ceil(frames.length/cols))throw Error('Pixel outside preview');
+    const tile=row*cols+col;
+    if(tile>=frames.length)return;
+    if(!tiles.has(tile))tiles.set(tile,[]);
+    tiles.get(tile).push(index);
+  });
+  const projected=new Float32Array(model.p.length);
+  for(const [tile,indices] of tiles){
+    // Rebuild once per requested pose; reuse that pose's block index for every pixel.
+    projected.matrix=null;
+    const posed=poses[tile].p,geometry={p:posed,faces:model.faces};
+    for(const index of indices){
+      const [x,y]=job.pixels[index],face={sample:true};
+      const u=(2*(x%size+.5)/size-1-viewport[2])/viewport[0];
+      const v=(1-2*(y%size+.5)/size-viewport[3])/viewport[1];
+      if(!pick(geometry,matrix,u,v,projected,face))continue;
+      const {vertex}=face;
+      const at=p=>[0,1,2].map(k=>sampleTriangle(face,p,3,k));
+      hits[index]={frame:frames[tile],part:labels[vertex]+1,joint:rig?partJoint(rig,vertex):null,
+        rest:at(model.p),posed:at(posed),locked:!!model.levels[0].locks?.[labels[vertex]],
+        rgb:sampleRGB(face,model.paint,clay),mask:sampleTriangle(face,model.mask,1)};
+    }
+  }
+  return {hits,indexedTiles:tiles.size};
+}
 function runJob(){
   const model=loadModel(),base=model.levels[0];
   const scratch={bytes:0};
   const effects=(job.strokes||[]).map(stroke=>applyStroke(model,stroke,scratch));
   if(job.changes?.length)changeRig(model,job.changes);
+  if(job.pixels)return renderJob(model,base.rig);
   const rig=base.rig,{groups}=meshIslands(model),first=(job.firstPart??1)-1;
   const joints=(rig?.joints||[]).map(([name,parent,x,y,swing,keys],id)=>{
     const [axis,z]=rig.hinges?.[id]||[2,0];
@@ -109,26 +140,32 @@ function runJob(){
   report.project=packBytes(encode(model));
   report.glb=packBytes(rig?animatedGLB(model,clay,rig):binaryGLB(model,clay));
   install(model);
+  return renderJob(model,rig,report);
+}
+function renderJob(model,rig,report){
   const frames=job.frames||[job.frame??0],size=job.frames?384:768,cols=Math.min(4,frames.length);
   const matrix=viewMatrix(...sheetAngles[job.view||'Front']);
   // Fit one camera to every pose. Cache only active-level samples, not full projects.
   let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity;
-  const active=rig&&{...rig,runs:activeRuns(rig.runs,mesh.mask.length)};
+  const active=rig&&{...rig,runs:activeRuns(rig.runs,model.mask.length)};
+  const normalsIn=job.build?n:new Float32Array();
   const poses=frames.map(frame=>{
-    const p=mesh.p.slice(),norm=n.slice();
-    if(active)poseRig(active,frame,mesh.p,p,n,norm);
+    const p=model.p.slice(),norm=normalsIn.slice();
+    if(active)poseRig(active,frame,model.p,p,normalsIn,norm);
     const {span,x,y}=sheetBounds(p,matrix);
     left=Math.min(left,x-span/2);right=Math.max(right,x+span/2);
     bottom=Math.min(bottom,y-span/2);top=Math.max(top,y+span/2);
     return {p,norm};
   });
   const fit=1.8/Math.max(.000001,right-left,top-bottom);
+  const viewport=new Float32Array([fit,fit,-fit*(left+right)/2,-fit*(bottom+top)/2]);
+  if(job.pixels)return pixelHits(model,poses,frames,matrix,viewport,size,cols);
   const image=document.createElement('canvas'),ctx=image.getContext('2d');
   image.width=size*cols;image.height=size*Math.ceil(frames.length/cols);
   canvas.width=canvas.height=size;
   poses.forEach(({p,norm},i)=>{
     mesh.p.set(p);n.set(norm);dirty|=GEOMETRY;pendingRanges=null;
-    renderModel(matrix,[fit,fit,-fit*(left+right)/2,-fit*(bottom+top)/2],false);
+    renderModel(matrix,viewport,false);
     if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL render failed');
     ctx.drawImage(canvas,i%cols*size,Math.floor(i/cols)*size);
   });

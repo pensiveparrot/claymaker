@@ -843,6 +843,15 @@ function indexView({p,faces,vertices},m,view){
   }
   view.matrix=m;view.padding=0;
 }
+// Orthographic projection preserves triangle weights, so a posed hit can
+// also sample rest coordinates, protection and unlit material color.
+function sampleTriangle({vertex,b,c,r,q},values,width,k=0){
+  return (1-r-q)*values[width*vertex+k]+r*values[width*b+k]+q*values[width*c+k];
+}
+function sampleRGB(face,paint,base){
+  const remaining=255-sampleTriangle(face,paint,4,3);
+  return [0,1,2].map(k=>Math.round(sampleTriangle(face,paint,4,k)+base[k]*remaining));
+}
 function pick(mesh,m,x,y,view,selection=null) {
   const {faces}=mesh;
   if(view.matrix!==m||view.padding>.12)indexView(mesh,m,view);

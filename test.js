@@ -561,6 +561,16 @@ try {
   $('redo').click();$('pins').querySelector('button:last-child').click();
   check(!pins.length,'remove pin');$('sculptMode').click();
   stroke(0,{ctrlKey:true});check(mesh.mask.some(Boolean),'mask');
+  const protectedStroke=mesh.mask.slice(),maskSteps=past.length;
+  const panEvent={...e,button:2,ctrlKey:true};
+  canvas.onpointerdown(panEvent);
+  check(drag?.tool==='Pan'&&mesh.mask.every((v,i)=>v===protectedStroke[i]),'Ctrl + right drag never clears mask');
+  canvas.onpointerup({...panEvent,type:'pointerup'});
+  const emptyTap={...e,ctrlKey:true,clientX:rect.left+1,clientY:rect.top+1};
+  canvas.onpointerdown(emptyTap);canvas.onpointercancel({...emptyTap,type:'pointercancel'});
+  check(past.length===maskSteps&&mesh.mask.every((v,i)=>v===protectedStroke[i]),'cancelled Ctrl background tap preserves mask');
+  canvas.onpointerdown(emptyTap);canvas.onpointerup({...emptyTap,type:'pointerup'});
+  check(!mesh.mask.some(Boolean),'release confirms background mask clear');$('undo').click();
   check(encode(decode(encode(mesh)))===encode(mesh),'round trip');
   $('clearMask').click();check(!mesh.mask.some(Boolean),'clear');
   $('brushes').scrollLeft=0;$('brushes').scrollTop=0;

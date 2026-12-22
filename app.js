@@ -533,10 +533,7 @@ $('sampleColor').onclick=()=>{if(!drag){armSample(!sampling());canvas.focus({pre
 function sampleSurface(x,y){
   const face={sample:true};
   if(!hit(x,y,face)){ $('status').textContent='No surface here. Aim at the model.';return }
-  const {vertex,b,c,r,q}=face;
-  // Interpolate the shader's premultiplied base color, before lights or overlays.
-  const channel=(v,k)=>mesh.paint[4*v+k]+clay[k]*(255-mesh.paint[4*v+3]);
-  const hex='#'+[0,1,2].map(k=>Math.round((1-r-q)*channel(vertex,k)+r*channel(b,k)+q*channel(c,k)).toString(16).padStart(2,'0')).join('');
+  const hex='#'+sampleRGB(face,mesh.paint,clay).map(v=>v.toString(16).padStart(2,'0')).join('');
   choosePigment(hex);armSample(false);
   $('ring').style.borderColor=hex;$('status').textContent='Sampled '+hex.toUpperCase();
 }
@@ -738,7 +735,10 @@ canvas.onpointerdown=e=>{
   const locks=mesh.levels[0].locks,selection=partLock||solo||locks?{}:null;
   const center=!preview&&primary?hit(x,y,selection):null;
   if(erase&&!center)return;
-  if(!preview&&!center&&e.ctrlKey){$('clearMask').click();return}
+  if(!preview&&primary&&!center&&e.ctrlKey){
+    // Commit only on a completed tap. A second touch or capture loss can cancel it.
+    drag={id:e.pointerId,tool:'Clear mask',x,y};return;
+  }
   const tool=center?(e.ctrlKey?'Mask':e.shiftKey&&!erase?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:reversed(e,tool)?-1:1};
   if(center){
@@ -802,6 +802,10 @@ canvas.onpointermove=e=>{
 };
 function movePointer(e,force=strokePressure(e)){
   let [x,y]=cursor(e);if(!drag) return;
+  if(drag.tool==='Clear mask'){
+    if(Math.hypot(x-drag.x,y-drag.y)>6)drag.moved=true;
+    return;
+  }
   if(drag.tool==='Sample')return;
   if(drag.region){traceRegion(x,y);return}
   if(drag.imprint){
@@ -860,6 +864,12 @@ function movePointer(e,force=strokePressure(e)){
 canvas.onlostpointercapture=e=>canvas.onpointercancel({pointerId:e.pointerId,type:'pointercancel'});
 canvas.onpointerup=canvas.onpointercancel=e=>{
   if(!drag||drag.id!==e.pointerId) return;
+  if(drag.tool==='Clear mask'){
+    if(e.type==='pointerup')movePointer(e);
+    const clear=e.type==='pointerup'&&!drag.moved;drag=null;
+    if(clear)$('clearMask').click();
+    return;
+  }
   if(drag.tool==='Sample'){
     drag=null;
     if(e.type==='pointerup')sampleSurface(...cursor(e));else armSample(false);
@@ -1020,7 +1030,7 @@ window.onkeydown=e=>{
   }
   if(key==='escape'&&!drag&&solo){$('exitSolo').click();return}
   if(key==='escape'&&drag?.region){finishRegion(null);return}
-  if(key==='escape'&&drag?.center){
+  if(key==='escape'&&(drag?.center||drag?.tool==='Clear mask')){
     canvas.onpointercancel({pointerId:drag.id,type:'pointercancel'});$('ring').hidden=true;return;
   }
   if(key==='g'&&!e.ctrlKey&&!e.metaKey&&!drag&&!e.repeat){
