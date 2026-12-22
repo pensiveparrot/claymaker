@@ -352,14 +352,16 @@ function finishPreview(create){
   }
   if(saved.scope)$('transformPart').focus();
 }
-$('duelExample').onclick=()=>{
+function openExample(make){
   if(!preview||preview.transform||drag)return;
-  const scene=dragonDuel();
-  checkpoint('Example · Dragon Duel',preview.original);
+  const scene=make(),name=scene.levels[0].name;
+  checkpoint('Example · '+name,preview.original);
   preview=null;builderVisible(false);install(scene);frame();
+  if(scene.levels[0].rig){setPartLock(true);$('noSym').click()}
   $('brushes').firstElementChild.click();canvas.focus({preventScroll:true});
-  notify('Dragon Duel · Undo to return to your sculpt.');
-};
+  notify(name+' · '+(scene.levels[0].rig?'Choose Animate to pose the figure.':'Undo to return to your sculpt.'));
+}
+$('figureExample').onclick=()=>openExample(inkDancer);
 $('createMesh').onclick=()=>finishPreview(true);
 $('cancelMesh').onclick=()=>finishPreview(false);
 $('frame').onclick=frame;

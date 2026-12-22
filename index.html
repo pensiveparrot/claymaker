@@ -33,6 +33,7 @@
     <div id="axes" hidden aria-hidden="true"><i></i></div>
     <div class="viewportTools">
       <button id="transform" title="Transform mesh · T">Transform</button>
+      <button id="animate" aria-haspopup="dialog">Animate</button>
       <button id="frame" title="Frame mesh · F">⛶ &nbsp;Frame</button>
       <button id="focusMode" title="Toggle focus mode · H" aria-pressed="false">Focus</button>
     </div>
@@ -81,8 +82,8 @@
   <aside id="builder" hidden aria-label="New sculpt">
     <div>
       <h2>New sculpt</h2>
-      <button id="duelExample" aria-describedby="duelHint">Open Dragon Duel</button>
-      <p id="duelHint">Heavy scene · 65k points. Opens immediately. Undo to return.</p>
+      <button id="figureExample" aria-describedby="figureHint">Open Ink Dancer</button>
+      <p id="figureHint">Rigged figurine · Choose Animate to play or pose. Opens immediately. Undo to return.</p>
       <nav id="shapes" aria-label="Base mesh">
         <button><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14"/><ellipse cx="18" cy="18" rx="7" ry="14"/><path d="M4 18q14 8 28 0"/></svg>Sphere</button>
         <button><svg viewBox="0 0 36 36"><path d="M18 3 32 10v16l-14 7-14-7V10z M4 10l14 7 14-7M18 17v16"/></svg>Box</button>
@@ -118,7 +119,7 @@
       <div id="pins"></div>
       <p>Pins expire when you close this tab. Restore and save each version you want to keep.</p>
     </div>
-    <div id="timeline">
+    <div id="historyTimeline">
       <h2>Edit history <output id="stepCount"></output></h2>
       <input type="range" id="scrub" aria-label="History position" min="0" max="0" value="0">
       <div id="steps"></div>
@@ -340,10 +341,30 @@
 </dialog>
 <div id="popup" popover="auto" aria-label="Quick brushes"><nav id="picker"></nav></div>
 <footer><span id="status" role="status"></span><span>Drag background to orbit　 Right drag to pan　 Scroll to zoom</span><span><kbd>Shift</kbd> Smooth　 <kbd>Alt</kbd> Invert　 <kbd>Ctrl</kbd> Mask</span></footer>
-<script src="mesh.js"></script><script src="duel.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script>
+<svg id="bones" aria-hidden="true"></svg>
+<dialog id="motion" aria-labelledby="motionTitle">
+  <h2 id="motionTitle">Animate</h2>
+  <p id="rigTitle"></p>
+  <label for="timeline">Frame <output id="frameValue"></output></label>
+  <input id="timeline" type="range" min="0" max="120" value="0">
+  <div class="transport"><button id="prevFrame" aria-label="Previous frame">−1</button><button id="playMotion" aria-pressed="false">Play</button><button id="nextFrame" aria-label="Next frame">+1</button></div>
+  <button id="showRig" aria-pressed="false">Show skeleton</button>
+  <label for="joint">Joint</label><select id="joint"></select>
+  <p id="parentJoint"></p>
+  <label for="swing">Swing <output id="swingValue"></output></label>
+  <input id="swing" type="range" min="-45" max="45" step="0.5">
+  <button id="saveMotion">Save motion</button>
+  <button id="exportMotion">Export animated GLB</button>
+  <button id="bakeMotion" aria-describedby="bakeHint">Bake pose</button>
+  <p id="bakeHint">Bake freezes this frame and removes the rig. Undo restores it.</p>
+  <button id="cancelMotion">Cancel</button>
+</dialog>
+<script src="mesh.js"></script><script src="figure.js"></script><script src="duel.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="animation.js"></script>
 <script>
 if(location.search==='?test') {
-  const script=document.createElement('script');script.src=location.hash==='#duel'?'tests/duel.js':location.hash==='#ridges'?'tests/ridges.js':'test.js';document.body.append(script);
+  const script=document.createElement('script');
+  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#duel':'tests/duel.js','#ridges':'tests/ridges.js'})[location.hash]||'test.js';
+  document.body.append(script);
 }
 </script>
 </body></html>

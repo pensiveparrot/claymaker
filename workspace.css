@@ -177,8 +177,8 @@ dialog form{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 #confirmImport,#author button,#savePNG{background:var(--accent);color:#271808;font-weight:600}
 #modes{padding:10px;position:sticky;top:0;z-index:1;background:var(--panel);border-bottom:1px solid var(--line);grid-template-columns:repeat(3,1fr);gap:3px}
 #modes button{padding:6px 0;font-size:12px}
-#inspector:not(.review) :is(#versions,#timeline),#inspector.review>div:not(#versions,#timeline){display:none}
-#versions p,#timeline p{font-size:12px;line-height:1.5;color:#abb1be;margin:10px 0 0}
+#inspector:not(.review) :is(#versions,#historyTimeline),#inspector.review>div:not(#versions,#historyTimeline){display:none}
+#versions p,#historyTimeline p{font-size:12px;line-height:1.5;color:#abb1be;margin:10px 0 0}
 #pinForm,#pins>div{display:flex;gap:5px;margin-top:6px}
 #pinName{min-width:0;background:#131519;border:1px solid #40434c;border-radius:6px;padding:8px;color:inherit;font:inherit}
 #pinName:focus{outline:1px solid var(--accent)}
@@ -268,8 +268,22 @@ aside nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #startLevel button{padding:7px 1px;font-size:12px}
 #duelReport{position:fixed;z-index:10;top:8px;left:50%;transform:translateX(-50%);width:max-content;max-width:94vw;padding:9px 14px;background:#15181f;color:#ffe0c7;border:1px solid #d78256;border-radius:10px;box-shadow:0 5px 20px #0008;font-size:13px;line-height:1.6;text-align:center}
 #duelReport button{margin-left:8px;padding:7px 12px}
-#duelExample{width:100%;min-height:40px;padding:6px;color:var(--accent);border-color:#985f48;background:linear-gradient(105deg,#422621,#1c3443)}
-#builder #duelHint{margin-bottom:14px}
+#bones{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9;stroke:#311827;stroke-width:1.5;fill:#fce6c8}
+#bones line{stroke:#ffae5f;stroke-width:2;filter:drop-shadow(0 1px 1px black)}
+#bones .selected{fill:#32f7db}
+#motion{margin:auto 10px auto auto;width:min(240px,37vw);max-height:94vh;padding:16px;overflow:auto}
+#motion::backdrop{background:none;backdrop-filter:none}
+body:has(#motion[open]) :is(.viewportTools,#navBar,#inspector>*,#wire,#notice,footer span:last-child){visibility:hidden}
+#motion p{margin:6px 0 12px;font-size:12px}
+#motion label{justify-content:space-between;margin:12px 0 6px}
+#motion input,#motion select,#motion>button{width:100%;margin:4px 0;min-height:32px}
+#motion .transport{display:grid;grid-template-columns:1fr 2fr 1fr;gap:5px}
+#motion .transport button{min-height:36px;padding:4px}
+#motion #playMotion,#motion #saveMotion{background:var(--accent);color:#241c18;font-weight:600}
+#animate{color:var(--accent)}
+@media(max-width:720px){#motion{padding:10px;width:min(186px,40vw);margin-right:4px}#motion button{padding:5px}}
+#figureExample{width:100%;min-height:40px;padding:6px;color:var(--accent);border-color:#985f48;background:linear-gradient(105deg,#422621,#1c3443)}
+#builder #figureHint{margin-bottom:14px}
 #builder p{font-size:12px;line-height:1.5;color:#b9bec9;margin:10px 0 0}
 #builderActions,#transformActions{position:sticky;bottom:0;display:grid;grid-template-columns:2fr 3fr;gap:6px;background:var(--panel);box-shadow:0 -1px var(--line)}
 #builderActions button{padding-inline:2px}

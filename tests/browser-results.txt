@@ -1,3 +1,7 @@
+index.html?test#figure 1280,820 PASS
+56 checks / 21736 vertices / 42796 triangles / 169 parts / 11 joints
+index.html?test#figure 660,760 PASS
+56 checks / 21736 vertices / 42796 triangles / 169 parts / 11 joints
 tests/exchange.html 1280,820 PASS
 index.html?test 1280,820 PASS
 Move bytes (partial/full): 29040/393264

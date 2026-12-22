@@ -15,7 +15,7 @@ async function liveDuel(report){
   }
   const checks=[];
   function verify(ok,message){if(!ok)throw Error(message);checks.push(message)}
-  $('newMesh').click();$('duelExample').click();
+  $('newMesh').click();openExample(dragonDuel);
   const baseline=encode(mesh),points=mesh.mask.length,triangles=mesh.faces.length/3;
   verify(points>=64000&&points<=65538&&triangles>=127000&&triangles<=131072,'near-limit geometry');
   verify(meshIslands(mesh).groups.length>=80&&mesh.paint.every((v,i)=>i%4!==3||v===255),'painted parts');

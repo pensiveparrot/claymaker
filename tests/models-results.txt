@@ -1,3 +1,7 @@
+cheburashka.off: 399957 bytes; 6669 vertices; 13334 triangles; max errors project/GLB/PLY/STL/OFF: 4.2870e-8 / 4.2870e-8 / 4.2870e-8 / 4.2870e-8 / 1.3411e-8
+beetle.off: 1336907 bytes; 19887 vertices; 38656 triangles; max errors project/GLB/PLY/STL/OFF: 1.4900e-8 / 1.4900e-8 / 1.4900e-8 / 1.4900e-8 / 1.4900e-8
+Avocado.glb: 8328156 bytes; 406 vertices; 682 triangles; max errors project/GLB/PLY/STL/OFF: 9.3132e-10 / 9.3132e-10 / 9.3132e-10 / 9.3132e-10 / 9.3643e-10
+Lantern.glb: 9872848 bytes; 4145 vertices; 5394 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000012653 / 0.0000012653 / 0.0000012653 / 0.0000012653 / 3.8112e-7
 windmill.obj: 202816 bytes; 1959 vertices; 2722 triangles; max errors project/GLB/PLY/STL/OFF: 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 5.7062e-7
 bumpy.off: 68987 bytes; 1250 vertices; 2496 triangles; max errors project/GLB/PLY/STL/OFF: 2.9922e-7 / 2.9922e-7 / 2.9922e-7 / 2.9922e-7 / 1.1621e-7
 box.obj: 410 bytes; 8 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
@@ -35,6 +39,8 @@ bunny.ply: 658744 bytes; 8171 vertices; 16301 triangles; max errors project/GLB/
 box.STL: 447784 bytes; 4455 vertices; 8954 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.0702e-7
 armadillo.obj: 4036311 bytes; 43243 vertices; 86482 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 4.3961e-8
 spot.obj: 330624 bytes; 2930 vertices; 5856 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 7.5907e-8
+Additional generated Ink Dancer: 42796 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+Three.js animated Ink Dancer: 11 tracks; 6 poses x 21736 vertices; max error 3.071270060495124e-8
 Additional generated Dragon Duel: 130464 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Assimp OFF cross-check: max AssJSON error 0.000522347 vs raw OFF coordinates
-35 models; 175 geometry comparisons; 1 expected rejection. PASS
+39 models; 195 geometry comparisons; 1 expected rejection. PASS

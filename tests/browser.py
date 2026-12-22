@@ -8,7 +8,7 @@ import tempfile
 root = Path(__file__).resolve().parents[1].as_uri()
 browser = sys.argv[1] if len(sys.argv) > 1 else r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 failed = False
-for page, size in [('tests/exchange.html', '1280,820'), ('index.html?test', '1280,820'), ('index.html?test', '660,760'),
+for page, size in [('index.html?test#figure','1280,820'), ('index.html?test#figure','660,760'), ('tests/exchange.html', '1280,820'), ('index.html?test', '1280,820'), ('index.html?test', '660,760'),
                    ('index.html?test#ridges', '1280,820'), ('index.html?test#duel', '1280,820'), ('index.html?test#duel', '660,760')]:
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         result = subprocess.check_output([browser, '--headless', '--user-data-dir=' + profile,
@@ -20,6 +20,9 @@ for page, size in [('tests/exchange.html', '1280,820'), ('index.html?test', '128
         duel = re.search(r'data-duel="([^"]+)"', result.decode())
         for brush, counts in re.findall(rb'data-(standard|clay)="([0-9/]+)"', result):
             print(brush.decode(), 'inward or flat (classic/steady):', counts.decode())
+        figure = re.search(r'data-figure="([^"]+)"', result.decode())
+        if figure:
+            print(figure[1])
         if duel:
             print(duel[1].replace('·', '/'))
         if transfer:

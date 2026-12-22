@@ -27,7 +27,9 @@ function subdivide({p, faces, mask, levels=[],paint}, spherical=false) {
       for(let k=0;k<4;k++) colors[4*i+k]=Math.round((paint[4*a+k]+paint[4*b+k])/2);
     }
   }
-  return atLevel({positions:new Float32Array(v),weights:new Float32Array(weights),paint:colors,levels:[...levels,next]},levels.length);
+  const cages=[...levels,next];
+  if(cages[0]?.rig)cages[0]={...cages[0],rig:undefined};
+  return atLevel({positions:new Float32Array(v),weights:new Float32Array(weights),paint:colors,levels:cages},levels.length);
 }
 // Subdivision appends vertices, so all coarse cages are views into the same arrays.
 function atLevel({positions,weights,levels,paint=new Uint8Array(weights.length*4)},level){
@@ -398,13 +400,32 @@ function importedMesh(p,faces,lo,hi,colors){
   if(scale<1e-12) throw Error('Mesh has no usable extent.');
   return readProject({version:1,p,faces,colors,mask:new Array(p.length/3).fill(0),source:{center,scale}});
 }
+// Bind contiguous point runs to a parent-first rigid joint tree. Accept only
+// plain, finite project data and never follow arbitrary parent references.
+function validateRig(rig,count){
+  const fail=()=>{throw Error('Invalid animation rig')};
+  if(!rig||!Array.isArray(rig.joints)||!Array.isArray(rig.runs)||!rig.joints.length||rig.joints.length>128||rig.runs.length>count)fail();
+  rig.joints.forEach((joint,i)=>{
+    if(!Array.isArray(joint)||joint.length!==5)fail();
+    const [name,parent,x,y,degrees]=joint;
+    if(typeof name!=='string'||name.length>48||!Number.isInteger(parent)||parent< -1||parent>=i||
+      ![x,y,degrees].every(Number.isFinite)||Math.max(Math.abs(x),Math.abs(y))>10000||Math.abs(degrees)>45)fail();
+  });
+  let last=0;
+  for(const row of rig.runs){
+    if(!Array.isArray(row)||row.length!==2||!row.every(Number.isInteger)||row[0]<=last||row[1]<0||row[1]>=rig.joints.length)fail();
+    last=row[0];
+  }
+  if(last!==count)fail();
+  return rig;
+}
 function encode({positions,weights,paint,levels,level}) {
   const base=levels[0];
   // OBJ readers see the full sculpt. Keep project-only data in short comment
   // lines so importers with fixed-size line buffers can skip it safely.
   const metadata=JSON.stringify({version:2,level,depth:levels.length,baseCount:base.count,
     colors:paint.some(Boolean)?Array.from(paint):undefined,
-    source:base.source,mask:Array.from(weights),faces:Array.from(base.faces)});
+    source:base.source,rig:base.rig,mask:Array.from(weights),faces:Array.from(base.faces)});
   const lines=['# Claymaker 3',obj({p:positions,faces:levels.at(-1).faces,levels})];
   for(let i=0;i<metadata.length;i+=96) lines.push('# clay '+metadata.slice(i,i+96));
   return lines.join('\n')+'\n';
@@ -425,7 +446,9 @@ function decode(text) {
     else if(kind==='f'&&triangles.length<393216) triangles.push(a-1,b-1,c-1);
     else throw Error('Unexpected OBJ record');
   }
-  const data=readProject({...JSON.parse(chunks.join('')),p});
+  const meta=JSON.parse(chunks.join(''));
+  const data=readProject({...meta,p});
+  if(meta.rig!==undefined)data.levels[0].rig=validateRig(meta.rig,data.weights.length);
   const expected=data.levels.at(-1).faces;
   if(expected.length!==triangles.length||expected.some((v,i)=>v!==triangles[i])){
     throw Error('OBJ topology does not match subdivision data');
@@ -878,7 +901,7 @@ function rebuildParts(mesh,id,axis=-1,shift=0){
     for(let i=0;i<level.faces.length;i+=3)if(copy||labels[level.faces[i]]!==id)triangle(i,original);
     if(copy)for(const i of part.offsets)triangle(i,duplicate);
     previous=level.count;
-    return l?{faces,count,parents:new Uint32Array(parents)}:{...level,faces,count};
+    return l?{faces,count,parents:new Uint32Array(parents)}:{...level,rig:undefined,faces,count};
   });
   return atLevel({positions,weights,paint,levels},mesh.level);
 }
