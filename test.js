@@ -74,6 +74,29 @@ try {
   $('wire').click();check(wire&&$('wire').getAttribute('aria-pressed')==='true','wire toggle');
   const rect=canvas.getBoundingClientRect();
   canvas.setPointerCapture=()=>{};
+  function selectRegion(points,altKey=false,cancel=false){
+    const event=([u,v],type)=>({...pointerStart,clientX:rect.left+x+scale*u,clientY:rect.top+y+scale*v,type,altKey});
+    canvas.onpointerdown(event(points[0],'pointerdown'));
+    for(const point of points.slice(1))canvas.onpointermove(event(point,'pointermove'));
+    canvas.onpointerup(event(points.at(-1),cancel?'pointercancel':'pointerup'));
+  }
+  $('maskBrush').click();$('maskShapes').children[1].click();$('lower').click();
+  const box=[[.6,-.2],[1.1,.2]];
+  selectRegion(box,false,true);check(!mesh.weights.some(Boolean)&&!past.length,'cancel selection');
+  selectRegion(box);
+  check(mesh.weights[0]&&mesh.weights[2]&&mesh.weights.slice(mesh.mask.length).some(Boolean),'mirrored box across levels');
+  $('maskVisibility').click();check(!maskVisible&&mesh.weights[0],'hide without clearing');
+  selectRegion(box,true);check(!mesh.weights.some(Boolean)&&maskVisible,'subtract box');
+  $('undo').click();$('undo').click();$('higher').click();$('sym').click();
+  $('maskShapes').children[2].click();$('maskDepth').value='front';
+  selectRegion([[-.3,-.3],[.3,.3]]);
+  check(mesh.weights[4]&&!mesh.weights[5],'front-facing ellipse');$('undo').click();
+  $('side').click();$('maskShapes').children[3].click();
+  selectRegion([[-.35,-.25],[.35,-.25],[0,.35]]);
+  check(mesh.weights[0]&&!mesh.weights[2],'rotated lasso');$('undo').click();
+  $('maskDepth').value='through';$('maskShapes').firstElementChild.click();
+  $('front').click();$('sym').click();$('brushes').firstElementChild.click();
+  check(encode(mesh)===initial&&!past.length,'region history');
   function stroke(offset,options={}){
     const e={clientX:rect.left+x+offset,clientY:rect.top+y,button:0,pointerId:1,preventDefault(){},...options};
     canvas.onpointerdown(e);canvas.onpointermove({...e,clientY:e.clientY+24});canvas.onpointerup(e);

@@ -19,7 +19,7 @@
 <main>
   <nav id="brushes" aria-label="Sculpting brushes"></nav>
   <section>
-    <canvas aria-label="Sculpting viewport"></canvas><div hidden id="ring"></div><div hidden id="guide"></div>
+    <canvas aria-label="Sculpting viewport"></canvas><canvas id="outline" hidden aria-hidden="true"></canvas><div hidden id="ring"></div><div hidden id="guide"></div>
     <div class="views" aria-label="Orthographic views">
       <button id="front" title="Front · 1">Front</button><button id="side" title="Right · 3">Right</button><button id="topView" title="Top · 7">Top</button>
     </div>
@@ -98,6 +98,21 @@
         <button id="colorOBJ" title="Export active level with nonstandard RGB vertex colors">Export color OBJ</button>
         <p>Hold Alt to erase. Masks protect paint.</p>
       </div>
+      <div id="maskTools" hidden>
+        <div id="maskShapes" role="group" aria-label="Mask shape">
+          <button aria-pressed="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="3"/></svg>Brush</button>
+          <button><svg viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="1"/></svg>Box</button>
+          <button><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="7"/></svg>Ellipse</button>
+          <button><svg viewBox="0 0 24 24"><path d="M7 16C-4 10 8 2 15 4s10 12-1 13-10-6-4-4 2 8-2 9"/></svg>Lasso</button>
+        </div>
+        <div id="regionOptions" hidden>
+          <div id="maskOp" role="group" aria-label="Mask operation"><button aria-pressed="true">Add</button><button>Subtract</button></div>
+          <label for="maskDepth">Depth</label>
+          <select id="maskDepth"><option value="through">Through mesh</option><option value="front">Front-facing only</option></select>
+          <p>Drag to select. Alt reverses the operation. Shift-drag orbits. Esc cancels.</p>
+        </div>
+      </div>
+      <div id="strokeSettings">
       <label for="radius">Radius <output id="sizeValue"></output></label><input type="range" id="radius" min="8" max="240" value="64">
       <label for="power">Strength <output id="strengthValue"></output></label><input type="range" id="power" min="1" max="100" value="45">
       <label for="stabilize" title="Trail distance for drawing strokes. Does not affect Move.">Stabilizer <output id="stabilizeValue"></output></label><input type="range" id="stabilize" min="0" max="80" value="0">
@@ -105,6 +120,7 @@
         <button data-curve="2" title="Soft falloff"><svg viewBox="0 0 32 14"><path d="M1 13Q8 13 12 5Q16 -2 20 5Q24 13 31 13"/></svg>Soft</button>
         <button data-curve="1" title="Classic falloff" aria-pressed="true"><svg viewBox="0 0 32 14"><path d="M1 13C6 13 6 2 16 2S26 13 31 13"/></svg>Classic</button>
         <button data-curve="0.5" title="Firm falloff"><svg viewBox="0 0 32 14"><path d="M1 13C6 13 3 2 9 2H23C29 2 26 13 31 13"/></svg>Firm</button>
+      </div>
       </div>
       <button id="sym" title="Toggle mirror · X">X symmetry <i></i></button>
      </div>
@@ -115,7 +131,7 @@
       <button id="divide" title="Ctrl+D at highest level">Subdivide</button>
     </div>
     <div>
-      <h2>Mask</h2>
+      <h2>Mask <button id="maskVisibility" title="Toggle mask shading · V" aria-pressed="true">Visible</button></h2>
       <nav><button id="invertMask" title="Ctrl+I">Invert</button><button id="clearMask">Clear</button><button id="growMask">Grow</button><button id="shrinkMask">Shrink</button><button id="blurMask">Blur</button><button id="sharpMask">Sharpen</button></nav>
     </div>
     <div id="surface">
@@ -167,7 +183,7 @@
 </dialog>
 <div id="popup" popover="auto" aria-label="Quick brushes"><nav id="picker"></nav></div>
 <footer><span id="status" role="status"></span><span>Drag background to orbit　 Right drag to pan　 Scroll to zoom</span><span><kbd>Shift</kbd> Smooth　 <kbd>Alt</kbd> Invert　 <kbd>Ctrl</kbd> Mask</span></footer>
-<script src="mesh.js"></script><script src="app.js"></script><script src="transform.js"></script><script src="drafts.js"></script>
+<script src="mesh.js"></script><script src="app.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script>
 <script>
 if(location.search==='?test') {
   const script=document.createElement('script');script.src='test.js';document.body.append(script);

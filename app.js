@@ -19,11 +19,12 @@ uniform mat3 rotation;
 uniform vec4 viewport;
 out vec3 N;
 out float masked;
+uniform bool showMask;
 void main(){
   vec3 p=rotation*position;
   gl_Position=vec4(p.xy*viewport.xy+viewport.zw,-p.z/100.0,1.0);
   N=rotation*normal;
-  masked=mask;
+  masked=showMask?mask:0.;
   pigment=paint;
 }`);
 shader(gl.FRAGMENT_SHADER,`
@@ -75,6 +76,8 @@ function drawWire(){
 gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
 let mesh,n,view,rotation,scale,panX,panY,yaw=0,pitch=0,zoom=1;
 let brush='Standard',symmetry=true,drag=null,queued=false,dirty=false;
+let maskShape='Brush',subtractMask=false,maskVisible=true;
+const regionActive=()=>brush==='Mask'&&maskShape!=='Brush'&&!preview;
 const past=[],future=[],pins=[];
 let currentEdit='Starting sphere';
 let light,finish,snapshotName=null;
@@ -94,6 +97,7 @@ function draw(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     gl.uniform4f(uniform('viewport'),2*scale/w,2*scale/h,2*panX/w,-2*panY/h);
     gl.uniformMatrix3fv(uniform('rotation'),false,rotation);
+    gl.uniform1i(uniform('showMask'),maskVisible);
     gl.uniform1i(uniform('showPaint'),1);
     gl.uniform3fv(uniform('clay'),clay);
     gl.uniform3fv(uniform('light'),light);
@@ -149,10 +153,16 @@ function controls(){
   $('sym').setAttribute('aria-pressed',symmetry);
   $('currentBrush').textContent=brush;
   $('paintTools').hidden=brush!=='Paint';
+  $('maskTools').hidden=brush!=='Mask';
+  $('regionOptions').hidden=maskShape==='Brush';
+  $('strokeSettings').hidden=brush==='Mask'&&maskShape!=='Brush';
+  $('maskVisibility').textContent=maskVisible?'Visible':'Hidden';
+  $('maskVisibility').setAttribute('aria-pressed',maskVisible);
   for(const button of $('picker').children) button.setAttribute('aria-pressed',button.textContent===brush);
   $('modelName').textContent=preview?preview.kind:mesh.levels[0].name||'Sculpt';
   $('stats').textContent=`${mesh.mask.length.toLocaleString()} points  ·  ${(mesh.faces.length/3).toLocaleString()} triangles`;
-  $('status').textContent=preview?'Preview  /  '+preview.kind:brush+(symmetry?'  /  X mirror':'');
+  const mode=regionActive()?`${maskShape} · ${subtractMask?'Subtract':'Add'}`:brush;
+  $('status').textContent=preview?'Preview  /  '+preview.kind:mode+(symmetry?'  /  X mirror':'')+(maskVisible?'':'  /  Mask hidden');
 }
 function install(data){
   mesh=data;n=new Float32Array(mesh.p.length);view=new Float32Array(mesh.p.length);
@@ -364,10 +374,11 @@ for(const [name,path] of Object.entries(brushIcons)){
   const button=document.createElement('button');
   button.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>${name}`;
   if(name==='Paint'){button.id='paintBrush';button.title='Vertex paint · P'}
+  if(name==='Mask'){button.id='maskBrush';button.title='Mask tools · M'}
   button.classList.toggle('active',name===brush);
   button.onclick=()=>{
     $('brushes').querySelector('.active').classList.remove('active');button.classList.add('active');brush=name;controls();
-    if(brush==='Paint')$('sculptMode').click();
+    if(brush==='Paint'||brush==='Mask')$('sculptMode').click();
   };
   $('brushes').append(button);
   const shortcut=button.cloneNode(true);shortcut.removeAttribute('id');
@@ -446,7 +457,7 @@ function hit(x,y){return pick(mesh,rotation,(x-canvas.clientWidth/2-panX)/scale,
 function cursor(e){
   pointer=[e.clientX,e.clientY];
   const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
-  const ring=$('ring');ring.hidden=!!preview;ring.style.left=x+'px';ring.style.top=y+'px';
+  const ring=$('ring');ring.hidden=!!preview||(regionActive()&&!e.ctrlKey);ring.style.left=x+'px';ring.style.top=y+'px';
   ring.style.borderColor=e.ctrlKey?'#fff':e.shiftKey?'#7edbff':e.altKey?'#ff6767':brush==='Paint'?$('pigment').value:'#ffab80';
   return [x,y];
 }
@@ -463,7 +474,13 @@ canvas.onpointerdown=e=>{
   if(drag||popup.matches(':popover-open')) return;
   $('pinName').blur();
   e.preventDefault();canvas.setPointerCapture(e.pointerId);
-  const [x,y]=cursor(e),center=!preview&&e.button===0?hit(x,y):null;
+  const [x,y]=cursor(e);
+  if(regionActive()&&e.button===0&&!e.ctrlKey){
+    if(e.shiftKey)drag={id:e.pointerId,x,y,tool:'Orbit'};
+    else beginRegion(e,x,y);
+    return;
+  }
+  const center=!preview&&e.button===0?hit(x,y):null;
   if(!preview&&!center&&e.ctrlKey){$('clearMask').click();return}
   const tool=center?(e.ctrlKey?'Mask':e.shiftKey?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:e.altKey&&!['Smooth','Move'].includes(tool)?-1:1};
@@ -475,6 +492,7 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
   if(drag&&drag.id!==e.pointerId) return;
   let [x,y]=cursor(e);if(!drag) return;
+  if(drag.region){traceRegion(x,y);return}
   if(drag.center&&drag.tool!=='Move'&&drag.leash){
     const dx=x-drag.x,dy=y-drag.y,distance=Math.hypot(dx,dy);
     const length=Math.min(drag.leash,distance);
@@ -509,6 +527,7 @@ canvas.onpointermove=e=>{
 };
 canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
   if(drag?.id!==e.pointerId) return;
+  if(drag.region){finishRegion(e);return}
   const {before,tool,sign}=drag;drag=null;
   $('guide').hidden=true;
   if(e.type==='pointerup') cursor(e);
@@ -602,6 +621,7 @@ window.onkeydown=e=>{
   const key=e.key.toLowerCase();
   if(document.querySelector('dialog[open]'))return;
   if(e.target===$('pinName')){if(key==='escape')e.target.blur();return}
+  if(key==='escape'&&drag?.region){finishRegion(null);return}
   if(preview){
     if(preview.transform&&key==='enter'&&!e.target.matches('button,select')){e.preventDefault();finishPreview(true)}
     if(key==='escape') finishPreview(false);
@@ -611,7 +631,7 @@ window.onkeydown=e=>{
   if(key===' '&&!e.ctrlKey&&!e.metaKey&&(pointer||popup.matches(':popover-open')||!e.target.matches('select,button:focus-visible'))){
     e.preventDefault();if(!e.repeat) showQuick(pointer);return;
   }
-  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({p:'paintBrush',x:'sym',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
+  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   if(!drag&&(key==='['||key===']')){$('radius').value=radius()+(key==='['?-5:5);sliders()}
 };

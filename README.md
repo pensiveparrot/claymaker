@@ -49,13 +49,23 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 ## Useful shortcuts
 
 - **Space** opens the brush menu at your cursor. **[** and **]** resize the brush.
-- **Ctrl** paints a mask. **Ctrl+I** inverts it. **Alt** reverses supported brushes.
+- **M** opens Mask tools. **Ctrl** paints a mask. **Ctrl+I** inverts it. **V** hides or shows mask shading.
 - **X** toggles mirror symmetry. **W** shows wireframe. **F** frames the mesh.
 - **T** opens Transform. **Escape** cancels the preview.
 - **1 / 3 / 7** switch to front, right, and top views.
 - **Shift+D / D** step down or up a subdivision level. **Ctrl+D** adds a level at the top.
 - **Ctrl+Z / Ctrl+Shift+Z** undo and redo.
 - **H** hides the panels. **L** opens Studio. **J** opens History.
+
+## Protect part of a sculpt
+
+Press **M** and choose Brush, Box, Ellipse, or Lasso. With a shape selected, drag anywhere in the viewport. Release to apply the mask across all subdivision levels, or press **Esc** to cancel. **Shift-drag** orbits while a shape is active.
+
+- Choose **Add** or **Subtract**. Hold **Alt** to reverse it for one selection.
+- **Through mesh** includes the back of the model. **Front-facing only** checks surface direction, not occlusion: hidden surfaces facing you can still be selected.
+- **X** mirrors the selection across the model’s X axis. **V** hides the shading without removing protection. Use **Blur** to soften a hard edge.
+
+![Freehand mask selection and depth controls](regions.png)
 
 ## Paint a sculpt
 
