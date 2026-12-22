@@ -133,7 +133,9 @@ async function runModels(){
       const model=({obj:importOBJ,off:importOFF,ply:importPLY,stl:importSTL,glb:importGLB})[ext](input);
       if(ext==='glb'&&new Set(model.faces).size!==model.weights.length)throw Error(`${model.weights.length-new Set(model.faces).size} unreferenced GLB vertices`);
       let reference=await corners(ext,input);
-      if(['cube.ply','cube_uv.ply','Wuson.ply'].includes(name))reference=plyQuadReference(input,reference);
+      // Only use the raw ASCII cross-check on its pinned fixtures. PCL's
+      // binary cube.ply shares a filename with Assimp's ASCII quad cube.
+      if(['d180897405e3/cube.ply','f16bdf736cb9/cube_uv.ply','c7911cc2f592/Wuson.ply'].includes(path))reference=plyQuadReference(input,reference);
       if(name==='Spider_binary.stl'){
         // Independent check on the expanded Three.js stream, before welding.
         const valid=[];

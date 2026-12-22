@@ -111,7 +111,7 @@ function updateTransform(){
     input.style.setProperty('--progress',100*(input.value-input.min)/(input.max-input.min)+'%');
   }
   updateNudge();
-  const scope=preview.scope,source=scope?.source??preview.original,target=scope?.working??mesh;
+  const scope=preview.scope,source=scope?.source??preview.source,target=scope?.working??mesh;
   const origin=$('pivot').value==='selection'?preview.center:[0,0,0];
   const move=moves.map(input=>Number(input.value));
   preview.pivot=origin.map((x,i)=>x+move[i]);
@@ -129,7 +129,7 @@ function updateTransform(){
   $('deformHint').classList.toggle('warning',!!warning);
   if(!preview.deformed)target.positions.set(source.positions);
   if(transformSliders.some(input=>input.value!==input.defaultValue)){
-    transformPoints(target,target.positions,origin,move,turns.map(i=>Number(i.value)),sizes.map(i=>i.value/100));
+    transformPoints({positions:target.positions,weights:source.weights},target.positions,origin,move,turns.map(i=>Number(i.value)),sizes.map(i=>i.value/100));
   }
   scope?.write(mesh.positions);
   refresh(false,scope?.patch);
@@ -146,12 +146,19 @@ $('resetTransform').onclick=()=>{
 };
 function beginTransform(part=null){
   if(preview||drag)return;
+  if(part!==null&&mesh.levels[0].locks?.[part])return;
   const scope=part===null?null:partPose(mesh,part);
-  const center=selectionCenter(scope?.source??mesh);
+  let source=mesh;
+  if(!scope&&mesh.levels[0].locks){
+    const weights=new Float32Array(mesh.weights.length).fill(1);
+    for(const i of unlockedVertices(mesh,true))weights[i]=mesh.weights[i];
+    source={positions:mesh.positions,weights};
+  }
+  const center=selectionCenter(scope?.source??source);
   if(!center){notify(scope?'This part is fully masked. Choose Remove mask first.':'Clear part of the mask before transforming.',true);return}
   if(document.body.classList.contains('focus'))$('focusMode').click();
-  preview={transform:true,kind:'Transform',original:mesh,center,yaw,pitch,panX,panY,zoom,wire,part,scope};
-  $('poseScope').textContent=scope?`Part ${part+1} only`:'Whole mesh';
+  preview={transform:true,kind:'Transform',original:mesh,source,center,yaw,pitch,panX,panY,zoom,wire,part,scope};
+  $('poseScope').textContent=scope?`Part ${part+1} only`:source!==mesh?'Unlocked parts':'Whole mesh';
   nudgeAxis.selectedIndex=0;
   builderVisible(true);transformTab(false);
   install(snapshot(preview.original));$('resetTransform').click();

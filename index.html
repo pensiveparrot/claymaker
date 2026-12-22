@@ -193,6 +193,9 @@
           <div class="partStepper"><button id="prevPart" aria-label="Previous part">−</button><input id="partNumber" type="number" min="1" value="1" step="1"><button id="nextPart" aria-label="Next part">+</button></div>
           <output id="partSize" for="partNumber"></output>
           <button id="applyPart" aria-describedby="islandHelp">Apply to part</button>
+          <button id="lockPart" aria-pressed="false" aria-describedby="lockHint">Lock part</button>
+          <button id="unlockParts" hidden>Unlock all</button>
+          <p id="lockHint">Protect sculpting and paint without changing masks. Animation still moves locked pieces.</p>
           <button id="soloPart" aria-pressed="false" aria-describedby="soloHint">Solo selected</button>
           <p id="soloHint">Hide other parts while brushing. Project and model exports keep all parts.</p>
           <button id="transformPart" title="Move, rotate, scale or deform this part without masking other parts">Transform part</button>
@@ -401,6 +404,8 @@
     <p>Use Spotlight joint to preview the selection. Include child joints above to sculpt the whole branch.</p>
     <p id="jointHint">Saves motion, replaces the mask and frames the selected rest geometry. Undo restores both edits.</p>
     <button id="sculptJoint" aria-describedby="jointHint jointCount">Save &amp; sculpt joint</button>
+    <p id="lockJointHint">Or protect the selected parts from sculpting and paint. Keeps existing locks and masks.</p>
+    <button id="lockJoint" aria-describedby="lockJointHint jointCount">Save &amp; lock parts</button>
   </details>
   <button id="saveMotion">Save motion</button>
   <button id="exportMotion">Export animated GLB</button>

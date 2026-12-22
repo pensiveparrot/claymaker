@@ -85,6 +85,32 @@ async function testFigure(){
   verify(restoredMasks.every(v=>v===1),'switching off spotlight restores original GPU mask');
   $('motionClose').click();verify(encode(mesh)===maskedText,'closing spotlight preserves existing protection');
   $('undo').click();verify(encode(mesh)===text,'mask undo after spotlight');
+  $('animate').click();$('joint').selectedIndex=3;$('joint').onchange();
+  $('jointFocus').open=true;$('includeChildren').checked=true;$('includeChildren').onchange();
+  verify(!!$('lockJoint'),'save and lock joint branch');$('lockJoint').click();
+  const protectedText=encode(mesh),lockedScene=decode(protectedText);
+  const lockedIds=lockedScene.levels[0].locks,lockedGroups=meshIslands(lockedScene).groups;
+  verify(lockedIds.length===lockedGroups.length&&lockedIds.some(Boolean)&&!mesh.weights.some(Boolean),'joint lock leaves masks alone');
+  for(const [id,points] of lockedGroups.entries()){
+    for(const v of points){
+      const bone=rig.runs.find(([end])=>v<end)[1];
+      if(lockedIds[id]!==[3,4,5,11,12].includes(bone))throw Error('misassigned lock '+id);
+    }
+  }
+  verify(unlockedVertices(mesh)===unlockedVertices(mesh),'reuses unlocked vertex list');
+  const lockHistory=past.length;
+  for(const button of $('brushes').children){
+    if(button.textContent==='Mask')continue;
+    button.click();canvas.onpointerdown(tap);canvas.onpointerup({...tap,type:'pointerup'});
+    verify(!drag&&past.length===lockHistory&&mesh.p.every((v,i)=>v===rest[i]),button.textContent+' cannot edit locked face');
+  }
+  $('brushes').firstElementChild.click();$('animate').click();$('timeline').value=30;$('timeline').oninput();
+  verify(Array.from(target).some(v=>mesh.p[3*v]!==rest[3*v]),'locked head still animates');
+  $('motionClose').click();verify(encode(mesh)===protectedText,'preview keeps locks');
+  $('islandShape').click();$('unlockParts').click();verify(encode(mesh)===text,'unlock all keeps rig intact');
+  $('undo').click();verify(encode(mesh)===protectedText,'undo unlock');$('undo').click();
+  $('maskShapes').firstElementChild.click();$('brushes').firstElementChild.click();
+  verify(encode(mesh)===text,'undo joint protection');
   const invalid=structuredClone(rig);invalid.joints[1][1]=1;
   let rejected=false;try{validateRig(invalid,mesh.mask.length)}catch{rejected=true}
   verify(rejected,'cyclic parent refused');

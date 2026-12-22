@@ -33,7 +33,7 @@ function listParts(){
       const rig=base.rig;
       if(rig)while(rig.runs[row][0]<=seed)row++;
       const joint=rig?.joints[rig.runs[row][1]][0],name=base.partNames?.[i];
-      const label=`${i+1} · ${name||joint||'Part'}`;
+      const label=`${i+1} · ${base.locks?.[i]?'Locked · ':''}${name||joint||'Part'}`;
       return {label,search:(label+' '+(joint||'')).toLowerCase()};
     });
   }
@@ -114,6 +114,19 @@ function partJoint(rig,vertex){
   while(lo<hi){const mid=(lo+hi)>>1;if(rig.runs[mid][0]<=vertex)lo=mid+1;else hi=mid}
   return rig.runs[lo][1];
 }
+function changeLocks(clear){
+  if(drag||preview)return;
+  const levels=mesh.levels.slice(),base=levels[0],id=partNumber.valueAsNumber-1;
+  const locks=base.locks?.slice()||Array(meshIslands(mesh).groups.length).fill(false);
+  if(clear)locks.fill(false);
+  else if(id in locks)locks[id]=!locks[id];else return;
+  const label=clear?'Unlock all parts':`${locks[id]?'Lock':'Unlock'} part ${id+1}`;
+  checkpoint(label);levels[0]={...base,locks:locks.some(Boolean)?locks:undefined};
+  mesh.levels=levels;controls();notify(label);
+  if(clear)$('lockPart').focus();
+}
+$('lockPart').onclick=()=>changeLocks(false);
+$('unlockParts').onclick=()=>changeLocks(true);
 function showPartSize(){
   const id=partNumber.valueAsNumber-1,group=meshIslands(mesh).groups[id];
   if(solo&&id!==solo.id)leaveSolo();
@@ -134,12 +147,17 @@ function showPartSize(){
   $('duplicatePart').disabled=!fits;
   $('copyDirection').disabled=!fits;
   $('duplicatePart').textContent=group?`Duplicate part ${id+1}`:'Duplicate';
-  $('removePart').disabled=!group||Number(partNumber.max)<2;
+  const locks=mesh.levels[0].locks,locked=!!locks?.[id];
+  $('lockPart').disabled=!group;
+  $('lockPart').setAttribute('aria-pressed',locked);
+  $('lockPart').textContent=group?`${locked?'Unlock':'Lock'} part ${id+1}`:'Lock part';
+  $('unlockParts').hidden=!locks;
+  $('removePart').disabled=locked||!group||Number(partNumber.max)<2;
   $('removePart').textContent=group?`Remove part ${id+1}`:'Remove';
   $('copyHint').textContent=group&&!fits?'Copy exceeds the mesh limit.':'Copies keep paint and masks. Undo restores removed parts.';
   $('applyPart').hidden=$('partAction').value==='select';
   $('applyPart').disabled=!group;
-  $('transformPart').disabled=!group;
+  $('transformPart').disabled=!group||locked;
   $('transformPart').textContent=group?`Transform part ${id+1}`:'Transform part';
   $('exportPart').disabled=!group;
   $('exportPart').textContent=group?`Save part ${id+1}`:'Save part';
@@ -148,7 +166,7 @@ function showPartSize(){
 }
 function editPart(copy){
   const id=partNumber.valueAsNumber-1,count=meshIslands(mesh).groups.length;
-  if(drag||preview||!meshIslands(mesh).groups[id])return;
+  if(drag||preview||!meshIslands(mesh).groups[id]||(!copy&&mesh.levels[0].locks?.[id]))return;
   let next;
   try{next=copy?duplicatePart(mesh,id,$('copyDirection').value):removePart(mesh,id)}
   catch(error){notify(error.message,true);return}

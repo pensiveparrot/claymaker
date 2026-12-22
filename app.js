@@ -233,6 +233,7 @@ function controls(){
   if(solo)mode+=' · Solo '+(solo.id+1);
   else if(!regionActive()&&partLock)mode+=' · One part';
   if(!regionActive()&&frontOnly)mode+=' · Front';
+  if(mesh.levels[0].locks)mode+=' · Locks active';
   $('status').textContent=preview?'Preview  /  '+preview.kind:mode+(count>1&&!island?'  /  '+symLabel:'')+(maskVisible?'':'  /  Mask hidden');
 }
 function uploadFaces(){
@@ -535,8 +536,9 @@ for(const hex of ['#faf1db','#262535','#9b5443','#e45650','#f4ac43','#78ae63','#
 $('pigment').oninput=e=>choosePigment(e.target.value);
 choosePigment($('pigment').value);
 function fillPaint(erase){
-  const before=snapshot(mesh);
-  paintDab(mesh,pigment,erase?-1:1,null,1,undefined,1,null,solo?()=>solo.all:null);
+  if(solo&&mesh.levels[0].locks?.[solo.id]){notify('This part is locked. Unlock it in Island.',true);return}
+  const ids=solo?.all??unlockedVertices(mesh,true),before=snapshot(mesh);
+  paintDab(mesh,pigment,erase?-1:1,null,1,undefined,1,null,ids?()=>ids:null);
   if(mesh.paint.every((v,i)=>v===before.paint[i])) return;
   checkpoint(erase?'Clear paint':'Fill paint',before);dirty|=PAINT;draw();controls();
 }
@@ -707,30 +709,35 @@ canvas.onpointerdown=e=>{
     else beginRegion(e,x,y);
     return;
   }
-  const selection=partLock||solo?{}:null;
+  const locks=mesh.levels[0].locks,selection=partLock||solo||locks?{}:null;
   const center=!preview&&e.button===0?hit(x,y,selection):null;
   if(!preview&&!center&&e.ctrlKey){$('clearMask').click();return}
   const tool=center?(e.ctrlKey?'Mask':e.shiftKey?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:reversed(e,tool)?-1:1};
   if(center){
-    drag.before=snapshot(mesh);drag.pressure=strokePressure(e);showForce(e);
-    drag.lastX=e.clientX;drag.lastY=e.clientY;
-    const allLevels=tool==='Paint'||(tool==='Stamp'&&stampTarget==='Paint');
+    const target=tool==='Stamp'?stampTarget:tool,allLevels=target==='Paint';
     if(selection){
       const {groups,labels}=meshIslands(mesh),id=labels[selection.vertex];
-      if(groups.length>1){
+      if(target!=='Mask'&&locks?.[id]){
+        drag=null;notify(`Part ${id+1} is locked. Unlock it in Island.`,true);return;
+      }
+      if((partLock||solo)&&groups.length>1){
         drag.partPatch=islandPatch(mesh,id);
         drag.surface={id,labels};
         drag.partIds=allLevels?groups[id]:drag.partPatch.vertices;
+      }else if(locks&&target!=='Mask'){
+        drag.partIds=unlockedVertices(mesh,allLevels);drag.surface={locks,labels};
       }
     }
+    drag.before=snapshot(mesh);drag.pressure=strokePressure(e);showForce(e);
+    drag.lastX=e.clientX;drag.lastY=e.clientY;
     if(frontOnly){
       // Freeze facing once, so changing normals cannot switch sides mid-stroke.
       let facing=n;
       if(allLevels&&mesh.level!==mesh.levels.length-1){
         const fine=atLevel(mesh,mesh.levels.length-1);
         facing=new Float32Array(fine.p.length);
-        normals(fine,facing,drag.surface?islandPatch(fine,drag.surface.id):null);
+        normals(fine,facing,drag.partPatch?islandPatch(fine,drag.surface.id):null);
       }
       drag.frontOnly=true;drag.partIds=frontSelection(facing,rotation,drag.partIds);
     }
@@ -773,12 +780,6 @@ function movePointer(e,force=strokePressure(e)){
     drag.pressure=force;drag.lastX=e.clientX;drag.lastY=e.clientY;
     previewStamp(force,x,y);return;
   }
-  if(drag.center&&drag.tool!=='Move'&&e.pointerType==='pen'){
-    // A pressure-only sample is the starting force for the next segment, not
-    // another dab. Compare raw coordinates, not the lagging stabilizer tip.
-    if(x===(drag.penX??drag.x)&&y===(drag.penY??drag.y))drag.pressure=force;
-    drag.penX=x;drag.penY=y;
-  }
   if(drag.center&&drag.tool!=='Move'&&drag.leash){
     const dx=x-drag.x,dy=y-drag.y,distance=Math.hypot(dx,dy);
     const length=Math.min(drag.leash,distance);
@@ -787,7 +788,8 @@ function movePointer(e,force=strokePressure(e)){
     const guide=$('guide');guide.hidden=false;
     guide.style.width=length+'px';guide.style.transform=`rotate(${angle}rad)`;
     guide.style.left=$('ring').style.left=x+'px';guide.style.top=$('ring').style.top=y+'px';
-    if(distance<=drag.leash) return;
+    // While the tip is held still, track pressure without depositing clay.
+    if(distance<=drag.leash){drag.pressure=force;return}
   }
   const dx=x-drag.x,dy=y-drag.y;
   if(drag.tool==='Orbit'){yaw+=dx*.009;pitch+=dy*.009;camera()}
@@ -814,9 +816,12 @@ function movePointer(e,force=strokePressure(e)){
     for(let i=1;i<=count;i++){
       const t=steps>count?i/count:(i*spacing-carry)/distance;
       const point=hit(drag.x+dx*t,drag.y+dy*t,surface,drag.load?drag:null);
-      if(point&&(!surface||surface.labels[surface.vertex]===surface.id)){
-        stamp(point,e,null,drag.pressure+(pressure-drag.pressure)*t);changed=true;
+      if(!point)continue;
+      if(surface){
+        const id=surface.labels[surface.vertex];
+        if(surface.locks?surface.locks[id]:id!==surface.id)continue;
       }
+      stamp(point,e,null,drag.pressure+(pressure-drag.pressure)*t);changed=true;
     }
     drag.travel=steps>count?0:total-steps*spacing;
     drag.x=x;drag.y=y;drag.pressure=pressure;

@@ -235,7 +235,7 @@ function bindIsland(model,rig,id,parent,name){
       }
     });
     $('jointCount').value=count?count.toLocaleString()+' active points':'No points at this level';
-    $('sculptJoint').disabled=!count;
+    $('lockJoint').disabled=$('sculptJoint').disabled=!count;
     return selected;
   }
   function previewScope(){
@@ -345,13 +345,29 @@ function bindIsland(model,rig,id,parent,name){
     }
     grab=null;dialog.close();overlay.replaceChildren();toggle.setAttribute('aria-pressed','false');preview=null;
     if(mode){
-      checkpoint(bake?'Bake pose':focus?'Sculpt · '+current()[0]:'Save motion',saved.original);
+      const label=mode==='lock'?'Lock · '+current()[0]:focus?'Sculpt · '+current()[0]:bake?'Bake pose':'Save motion';
+      checkpoint(label,saved.original);
       const levels=result.levels.slice();levels[0]={...levels[0],rig:bake?undefined:rig};
+      if(mode==='lock'){
+        const {groups,labels}=meshIslands(result),selected=jointScope();
+        const locks=levels[0].locks?.slice()||Array(groups.length).fill(false);
+        // Protect entire components, including fine points. Do not clear
+        // locks outside this branch, even on a previously edited rig.
+        let start=0;
+        for(const [end,id] of rig.runs){
+          if(selected[id])for(let i=start;i<end;i++)if(labels[i]>=0)locks[labels[i]]=true;
+          start=end;
+        }
+        levels[0].locks=locks;
+      }
       install({...result,levels});
     }else install(result);
     ({yaw,pitch,zoom,panX,panY}=saved);camera();
     const opener=$(saved.opener);(opener.hidden?$('animate'):opener).focus();
   }
+  $('lockJoint').onclick=()=>{
+    finish('lock');notify('Motion saved · '+mesh.levels[0].locks.filter(Boolean).length+' parts locked. I to unlock.');
+  };
   $('sculptJoint').onclick=()=>{
     const selected=jointScope(),name=current()[0];
     if($('sculptJoint').disabled)return;

@@ -491,7 +491,7 @@ function encode({positions,weights,paint,levels,level}) {
   // lines so importers with fixed-size line buffers can skip it safely.
   const metadata=JSON.stringify({version:2,level,depth:levels.length,baseCount:base.count,
     colors:paint.some(Boolean)?Array.from(paint):undefined,
-    source:base.source,rig:base.rig,partNames:base.partNames,mask:Array.from(weights),faces:Array.from(base.faces)})
+    source:base.source,rig:base.rig,partNames:base.partNames,locks:base.locks,mask:Array.from(weights),faces:Array.from(base.faces)})
     // Keep UTF-16 surrogate pairs out of the fixed-width chunk boundaries.
     .replace(/[\ud800-\udfff]/g,c=>'\\u'+c.charCodeAt(0).toString(16));
   const lines=['# Claymaker 3',obj({p:positions,faces:levels.at(-1).faces,levels})];
@@ -517,6 +517,11 @@ function decode(text) {
   const meta=JSON.parse(chunks.join(''));
   const data=readProject({...meta,p});
   if(meta.rig!==undefined)data.levels[0].rig=validateRig(meta.rig,data.weights.length);
+  if(meta.locks!==undefined){
+    if(!Array.isArray(meta.locks)||meta.locks.length!==meshIslands(data).groups.length||
+      meta.locks.some(v=>typeof v!=='boolean'))throw Error('Invalid part locks');
+    if(meta.locks.some(Boolean))data.levels[0].locks=meta.locks;
+  }
   if(meta.partNames!==undefined){
     const names=meta.partNames;
     if(!Array.isArray(names)||names.length!==meshIslands(data).groups.length||
@@ -895,6 +900,20 @@ function meshIslands(mesh){
   }
   return links.islands={groups,labels};
 }
+// Lock arrays are replaced, never mutated. Cache one ordered list per cage
+// and lock revision; painting at a coarse level still uses the finest list.
+function unlockedVertices(model,all=false){
+  const locks=model.levels[0].locks;
+  if(!locks)return null;
+  const islands=meshIslands(model),level=all?model.levels.length-1:model.level;
+  if(islands.lockKey!==locks){islands.lockKey=locks;islands.unlocked=[]}
+  if(!islands.unlocked[level]){
+    const ids=[],count=model.levels[level].count;
+    for(let i=0;i<count;i++)if(!locks[islands.labels[i]])ids.push(i);
+    islands.unlocked[level]=Uint32Array.from(ids);
+  }
+  return islands.unlocked[level];
+}
 // Preserve original vertex and face order. All faces in an island are internal,
 // so its normal update needs neither a boundary pass nor a per-vertex flag array.
 function islandPatch(mesh,id,level=mesh.level){
@@ -930,6 +949,7 @@ function extractPart(mesh,id){
     const level={count:vertices.length,faces};
     if(l===0){
       if(bindings)level.rig=bindings.rig;
+      if(original.locks?.[id])level.locks=[true];
       if(original.partNames?.[id])level.partNames=[original.partNames[id]];
       level.source=original.source;
       level.name=(original.name||'Sculpt')+'-part-'+(id+1);
@@ -996,7 +1016,9 @@ function rebuildParts(mesh,id,axis=-1,shift=0){
     if(l)return {faces,count,parents:new Uint32Array(parents)};
     const partNames=level.partNames?.slice();
     if(copy)partNames?.push(partNames[id]);else partNames?.splice(id,1);
-    return {...level,partNames,rig:bindings?.rig,faces,count};
+    const locks=level.locks?.slice();
+    if(copy)locks?.push(locks[id]);else locks?.splice(id,1);
+    return {...level,partNames,locks:locks?.some(Boolean)?locks:undefined,rig:bindings?.rig,faces,count};
   });
   return atLevel({positions,weights,paint,levels},mesh.level);
 }

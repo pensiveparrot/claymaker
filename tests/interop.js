@@ -52,8 +52,16 @@ async function run(){
   const islands=importOBJ('o Left\nv -2 0 0\nv -1 0 0\nv -2 1 0\nv -2 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\no Right\nv 1 0 0\nv 2 0 0\nv 1 1 0\nv 1 0 1\nf 5 7 6\nf 5 6 8\nf 5 8 7\nf 6 7 8');
   islands.weights.fill(1,0,4);
   islands.levels[0].partNames=['Left 🎨','右'];
+  islands.levels[0].locks=[true,false];
   const reopened=decode(encode(islands));
+  check(reopened.levels[0].locks?.join()==='true,false','part protection restored');
   check(reopened.levels[0].partNames?.join()==='Left 🎨,右','Unicode part labels');
+  for(const locks of [[true],null,[0,1],['yes',false]]){
+    const bad=snapshot(islands);bad.levels=[{...bad.levels[0],locks}];
+    let refused=false;try{decode(encode(bad))}catch(e){refused=e.message==='Invalid part locks'}
+    check(refused,'invalid part locks rejected');
+  }
+  log('Part locks: project flags restored; four invalid lock fixtures rejected.');
   for(const names of [['only one'],['bad\nname',''],['','x'.repeat(49)],['',12]]){
     const bad=snapshot(islands);bad.levels=[{...bad.levels[0],partNames:names}];
     let refused=false;try{decode(encode(bad))}catch(e){refused=e.message==='Invalid part names'}
@@ -90,6 +98,7 @@ async function run(){
       faces:new Uint32Array([...(id===2?pair.faces:left),...copyFaces])};
     check(back.level===0&&back.levels.length===3&&encode(back)===file,'edited project data');
     check(back.levels[0].partNames.join()===['Left 🎨','右','Left 🎨,右,Left 🎨','Left 🎨,Left 🎨','Left 🎨,右'][id],'labels follow topology');
+    check((back.levels[0].locks?.join()||'')===['true','','true,false,true','true,true','true,false'][id],'locks follow topology');
     if(id<2)check(back.weights.every(v=>v===1-id),'extracted mask');
     else check(meshIslands(back).groups.length===(id===2?3:2),'assembly count');
     if(id===1)check(back.paint[0]===101&&back.paint[3]===128,'part paint');
