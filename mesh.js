@@ -1387,6 +1387,7 @@ function moveSelection(p,center,radius,group,part=null,state=null){
 // A picked triangle anchors the primary even if another sheet is closer.
 // Mirrored copies and XYZ jobs have no picked triangle: seed at nearest point.
 function connectedMove(p,center,radius,group,part,state,faces,contact=null){
+  if(state.edgeDistance)return edgeMove(p,center,radius,group,part,state,faces,contact);
   const stamps=group.matrices.map(m=>mapped(m,center)),size=p.length/3;
   const {offsets,neighbors}=smoothLinks(faces,size),r2=radius*radius;
   const visit=new Uint8Array(size),owner=new Int8Array(size).fill(-1),queue=[];
@@ -1426,6 +1427,67 @@ function connectedMove(p,center,radius,group,part,state,faces,contact=null){
   state.connected=true;state.owners=Uint8Array.from(owners);state.moveGroup=group;state.moveStamps=stamps;
   return ids;
 }
+// Radius-bounded multi-source Dijkstra. Each vertex has at most one heap
+// slot. Compare owners after distance so overlapping mirrors never stack.
+function edgeMove(p,center,radius,group,part,state,faces,contact){
+  const stamps=group.matrices.map(m=>mapped(m,center)),size=p.length/3;
+  const {offsets,neighbors}=smoothLinks(faces,size);
+  const dist=new Float64Array(size).fill(radius),owner=new Uint8Array(size);
+  const heap=[],slot=new Int32Array(size).fill(part?-2:-1);
+  if(part)for(const v of part)slot[v]=-1;
+  const less=(a,b)=>dist[a]<dist[b]||dist[a]===dist[b]&&owner[a]<owner[b];
+  function place(i,v){heap[i]=v;slot[v]=i}
+  function offer(v,d,j){
+    if(slot[v]===-2||d>=radius||d>dist[v]||d===dist[v]&&j>=owner[v])return;
+    dist[v]=d;owner[v]=j;
+    let i=slot[v]<0?heap.length:slot[v];
+    while(i>0){
+      const parent=(i-1)>>1;
+      if(!less(v,heap[parent]))break;
+      place(i,heap[parent]);i=parent;
+    }
+    place(i,v);
+  }
+  for(let j=0;j<stamps.length;j++){
+    const c=stamps[j],primary=j===0&&contact;
+    if(j&&stamps.slice(0,j).some(s=>s.every((x,k)=>Math.abs(x-c[k])<1e-12)))continue;
+    const ids=primary||part;
+    let best=radius*radius,seed=-1;
+    for(let k=0;k<(ids?ids.length:size);k++){
+      const v=ids?ids[k]:k,i=3*v;
+      const d=(p[i]-c[0])**2+(p[i+1]-c[1])**2+(p[i+2]-c[2])**2;
+      if(primary)offer(v,Math.sqrt(d),j);
+      else if(d<best){seed=v;best=d}
+    }
+    if(seed>=0)offer(seed,Math.sqrt(best),j);
+  }
+  while(heap.length){
+    const v=heap[0],last=heap.pop();slot[v]=-2;
+    if(heap.length){
+      let i=0;
+      while(i*2+1<heap.length){
+        let child=i*2+1;
+        if(child+1<heap.length&&less(heap[child+1],heap[child]))child++;
+        if(!less(heap[child],last))break;
+        place(i,heap[child]);i=child;
+      }
+      place(i,last);
+    }
+    const a=3*v;
+    for(let k=offsets[v];k<offsets[v+1];k++){
+      const w=neighbors[k],b=3*w;
+      if(slot[w]===-2||dist[w]<dist[v])continue;
+      const x=p[a]-p[b],y=p[a+1]-p[b+1],z=p[a+2]-p[b+2];
+      offer(w,dist[v]+Math.sqrt(x*x+y*y+z*z),owner[v]);
+    }
+  }
+  const ids=[];
+  for(let v=0;v<size;v++)if(dist[v]<radius)ids.push(v);
+  state.connected=true;state.moveGroup=group;state.moveStamps=stamps;
+  state.owners=Uint8Array.from(ids,v=>owner[v]);
+  state.pathLengths=Float64Array.from(ids,v=>dist[v]);
+  return ids;
+}
 // Move already freezes the contact geometry. Cache only the spatial factor:
 // pressure, masks and direction remain independent on every sample.
 function moveFalloff(stroke,radius,falloff){
@@ -1433,8 +1495,12 @@ function moveFalloff(stroke,radius,falloff){
   if(stroke.moveWeights&&stroke.weightCurve===falloff&&stroke.weightCore===core)return stroke.moveWeights;
   const p=before.p,weights=stroke.moveWeights??=new Float64Array(ids.length);
   for(let j=0;j<ids.length;j++){
-    const i=ids[j]*3,c=moveStamps[owners[j]],x=c[0]-p[i],y=c[1]-p[i+1],z=c[2]-p[i+2];
-    const d=(x*x+y*y+z*z)/(radius*radius);
+    let d;
+    if(stroke.pathLengths)d=(stroke.pathLengths[j]/radius)**2;
+    else{
+      const i=ids[j]*3,c=moveStamps[owners[j]],x=c[0]-p[i],y=c[1]-p[i+1],z=c[2]-p[i+2];
+      d=(x*x+y*y+z*z)/(radius*radius);
+    }
     const t=core?Math.max(0,Math.sqrt(d)-core)/(1-core):0;
     weights[j]=(1-(core?t*t:d))**(2*falloff);
   }

@@ -230,7 +230,7 @@ function controls(){
   if(brush==='Polish')mode=reversed({},brush)?'Polish · Fill valleys':'Polish · Trim peaks';
   if(regionActive())mode=`${maskShape} · ${subtractMask?'Subtract':'Add'}`;
   if(island)mode='Island · '+$('partAction').selectedOptions[0].textContent;
-  if(brush==='Move')mode=(followSurface?'Connected Move · ':'Move · ')+$(moveMode).textContent+(fineMove?' · ¼ speed':'')+(+$('moveCore').value?` · ${$('moveCore').value}% core`:'');
+  if(brush==='Move')mode=(edgeMode?'Edge Move · ':followSurface?'Connected Move · ':'Move · ')+$(moveMode).textContent+(fineMove?' · ¼ speed':'')+(+$('moveCore').value?` · ${$('moveCore').value}% core`:'');
   if(solo)mode+=' · Solo '+(solo.id+1);
   else if(!regionActive()&&partLock)mode+=' · One part';
   if(!regionActive()&&frontOnly)mode+=' · Front';
@@ -592,10 +592,17 @@ $('divide').onclick=()=>{
 };
 // Keep a second pointer from changing the active cage mid-stroke.
 document.addEventListener('click',e=>{if(drag&&e.target.closest('button')) e.stopPropagation()},true);
-let moveMode='moveFree',fineMove=false,followSurface=false;
+let moveMode='moveFree',fineMove=false,followSurface=false,edgeMode=false;
+$('edgeDistance').onclick=()=>{
+  edgeMode=!edgeMode;
+  $('edgeDistance').setAttribute('aria-pressed',edgeMode);
+  controls();notify(edgeMode?'Move measures distance along mesh edges.':'Move measures straight-line distance.');
+};
 $('connectedMove').onclick=()=>{
   followSurface=!followSurface;
   $('connectedMove').setAttribute('aria-pressed',followSurface);
+  $('edgeDistance').disabled=!followSurface;
+  if(!followSurface){edgeMode=false;$('edgeDistance').setAttribute('aria-pressed',false)}
   controls();notify(followSurface?'Move follows connected points inside the brush.':'Move reaches all eligible points in range.');
 };
 $('movePrecision').onclick=()=>{
@@ -927,6 +934,7 @@ canvas.onpointerdown=e=>{
         const axis=[0,1,2].map(k=>sampleTriangle(selection,n,3,k)),length=Math.hypot(...axis);
         drag.normal=length>1e-8?axis.map(x=>x/length):unrotate(rotation,0,0,1);
       }
+      drag.edgeDistance=edgeMode;
       drag.ids=followSurface?
         connectedMove(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds,drag,mesh.faces,[selection.vertex,selection.b,selection.c]):
         moveSelection(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds,drag);
@@ -1254,14 +1262,15 @@ window.onkeydown=e=>{
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   const anchoredKey=drag?.id===-1&&(drag.tool==='Move'||drag.imprint);
   const deferred=drag?.id===-1&&drag.fixedRadius&&'[]{}'.includes(key);
-  if((!drag||deferred||anchoredKey&&'.,<>'.includes(key))&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&key.length===1&&'[]{}.,<>'.includes(key)){
+  const keyboardStrength=drag?.id===-1&&drag.center&&'.,<>'.includes(key);
+  if((!drag||deferred||keyboardStrength)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&key.length===1&&'[]{}.,<>'.includes(key)){
     e.preventDefault();
     const size='[]{}'.includes(key),slider=$(size?'radius':'power');
     const step=e.shiftKey?1:5;
     slider.value=Number(slider.value)+('[{,<'.includes(key)?-step:step);
     $('strokePreset').value='custom';sliders();
     if(anchoredKey&&!deferred)canvas.onpointermove(keyPointer(e,'pointermove'));
-    else if(!size&&e.target===canvas&&!drag)showForce({pointerType:'keyboard'});
+    else if(!size&&e.target===canvas)showForce({pointerType:'keyboard'});
     $('status').textContent=`${brush} · ${size?'Radius':'Strength'} ${slider.value}${size?' px':'%'}${deferred?' · next stroke':''}`;
   }
 };

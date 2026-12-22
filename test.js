@@ -370,6 +370,8 @@ try {
   const lightKey=mesh.p.slice();keyPress('End');
   check(mesh.p.every((v,i)=>v===lightKey[i]),'pressure change without buildup');
   check(drag.pressure===.2,'keyboard pressure change seeds next segment before travel');
+  const duringPower=+$('power').value;keyPress('.');
+  check(+$('power').value===duringPower+5&&Math.abs(+$('ring').style.getPropertyValue('--force')-.002*(duringPower+5))<1e-6&&mesh.p.every((v,i)=>v===lightKey[i]),'adjust freehand keyboard strength without extra dab');keyPress(',');
   keyPress('ArrowRight');check(drag.pressure===.2,'keyboard stroke follows force change');keyPress('Escape');
   for(let i=0;i<10;i++)keyPress('End');aim=null;keyPress('Enter');
   check(drag.pressure===1&&mesh.p[14]>lightKey[14],'full pressure deposits more than light contact');
@@ -609,11 +611,14 @@ try {
   canvas.onpointermove({...offsetDepth,clientY:e.clientY-25,clientX:e.clientX+52});
   check(mesh.p.every((v,i)=>v===bothSides[i]),'mid-drag symmetry change affects next stroke only');
   canvas.onpointercancel({...e,type:'pointercancel'});mirrors=wasMirrored;updateSymmetry();
-  check(!!$('connectedMove'),'connected Move control');$('connectedMove').click();
+  check(!!$('edgeDistance')&&$('edgeDistance').disabled,'edge distance needs Follow surface');
+  check(!!$('connectedMove'),'connected Move control');$('connectedMove').click();$('edgeDistance').click();
   check($('connectedMove').getAttribute('aria-pressed')==='true','connected Move announces state');
   canvas.onpointerdown(depthPen);const localSelection=drag.ids;canvas.onpointermove({...depthPen,clientY:e.clientY-20});
   check(localSelection.length&&drag.ids===localSelection&&drag.connected&&mesh.p.some((v,i)=>v!==depthBase[i]),'pen reuses frozen connected selection');
+  check(drag.edgeDistance&&drag.pathLengths.length===localSelection.length&&$('edgeDistance').getAttribute('aria-pressed')==='true','pen uses frozen edge lengths');
   canvas.onpointercancel({...e,type:'pointercancel'});$('connectedMove').click();
+  check($('edgeDistance').disabled&&$('edgeDistance').getAttribute('aria-pressed')==='false','disabling surface resets edge mode');
   check(!!$('moveCore'),'Move core control');
   $('moveCore').value=60;$('moveCore').dispatchEvent(new Event('input',{bubbles:true}));
   check($('moveCore').getAttribute('aria-valuetext')==='60% of radius','Move core accessible size');

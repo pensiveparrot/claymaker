@@ -55,6 +55,15 @@ with tempfile.TemporaryDirectory() as folder:
             assert grin_back['layers']==grin['layers'] and len(grin_back['joints'])==21
             assert cheeks['effects']==[38,37] and grin_back['layers'][2]['points']==75
             assert (root/grin['files']['glb']).read_bytes()==(server.parents[1]/'cheek-lift.glb').read_bytes()
+            hair=[dict(part=i,brush='Move',connected=True,edgeDistance=True,core=.45,strength=.9,radius=.1,path=[xyz],delta=[.02,0,.005])
+                  for i,xyz in [(281,[.0849,.8595,.159]),(282,[.0788,.841,.1657])]]
+            swept,_=call('clay_build',source=grin['files']['glb'],recordLayer='Breeze',strokes=hair)
+            assert swept['effects']==[188,114]
+            breeze,_=call('clay_build',source=swept['files']['project'],layerEdit=dict(index=3,amount=0),
+                          layerPulse=dict(index=3,start=12,frame=32,end=48,amount=1,keys=[[60,.25],[72,0]]),focusJoint=3,frames=[0,32,45,65])
+            breeze_back,_=call('clay_inspect',source=breeze['files']['glb'])
+            assert breeze_back['layers']==breeze['layers'] and len(breeze_back['layers'])==4 and breeze_back['joints']==grin_back['joints']
+            assert (root/breeze['files']['glb']).read_bytes()==(server.parents[1]/'breeze.glb').read_bytes()
             extra=dict(index=1,start=39,frame=45,end=51,amount=1,keys=[[70,0],[75,.8],[80,0]])
             repeated,_=call('clay_build',expressive=True,layerPulse=extra,focusJoint=3,frames=[45,70,75,80])
             restored,_=call('clay_inspect',source=repeated['files']['glb'])
@@ -211,6 +220,10 @@ with tempfile.TemporaryDirectory() as folder:
             fold=dict(pull,part=1,path=[[-1,-.1,.04]],radius=.3)
             both,_=call('clay_build',source='fold.obj',strokes=[fold]);near,_=call('clay_build',source='fold.obj',strokes=[dict(fold,connected=True)])
             assert both['effects']==[6] and near['effects']==[3],(both['effects'],near['effects'])
+            wide=dict(fold,connected=True,radius=2,path=[[-.8,-.1,.04]])
+            radial,_=call('clay_build',source='fold.obj',strokes=[wide]);along,_=call('clay_build',source='fold.obj',strokes=[dict(wide,edgeDistance=True)])
+            assert radial['effects'][0]>along['effects'][0] and along['effects']==[5],(radial['effects'],along['effects'])
+            for bad in [dict(pull,edgeDistance=True),dict(stroke,edgeDistance=True),dict(pull,connected=True,edgeDistance=1)]:call('clay_build',fail=True,source='pair.obj',strokes=[bad])
             for bad in [dict(stroke,connected=True),dict(pull,connected=1)]:call('clay_build',fail=True,source='pair.obj',strokes=[bad])
             core,_=call('clay_build',source='pair.obj',strokes=[dict(pull,core=.6,path=[[anchor[0]+.1,*anchor[1:]]])])
             assert vertices(core)==vertices(pulled),'full travel inside Move core'
@@ -306,6 +319,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 70 invalid jobs, three-layer Glance cheek animation, connected Move on a folded sheet, Move core, multi-key and overlapping layer morphs, facial rig and pick, compound rotation, layer visibility and resumption, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 73 invalid jobs, four-track Breeze byte match, edge-distance Move, three-layer Glance cheek animation, connected Move on a folded sheet, Move core, multi-key and overlapping layer morphs, facial rig and pick, compound rotation, layer visibility and resumption, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

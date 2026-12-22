@@ -418,6 +418,32 @@ One component, 3,782 points. The ordinary pull changed 1,217 points; connected c
 
 ![One strip with and without Follow surface](../connected-move.png)
 
+### Edge distance
+
+Generate `fold.obj` as above. Run the job twice, changing `edgeDistance` from false to true. This anchor and radius let the brush reach the bridge joining the two sheets.
+
+```json
+{"source":"fold.obj","view":"Top","strokes":[{"part":1,"brush":"Move","connected":true,"edgeDistance":true,"core":0.25,"strength":1,"radius":1.15,"path":[[0.35,0,0.09]],"delta":[0,0,0.5]}]}
+```
+
+Regular connected Move changed 3,288 points; shortest edge distance changed 1,663. The optional boolean `edgeDistance` requires `connected:true`. The first segment runs from the anchor to the nearest eligible vertex, then along mesh edges. Both radius and core follow this metric. A path may reach other surfaces around a bend. This is not an occlusion test.
+
+### Breeze: four animated layers
+
+Place [cheek-lift.glb](../cheek-lift.glb) in the workspace, or substitute the output GLB from the cheek workshop below. The hair and highlight anchors are specific to parts 281 and 282. Capture both in the same `clay_build` batch:
+
+```json
+{"source":"cheek-lift.glb","recordLayer":"Breeze","strokes":[{"part":281,"brush":"Move","connected":true,"edgeDistance":true,"core":0.45,"strength":0.9,"radius":0.1,"path":[[0.0849,0.8595,0.159]],"delta":[0.02,0,0.005]},{"part":282,"brush":"Move","connected":true,"edgeDistance":true,"core":0.45,"strength":0.9,"radius":0.1,"path":[[0.0788,0.841,0.1657]],"delta":[0.02,0,0.005]}]}
+```
+
+Replace `swept.clay.obj` with `files.project` from the first call. This second job returns the fringe to rest, keys a sweep at 32 and adds a 25% echo at 60:
+
+```json
+{"source":"swept.clay.obj","layerEdit":{"index":3,"amount":0},"layerPulse":{"index":3,"start":12,"frame":32,"end":48,"amount":1,"keys":[[60,0.25],[72,0]]},"focusJoint":3,"frames":[0,32,45,65]}
+```
+
+Expected effects `[188,114]`, then four scheduled layers and 21 joints on GLB return. [Tested output](../breeze.glb).
+
 ### Animate a connected cheek lift
 
 The built-in Glance face is part 87. These anchors are specific to this example. For your own character use `clay_pick` to determine part and rest coordinates. Run `clay_build` twice, passing the first result’s `files.project` as `source` in place of `lift.clay.obj`:

@@ -162,6 +162,8 @@
         <p id="precisionHelp">Drag farther for finer adjustments.</p>
         <button id="connectedMove" aria-pressed="false" aria-describedby="connectedHelp">Follow surface</button>
         <p id="connectedHelp">Only pull points linked inside the radius. Useful for folds and thin shells.</p>
+        <button id="edgeDistance" disabled aria-pressed="false" aria-describedby="edgeHelp">Edge distance</button>
+        <p id="edgeHelp">With Follow surface on, measure reach along edges instead of through a bend.</p>
         <label for="moveCore">Move core <output id="coreValue"></output></label>
         <input type="range" id="moveCore" min="0" max="90" value="0" aria-describedby="coreHelp">
         <p id="coreHelp">Move the center together. The outer rim stretches. Try 50% for broad shapes, Off for a soft pull.</p>

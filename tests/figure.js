@@ -93,8 +93,9 @@ async function testFigure(){
   verify(!mesh.levels[0].layers&&$('recordStroke').getAttribute('aria-pressed')==='false','cancel recording without orphan layer');
   verify([11,12].every(id=>meshIslands(mesh).groups.some(g=>partJoint(rig,g[0])===id&&new Set(g.map(v=>mesh.paint[v*4+1])).size>=6)),'graduated pendant enamel');
   verify(!!$('recordSeries'),'multi-stroke recording control');
-  $('brushes').children[1].click();$('connectedMove').click();
+  $('brushes').children[1].click();$('connectedMove').click();$('edgeDistance').click();
   canvas.onpointerdown(tap);const facePick=drag.ids;
+  verify(drag.edgeDistance&&drag.pathLengths.every(d=>d>=0&&d<drag.fixedRadius),'cheek paths bounded by Move radius');
   verify(drag.connected&&facePick.length>0&&facePick.every(v=>cheeks.includes(v)),'connected pull follows picked cheek and excludes floating features');
   canvas.onpointermove({...tap,clientY:tap.clientY-6});verify(mesh.p.some((v,i)=>v!==rest[i]),'connected facial sculpt preview');
   canvas.onpointercancel({...tap,type:'pointercancel'});$('connectedMove').click();$('brushes').firstElementChild.click();

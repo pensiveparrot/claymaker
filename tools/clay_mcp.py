@@ -33,6 +33,7 @@ change = obj(dict(blendFromMask=dict(type='boolean',description='Capture painted
                   keys=dict(type='array', maxItems=119, items=dict(type='array', minItems=2, maxItems=2, items=dict(type='number')))))
 stroke = obj(dict(part=integer(1,65538), delta=dict(type='array',minItems=3,maxItems=3,items=dict(type='number',minimum=-2,maximum=2)),
                   brush=dict(enum=['Standard','Move','Clay','Layer','Pinch','Crease','Flatten','Polish','Smooth','Relax','Paint','Mask']),
+                  edgeDistance=dict(type='boolean',description='Connected Move only: use shortest edge paths for radius and falloff.'),
                   connected=dict(type='boolean',description='Move only. Follow in-radius edges from the eligible vertex nearest the anchor.'),
                   core=dict(type='number',minimum=0,maximum=.9,description='Move only: full-travel fraction of radius. Default 0.'),
                   height=dict(type='number',minimum=.01,maximum=.5,description='Layer only: height as a fraction of radius, default .15.'),
@@ -152,6 +153,8 @@ def execute(config, tool, args):
     if sum(len(s['path']) for s in strokes) > 512:
         raise ValueError('Up to 512 dab centers per build')
     for s in strokes:
+        if 'edgeDistance' in s and not s.get('connected'):
+            raise ValueError('Edge distance requires connected Move')
         if 'connected' in s and s['brush']!='Move':
             raise ValueError('Connected applies to Move only')
         if 'core' in s and s['brush']!='Move':
