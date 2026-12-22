@@ -163,7 +163,7 @@ function pick({p,faces},m,x,y,view) {
   }
   return Number.isFinite(depth)?unrotate(m,x,y,depth):null;
 }
-function dab({p,mask,faces},n,tool,center,radius,strength,symmetry,delta) {
+function dab({p,mask,faces},n,tool,center,radius,strength,symmetry,delta,falloff=1) {
   let sum,count,plane;
   if(tool==='Flatten'||tool==='Clay') {
     plane=[0,0,0];
@@ -189,7 +189,7 @@ function dab({p,mask,faces},n,tool,center,radius,strength,symmetry,delta) {
     const dx=x*side-p[i],dy=y-p[i+1],dz=z-p[i+2];
     const d=(dx*dx+dy*dy+dz*dz)/(radius*radius);
     if(d>=1) continue;
-    const w=(tool==='Clay'?(1-d*d)**2:(1-d)**2)*strength;
+    const w=(tool==='Clay'?1-d*d:1-d)**(2*falloff)*strength;
     if(tool==='Mask') {mask[a]=Math.max(0,Math.min(1,mask[a]+w));continue}
     const amount=w*(1-mask[a]);
     const height=plane ? dx*plane[0]*side+dy*plane[1]+dz*plane[2] : 0;

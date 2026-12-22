@@ -15,6 +15,30 @@ try {
     const e={clientX:rect.left+x+offset,clientY:rect.top+y,button:0,pointerId:1,preventDefault(){},...options};
     canvas.onpointerdown(e);canvas.onpointermove({...e,clientY:e.clientY+24});canvas.onpointerup(e);
   }
+  $('focusMode').click();check(canvas.clientWidth>rect.width,'expand viewport');
+  showQuick([innerWidth,innerHeight]);
+  check(popup.contains($('settings'))&&popup.getBoundingClientRect().right<=innerWidth,'quick settings');
+  $('picker').children[2].click();check(brush==='Clay','quick select');
+  $('picker').firstElementChild.click();popup.hidePopover();$('focusMode').click();
+  check($('dock').contains($('settings'))&&canvas.clientWidth===rect.width,'restore workspace');
+  const anchor=hit(x+30,y);
+  canvas.onwheel({preventDefault(){},offsetX:x+30,offsetY:y,deltaY:-150});
+  check(Math.abs(hit(x+30,y)[0]-anchor[0])<1e-6,'cursor zoom');frame();
+  $('stabilize').value=40;
+  const e={clientX:rect.left+x,clientY:rect.top+y,button:0,pointerId:2,preventDefault(){}};
+  canvas.onpointerdown(e);
+  const firstDab=mesh.p.slice();
+  canvas.onpointermove({...e,clientX:e.clientX+24});
+  check(mesh.p.every((v,i)=>v===firstDab[i]),'filter jitter');
+  canvas.onpointermove({...e,clientX:e.clientX+75});
+  check(mesh.p.some((v,i)=>v!==firstDab[i]),'stabilized stroke');
+  canvas.onpointerup(e);$('undo').click();$('stabilize').value=0;
+  const coverageByCurve=Array.from($('falloff').children,button=>{
+    button.click();stroke(0,{ctrlKey:true});
+    const amount=mesh.mask.reduce((a,b)=>a+b,0);$('undo').click();return amount;
+  });
+  check(coverageByCurve[0]<coverageByCurve[1]&&coverageByCurve[1]<coverageByCurve[2],'brush falloff');
+  $('falloff').children[1].click();
   stroke(0);
   check(hit(x,y)[2]>1,'raised surface');
   const edited=encode(mesh);

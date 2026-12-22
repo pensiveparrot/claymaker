@@ -118,6 +118,7 @@ function controls(){
   $('sym').classList.toggle('active',symmetry);
   $('sym').setAttribute('aria-pressed',symmetry);
   $('currentBrush').textContent=brush;
+  for(const button of $('picker').children) button.setAttribute('aria-pressed',button.textContent===brush);
   $('stats').textContent=`${mesh.mask.length.toLocaleString()} points  ·  ${(mesh.faces.length/3).toLocaleString()} triangles`;
   $('status').textContent=brush+(symmetry?'  /  X mirror':'');
 }
@@ -171,15 +172,56 @@ for(const [name,path] of Object.entries(brushIcons)){
     $('brushes').querySelector('.active').classList.remove('active');button.classList.add('active');brush=name;controls();
   };
   $('brushes').append(button);
+  const shortcut=button.cloneNode(true);
+  shortcut.onclick=()=>button.click();
+  $('picker').append(shortcut);
 }
+let falloff=1;
+for(const button of $('falloff').children){
+  button.onclick=()=>{
+    falloff=Number(button.dataset.curve);
+    for(const item of $('falloff').children) item.setAttribute('aria-pressed',item===button);
+  };
+}
+const popup=$('popup');
+let pointer=null;
+function showQuick(point){
+  if(drag) return;
+  if(popup.matches(':popover-open')){popup.hidePopover();return}
+  const rect=canvas.getBoundingClientRect();
+  const [x,y]=point||[rect.left+rect.width/2,rect.top+rect.height/2];
+  popup.showPopover();
+  popup.style.left=Math.max(4,Math.min(x-110,innerWidth-popup.offsetWidth-6))+'px';
+  popup.style.top=Math.max(4,Math.min(y-160,innerHeight-popup.offsetHeight-6))+'px';
+}
+// Move the actual sliders so quick edits and the inspector share one state.
+popup.onbeforetoggle=e=>{
+  const opening=e.newState==='open';
+  $('dock').style.height=opening?$('dock').offsetHeight+'px':'';
+  $('dock').classList.toggle('undocked',opening);
+  (opening?popup:$('dock')).append($('settings'));
+  $('ring').hidden=true;
+};
+$('quick').onclick=()=>showQuick(null);
+$('focusMode').onclick=()=>{
+  const on=document.body.classList.toggle('focus');
+  $('focusMode').textContent=on?'Exit focus':'Focus';
+  $('focusMode').setAttribute('aria-pressed',on);
+  $('ring').hidden=true;
+};
 const radius=() => Number($('radius').value);
 function sliders(){
   $('sizeValue').value=radius()+' px';$('strengthValue').value=$('power').value+'%';
+  $('stabilizeValue').value=Number($('stabilize').value)?$('stabilize').value+' px':'Off';
+  for(const input of $('settings').querySelectorAll('input')){
+    input.style.setProperty('--progress',100*(input.value-input.min)/(input.max-input.min)+'%');
+  }
   $('ring').style.width=$('ring').style.height=radius()*2+'px';
 }
-$('radius').oninput=$('power').oninput=sliders;
+$('settings').oninput=sliders;
 function hit(x,y){return pick(mesh,rotation,(x-canvas.clientWidth/2-panX)/scale,(canvas.clientHeight/2-y-panY)/scale,view)}
 function cursor(e){
+  pointer=[e.clientX,e.clientY];
   const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
   const ring=$('ring');ring.hidden=false;ring.style.left=x+'px';ring.style.top=y+'px';
   ring.style.borderColor=e.ctrlKey?'#fff':e.shiftKey?'#7edbff':e.altKey?'#ff6767':'#ffab80';
@@ -188,23 +230,33 @@ function cursor(e){
 function stamp(center,e,delta){
   const pressure=e.pointerType==='pen'?e.pressure:1;
   const power=pressure*Number($('power').value)/100;
-  dab(mesh,n,drag.tool,center,radius()/scale,power*drag.sign,symmetry,delta);
+  dab(mesh,n,drag.tool,center,radius()/scale,power*drag.sign,symmetry,delta,falloff);
   dirty=true;draw();
 }
 canvas.oncontextmenu=e=>e.preventDefault();
-canvas.onpointerleave=()=>{$('ring').hidden=true};
+canvas.onpointerleave=()=>{$('ring').hidden=true;pointer=null};
 canvas.onpointerdown=e=>{
-  if(drag) return;
+  if(drag||popup.matches(':popover-open')) return;
   e.preventDefault();canvas.setPointerCapture(e.pointerId);
   const [x,y]=cursor(e),center=e.button===0?hit(x,y):null;
   if(!center&&e.ctrlKey){$('clearMask').click();return}
   const tool=center?(e.ctrlKey?'Mask':e.shiftKey?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
-  drag={id:e.pointerId,x,y,center,tool,sign:e.altKey&&!['Smooth','Move'].includes(tool)?-1:1};
+  drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:e.altKey&&!['Smooth','Move'].includes(tool)?-1:1};
   if(center){checkpoint();if(tool!=='Move'){stamp(center,e);refresh()}}
 };
 canvas.onpointermove=e=>{
   if(drag&&drag.id!==e.pointerId) return;
-  const [x,y]=cursor(e);if(!drag) return;
+  let [x,y]=cursor(e);if(!drag) return;
+  if(drag.center&&drag.tool!=='Move'&&drag.leash){
+    const dx=x-drag.x,dy=y-drag.y,distance=Math.hypot(dx,dy);
+    const length=Math.min(drag.leash,distance);
+    const angle=Math.atan2(dy,dx);
+    x-=length*Math.cos(angle);y-=length*Math.sin(angle);
+    const guide=$('guide');guide.hidden=false;
+    guide.style.width=length+'px';guide.style.transform=`rotate(${angle}rad)`;
+    guide.style.left=$('ring').style.left=x+'px';guide.style.top=$('ring').style.top=y+'px';
+    if(distance<=drag.leash) return;
+  }
   const dx=x-drag.x,dy=y-drag.y;
   if(drag.tool==='Orbit'){yaw+=dx*.009;pitch+=dy*.009;camera()}
   else if(drag.tool==='Pan'){panX+=dx;panY+=dy;camera()}
@@ -213,10 +265,14 @@ canvas.onpointermove=e=>{
     mesh.p.set(past.at(-1).p);
     stamp(drag.center,e,unrotate(rotation,dx/scale,-dy/scale,0));refresh();return;
   } else {
-    const steps=Math.min(24,Math.floor(Math.hypot(dx,dy)/Math.max(2,radius()*.14)));
+    const distance=Math.hypot(dx,dy),spacing=Math.max(2,radius()*.14);
+    const steps=Math.min(24,Math.floor(distance/spacing));
     if(!steps) return;
+    // Carry the unstamped remainder into the next pointer event.
+    const stride=steps===24?1/steps:spacing/distance;
+    x=drag.x+dx*steps*stride;y=drag.y+dy*steps*stride;
     for(let i=1;i<=steps;i++){
-      const point=hit(drag.x+dx*i/steps,drag.y+dy*i/steps);
+      const point=hit(drag.x+dx*i*stride,drag.y+dy*i*stride);
       if(point) stamp(point,e);
     }
     if(drag.tool!=='Mask') refresh();
@@ -226,13 +282,18 @@ canvas.onpointermove=e=>{
 canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
   if(drag?.id!==e.pointerId) return;
   const sculpt=drag.center;drag=null;
+  $('guide').hidden=true;
+  if(e.type==='pointerup') cursor(e);
   if(!sculpt) return;
   if(e.type==='pointercancel') restore(past,future);
   else propagate(mesh,past.at(-1));
 };
 canvas.onwheel=e=>{
   e.preventDefault();if(drag)return;
-  zoom=Math.min(25,Math.max(.08,zoom*Math.exp(-e.deltaY*.001)));camera();
+  const ratio=Math.min(25,Math.max(.08,zoom*Math.exp(-e.deltaY*.001)))/zoom;
+  const x=e.offsetX-canvas.clientWidth/2,y=e.offsetY-canvas.clientHeight/2;
+  panX=x-(x-panX)*ratio;panY=y-(y-panY)*ratio;
+  zoom*=ratio;camera();
 };
 function download(name,text){
   const link=document.createElement('a');link.download=name;link.href=URL.createObjectURL(new Blob([text]));link.click();
@@ -250,7 +311,10 @@ $('file').onchange=async e=>{
 };
 window.onkeydown=e=>{
   const key=e.key.toLowerCase();
-  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({x:'sym',f:'frame',w:'wire',1:'front',3:'side',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
+  if(key===' '&&!e.ctrlKey&&!e.metaKey&&(pointer||popup.matches(':popover-open')||!e.target.matches('select,button:focus-visible'))){
+    e.preventDefault();if(!e.repeat) showQuick(pointer);return;
+  }
+  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({x:'sym',f:'frame',h:'focusMode',w:'wire',1:'front',3:'side',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   if(!drag&&(key==='['||key===']')){$('radius').value=radius()+(key==='['?-5:5);sliders()}
 };

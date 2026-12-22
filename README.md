@@ -9,7 +9,9 @@ Claymaker is a digital sculpting prototype for character, creature, prop, and co
 Open `index.html` in a desktop browser with WebGL 2. No server, dependencies, or network connection required.
 
 - Drag on the sphere with Standard, Move, Clay, Crease, Smooth, Mask, Pinch, or Flatten. Pen pressure scales strength. Hold Shift for Smooth, Ctrl for Mask, or Alt to reverse Standard, Pinch, Flatten, or Mask.
-- Drag off the model to orbit, right-drag to pan, and scroll to zoom. Use F to reset the view, X to toggle mirror symmetry, and `[` / `]` to resize the brush.
+- Press Space over the viewport to open quick brushes at the pointer. Press Escape to dismiss. H toggles focus mode, hiding the panels without disabling quick brushes.
+- Choose Soft, Classic, or Firm to change how much the brush affects vertices near its edge. Increase Stabilizer to filter jitter: a guide connects the brush to the pointer. The initial dab is immediate, and subsequent marks trail the pointer by the selected distance. Move and camera controls stay direct.
+- Drag off the model to orbit, right-drag to pan, and scroll to zoom around the pointer. Use F to reset the view, X to toggle mirror symmetry, and `[` / `]` to resize the brush.
 - Press 1, 3 or 7 for front, right or top view. Press W to overlay the triangle edges. Material and wireframe settings only affect the viewport, not exported geometry.
 - Ctrl+Z undoes and Ctrl+Shift+Z redoes. Use Ctrl+I to invert a mask. Grow, Shrink, Blur, Sharpen and Clear affect the mask across levels.
 - Shift+D steps down to a coarser cage; D steps back up. A new sphere starts at level 3 (16,386 points), with 4,098 and 1,026 point cages below it. Ctrl+D at the top adds a fourth level (65,538 points) by splitting triangles linearly.

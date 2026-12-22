@@ -18,19 +18,31 @@
 <main>
   <nav id="brushes" aria-label="Sculpting brushes"></nav>
   <section>
-    <canvas aria-label="Sculpting viewport"></canvas><div hidden id="ring"></div>
+    <canvas aria-label="Sculpting viewport"></canvas><div hidden id="ring"></div><div hidden id="guide"></div>
     <div class="views" aria-label="Orthographic views">
       <button id="front" title="Front · 1">Front</button><button id="side" title="Right · 3">Right</button><button id="topView" title="Top · 7">Top</button>
     </div>
-    <button id="frame" title="Frame mesh · F">⛶ &nbsp;Frame</button>
+    <div class="viewportTools">
+      <button id="frame" title="Frame mesh · F">⛶ &nbsp;Frame</button>
+      <button id="focusMode" title="Toggle focus mode · H" aria-pressed="false">Focus</button>
+    </div>
+    <button id="quick" title="Brush menu · Space">Brush menu <kbd>Space</kbd></button>
     <span id="stats"></span><button id="wire" title="Toggle wireframe · W" aria-pressed="false">Wireframe</button>
   </section>
   <aside>
-    <div>
+    <div id="dock">
+     <div id="settings">
       <h2>Brush <span id="currentBrush"></span></h2>
       <label for="radius">Radius <output id="sizeValue"></output></label><input type="range" id="radius" min="8" max="240" value="64">
       <label for="power">Strength <output id="strengthValue"></output></label><input type="range" id="power" min="1" max="100" value="45">
+      <label for="stabilize" title="Trail distance for drawing strokes. Does not affect Move.">Stabilizer <output id="stabilizeValue"></output></label><input type="range" id="stabilize" min="0" max="80" value="0">
+      <div id="falloff" role="group" aria-label="Brush falloff">
+        <button data-curve="2" title="Soft falloff"><svg viewBox="0 0 32 14"><path d="M1 13Q8 13 12 5Q16 -2 20 5Q24 13 31 13"/></svg>Soft</button>
+        <button data-curve="1" title="Classic falloff" aria-pressed="true"><svg viewBox="0 0 32 14"><path d="M1 13C6 13 6 2 16 2S26 13 31 13"/></svg>Classic</button>
+        <button data-curve="0.5" title="Firm falloff"><svg viewBox="0 0 32 14"><path d="M1 13C6 13 3 2 9 2H23C29 2 26 13 31 13"/></svg>Firm</button>
+      </div>
       <button id="sym" title="Toggle mirror · X">X symmetry <i></i></button>
+     </div>
     </div>
     <div>
       <h2>Subdivision <output id="level"></output></h2>
@@ -47,6 +59,7 @@
     </div>
   </aside>
 </main>
+<div id="popup" popover="auto" aria-label="Quick brushes"><nav id="picker"></nav></div>
 <footer><span id="status" role="status"></span><span>Drag background to orbit　 Right drag to pan　 Scroll to zoom</span><span><kbd>Shift</kbd> Smooth　 <kbd>Alt</kbd> Invert　 <kbd>Ctrl</kbd> Mask</span></footer>
 <script src="mesh.js"></script><script src="app.js"></script>
 <script>
