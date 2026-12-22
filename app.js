@@ -1,0 +1,257 @@
+'use strict';
+const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
+const gl=canvas.getContext('webgl2',{antialias:true});
+if(!gl) { $('status').textContent='WebGL 2 unavailable. Enable graphics acceleration.'; throw Error('WebGL 2 required') }
+const program=gl.createProgram();
+function shader(type,source){
+  const s=gl.createShader(type);
+  gl.shaderSource(s,'#version 300 es\n'+source);gl.compileShader(s);
+  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+  gl.attachShader(program,s);
+}
+shader(gl.VERTEX_SHADER,`
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 normal;
+layout(location=2) in float mask;
+uniform mat3 rotation;
+uniform vec4 viewport;
+out vec3 N;
+out float masked;
+void main(){
+  vec3 p=rotation*position;
+  gl_Position=vec4(p.xy*viewport.xy+viewport.zw,-p.z/100.0,1.0);
+  N=rotation*normal;
+  masked=mask;
+}`);
+shader(gl.FRAGMENT_SHADER,`
+precision highp float;
+in vec3 N;
+in float masked;
+uniform vec3 clay;
+out vec4 color;
+void main(){
+  vec3 n=normalize(N);
+  vec3 light=normalize(vec3(-.46,.72,.55));
+  float diffuse=max(0.,dot(n,light)*.78+.22);
+  float spec=pow(max(0.,dot(n,normalize(light+vec3(0,0,1)))),24.);
+  float rim=pow(1.-clamp(n.z,0.,1.),3.);
+  vec3 lit=clay*(.34+.76*diffuse)+vec3(.13*spec)+vec3(.24,.28,.33)*rim;
+  color=vec4(lit*(1.-.73*masked),1.);
+}`);
+gl.linkProgram(program);
+if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
+gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);
+const uniform=name=>gl.getUniformLocation(program,name);
+const buffers=[3,3,1].map((size,i)=>{
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
+  gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,0,0);return b;
+});
+const triangles=gl.createBuffer(),edges=gl.createBuffer();
+let wire=false,edgeSource=null;
+function drawWire(){
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,edges);
+  if(edgeSource!==mesh.faces){
+    const indices=new Uint32Array(mesh.faces.length*2);
+    for(let i=0;i<mesh.faces.length;i++){
+      indices[2*i]=mesh.faces[i];
+      indices[2*i+1]=mesh.faces[i%3===2?i-2:i+1];
+    }
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+    edgeSource=mesh.faces;
+  }
+  gl.uniform3f(uniform('clay'),.1,.09,.08);
+  gl.drawElements(gl.LINES,mesh.faces.length*2,gl.UNSIGNED_INT,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
+}
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
+let mesh,n,view,rotation,scale,panX,panY,yaw=0,pitch=0,zoom=1;
+let brush='Standard',symmetry=true,drag=null,queued=false,dirty=false;
+const past=[],future=[];
+function draw(){
+  if(queued) return;
+  queued=true;
+  requestAnimationFrame(()=>{
+    queued=false;
+    gl.viewport(0,0,canvas.width,canvas.height);
+    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    if(dirty){
+      [mesh.p,n,mesh.mask].forEach((data,i)=>{
+        gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+      });dirty=false;
+    }
+    const w=canvas.clientWidth,h=canvas.clientHeight;
+    gl.uniform4f(uniform('viewport'),2*scale/w,2*scale/h,2*panX/w,-2*panY/h);
+    gl.uniformMatrix3fv(uniform('rotation'),false,rotation);
+    gl.uniform3fv(uniform('clay'),$('material').value.split(',').map(Number));
+    if(wire){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1)}
+    gl.drawElements(gl.TRIANGLES,mesh.faces.length,gl.UNSIGNED_INT,0);
+    if(wire){gl.disable(gl.POLYGON_OFFSET_FILL);drawWire()}
+  });
+}
+const views={front:[0,0],side:[-Math.PI/2,0],topView:[0,Math.PI/2]};
+for(const [id,angles] of Object.entries(views)){
+  $(id).onclick=()=>{[yaw,pitch]=angles;camera()};
+}
+function camera(){
+  for(const [id,[y,p]] of Object.entries(views)) $(id).classList.toggle('selected',yaw===y&&pitch===p);
+  const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitch),d=Math.sin(pitch);
+  rotation=[a,b*d,-b*c,0,c,d,b,-a*d,a*c];
+  scale=Math.min(canvas.clientWidth,canvas.clientHeight)*.36*zoom;
+  draw();
+}
+function frame(){
+  panX=panY=0;yaw=pitch=0;
+  let extent=.01;
+  for(const x of mesh.p) extent=Math.max(extent,Math.abs(x));
+  zoom=1/extent;camera();
+}
+function resize(){
+  canvas.width=canvas.clientWidth*devicePixelRatio;canvas.height=canvas.clientHeight*devicePixelRatio;camera();
+}
+function refresh(){normals(mesh,n);dirty=true;draw()}
+function controls(){
+  $('undo').disabled=!past.length;$('redo').disabled=!future.length;
+  $('level').value=`${mesh.level+1} / ${mesh.levels.length}`;
+  $('lower').disabled=mesh.level===0;
+  $('higher').disabled=mesh.level===mesh.levels.length-1;
+  $('divide').disabled=!$('higher').disabled || mesh.levels.length>=4 || mesh.faces.length>98304 || mesh.mask.length>16386;
+  $('sym').classList.toggle('active',symmetry);
+  $('sym').setAttribute('aria-pressed',symmetry);
+  $('currentBrush').textContent=brush;
+  $('stats').textContent=`${mesh.mask.length.toLocaleString()} points  ·  ${(mesh.faces.length/3).toLocaleString()} triangles`;
+  $('status').textContent=brush+(symmetry?'  /  X mirror':'');
+}
+function install(data){
+  mesh=data;n=new Float32Array(mesh.p.length);view=new Float32Array(mesh.p.length);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.faces,gl.STATIC_DRAW);refresh();controls();
+}
+function checkpoint(){
+  past.push(snapshot(mesh));if(past.length>32) past.shift();future.length=0;controls();
+}
+function restore(from,to){if(!drag&&from.length){to.push(mesh);install(from.pop())}}
+function replace(data){checkpoint();install(data);frame()}
+$('undo').onclick=()=>restore(past,future);
+$('redo').onclick=()=>restore(future,past);
+$('newMesh').onclick=()=>replace(sphere());
+$('frame').onclick=frame;
+$('wire').onclick=()=>{wire=!wire;$('wire').setAttribute('aria-pressed',wire);draw()};
+function material(){
+  const rgb=$('material').value.split(',').map(x=>Math.round(Number(x)*255));
+  $('sample').style.setProperty('--clay',`rgb(${rgb.join(',')})`);
+  draw();
+}
+$('material').onchange=material;
+$('sym').onclick=()=>{symmetry=!symmetry;controls()};
+for(const action of ['clear','invert','grow','shrink','blur','sharp']){
+  $(action+'Mask').onclick=()=>{
+    if(action!=='invert'&&!mesh.weights.some(Boolean)) return;
+    checkpoint();filterMask(mesh,action);dirty=true;draw();
+  };
+}
+$('lower').onclick=()=>install(atLevel(mesh,mesh.level-1));
+$('higher').onclick=()=>install(atLevel(mesh,mesh.level+1));
+$('divide').onclick=()=>{checkpoint();install(subdivide(mesh))};
+// Keep a second pointer from changing the active cage mid-stroke.
+document.addEventListener('click',e=>{if(drag&&e.target.closest('button')) e.stopPropagation()},true);
+const brushIcons={
+  Standard:'M4 20l5-1L21 7l-4-4L5 15z M5 15l4 4 M14 6l4 4',
+  Move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',
+  Clay:'M2 9l10-5 10 5-10 5z M2 13l10 5 10-5 M2 17l10 5 10-5',
+  Crease:'M2 6h5l5 14 5-14h5 M12 3v8',
+  Smooth:'M2 8q5-5 10 0t10 0 M2 13q5-5 10 0t10 0 M2 18q5-5 10 0t10 0',
+  Mask:'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 3v18 M5 7h7M3 11h9M4 15h8M7 19h5',
+  Pinch:'M2 12h7l-4-4m4 4-4 4M22 12h-7l4-4m-4 4 4 4M12 4v16',
+  Flatten:'M3 18h18M5 14h14M12 3v8m-4-4 4 4 4-4'
+};
+for(const [name,path] of Object.entries(brushIcons)){
+  const button=document.createElement('button');
+  button.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>${name}`;
+  button.classList.toggle('active',name===brush);
+  button.onclick=()=>{
+    $('brushes').querySelector('.active').classList.remove('active');button.classList.add('active');brush=name;controls();
+  };
+  $('brushes').append(button);
+}
+const radius=() => Number($('radius').value);
+function sliders(){
+  $('sizeValue').value=radius()+' px';$('strengthValue').value=$('power').value+'%';
+  $('ring').style.width=$('ring').style.height=radius()*2+'px';
+}
+$('radius').oninput=$('power').oninput=sliders;
+function hit(x,y){return pick(mesh,rotation,(x-canvas.clientWidth/2-panX)/scale,(canvas.clientHeight/2-y-panY)/scale,view)}
+function cursor(e){
+  const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
+  const ring=$('ring');ring.hidden=false;ring.style.left=x+'px';ring.style.top=y+'px';
+  ring.style.borderColor=e.ctrlKey?'#fff':e.shiftKey?'#7edbff':e.altKey?'#ff6767':'#ffab80';
+  return [x,y];
+}
+function stamp(center,e,delta){
+  const pressure=e.pointerType==='pen'?e.pressure:1;
+  const power=pressure*Number($('power').value)/100;
+  dab(mesh,n,drag.tool,center,radius()/scale,power*drag.sign,symmetry,delta);
+  dirty=true;draw();
+}
+canvas.oncontextmenu=e=>e.preventDefault();
+canvas.onpointerleave=()=>{$('ring').hidden=true};
+canvas.onpointerdown=e=>{
+  if(drag) return;
+  e.preventDefault();canvas.setPointerCapture(e.pointerId);
+  const [x,y]=cursor(e),center=e.button===0?hit(x,y):null;
+  if(!center&&e.ctrlKey){$('clearMask').click();return}
+  const tool=center?(e.ctrlKey?'Mask':e.shiftKey?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
+  drag={id:e.pointerId,x,y,center,tool,sign:e.altKey&&!['Smooth','Move'].includes(tool)?-1:1};
+  if(center){checkpoint();if(tool!=='Move'){stamp(center,e);refresh()}}
+};
+canvas.onpointermove=e=>{
+  if(drag&&drag.id!==e.pointerId) return;
+  const [x,y]=cursor(e);if(!drag) return;
+  const dx=x-drag.x,dy=y-drag.y;
+  if(drag.tool==='Orbit'){yaw+=dx*.009;pitch+=dy*.009;camera()}
+  else if(drag.tool==='Pan'){panX+=dx;panY+=dy;camera()}
+  else if(drag.tool==='Move'){
+    // Apply total displacement to the original selection, not to a moving falloff.
+    mesh.p.set(past.at(-1).p);
+    stamp(drag.center,e,unrotate(rotation,dx/scale,-dy/scale,0));refresh();return;
+  } else {
+    const steps=Math.min(24,Math.floor(Math.hypot(dx,dy)/Math.max(2,radius()*.14)));
+    if(!steps) return;
+    for(let i=1;i<=steps;i++){
+      const point=hit(drag.x+dx*i/steps,drag.y+dy*i/steps);
+      if(point) stamp(point,e);
+    }
+    if(drag.tool!=='Mask') refresh();
+  }
+  drag.x=x;drag.y=y;
+};
+canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
+  if(drag?.id!==e.pointerId) return;
+  const sculpt=drag.center;drag=null;
+  if(!sculpt) return;
+  if(e.type==='pointercancel') restore(past,future);
+  else propagate(mesh,past.at(-1));
+};
+canvas.onwheel=e=>{
+  e.preventDefault();if(drag)return;
+  zoom=Math.min(25,Math.max(.08,zoom*Math.exp(-e.deltaY*.001)));camera();
+};
+function download(name,text){
+  const link=document.createElement('a');link.download=name;link.href=URL.createObjectURL(new Blob([text]));link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+}
+$('save').onclick=()=>download('Sculpt.clay.obj',encode(mesh));
+$('exportObj').onclick=()=>download('Sculpt.obj',obj(mesh));
+$('openFile').onclick=()=>$('file').click();
+$('file').onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;e.target.value='';
+  try{
+    if(file.size>16000000) throw Error();
+    const data=decode(await file.text());if(!drag) replace(data);
+  }catch{$('status').textContent='Open an original .clay.obj or legacy .clay project.'}
+};
+window.onkeydown=e=>{
+  const key=e.key.toLowerCase();
+  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({x:'sym',f:'frame',w:'wire',1:'front',3:'side',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
+  if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
+  if(!drag&&(key==='['||key===']')){$('radius').value=radius()+(key==='['?-5:5);sliders()}
+};
+install(sphere());frame();sliders();material();resize();new ResizeObserver(resize).observe(canvas);

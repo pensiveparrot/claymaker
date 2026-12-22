@@ -1,0 +1,210 @@
+'use strict';
+// Subdivision shares edge midpoints, including at the symmetry plane.
+function subdivide({p, faces, mask, levels=[]}, spherical=false) {
+  const v=Array.from(p), weights=Array.from(mask), indices=[], edges=new Map(),parents=[];
+  function midpoint(a,b) {
+    const key=Math.min(a,b)*mask.length+Math.max(a,b);
+    if(edges.has(key)) return edges.get(key);
+    const i=weights.length;
+    edges.set(key,i);parents.push(a,b);
+    weights.push((mask[a]+mask[b])/2);
+    const xyz=[0,1,2].map(k=>(p[3*a+k]+p[3*b+k])/2);
+    const len=spherical?Math.hypot(...xyz):1;
+    for(const x of xyz) v.push(x/len);
+    return i;
+  }
+  for(let i=0;i<faces.length;i+=3) {
+    const a=faces[i],b=faces[i+1],c=faces[i+2];
+    const d=midpoint(a,b),e=midpoint(b,c),f=midpoint(c,a);
+    indices.push(a,d,f,d,b,e,f,e,c,d,e,f);
+  }
+  const next={count:weights.length,faces:new Uint32Array(indices),parents:new Uint32Array(parents)};
+  return atLevel({positions:new Float32Array(v),weights:new Float32Array(weights),levels:[...levels,next]},levels.length);
+}
+// Subdivision appends vertices, so all coarse cages are views into the same arrays.
+function atLevel({positions,weights,levels},level){
+  const {faces,count}=levels[level];
+  return {positions,weights,levels,level,faces,p:positions.subarray(0,3*count),mask:weights.subarray(0,count)};
+}
+function singleLevel(p,weights,faces){
+  return atLevel({positions:p,weights,levels:[{faces,count:weights.length}]},0);
+}
+function propagate(mesh,before){
+  const {levels,level,positions,weights}=mesh;
+  // Keep each fine vertex's offset from its parent edge midpoint.
+  const change=(values,old,x,y)=>(values[x]-old[x]+(values[y]-old[y]))*.5;
+  for(let l=level+1;l<levels.length;l++){
+    const {parents,count}=levels[l];
+    for(let i=levels[l-1].count,j=0;i<count;i++){
+      const a=parents[j++],b=parents[j++];
+      const dm=change(weights,before.weights,a,b);
+      weights[i]=Math.min(1,Math.max(0,weights[i]+dm));
+      for(let k=0;k<3;k++) positions[3*i+k]+=change(positions,before.positions,3*a+k,3*b+k);
+    }
+  }
+}
+function sphere(){
+  let mesh={p:[1,0,0, 0,1,0, -1,0,0, 0,-1,0, 0,0,1, 0,0,-1],faces:[],mask:new Float32Array(6)};
+  for(let i=0;i<4;i++) mesh.faces.push(i,(i+1)%4,4,(i+1)%4,i,5);
+  for(let i=0;i<6;i++) mesh=subdivide(mesh,true);
+  return atLevel({...mesh,levels:mesh.levels.slice(-3)},2);
+}
+function snapshot({positions,weights,levels,level}) {
+  return atLevel({positions:positions.slice(),weights:weights.slice(),levels},level);
+}
+function encode({positions,weights,levels,level}) {
+  const base=levels[0];
+  // OBJ readers see the full sculpt. Keep project-only data in short comment
+  // lines so importers with fixed-size line buffers can skip it safely.
+  const metadata=JSON.stringify({version:2,level,depth:levels.length,baseCount:base.count,
+    mask:Array.from(weights),faces:Array.from(base.faces)});
+  const lines=['# Claymaker 3',obj({p:positions,faces:levels.at(-1).faces})];
+  for(let i=0;i<metadata.length;i+=96) lines.push('# clay '+metadata.slice(i,i+96));
+  return lines.join('\n')+'\n';
+}
+function decode(text) {
+  text=text.trim();
+  if(text.startsWith('{')) return readProject(JSON.parse(text)); // Legacy .clay
+  const lines=text.split(/\r?\n/);
+  if(lines[0]!=='# Claymaker 3') throw Error('Not a Claymaker project');
+  const p=[],triangles=[],chunks=[];
+  for(let i=1;i<lines.length;i++){
+    const line=lines[i];
+    if(line.startsWith('# clay ')){chunks.push(line.slice(7));continue}
+    const fields=line.split(' ');
+    if(fields.length!==4||fields.includes('')) throw Error('Invalid OBJ record');
+    const [kind,a,b,c]=fields;
+    if(kind==='v'&&p.length<65538*3) p.push(Number(a),Number(b),Number(c));
+    else if(kind==='f'&&triangles.length<393216) triangles.push(a-1,b-1,c-1);
+    else throw Error('Unexpected OBJ record');
+  }
+  const data=readProject({...JSON.parse(chunks.join('')),p});
+  const expected=data.levels.at(-1).faces;
+  if(expected.length!==triangles.length||expected.some((v,i)=>v!==triangles[i])){
+    throw Error('OBJ topology does not match subdivision data');
+  }
+  return data;
+}
+function readProject({version,p,faces,mask,baseCount,depth,level}) {
+  if(![1,2].includes(version) || ![p,faces,mask].every(Array.isArray) || !mask.length || mask.length>65538 ||
+    p.length!==3*mask.length || !faces.length || faces.length%3 || faces.length>393216 ||
+    !p.every(x=>Number.isFinite(x)&&Math.abs(x)<10000) || !mask.every(x=>Number.isFinite(x)&&x>=0&&x<=1) ||
+    !faces.every(x=>Number.isInteger(x)&&x>=0&&x<mask.length)) throw Error('Invalid project');
+  const positions=new Float32Array(p),weights=new Float32Array(mask),indices=new Uint32Array(faces);
+  if(version===1) return singleLevel(positions,weights,indices);
+  if(!Number.isInteger(depth)||depth<1||depth>4||!Number.isInteger(level)||level<0||level>=depth||
+     !Number.isInteger(baseCount)||baseCount<1||baseCount>mask.length||faces.length*4**(depth-1)>393216||
+     indices.some(i=>i>=baseCount)) throw Error('Invalid subdivision data');
+  let data=singleLevel(positions.subarray(0,3*baseCount),weights.subarray(0,baseCount),indices);
+  for(let i=1;i<depth;i++) data=subdivide(data);
+  if(data.weights.length!==mask.length) throw Error('Invalid point count');
+  return atLevel({positions,weights,levels:data.levels},level);
+}
+function filterMask(mesh,action){
+  const {weights,levels,level}=mesh;
+  if(action==='clear'){weights.fill(0);return}
+  if(action==='invert'||action==='sharp'){
+    for(let i=0;i<weights.length;i++){
+      weights[i]=action==='invert'?1-weights[i]:Math.min(1,Math.max(0,2*weights[i]-.5));
+    }
+    return;
+  }
+  // Filter on the finest graph. A coarse edge spans twice as many hops per level.
+  const {faces}=levels.at(-1);
+  const passes=2**(levels.length-1-level),blur=action==='blur';
+  const combine=action==='grow'?Math.max:Math.min;
+  const counts=new Uint32Array(weights.length);
+  if(blur) for(const index of faces) counts[index]++;
+  for(let pass=0;pass<passes;pass++){
+    const source=weights.slice();
+    for(let j=0;j<faces.length;j++){
+      const a=faces[j],b=faces[j%3===2?j-2:j+1];
+      weights[a]=blur?weights[a]+source[b]:combine(weights[a],source[b]);
+    }
+    if(blur) for(let i=0;i<weights.length;i++) weights[i]/=1+counts[i];
+  }
+}
+function obj({p,faces}) {
+  const lines=[];
+  for(let i=0;i<p.length;i+=3) lines.push(`v ${p[i]} ${p[i+1]} ${p[i+2]}`);
+  for(let i=0;i<faces.length;i+=3) lines.push(`f ${faces[i]+1} ${faces[i+1]+1} ${faces[i+2]+1}`);
+  return lines.join('\n');
+}
+function normals({p,faces},n) {
+  n.fill(0);
+  for(let i=0;i<faces.length;i+=3) {
+    const a=faces[i]*3,b=faces[i+1]*3,c=faces[i+2]*3;
+    const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
+    const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2];
+    for(let j=i;j<i+3;j++) {
+      const k=faces[j]*3;
+      n[k]+=y*w-z*v;n[k+1]+=z*u-x*w;n[k+2]+=x*v-y*u;
+    }
+  }
+  for(let i=0;i<n.length;i+=3) {
+    const len=Math.hypot(n[i],n[i+1],n[i+2])||1;
+    n[i]/=len;n[i+1]/=len;n[i+2]/=len;
+  }
+}
+// Column-major view rotation. Inverse is its transpose.
+function unrotate(m,x,y,z){return [0,3,6].map(i=>m[i]*x+m[i+1]*y+m[i+2]*z)}
+function pick({p,faces},m,x,y,view) {
+  for(let i=0;i<p.length;i+=3) {
+    for(let k=0;k<3;k++) view[i+k]=m[k]*p[i]+m[k+3]*p[i+1]+m[k+6]*p[i+2];
+  }
+  let depth=-Infinity;
+  for(let i=0;i<faces.length;i+=3) {
+    const a=faces[i]*3,b=faces[i+1]*3,c=faces[i+2]*3;
+    const dx=x-view[a],dy=y-view[a+1],u=view[b]-view[a],v=view[b+1]-view[a+1],s=view[c]-view[a],t=view[c+1]-view[a+1];
+    const det=u*t-v*s;
+    if(det<=0) continue;
+    const r=(dx*t-dy*s)/det,q=(dy*u-dx*v)/det;
+    if(r>=0&&q>=0&&r+q<=1) depth=Math.max(depth,(1-r-q)*view[a+2]+r*view[b+2]+q*view[c+2]);
+  }
+  return Number.isFinite(depth)?unrotate(m,x,y,depth):null;
+}
+function dab({p,mask,faces},n,tool,center,radius,strength,symmetry,delta) {
+  let sum,count,plane;
+  if(tool==='Flatten'||tool==='Clay') {
+    plane=[0,0,0];
+    for(let i=0;i<p.length;i+=3){
+      const dist=(p[i]-center[0])**2+(p[i+1]-center[1])**2+(p[i+2]-center[2])**2;
+      const weight=Math.max(0,1-dist/(radius*radius));
+      for(let k=0;k<3;k++) plane[k]+=n[i+k]*weight;
+    }
+    const len=Math.hypot(...plane)||1;
+    plane=plane.map(x=>x/len);
+  }
+  if(tool==='Smooth') {
+    sum=new Float32Array(p.length);count=new Uint32Array(mask.length);
+    // One outgoing neighbor per incident triangle on the closed mesh.
+    for(let j=0;j<faces.length;j++) {
+      const a=faces[j],b=faces[j%3===2?j-2:j+1];count[a]++;
+      for(let k=0;k<3;k++) sum[3*a+k]+=p[3*b+k];
+    }
+  }
+  const [x,y,z]=center;
+  for(let a=0;a<mask.length;a++) {
+    const i=a*3, side=symmetry&&p[i]*x<0?-1:1;
+    const dx=x*side-p[i],dy=y-p[i+1],dz=z-p[i+2];
+    const d=(dx*dx+dy*dy+dz*dz)/(radius*radius);
+    if(d>=1) continue;
+    const w=(tool==='Clay'?(1-d*d)**2:(1-d)**2)*strength;
+    if(tool==='Mask') {mask[a]=Math.max(0,Math.min(1,mask[a]+w));continue}
+    const amount=w*(1-mask[a]);
+    const height=plane ? dx*plane[0]*side+dy*plane[1]+dz*plane[2] : 0;
+    for(let k=0;k<3;k++) {
+      let shift=n[i+k]*radius*.095;
+      if(tool==='Move') shift=delta[k]*(k===0&&symmetry?(p[i]===0||x===0?0:side):1);
+      if(tool==='Smooth') shift=sum[i+k]/(count[a]||1)-p[i+k];
+      if(tool==='Pinch') shift=[dx,dy,dz][k]*.25;
+      if(tool==='Crease') shift=[dx,dy,dz][k]*.22-n[i+k]*radius*.11*(1-d)**4;
+      if(plane){
+        const axis=plane[k]*(k===0&&symmetry?(p[i]===0?0:side):1);
+        shift=axis*(tool==='Clay'?Math.max(0,radius*.13+height*Math.sign(strength))*.55:height*.65);
+      }
+      if(symmetry&&k===0&&p[i]===0) shift=0;
+      p[i+k]+=shift*amount;
+    }
+  }
+}

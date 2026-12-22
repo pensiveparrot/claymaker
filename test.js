@@ -1,0 +1,84 @@
+// Browser smoke test. Run after app.js in a disposable copy of the page.
+function check(condition,label){if(!condition)throw Error(label)}
+try {
+  const x=canvas.clientWidth/2,y=canvas.clientHeight/2;
+  const initial=encode(mesh);
+  check(Math.abs(hit(x,y)[2]-1)<.0001,'center pick');
+  check(!hit(0,0),'background');
+  for(const [id,axis] of [['side',0],['topView',1],['front',2]]){
+    $(id).click();check(hit(x,y)[axis]>.9999,'camera '+id);
+  }
+  $('wire').click();check(wire&&$('wire').getAttribute('aria-pressed')==='true','wire toggle');
+  const rect=canvas.getBoundingClientRect();
+  canvas.setPointerCapture=()=>{};
+  function stroke(offset,options={}){
+    const e={clientX:rect.left+x+offset,clientY:rect.top+y,button:0,pointerId:1,preventDefault(){},...options};
+    canvas.onpointerdown(e);canvas.onpointermove({...e,clientY:e.clientY+24});canvas.onpointerup(e);
+  }
+  stroke(0);
+  check(hit(x,y)[2]>1,'raised surface');
+  const edited=encode(mesh);
+  $('undo').click();check(encode(mesh)===initial,'undo');
+  $('redo').click();check(encode(mesh)===edited,'redo');
+  stroke(0,{ctrlKey:true});check(mesh.mask.some(Boolean),'mask');
+  check(encode(decode(encode(mesh)))===encode(mesh),'round trip');
+  $('clearMask').click();check(!mesh.mask.some(Boolean),'clear');
+  for(const b of $('brushes').children){
+    b.click();const before=encode(mesh);stroke(30);check(before!==encode(mesh),b.textContent);
+  }
+  $('divide').click();check(mesh.mask.length===65538,'subdivision');
+  const full=obj(mesh);
+  check(full.split('\n').length===65538+131072,'OBJ');
+  $('lower').click();
+  const portable=encode(mesh);
+  const geometry=portable.split('\n').filter(line=>line&&!line.startsWith('#')).join('\n');
+  check(geometry===full,'OBJ importer sees highest resolution even on a lower cage');
+  check(encode(decode(portable.replaceAll('\n','\r\n')))===portable,'portable Windows round trip');
+  let rejected=false;
+  try{decode(portable.replace(/\nf \d+ /,'\nf 0 '))}catch{rejected=true}
+  check(rejected,'reject mismatched topology');
+  $('higher').click();
+  $('undo').click();check(mesh.mask.length===16386,'undo subdivision');
+  $('brushes').firstElementChild.click();
+  $('clearMask').click();
+  stroke(20);
+  const fine=snapshot(mesh);
+  $('lower').click();$('lower').click();
+  check(mesh.mask.length===1026&&$('divide').disabled,'base cage');
+  const coarse=encode(mesh);
+  stroke(0);
+  const changed=encode(mesh);
+  check(changed!==coarse&&encode(decode(changed))===changed,'multires round trip');
+  $('undo').click();check(encode(mesh)===coarse,'coarse undo');
+  $('redo').click();check(encode(mesh)===changed,'coarse redo');
+  $('higher').click();$('higher').click();
+  let moved=0;
+  for(let l=1;l<=mesh.level;l++){
+    const {count,parents}=mesh.levels[l];
+    for(let i=mesh.levels[l-1].count,j=0;i<count;i++){
+      const a=parents[j++],b=parents[j++];
+      const residual=p=>p[3*i+2]-(p[3*a+2]+p[3*b+2])/2;
+      check(Math.abs(residual(mesh.p)-residual(fine.p))<1e-6,'fine detail preserved');
+      if(mesh.p[3*i+2]!==fine.p[3*i+2]) moved++;
+    }
+  }
+  check(moved>0,'coarse edit propagated');
+  $('invertMask').click();check(mesh.weights.every(x=>x===1),'invert mask');
+  stroke(0);check(mesh.p.every((x,i)=>x===past.at(-1).p[i]),'fully masked');
+  $('clearMask').click();stroke(0,{ctrlKey:true});
+  const coverage=()=>mesh.weights.reduce((a,b)=>a+b,0);
+  const start=coverage();$('growMask').click();const grown=coverage();
+  $('shrinkMask').click();check(grown>start&&coverage()<grown,'mask morphology');
+  for(const action of ['blurMask','sharpMask']){
+    const old=mesh.weights.slice();$(action).click();
+    check(mesh.weights.some((x,i)=>x!==old[i])&&mesh.weights.every(x=>x>=0&&x<=1),action);
+  }
+  const legacy=decode(JSON.stringify({version:1,p:[0,0,0,1,0,0,0,1,0],mask:[0,0,0],faces:[0,1,2]}));
+  check(legacy.levels.length===1,'legacy file');
+  const oldV2=decode(JSON.stringify({version:2,level:0,depth:1,baseCount:3,p:Array.from(legacy.p),mask:[0,1,0],faces:[0,1,2]}));
+  check(encode(oldV2).includes('\nf 1 2 3\n')&&decode(encode(oldV2)).mask[1]===1,'legacy conversion');
+  requestAnimationFrame(()=>{
+    const rgba=new Uint8Array(4);gl.readPixels(canvas.width/2,canvas.height/2,1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
+    document.title=gl.getError()===0&&rgba[3]===255&&edgeSource===mesh.faces?'PASS':'FAIL: WebGL';
+  });
+}catch(error){document.title='FAIL: '+error.stack}
