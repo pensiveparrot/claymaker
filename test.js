@@ -3,6 +3,12 @@ function check(condition,label){if(!condition)throw Error(label)}
 try {
   const x=canvas.clientWidth/2,y=canvas.clientHeight/2;
   const initial=encode(mesh);
+  $('about').click();check($('author').open,'author note');$('author').close();
+  $('studioMode').click();$('presets').lastElementChild.click();
+  check($('lighting').offsetHeight>0&&finish[0]===.09,'studio preset');
+  check(Math.abs(Math.hypot(...light)-1)<1e-6,'normalized light');
+  $('presets').firstElementChild.click();$('sculptMode').click();
+  check(!$('lighting').offsetHeight&&encode(mesh)===initial,'studio leaves mesh intact');
   const quad='v 100 50 20\nv 200 50 20\nv 200 150 20\nv 100 150 20\nf -4/1/1 -3/2/1 -2/3/1 -1/4/1 # quad';
   const imported=importOBJ(quad);
   check(imported.faces.join() === '0,1,2,0,2,3'&&imported.p[0]===-1,'quad and negative references');

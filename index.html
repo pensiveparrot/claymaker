@@ -3,13 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Claymaker • Sculpt</title>
+<title>ClayMaker • Sculpt</title>
 <link rel="stylesheet" href="workspace.css">
 </head>
 <body>
 <header>
-  <b><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 1 30 9 23 13 16 9 9 13v7l7 4 14-8v8l-14 8L2 24V9z"/></svg>Claymaker</b>
-  <button id="newMesh" title="Choose a base mesh">＋ New</button><button id="openFile" title="Open Claymaker project or import OBJ · Ctrl+O">Open / Import</button>
+  <button id="about" aria-label="About ClayMaker" title="About ClayMaker"><b><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 1 30 9 23 13 16 9 9 13v7l7 4 14-8v8l-14 8L2 24V9z"/></svg>ClayMaker <small>ⓘ</small></b></button>
+  <button id="newMesh" title="Choose a base mesh">＋ New</button><button id="openFile" title="Open ClayMaker project or import OBJ · Ctrl+O">Open / Import</button>
   <input hidden type="file" id="file" accept=".clay,.obj">
   <div class="history"><button id="undo" title="Undo · Ctrl+Z">↶ Undo</button><button id="redo" title="Redo · Ctrl+Y">↷ Redo</button></div>
   <button id="exportObj" title="Export geometry at the current subdivision level">Export OBJ</button>
@@ -53,6 +53,7 @@
     <div id="builderActions"><button id="cancelMesh" title="Escape">Cancel</button><button id="createMesh">Create sculpt</button></div>
   </aside>
   <aside id="inspector">
+    <nav id="modes" aria-label="Inspector mode"><button id="sculptMode" aria-pressed="true">Sculpt</button><button id="studioMode" aria-pressed="false" title="Lighting and export · L">Studio</button></nav>
     <div id="dock">
      <div id="settings">
       <h2>Brush <span id="currentBrush"></span></h2>
@@ -76,13 +77,35 @@
       <h2>Mask</h2>
       <nav><button id="invertMask" title="Ctrl+I">Invert</button><button id="clearMask">Clear</button><button id="growMask">Grow</button><button id="shrinkMask">Shrink</button><button id="blurMask">Blur</button><button id="sharpMask">Sharpen</button></nav>
     </div>
-    <div>
+    <div id="surface">
       <h2>Material <span id="materialName"></span></h2>
       <div id="materials" role="group" aria-label="Viewport material"></div>
     </div>
+    <div id="lighting">
+      <h2>Studio lighting</h2>
+      <nav id="presets"><button>Classic</button><button>Side</button><button>Overhead</button><button>Low key</button></nav>
+      <label for="azimuth">Direction <output></output></label><input id="azimuth" type="range" min="-180" max="180" value="33">
+      <label for="tilt">Tilt <output></output></label><input id="tilt" type="range" min="0" max="95" value="57">
+      <label for="ambient">Fill <output></output></label><input id="ambient" type="range" min="0" max="80" value="34">
+      <label for="shine">Highlight <output></output></label><input id="shine" type="range" min="0" max="60" value="13">
+    </div>
+    <div id="capture">
+      <h2>Snapshot</h2>
+      <output id="resolution"></output>
+      <p>Transparent background. Includes visible masks and wireframe.</p>
+      <button id="savePNG">Download PNG</button>
+    </div>
   </aside>
 </main>
-<div id="dropHint" hidden><strong>Drop to open</strong>Claymaker project or OBJ mesh · 16 MB max</div>
+<dialog id="author" aria-labelledby="authorTitle">
+  <h2>From the author</h2>
+  <h1 id="authorTitle">Why ClayMaker?</h1>
+  <p>This is <strong>pensiveparrot</strong>, the author of ClayMaker. If you’re curious why ClayMaker was created, please watch <a href="https://www.youtube.com/watch?v=5Xhs11FMI0w" target="_blank" rel="noopener noreferrer">this video ↗</a>.</p>
+  <p>ClayMaker is designed with interoperability in mind. The goal is for ClayMaker clayfiles (<code>.clay.obj</code>) to work in any modern 3D software that imports OBJ, including ZBrush.</p>
+  <p>I haven’t tested ZBrush because I don’t support these companies. Try it out yourself and see!</p>
+  <form method="dialog"><button>Back to sculpting</button></form>
+</dialog>
+<div id="dropHint" hidden><strong>Drop to open</strong>ClayMaker project or OBJ mesh · 16 MB max</div>
 <div id="notice" hidden role="status"></div>
 <dialog id="importDialog" aria-labelledby="importTitle">
   <h2>Wavefront OBJ</h2>

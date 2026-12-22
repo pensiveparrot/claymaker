@@ -5,6 +5,10 @@ header,footer,b,.history,.views,h2,label,#sym{display:flex;align-items:center;ga
 header,footer{padding:11px 18px;border-bottom:1px solid var(--line)}
 b{font-size:19px;letter-spacing:-.65px;margin-right:18px;gap:10px}
 b svg{width:26px;color:var(--accent)}
+#about{padding:3px 5px}
+#about b{margin-right:0}
+#about small{font-size:13px;color:#a8adb6}
+#about:hover small{color:var(--accent)}
 button,select{font:inherit;color:inherit;background:#2a2d34;padding:8px 11px;border:1px solid transparent;border-radius:6px;cursor:pointer}
 button:enabled:hover,select:hover{background:#383c46}
 button:disabled{opacity:.38;cursor:default}
@@ -48,20 +52,30 @@ canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crossha
 #modelInfo{bottom:16px;left:18px;pointer-events:none;max-width:calc(50% - 90px)}
 #modelName,#importName{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;margin-bottom:4px}
 #stats{color:#bac0cb;font:12px Consolas,monospace}
-#notice,#dropHint,#importDialog{background:#21242b;border:1px solid #494e59;border-radius:12px;box-shadow:0 12px 50px #0007;color:inherit}
+#notice,#dropHint,dialog{background:#21242b;border:1px solid #494e59;border-radius:12px;box-shadow:0 12px 50px #0007;color:inherit}
 #notice{position:fixed;top:74px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;overflow-wrap:anywhere;padding:12px 18px;pointer-events:none;border-left:3px solid var(--accent)}
 #notice.error{border-left-color:#ff7373}
 #dropHint:not([hidden]){position:fixed;inset:14px;pointer-events:none;display:grid;place-content:center;text-align:center;gap:8px;background:#17191def;border:2px dashed var(--accent)}
 #dropHint strong{font-size:22px;color:var(--accent)}
-#importDialog{padding:24px;width:min(400px,92vw)}
-#importDialog::backdrop{background:#090b10a8;backdrop-filter:blur(3px)}
-#importDialog h2{color:var(--accent);margin:0}
-#importDialog h1{font-size:22px;margin:6px 0 16px;letter-spacing:-.6px}
-#importDialog p{line-height:1.55;color:#c0c5ce}
+dialog{padding:24px;width:min(400px,92vw)}
+dialog::backdrop{background:#090b10a8;backdrop-filter:blur(3px)}
+dialog h2{color:var(--accent);margin:0}
+dialog h1{font-size:22px;margin:6px 0 16px;letter-spacing:-.6px}
+dialog p{line-height:1.55;color:#c0c5ce}
+#author{width:min(450px,92vw);user-select:text;font-size:14px}
+#author a{color:var(--accent);text-underline-offset:3px}
 #summary{display:grid;grid-template-columns:1fr 1fr;background:#181b20;padding:14px;border-radius:7px;margin:14px 0;color:#afb5c1;font-size:12px}
 #summary output{display:block;font-size:18px;margin-bottom:3px;color:#eee}
-#importDialog form{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
-#confirmImport{background:var(--accent);color:#271808;font-weight:600}
+dialog form{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+#confirmImport,#author button,#savePNG{background:var(--accent);color:#271808;font-weight:600}
+#modes{padding:10px;position:sticky;top:0;z-index:1;background:var(--panel);border-bottom:1px solid var(--line)}
+#modes button{padding:6px 0}
+#inspector:not(.studio) :is(#lighting,#capture),#inspector.studio>div:not(#lighting,#capture,#surface){display:none}
+#presets{margin-bottom:16px}
+#presets button{padding:8px 1px;font-size:12px}
+#capture p{color:#b9bec9;font-size:12px;line-height:1.5}
+#capture output{font-size:15px}
+@media(min-width:941px) and (max-height:880px){#inspector>div{padding-block:10px}#inspector h2{margin-bottom:10px}#inspector input{margin-bottom:8px}}
 aside{border-left:1px solid var(--line)}
 aside>div{padding:15px 18px;border-bottom:1px solid var(--line)}
 #dock.undocked{display:grid;place-items:center;color:#aaaeb9}
