@@ -78,6 +78,7 @@ let mesh,n,view,rotation,scale,panX,panY,yaw=0,pitch=0,zoom=1;
 let brush='Standard',drag=null,queued=false,dirty=false;
 let mirrors=1,radial=false,radialAxis=2,symmetry=symmetryGroup(1);
 let maskShape='Brush',subtractMask=false,maskVisible=true;
+let stampTarget='Relief';
 const regionActive=()=>brush==='Mask'&&maskShape!=='Brush'&&!preview;
 const past=[],future=[],pins=[];
 let currentEdit='Starting sphere';
@@ -160,7 +161,8 @@ function controls(){
   $('radialMode').setAttribute('aria-pressed',radial);
   Array.from($('symAxes').children).forEach((button,k)=>button.setAttribute('aria-pressed',radial?radialAxis===k:!!(mirrors&(1<<k))));
   $('currentBrush').textContent=brush;
-  $('paintTools').hidden=brush!=='Paint';
+  $('stampTools').hidden=brush!=='Stamp';
+  $('paintTools').hidden=brush!=='Paint'&&!(brush==='Stamp'&&stampTarget==='Paint');
   $('maskTools').hidden=brush!=='Mask';
   $('regionOptions').hidden=maskShape==='Brush';
   $('strokeSettings').hidden=brush==='Mask'&&maskShape!=='Brush';
@@ -392,17 +394,19 @@ const brushIcons={
   Mask:'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 3v18 M5 7h7M3 11h9M4 15h8M7 19h5',
   Pinch:'M2 12h7l-4-4m4 4-4 4M22 12h-7l4-4m-4 4 4 4M12 4v16',
   Flatten:'M3 18h18M5 14h14M12 3v8m-4-4 4 4 4-4',
+  Stamp:'M4 18v-3q0-2 3-2h3V9a4 4 0 1 1 4 0v4h3q3 0 3 2v3zM5 21h14',
   Paint:'M12 2C6 2 2 6 2 12s4 10 10 10c3 0 4-2 2-4s0-4 2-4h2c6 0 5-12-6-12z M7 11h1M10 7h1M15 7h1M18 10h1'
 };
 for(const [name,path] of Object.entries(brushIcons)){
   const button=document.createElement('button');
   button.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>${name}`;
+  if(name==='Stamp'){button.id='stampBrush';button.title='Stamp · A'}
   if(name==='Paint'){button.id='paintBrush';button.title='Vertex paint · P'}
   if(name==='Mask'){button.id='maskBrush';button.title='Mask tools · M'}
   button.classList.toggle('active',name===brush);
   button.onclick=()=>{
     $('brushes').querySelector('.active').classList.remove('active');button.classList.add('active');brush=name;controls();
-    if(brush==='Paint'||brush==='Mask')$('sculptMode').click();
+    if(brush==='Stamp'||brush==='Paint'||brush==='Mask')$('sculptMode').click();
   };
   $('brushes').append(button);
   const shortcut=button.cloneNode(true);shortcut.removeAttribute('id');
@@ -529,6 +533,7 @@ canvas.onpointerdown=e=>{
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:e.altKey&&!['Smooth','Move'].includes(tool)?-1:1};
   if(center){
     drag.before=snapshot(mesh);
+    if(tool==='Stamp'){beginStamp(e);return}
     if(tool!=='Move'){stamp(center,e);if(tool!=='Paint'&&tool!=='Mask')refresh()}
   }
 };
@@ -536,6 +541,7 @@ canvas.onpointermove=e=>{
   if(drag&&drag.id!==e.pointerId) return;
   let [x,y]=cursor(e);if(!drag) return;
   if(drag.region){traceRegion(x,y);return}
+  if(drag.imprint){previewStamp(e,x,y);return}
   if(drag.center&&drag.tool!=='Move'&&drag.leash){
     const dx=x-drag.x,dy=y-drag.y,distance=Math.hypot(dx,dy);
     const length=Math.min(drag.leash,distance);
@@ -571,7 +577,8 @@ canvas.onpointermove=e=>{
 canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
   if(drag?.id!==e.pointerId) return;
   if(drag.region){finishRegion(e);return}
-  const {before,tool,sign}=drag;drag=null;
+  const {before,tool,sign,imprint}=drag;drag=null;
+  if(imprint)sliders();
   $('guide').hidden=true;
   if(e.type==='pointerup') cursor(e);
   if(!before){draw();return}
@@ -579,7 +586,8 @@ canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
   const field=tool==='Paint'?'paint':tool==='Mask'?'mask':'p';
   if(mesh[field].every((v,i)=>v===before[field][i]))return;
   if(tool!=='Paint')propagate(mesh,before);
-  checkpoint(`${sign<0?'− ':''}${tool} · Level ${mesh.level+1}`,before);controls();
+  const label=imprint?`Stamp ${imprint.name} · ${tool}`:`${tool} · Level ${mesh.level+1}`;
+  checkpoint(`${sign<0?'− ':''}${label}`,before);controls();
 };
 canvas.onwheel=e=>{
   e.preventDefault();if(drag)return;
@@ -665,6 +673,9 @@ window.onkeydown=e=>{
   if(document.querySelector('dialog[open]'))return;
   if(e.target===$('pinName')){if(key==='escape')e.target.blur();return}
   if(key==='escape'&&drag?.region){finishRegion(null);return}
+  if(key==='escape'&&drag?.imprint){
+    canvas.onpointercancel({pointerId:drag.id,type:'pointercancel'});$('ring').hidden=true;return;
+  }
   if(key==='g'&&!e.ctrlKey&&!e.metaKey&&!drag&&!e.repeat){
     if(!preview)$('transform').click();
     if(preview?.transform)$('deformTab').click();
@@ -679,7 +690,7 @@ window.onkeydown=e=>{
   if(key===' '&&!e.ctrlKey&&!e.metaKey&&(pointer||popup.matches(':popover-open')||!e.target.matches('select,button:focus-visible'))){
     e.preventDefault();if(!e.repeat) showQuick(pointer);return;
   }
-  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
+  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   if(!drag&&(key==='['||key===']')){$('radius').value=radius()+(key==='['?-5:5);sliders()}
 };

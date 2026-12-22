@@ -49,6 +49,7 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 ## Useful shortcuts
 
 - **Space** opens the brush menu at your cursor. **[** and **]** resize the brush.
+- **A** selects Stamp. **P** selects Paint.
 - **M** opens Mask tools. **Ctrl** paints a mask. **Ctrl+I** inverts it. **V** hides or shows mask shading.
 - **X / Y / Z** select symmetry axes. **W** shows wireframe. **F** frames the mesh.
 - **T** opens Transform. **G** opens Deform. **Escape** cancels the preview.
@@ -74,6 +75,18 @@ Press **M** and choose Brush, Box, Ellipse, or Lasso. With a shape selected, dra
 - Region masks use the same mirror or radial settings as brushes and paint. **V** hides the shading without removing protection. Use **Blur** to soften a hard edge.
 
 ![Freehand mask selection and depth controls](regions.png)
+
+## Stamp a detail
+
+Press **A** and pick a pattern. Click to stamp at the current radius or drag out from the center to size and rotate the preview. Release to apply it as one undo step, or press **Esc** to cancel.
+
+- **Relief** raises the surface. Hold **Alt** as you start to carve instead.
+- **Paint** uses the selected color. **Mask** protects the stamped area. Alt erases paint or subtracts from the mask.
+- **Load image** accepts PNG, JPEG, or WebP up to 8 MB. Use a square image: white applies the most strength, black or transparent pixels apply none. The pattern is clipped to a circle.
+
+For finer details, subdivide first. Projects keep the stamped result, not the original image or an editable stamp layer.
+
+![Bloom and Rings stamps on a slate sphere](stamps.png)
 
 ## Paint a sculpt
 

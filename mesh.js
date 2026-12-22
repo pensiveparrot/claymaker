@@ -295,7 +295,7 @@ function nearestStamp(p,i,stamps,radius2){
   return best;
 }
 // Premultiplied RGBA lets erasing reveal the current viewport material.
-function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,group=symmetryGroup(),falloff=1){
+function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,group=symmetryGroup(),falloff=1,alpha=null){
   const stamps=center&&group.matrices.map(m=>mapped(m,center));
   for(let v=0;v<weights.length;v++){
     const i=3*v,j=4*v;
@@ -306,7 +306,7 @@ function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,gr
       if(index<0)continue;
       const c=stamps[index];
       const d=((positions[i]-c[0])**2+(positions[i+1]-c[1])**2+(positions[i+2]-c[2])**2)/(radius*radius);
-      amount*=(1-d)**(2*falloff);
+      amount*=alpha?alpha(index,positions[i]-c[0],positions[i+1]-c[1],positions[i+2]-c[2],d):(1-d)**(2*falloff);
     }
     for(let k=0;k<4;k++){
       const target=strength<0?0:k===3?255:rgb[k];
@@ -361,7 +361,7 @@ function pick({p,faces},m,x,y,view) {
   }
   return Number.isFinite(depth)?unrotate(m,x,y,depth):null;
 }
-function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1) {
+function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,alpha=null) {
   let sum,count,plane;
   if(tool==='Flatten'||tool==='Clay') {
     plane=[0,0,0];
@@ -393,7 +393,7 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1)
     const c=stamps[j],direction=directions?.[j];
     const dx=c[0]-p[i],dy=c[1]-p[i+1],dz=c[2]-p[i+2];
     const d=(dx*dx+dy*dy+dz*dz)/(radius*radius);
-    const w=(tool==='Clay'?1-d*d:1-d)**(2*falloff)*strength;
+    const w=strength*(alpha?alpha(j,-dx,-dy,-dz,d):(tool==='Clay'?1-d*d:1-d)**(2*falloff));
     if(tool==='Mask') {mask[a]=Math.max(0,Math.min(1,mask[a]+w));continue}
     const amount=w*(1-mask[a]);
     const height=plane ? dx*direction[0]+dy*direction[1]+dz*direction[2] : 0;

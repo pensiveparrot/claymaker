@@ -150,6 +150,21 @@ try {
     const e={clientX:rect.left+x+offset,clientY:rect.top+y,button:0,pointerId:1,preventDefault(){},...options};
     canvas.onpointerdown(e);canvas.onpointermove({...e,clientY:e.clientY+24});canvas.onpointerup(e);
   }
+  $('stampBrush').click();
+  const startStamp={...pointerStart,clientX:rect.left+x,clientY:rect.top+y};
+  const endStamp={...startStamp,clientX:startStamp.clientX+85,clientY:startStamp.clientY+45};
+  for(const target of $('stampModes').children){
+    target.click();canvas.onpointerdown(startStamp);canvas.onpointermove(endStamp);
+    const imprint=encode(mesh);
+    check(imprint!==initial,'preview '+target.textContent);
+    canvas.onpointermove(endStamp);canvas.onpointerup({...endStamp,type:'pointerup'});
+    check(encode(mesh)===imprint&&past.length===1,'stamp does not accumulate');
+    $('undo').click();check(encode(mesh)===initial,'stamp undo');
+  }
+  $('stampModes').firstElementChild.click();
+  canvas.onpointerdown({...startStamp,altKey:true});check(hit(x,y)[2]<1,'recessed stamp');
+  canvas.onpointercancel({...startStamp,type:'pointercancel'});
+  check(encode(mesh)===initial,'cancel stamp');$('brushes').firstElementChild.click();
   $('focusMode').click();check(canvas.clientWidth>rect.width,'expand viewport');
   showQuick([innerWidth,innerHeight]);
   check(popup.contains($('settings'))&&popup.getBoundingClientRect().right<=innerWidth,'quick settings');
