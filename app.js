@@ -1140,12 +1140,15 @@ function zoomAt(factor,x=0,y=0){
   panX=x-(x-panX)*ratio;panY=y-(y-panY)*ratio;
   zoom*=ratio;camera();
 }
-let wheelField='',wheelRemainder=0;
+let wheelField='',wheelRemainder=0,wheelTime=0;
 canvas.onwheel=e=>{
   e.preventDefault();
   const units=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;
-  const field=!preview&&!e.ctrlKey&&!e.metaKey&&(e.shiftKey?'radius':e.altKey?'power':'');
-  if(field!==wheelField||drag){wheelRemainder=0;wheelField=field}
+  const core=brush==='Move'&&e.shiftKey&&e.altKey;
+  const field=!preview&&!e.ctrlKey&&!e.metaKey&&(core?'moveCore':e.shiftKey?'radius':e.altKey?'power':'');
+  const now=e.timeStamp??performance.now();
+  if(field!==wheelField||drag||now-wheelTime>400||now<wheelTime)wheelRemainder=0;
+  wheelField=field;wheelTime=now;
   if(drag)return;
   if(field){
     // Some browsers remap Shift+wheel to horizontal scrolling. Preserve
@@ -1158,9 +1161,10 @@ canvas.onwheel=e=>{
     const slider=$(field),old=slider.value;
     slider.value=Number(old)+steps;
     if(slider.value===old)return;
-    $('strokePreset').value='custom';sliders();
+    if(!core)$('strokePreset').value='custom';
+    sliders();
     if(field==='power'&&$('ring').style.getPropertyValue('--force'))showForce({pointerType:'keyboard'});
-    $('status').textContent=`${brush} · ${field==='radius'?'Radius':'Strength'} ${slider.getAttribute('aria-valuetext')}`;
+    $('status').textContent=`${brush} · ${core?'Core':field==='radius'?'Radius':'Strength'} ${slider.getAttribute('aria-valuetext')}`;
     return;
   }
   if(e.deltaY)zoomAt(Math.exp(-e.deltaY*units*.001),e.offsetX-canvas.clientWidth/2,e.offsetY-canvas.clientHeight/2);

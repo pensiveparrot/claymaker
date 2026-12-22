@@ -42,6 +42,10 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
       brows.push(id);joints[id].push([[14,0],[23,-s*(s<0?14:5)],[30,-s*8],[46,0],[65,s*8],[81,0],[95,-s*(s>0?14:5)],[110,0]]);
     }
   }
+  // Allocate controllers in stable order, independent of the draw order.
+  const curl=atelier?joint('Crown curl',head,230,21,0):head;
+  const elbow=atelier?joint('Glove elbow',hand,242,143,0):hand;
+  const knee=atelier?joint('Raised knee',leg,234,292,0):leg;
   const black=0x201c2c,hair=0x292333,silk=0x383044,shine=0x504458,gold=0xe6ac51,light=0xffda83,
     skin=0xffd5bd,cream=0xfff5d9,red=0xb41934,teal=0x28b7b5,jade=0x72e5da,plum=0x563962;
   let bone=stand;
@@ -112,6 +116,7 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   // extends forward into the gold-edged toe rather than a flat cylinder.
   for(let v=stockingStart;v<p.length/3;v++){
     const y=250-246*p[3*v+1],sheen=Math.exp(-(((y-298)/30)**2));
+    if(atelier)p[3*v]+=5*Math.max(0,Math.min(1,(y-230)/40,(400-y)/70))/246;
     colors[4*v]+=Math.round(46*sheen);colors[4*v+1]+=Math.round(24*sheen);colors[4*v+2]+=Math.round(13*sheen);
   }
   const bootStart=p.length/3;
@@ -123,9 +128,38 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   oval(gold,237,449,19,13,4,15);oval(black,237,445,20,13,6,16);
   oval(0x9b776e,242,432,14,8,11,10,-3);line(black,25,1.9,234,430,241,432,251,427);
   line(gold,20,1.6,235,421,244,425,254,419);oval(light,244,425,22,3,3,2);
+  bone=knee;
+  const thighStart=p.length/3;
+  if(atelier){
+    joints[knee].push([[12,2],[30,11],[52,3],[68,-4],[80,-9],[104,2]]);
+    // Build the folded leg in side view. Its centerline turns back in depth,
+    // so a front-plane sweep would reverse the rings at the knee.
+    const profile=[ // X, Y, depth, sagittal radius, lateral radius
+      [211,188,8,0,0],[212,216,13,21,21],[217,245,20,21,22],
+      [225,268,24,17,19],[231,284,25,15,16],[236,296,22,13,14],
+      [239,304,14,12,13],[239,307,3,12,13],[236,304,-9,11,12],
+      [231,295,-17,11,12],[224,279,-25,13,13],[216,258,-34,10,10],
+      [206,239,-42,7,8],[202,230,-46,0,0]
+    ];
+    flowing(stocking,profile.map(([x,y,z,r,w])=>[197-z,y,r,w,x-197]),0,24);
+    for(let v=thighStart;v<p.length/3;v++){
+      const i=3*v,x=p[i];p[i]=p[i+2];p[i+2]=-x;
+      const warmth=Math.max(0,(250-246*p[i+1]-273)/46);
+      colors[4*v]+=Math.round(57*warmth);colors[4*v+1]+=Math.round(30*warmth);colors[4*v+2]+=Math.round(20*warmth);
+    }
+  }else flowing(stocking,[[210,190,0],[212,219,22],[219,245,23],[237,291,17],[247,307,14],[253,316,0]],10,24);
+  const calfEnd=p.length/3;
+  if(atelier){
+    flowing(black,[[218,257,0,0,-34],[210,244,9,10,-38],[205,234,9,10,-45],[199,229,8,8,-57],[193,231,0,0,-67]],-42,16);
+    // Gold ankle piping and a soft reflected edge on the tucked shoe.
+    for(let v=calfEnd;v<p.length/3;v++){
+      const ring=Math.ceil((v-calfEnd)/16),j=4*v;
+      if(ring===6){colors[j]=226;colors[j+1]=174;colors[j+2]=94}
+      else if(ring>8){const gloss=Math.max(0,Math.round(24*(p[3*v+1]*246-16)/12));for(let k=0;k<3;k++)colors[j+k]+=gloss}
+    }
+  }
+  else sweep(black,[[252,313,0],[242,305,12],[218,270,13],[206,242,9],[200,235,0]],-10,18);
   bone=leg;
-  flowing(stocking,[[210,190,0],[212,219,22],[219,245,23],[237,291,17],[247,307,14],[253,316,0]],10,24);
-  sweep(black,[[252,313,0],[242,305,12],[218,270,13],[206,242,9],[200,235,0]],-10,18);
   line(gold,33,2,221,277,233,270,247,269);line(plum,32,4,224,283,237,276,248,275);
   const coatStart=p.length/3;
   // Layered bell coat, pleats, brocade and piping.
@@ -273,7 +307,7 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     flowing(i%2?black:hair,[[x+2,29,0],[x+i*2+3,45,2.6],[b+3,51,2],[b+i*2+1,Math.abs(i)===3?75:64-Math.abs(i)*3,0]],35-Math.abs(i)*2,8);
   }
   if(atelier){
-    bone=joint('Crown curl',head,230,21,0);
+    bone=curl;
     joints[bone].push([[15,4],[30,-12],[48,7],[71,-3],[89,10],[109,-4]]);
   }
   sweep(hair,[[230,25,0],[229,17,3],[230,10,2],[235,7,1],[242,11,0]],0);
@@ -341,7 +375,6 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   line(gold,56,1.5,193,121,184,165,171,220);oval(red,175,230,51,9,5,7);
   for(let i=0;i<3;i++)line(i===1?red:light,54,1.2,168+i,226-i*5,185+i,231-i*5);
   oval(black,173,245,58,9,14,9,0);for(let i=0;i<4;i++)oval(silk,168+i*3,246+i,66,2,6,2,-2,10);
-  const elbow=atelier?joint('Glove elbow',hand,242,143,0):hand;
   bone=elbow;
   const sleeveStart=p.length/3;
   if(atelier){
@@ -487,7 +520,7 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     oval(gold,236,422,28,2,2,1,0,10);
     // Front-plane fit. Scale the temples and cant the eye line two image
     // units over 22. Transform rest pivots and morph vectors consistently.
-    const headGroup=new Set([head,leftDrop,rightDrop,...gaze,...brows,21]);
+    const headGroup=new Set([head,leftDrop,rightDrop,...gaze,...brows,curl]);
     function tilt(a,i,vector=false){
       const x=a[i]-(vector?0:X(226)),y=a[i+1]-(vector?0:Y(69));
       a[i]=(vector?0:X(227))+x*11/12+y/12;
@@ -513,7 +546,7 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
       if(id===panel)p[i+2]+=11/246;
       if(id===leg&&y>238){
         const t=Math.min(1,(y-238)/60);
-        p[i]+=t*6/246;p[i+2]+=t*15/246;
+        p[i]-=t*6/246;p[i+2]+=t*13/246;
       }
       if(id===stand){p[i+1]+=.067*p[i+2];colors[4*v]*=.84;colors[4*v+1]*=.84;colors[4*v+2]*=.93}
     }
@@ -534,13 +567,17 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   if(atelier){
     hinges[elbow]=[2,81/246,'mask'];
     parentWeights=Array(p.length/3).fill(0);
-    // Weight whole cross sections, never opposite sides of the same ring.
-    // Two corner-cutting passes yield 38 rings between the two pole vertices.
-    for(let v=sleeveStart;v<sleeveEnd-1;v++){
-      const ring=1+Math.floor((v-sleeveStart-1)/20);
-      const t=Math.min(1,Math.max(0,(ring-12)/12));
-      parentWeights[v]=Math.round(255*(1-t*t*(3-2*t)));
+    hinges[knee]=[0,3/246,'mask'];
+    // One weight per ring, including the two single-vertex poles.
+    function blendRings(start,end,sides,from,to){
+      parentWeights[start]=255;
+      for(let v=start+1,ring=1;v<end-1&&ring<to;v+=sides,ring++){
+        const t=Math.max(0,(ring-from)/(to-from));
+        parentWeights.fill(Math.round(255*(1-t*t*(3-2*t))),v,v+sides);
+      }
     }
+    blendRings(sleeveStart,sleeveEnd,20,12,24);
+    blendRings(thighStart,calfEnd,24,22,34);
   }
   result.paint.set(colors);Object.assign(result.levels[0],{name:atelier?'Ink Dancer · Atelier':kingfisher?'Ink Dancer · Kingfisher':expressive?'Ink Dancer · Glance':'Ink Dancer',rig:{joints,runs,hinges}});
   if(parentWeights)result.levels[0].rig.parentWeights=parentWeights;

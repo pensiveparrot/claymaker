@@ -1,5 +1,6 @@
 """Run isolated, version-pinned third-party importer checks. No app dependencies."""
 import base64
+from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -43,7 +44,13 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             with urlopen(url, timeout=45) as response:
                 data = response.read()
         else:
-            data = subprocess.check_output(['curl', '-fsSL', '--retry', '2', '--max-time', '45', url])
+            try:
+                data = subprocess.check_output(['curl', '-fsSL', '--retry', '2', '--max-time', '45', url])
+            except subprocess.CalledProcessError:
+                # Retry a transient raw GitHub failure through Python TLS.
+                # The manifest digest is mandatory on both paths.
+                with urlopen(url + '?raw=1', timeout=45) as response:
+                    data = response.read()
         if hashlib.sha256(data).hexdigest() != digest:
             sys.exit('Unexpected content: ' + url)
         return data
@@ -53,15 +60,19 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
     if models:
         for clip in ('ink-dancer.glb','glance.glb','kingfisher.glb','atelier.glb'):
             (temp / clip).write_bytes((ROOT / clip).read_bytes())
-        files = []
-        for record in (ROOT / 'tests/models.txt').read_text().splitlines():
+        def fixture(record):
             digest, path = record.split()
             # Namespace fixtures by content so e.g. two different bunny.ply
             # downloads never overwrite one another in the temporary server.
             name = digest[:12] + '/' + Path(path).name
+            data = download('https://raw.githubusercontent.com/' + path, digest)
             (temp / name).parent.mkdir(exist_ok=True)
-            (temp / name).write_bytes(download('https://raw.githubusercontent.com/' + path, digest))
-            files.append(name)
+            (temp / name).write_bytes(data)
+            return name
+
+        # Preserve manifest order (including the rotating axis assignment).
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            files = list(pool.map(fixture, (ROOT / 'tests/models.txt').read_text().splitlines()))
         if len(files) != len(set(files)):
             sys.exit('Sample filenames collide: references would silently test the same download twice')
         (temp / 'files.json').write_text(json.dumps(files))

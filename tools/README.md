@@ -187,7 +187,7 @@ For the [portrait sheet](../atelier-face.png), use the same frames and fit to He
 {"atelier":true,"focusJoint":3,"frames":[0,30,45,65]}
 ```
 
-Expect 35,290 vertices, 307 components, 23 joints, Smile and Blink. Joint 21 is Crown curl here, **not** Kingfisher’s left ornament. Inspect the joint names before transferring edits. When picking, repeat the same camera and frame order. For a follow-up job set `source` to `files.project` and omit `atelier` so the agent keeps prior edits.
+Expect 36,292 vertices, 307 components, 24 joints, Smile and Blink. Joint 21 is Crown curl here, **not** Kingfisher’s left ornament. Inspect the joint names before transferring edits. When picking, repeat the same camera and frame order. For a follow-up job set `source` to `files.project` and omit `atelier` so the agent keeps prior edits.
 
 **Glove elbow.** Joint 22 inherits Glove (9) and carries a continuous sleeve with a painted transition. Use `clay_build` for the [four-frame study](../elbow.png):
 
@@ -202,6 +202,24 @@ To recover the attachment for editing, copy the current `atelier.glb` to the wor
 ```
 
 Use the returned project for Mask strokes, then `changes` with `joint:22` and `blendFromMask:true` to commit the new weights. Check `joints[22].parent` is 9 and `blendFromMask` is true first. Older Atelier projects have no joint 22. The new continuous sleeve replaces two pieces; do not mix shapes or reuse old vertex indices across revisions.
+
+### Raised knee
+
+Use `clay_build` to inspect the silhouette from the left, matching [the knee study](../knee.png):
+
+```json
+{"atelier":true,"focusJoint":23,"view":"Left","frames":[0,30,52,80]}
+```
+
+Joint 23 inherits Lifted leg (6). For every painted joint, `clay_inspect` and `clay_build` now include `paintedPoints` with counts of active-level points bound entirely to the parent (`parent`), partially to both (`shared`) or entirely to this joint (`child`). Counts cover all primary bindings, not just the current component page. They are not an anatomical segmentation. Radius blends omit this field.
+
+For this rig expect 529 parent, 264 shared and 795 child points including the shoe. Confirm `joints[23].name` is `Raised knee` before editing. To recover its weights from the current `atelier.glb` in your workspace:
+
+```json
+{"source":"atelier.glb","maskFromJoint":23,"focusJoint":23,"view":"Right","frames":[0,30,80]}
+```
+
+Use `files.project` as the next source. The restored mask is not an edit to the binding until you submit `blendFromMask:true` on the joint. Older projects may lack the knee or use different vertex ordering.
 
 ### Tide
 

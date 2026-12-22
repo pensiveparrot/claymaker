@@ -339,6 +339,8 @@ try {
   for(let i=0;i<4;i++)dial(-5,{altKey:true});
   check(+$('power').value===dialPower+1&&$('power').getAttribute('aria-valuetext')===(dialPower+1)+'%'&&zoom===dialZoom,'fine trackpad strength accumulates');
   dial(20,{altKey:true});check(+$('power').value===dialPower,'reverse trackpad strength');
+  dial(-19,{altKey:true,timeStamp:1000});dial(-1,{altKey:true,timeStamp:2100});
+  check(+$('power').value===dialPower,'trackpad residual expires between gestures');
   const anchor=hit(x+30,y);
   canvas.onwheel({preventDefault(){},offsetX:x+30,offsetY:y,deltaY:-150});
   check(Math.abs(hit(x+30,y)[0]-anchor[0])<1e-6,'cursor zoom');frame();
@@ -643,6 +645,9 @@ try {
   canvas.onpointercancel({...e,type:'pointercancel'});$('connectedMove').click();
   check($('edgeDistance').disabled&&$('edgeDistance').getAttribute('aria-pressed')==='false','disabling surface resets edge mode');
   check(!!$('moveCore'),'Move core control');
+  const ringSize=radius();dial(0,{shiftKey:true,altKey:true,deltaX:-100});
+  check(+$('moveCore').value===5&&radius()===ringSize&&$('moveCore').getAttribute('aria-valuetext')==='5% of radius','wheel core independent of brush radius');
+  dial(100,{shiftKey:true,altKey:true});
   check(!$('pinBorder').hidden,'pin open rims during Move');$('pinBorder').click();
   canvas.onpointerdown(e);check(drag?.pinBorder&&drag.tool==='Move','pin Move from contact');
   canvas.onpointercancel({...e,type:'pointercancel'});$('pinBorder').click();

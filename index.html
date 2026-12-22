@@ -171,7 +171,7 @@
         <p id="edgeHelp">With Follow surface on, measure reach along edges instead of through a bend.</p>
         <label for="moveCore">Move core <output id="coreValue"></output></label>
         <input type="range" id="moveCore" min="0" max="90" value="0" aria-describedby="coreHelp">
-        <p id="coreHelp">Move the center together. The outer rim stretches. Try 50% for broad shapes, Off for a soft pull.</p>
+        <p id="coreHelp">Move the center together. The outer rim stretches. Try 50% for broad shapes, Off for a soft pull. Shift + Alt + wheel over the canvas adjusts the core.</p>
       </div>
       <div id="layerOptions" hidden>
         <label for="layerHeight">Height <output id="layerValue"></output></label>
@@ -338,7 +338,7 @@
   <label>High contrast<input type="checkbox" id="contrastUI"></label>
   <label>Single-key shortcuts<input type="checkbox" id="hotkeys" checked></label>
   <h2>Keyboard &amp; touch</h2>
-  <p id="keyboardHelp">Focus the canvas. Page Up and Page Down cycle brushes. Home lowers keyboard pressure and End raises it by 10 percentage points. Arrows move the cursor. Enter starts or finishes a stroke. Escape cancels. Shift + arrows orbit. Plus and minus zoom. Over the canvas, Shift + wheel adjusts radius and Alt + wheel adjusts strength between strokes.</p>
+  <p id="keyboardHelp">Focus the canvas. Page Up and Page Down cycle brushes. Home lowers keyboard pressure and End raises it by 10 percentage points. Arrows move the cursor. Enter starts or finishes a stroke. Escape cancels. Shift + arrows orbit. Plus and minus zoom. Over the canvas, Shift + wheel adjusts radius and Alt + wheel adjusts strength between strokes. For Move, Shift + Alt + wheel adjusts the core.</p>
   <p>Drag with two fingers to pan, pinch to zoom. Choose Orbit or Pan to navigate with one pointer. Use Draw to resume sculpting.</p>
   <form method="dialog"><button type="button" id="resetAccess">Reset settings</button><button id="doneAccess">Done</button></form>
 </dialog>

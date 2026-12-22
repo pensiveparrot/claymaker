@@ -252,6 +252,21 @@ function runJob(){
     const blend=rig.hinges?.[id][2];
     return {id,name,parent,blendFromMask:blend==='mask',blendRadius:typeof blend==='number'?blend:0,axis:'XYZ'[axis],pivot:[x,y,z],swing,keys:keys||[],curve:keys?(curve||'Smooth'):null};
   });
+  // Summarize active-level painted influences in a single binding pass,
+  // independent of component pagination. Skip unrelated runs entirely.
+  if(rig?.parentWeights){
+    for(const joint of joints)if(joint.blendFromMask)joint.paintedPoints={parent:0,shared:0,child:0};
+    let start=0;
+    for(const [end,id] of rig.runs){
+      const counts=joints[id].paintedPoints,limit=Math.min(end,model.mask.length);
+      if(counts)for(let v=start;v<limit;v++){
+        const w=rig.parentWeights[v];
+        if(w===255)counts.parent++;else if(!w)counts.child++;else counts.shared++;
+      }
+      if(end>=model.mask.length)break;
+      start=end;
+    }
+  }
   let run=0;
   const components=groups.slice(first,first+100).map((points,i)=>{
     while(rig&&points[0]>=rig.runs[run][0])run++;
