@@ -68,8 +68,24 @@ dialog p{line-height:1.55;color:#c0c5ce}
 #summary output{display:block;font-size:18px;margin-bottom:3px;color:#eee}
 dialog form{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 #confirmImport,#author button,#savePNG{background:var(--accent);color:#271808;font-weight:600}
-#modes{padding:10px;position:sticky;top:0;z-index:1;background:var(--panel);border-bottom:1px solid var(--line)}
-#modes button{padding:6px 0}
+#modes{padding:10px;position:sticky;top:0;z-index:1;background:var(--panel);border-bottom:1px solid var(--line);grid-template-columns:repeat(3,1fr);gap:3px}
+#modes button{padding:6px 0;font-size:12px}
+#inspector:not(.review) :is(#versions,#timeline),#inspector.review>div:not(#versions,#timeline){display:none}
+#versions p,#timeline p{font-size:12px;line-height:1.5;color:#abb1be;margin:10px 0 0}
+#pinForm,#pins>div{display:flex;gap:5px;margin-top:6px}
+#pinName{min-width:0;background:#131519;border:1px solid #40434c;border-radius:6px;padding:8px;color:inherit;font:inherit}
+#pinName:focus{outline:1px solid var(--accent)}
+#pinMesh{color:var(--accent);padding:7px 10px}
+#pins button:first-child{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#pins button:last-child{color:#c6cbd4;min-width:29px}
+#steps{display:grid;gap:3px;max-height:43dvh;overflow:auto;scrollbar-width:thin}
+#steps button{display:flex;align-items:center;gap:8px;text-align:left;min-width:0;padding:8px 6px;font-size:12px}
+#steps span{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#steps small{font:11px Consolas,monospace;color:#acb2c0}
+#steps .later{opacity:.58;background:transparent}
+#steps [aria-current=step]{background:#402f2b;color:var(--accent);border-color:#714b3c}
+#steps [aria-current=step] small{color:inherit}
+@media(max-width:720px){#modes{padding:6px 2px;gap:0}#modes button{font-size:11px}#pinName{padding:5px;font-size:11px}#pinMesh{padding:5px}}
 #inspector:not(.studio) :is(#lighting,#capture),#inspector.studio>div:not(#lighting,#capture,#surface){display:none}
 #presets{margin-bottom:16px}
 #presets button{padding:8px 1px;font-size:12px}

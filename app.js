@@ -67,7 +67,8 @@ function drawWire(){
 gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
 let mesh,n,view,rotation,scale,panX,panY,yaw=0,pitch=0,zoom=1;
 let brush='Standard',symmetry=true,drag=null,queued=false,dirty=false;
-const past=[],future=[];
+const past=[],future=[],pins=[];
+let currentEdit='Starting sphere';
 let light,finish,snapshotName=null;
 function draw(){
   if(queued) return;
@@ -125,6 +126,9 @@ function resize(){
 function refresh(){normals(mesh,n);dirty=true;draw()}
 function controls(){
   $('undo').disabled=!past.length;$('redo').disabled=!future.length;
+  $('undo').title=past.length?`Undo ${currentEdit} · Ctrl+Z`:'Undo · Ctrl+Z';
+  $('redo').title=future.length?`Redo ${future.at(-1).edit} · Ctrl+Y`:'Redo · Ctrl+Y';
+  if(!preview&&$('inspector').classList.contains('review')) renderSteps();
   $('level').value=`${mesh.level+1} / ${mesh.levels.length}`;
   if(preview) Array.from($('startLevel').children).forEach((button,i)=>button.setAttribute('aria-pressed',i===mesh.level));
   $('lower').disabled=mesh.level===0;
@@ -142,13 +146,69 @@ function install(data){
   mesh=data;n=new Float32Array(mesh.p.length);view=new Float32Array(mesh.p.length);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.faces,gl.STATIC_DRAW);refresh();controls();
 }
-function checkpoint(){
-  past.push(snapshot(mesh));if(past.length>32) past.shift();future.length=0;controls();
+function checkpoint(label,before=snapshot(mesh)){
+  past.push({...before,edit:currentEdit});
+  if(past.length>32) past.shift();
+  future.length=0;currentEdit=label;
 }
-function restore(from,to){if(!drag&&from.length){to.push(mesh);install(from.pop())}}
-function replace(data){checkpoint();install(data);frame()}
-$('undo').onclick=()=>restore(past,future);
-$('redo').onclick=()=>restore(future,past);
+function jumpTo(index){
+  if(drag||preview||index===past.length||index<0||index>past.length+future.length)return;
+  // Transfer ownership between stacks without cloning meshes or rendering intermediate steps.
+  const [from,to]=index<past.length?[past,future]:[future,past];
+  const count=Math.abs(index-past.length);
+  for(let i=0;i<count;i++){
+    to.push({...mesh,edit:currentEdit});
+    mesh=from.pop();currentEdit=mesh.edit;
+  }
+  install(mesh);
+}
+function replace(data,label){checkpoint(label);install(data);frame()}
+$('undo').onclick=()=>jumpTo(past.length-1);
+$('redo').onclick=()=>jumpTo(past.length+1);
+$('scrub').oninput=e=>jumpTo(Number(e.target.value));
+function renderSteps(){
+  const labels=[...past.map(s=>s.edit),currentEdit,...future.map(s=>s.edit).reverse()];
+  const slider=$('scrub'),steps=$('steps');
+  slider.max=labels.length-1;slider.value=past.length;slider.disabled=labels.length===1;
+  slider.style.setProperty('--progress',100*past.length/(labels.length-1||1)+'%');
+  slider.setAttribute('aria-valuetext',currentEdit);
+  $('stepCount').value=`${past.length+1} / ${labels.length}`;
+  const buttons=labels.map((label,i)=>{
+    const button=document.createElement('button');
+    const number=document.createElement('small'),title=document.createElement('span');
+    number.textContent=String(i+1).padStart(2,'0');title.textContent=label;
+    button.append(number,title);button.title=label;button.onclick=()=>jumpTo(i);
+    if(i===past.length) button.setAttribute('aria-current','step');
+    if(i>past.length) button.className='later';
+    return button;
+  });
+  const current=buttons[past.length];
+  steps.replaceChildren(...buttons.reverse());
+  const delta=current.getBoundingClientRect().top-steps.getBoundingClientRect().top;
+  if(delta<0||delta+current.offsetHeight>steps.clientHeight) steps.scrollTop+=delta;
+}
+function renderPins(){
+  $('pinCount').value=`${pins.length} / 5`;
+  $('pinMesh').disabled=$('pinName').disabled=pins.length>=5;
+  $('pins').replaceChildren(...pins.map(({name,data},i)=>{
+    const row=document.createElement('div'),load=document.createElement('button'),remove=document.createElement('button');
+    load.textContent=name;load.title='Restore '+name;
+    load.onclick=()=>{
+      const sameModel=mesh.levels[0]===data.levels[0];
+      checkpoint('Restore · '+name);install(snapshot(data));
+      if(!sameModel) frame();
+    };
+    remove.textContent='×';remove.title='Unpin '+name;remove.setAttribute('aria-label',remove.title);
+    remove.onclick=()=>{pins.splice(i,1);renderPins()};
+    row.append(load,remove);return row;
+  }));
+}
+$('pinForm').onsubmit=e=>{
+  e.preventDefault();if(preview||drag||pins.length>=5)return;
+  const name=$('pinName').value.trim()||currentEdit;
+  pins.unshift({name,data:snapshot(mesh)});
+  $('pinName').value='';$('pinName').blur();renderPins();
+};
 let preview=null;
 const dimensions=Array.from($('dimensions').querySelectorAll('input'));
 function builderVisible(on){
@@ -192,7 +252,7 @@ function finishPreview(create){
   const result=mesh,saved=preview;
   preview=null;builderVisible(false);
   mesh=saved.original;
-  if(create){result.levels[0].name=saved.kind;checkpoint();install(result)}
+  if(create){result.levels[0].name=saved.kind;checkpoint('New · '+saved.kind);install(result)}
   else {
     ({yaw,pitch,zoom,panX,panY,wire}=saved);
     $('wire').setAttribute('aria-pressed',wire);
@@ -215,14 +275,15 @@ for(const [name,color] of Object.entries(palette)){
   $('materials').append(button);
 }
 $('about').onclick=()=>$('author').showModal();
-function studio(enabled){
-  $('inspector').classList.toggle('studio',enabled);
-  $('sculptMode').setAttribute('aria-pressed',!enabled);
-  $('studioMode').setAttribute('aria-pressed',enabled);
-  $('inspector').scrollTop=0;
+for(const mode of $('modes').children){
+  mode.onclick=()=>{
+    $('inspector').classList.toggle('studio',mode.id==='studioMode');
+    $('inspector').classList.toggle('review',mode.id==='historyMode');
+    for(const button of $('modes').children) button.setAttribute('aria-pressed',button===mode);
+    $('inspector').scrollTop=0;
+    if(mode.id==='historyMode') renderSteps();
+  };
 }
-$('studioMode').onclick=()=>studio(true);
-$('sculptMode').onclick=()=>studio(false);
 const presets=[[33,57,34,13],[-90,78,24,19],[0,74,29,8],[58,85,9,32]];
 const lamps=Array.from($('lighting').querySelectorAll('input'));
 function updateLighting(){
@@ -249,7 +310,7 @@ $('sym').onclick=()=>{symmetry=!symmetry;controls()};
 for(const action of ['clear','invert','grow','shrink','blur','sharp']){
   $(action+'Mask').onclick=()=>{
     if(action!=='invert'&&!mesh.weights.some(Boolean)) return;
-    checkpoint();filterMask(mesh,action);dirty=true;draw();
+    checkpoint($(action+'Mask').textContent+' mask');filterMask(mesh,action);controls();dirty=true;draw();
   };
 }
 $('lower').onclick=()=>install(atLevel(mesh,mesh.level-1));
@@ -257,7 +318,7 @@ $('higher').onclick=()=>install(atLevel(mesh,mesh.level+1));
 $('divide').onclick=()=>{
   const next=subdivide(mesh);
   if(next.mask.length>65538){notify('Subdivision would exceed the 65,538 point limit.',true);return}
-  checkpoint();install(next);
+  checkpoint('Subdivide · Level '+(next.level+1));install(next);
 };
 // Keep a second pointer from changing the active cage mid-stroke.
 document.addEventListener('click',e=>{if(drag&&e.target.closest('button')) e.stopPropagation()},true);
@@ -344,12 +405,13 @@ canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerleave=()=>{$('ring').hidden=true;pointer=null};
 canvas.onpointerdown=e=>{
   if(drag||popup.matches(':popover-open')) return;
+  $('pinName').blur();
   e.preventDefault();canvas.setPointerCapture(e.pointerId);
   const [x,y]=cursor(e),center=!preview&&e.button===0?hit(x,y):null;
   if(!preview&&!center&&e.ctrlKey){$('clearMask').click();return}
   const tool=center?(e.ctrlKey?'Mask':e.shiftKey?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:e.altKey&&!['Smooth','Move'].includes(tool)?-1:1};
-  if(center){checkpoint();if(tool!=='Move'){stamp(center,e);refresh()}}
+  if(center){drag.before=snapshot(mesh);if(tool!=='Move'){stamp(center,e);refresh()}}
 };
 canvas.onpointermove=e=>{
   if(drag&&drag.id!==e.pointerId) return;
@@ -369,7 +431,7 @@ canvas.onpointermove=e=>{
   else if(drag.tool==='Pan'){panX+=dx;panY+=dy;camera()}
   else if(drag.tool==='Move'){
     // Apply total displacement to the original selection, not to a moving falloff.
-    mesh.p.set(past.at(-1).p);
+    mesh.p.set(drag.before.p);
     stamp(drag.center,e,unrotate(rotation,dx/scale,-dy/scale,0));refresh();return;
   } else {
     const distance=Math.hypot(dx,dy),spacing=Math.max(2,radius()*.14);
@@ -388,12 +450,15 @@ canvas.onpointermove=e=>{
 };
 canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
   if(drag?.id!==e.pointerId) return;
-  const sculpt=drag.center;drag=null;
+  const {before,tool,sign}=drag;drag=null;
   $('guide').hidden=true;
   if(e.type==='pointerup') cursor(e);
-  if(!sculpt) return;
-  if(e.type==='pointercancel') restore(past,future);
-  else propagate(mesh,past.at(-1));
+  if(!before) return;
+  if(e.type==='pointercancel'){install(before);return}
+  const field=tool==='Mask'?'mask':'p';
+  if(mesh[field].every((v,i)=>v===before[field][i]))return;
+  propagate(mesh,before);
+  checkpoint(`${sign<0?'− ':''}${tool} · Level ${mesh.level+1}`,before);controls();
 };
 canvas.onwheel=e=>{
   e.preventDefault();if(drag)return;
@@ -425,7 +490,7 @@ const importDialog=$('importDialog');
 let pendingImport=null,loading=false;
 importDialog.onsubmit=e=>{
   if(e.submitter?.value==='import'&&pendingImport){
-    replace(pendingImport);notify('Mesh imported · '+mesh.levels[0].name);
+    replace(pendingImport,'Import · '+pendingImport.levels[0].name);notify('Mesh imported · '+mesh.levels[0].name);
   }
 };
 importDialog.onclose=()=>{pendingImport=null};
@@ -453,7 +518,7 @@ async function openModel(file){
     }
     const name=file.name.replace(/(\.clay)?\.obj$|\.clay$/i,'')||'Sculpt';
     data.levels[0].name=name;
-    if(project){replace(data);notify('Opened · '+name)}
+    if(project){replace(data,'Open · '+name);notify('Opened · '+name)}
     else reviewImport(data);
   }catch(error){notify(error.message,true)}
   finally{loading=false}
@@ -477,6 +542,7 @@ window.ondrop=e=>{
 window.onkeydown=e=>{
   const key=e.key.toLowerCase();
   if(document.querySelector('dialog[open]'))return;
+  if(e.target===$('pinName')){if(key==='escape')e.target.blur();return}
   if(preview){
     if(key==='escape') finishPreview(false);
     if((e.ctrlKey||e.metaKey)&&['s','o','d'].includes(key)) e.preventDefault();
@@ -485,7 +551,7 @@ window.onkeydown=e=>{
   if(key===' '&&!e.ctrlKey&&!e.metaKey&&(pointer||popup.matches(':popover-open')||!e.target.matches('select,button:focus-visible'))){
     e.preventDefault();if(!e.repeat) showQuick(pointer);return;
   }
-  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({x:'sym',f:'frame',h:'focusMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
+  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({x:'sym',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   if(!drag&&(key==='['||key===']')){$('radius').value=radius()+(key==='['?-5:5);sliders()}
 };

@@ -43,7 +43,17 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 - **1 / 3 / 7** switch to front, right, and top views.
 - **Shift+D / D** step down or up a subdivision level. **Ctrl+D** adds a level at the top.
 - **Ctrl+Z / Ctrl+Shift+Z** undo and redo.
-- **H** hides the panels. **L** switches between Sculpt and Studio.
+- **H** hides the panels. **L** opens Studio. **J** opens History.
+
+## Try a different direction
+
+Open **History** and drag the slider or select an edit to revisit it. ClayMaker keeps up to 32 undo steps. Editing from an earlier step replaces the later steps.
+
+Before experimenting, give the current version a name and click **Pin**. You can pin up to five versions, including their masks and subdivision levels. Click a pin to restore it. That restoration is itself undoable.
+
+**Pins and history stay in this tab only.** To keep a version, restore it and save it as a separate project.
+
+![History panel with a sculpted floral relief and two pinned versions](history.png)
 
 <details>
 <summary>More sculpting tips</summary>

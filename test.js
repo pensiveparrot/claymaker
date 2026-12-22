@@ -88,7 +88,23 @@ try {
   check(hit(x,y)[2]>1,'raised surface');
   const edited=encode(mesh);
   $('undo').click();check(encode(mesh)===initial,'undo');
+  canvas.onpointerdown(e);canvas.onpointercancel({...e,type:'pointercancel'});
+  check(encode(mesh)===initial&&future.length===1,'cancel preserves redo');
   $('redo').click();check(encode(mesh)===edited,'redo');
+  $('historyMode').click();$('pinName').value='First pass';$('pinMesh').click();
+  check(pins.length===1&&pins[0].name==='First pass','pin version');
+  stroke(35);stroke(40);
+  const latest=encode(mesh);
+  $('steps').lastElementChild.click();check(encode(mesh)===initial,'history jump back');
+  $('scrub').value=3;$('scrub').dispatchEvent(new Event('input'));
+  check(encode(mesh)===latest,'scrub to latest');
+  $('undo').click();stroke(15,{altKey:true});
+  check(!future.length&&pins.length===1,'branch preserves pins');
+  const branch=encode(mesh);
+  $('pins').querySelector('button').click();check(encode(mesh)===edited,'load pin');
+  $('undo').click();check(encode(mesh)===branch,'undo pin restoration');
+  $('redo').click();$('pins').querySelector('button:last-child').click();
+  check(!pins.length,'remove pin');$('sculptMode').click();
   stroke(0,{ctrlKey:true});check(mesh.mask.some(Boolean),'mask');
   check(encode(decode(encode(mesh)))===encode(mesh),'round trip');
   $('clearMask').click();check(!mesh.mask.some(Boolean),'clear');
@@ -133,7 +149,8 @@ try {
   }
   check(moved>0,'coarse edit propagated');
   $('invertMask').click();check(mesh.weights.every(x=>x===1),'invert mask');
-  stroke(0);check(mesh.p.every((x,i)=>x===past.at(-1).p[i]),'fully masked');
+  const protectedMesh=encode(mesh),step=past.length;
+  stroke(0);check(encode(mesh)===protectedMesh&&past.length===step,'fully masked stroke skips history');
   $('clearMask').click();stroke(0,{ctrlKey:true});
   const coverage=()=>mesh.weights.reduce((a,b)=>a+b,0);
   const start=coverage();$('growMask').click();const grown=coverage();
@@ -146,6 +163,14 @@ try {
   check(legacy.levels.length===1,'legacy file');
   const oldV2=decode(JSON.stringify({version:2,level:0,depth:1,baseCount:3,p:Array.from(legacy.p),mask:[0,1,0],faces:[0,1,2]}));
   check(encode(oldV2).includes('\nf 1 2 3\n')&&decode(encode(oldV2)).mask[1]===1,'legacy conversion');
+  $('historyMode').click();
+  for(let i=0;i<6;i++) $('pinMesh').click();
+  check(pins.length===5&&$('pinMesh').disabled,'pin limit');
+  const pinned=encode(mesh);
+  for(let i=0;i<35;i++) $('invertMask').click();
+  check(past.length===32&&$('steps').children.length===33,'history limit');
+  $('pins').querySelector('button').click();
+  check(encode(mesh)===pinned,'pin survives history limit');
   requestAnimationFrame(()=>{
     const rgba=new Uint8Array(4);gl.readPixels(canvas.width/2,canvas.height/2,1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
     document.title=gl.getError()===0&&rgba[3]===255&&edgeSource===mesh.faces?'PASS':'FAIL: WebGL';

@@ -53,7 +53,26 @@
     <div id="builderActions"><button id="cancelMesh" title="Escape">Cancel</button><button id="createMesh">Create sculpt</button></div>
   </aside>
   <aside id="inspector">
-    <nav id="modes" aria-label="Inspector mode"><button id="sculptMode" aria-pressed="true">Sculpt</button><button id="studioMode" aria-pressed="false" title="Lighting and export · L">Studio</button></nav>
+    <nav id="modes" aria-label="Inspector mode">
+      <button id="sculptMode" aria-pressed="true">Sculpt</button>
+      <button id="studioMode" aria-pressed="false" title="Lighting and export · L">Studio</button>
+      <button id="historyMode" aria-pressed="false" title="Edit history · J">History</button>
+    </nav>
+    <div id="versions">
+      <h2>Pinned <output id="pinCount">0 / 5</output></h2>
+      <form id="pinForm">
+        <input id="pinName" type="text" placeholder="Version name" aria-label="Version name" maxlength="32" autocomplete="off">
+        <button id="pinMesh" title="Pin current mesh">Pin</button>
+      </form>
+      <div id="pins"></div>
+      <p>Pins expire when you close this tab. Restore and save each version you want to keep.</p>
+    </div>
+    <div id="timeline">
+      <h2>Edit history <output id="stepCount"></output></h2>
+      <input type="range" id="scrub" aria-label="History position" min="0" max="0" value="0">
+      <div id="steps"></div>
+      <p>Choose an edit to revisit it. A new edit replaces later steps, but pins stay.</p>
+    </div>
     <div id="dock">
      <div id="settings">
       <h2>Brush <span id="currentBrush"></span></h2>
