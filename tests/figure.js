@@ -44,7 +44,13 @@ async function testFigure(){
   }
   $('stampModes').firstElementChild.click();$('brushes').firstElementChild.click();
   const jointCount=rig.joints.length;
-  verify(jointCount>=13&&meshIslands(mesh).groups.length>=245,'detailed articulated assembly');
+  const tuft=rig.joints.findIndex(j=>j[0]==='Bristles');
+  verify(tuft>0&&rig.joints[tuft][1]===8&&rig.joints[tuft][5].length>=4,'keyed bristles follow staff');
+  verify(jointCount>=14&&meshIslands(mesh).groups.length>=270,'detailed articulated assembly');
+  const run=rig.runs.findIndex(([,id])=>id===tuft),root=rig.runs[run-1][0]*3;
+  const rotatePoint=(m,i)=>[0,4,8].map(r=>m[r]*rest[i]+m[r+1]*rest[i+1]+m[r+2]*rest[i+2]+m[r+3]);
+  let flex=0;
+  const matrixRig={...rig,runs:[]},empty=new Float32Array();
   verify(rig.joints.filter(j=>j[0].includes('pendant')&&rig.joints[j[1]][0]==='Head'&&j[5]?.length).length===2,'pendant follow-through');
   verify(mesh.mask.length<=65538&&mesh.faces.length<=393216&&text.length<16000000,'project capacity');
   verify(encode(decode(text))===text,'editable rig round trip');
@@ -214,12 +220,32 @@ async function testFigure(){
   verify(!$('playMotion').matches('[aria-pressed=true]'),'no autoplay');
   const seek=i=>{$('timeline').value=i;$('timeline').dispatchEvent(new Event('input'))};
   const fixed=rig.runs[0][0]*3,rebuilt=new Float32Array(n.length);
+  const parentLink=$('parentJoint');
+  verify(parentLink.tagName==='BUTTON','keyboard-accessible parent navigation');
+  const evaluate=poseRig;let pivotPasses=0;
+  try{
+    poseRig=(...args)=>{pivotPasses++;return evaluate(...args)};
+    $('hingeAxis').onchange();$('pivotZ').onchange();$('showRig').click();
+    verify(!pivotPasses,'neutral pivot and axis edits skip vertex passes');
+    $('joint').selectedIndex=tuft;$('joint').onchange();
+    for(const id of [8,7,2,1,0]){
+      verify(parentLink.textContent.includes(rig.joints[id][0]),'named parent '+id);
+      parentLink.click();verify($('joint').selectedIndex===id&&document.activeElement===$('joint'),'parent focus '+id);
+    }
+    verify(parentLink.disabled&&!pivotPasses,'root stops traversal without posing');
+    $('joint').selectedIndex=1;$('joint').onchange();
+  }finally{poseRig=evaluate}
   let worst=0;
   for(let i=0;i<=120;i++){
     seek(i);verify(mesh.p.every((v,k)=>Number.isFinite(v)&&(k>=fixed||v===rest[k])),'finite pose and fixed pedestal '+i);
+    const reference=poseRig(matrixRig,i,empty,empty,empty,empty)[8];
+    verify(rotatePoint(reference,root).every((v,k)=>Math.abs(v-mesh.p[root+k])<1e-6),'bristles seated at ferrule '+i);
+    const tip=root+3*(1+32*3);
+    flex=Math.max(flex,...rotatePoint(reference,tip).map((v,k)=>Math.abs(v-mesh.p[tip+k])));
     normals(mesh,rebuilt);
     for(let k=0;k<n.length;k++)worst=Math.max(worst,Math.abs(n[k]-rebuilt[k]));
   }
+  verify(flex>.01&&flex<.08,'bristle follow-through is visible and bounded');
   verify(worst<.001,'all live frame normals match full rebuild');
   verify(mesh.p.every((v,i)=>v===rest[i]),'exact loop seam');
   seek(30);const posed=mesh.p.slice();verify(posed.some((v,i)=>v!==rest[i]),'quarter pose');

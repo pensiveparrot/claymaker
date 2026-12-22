@@ -12,6 +12,9 @@ function inkDancer(){
     wand=joint('Brush staff',arm,173,247,-7),hand=joint('Glove',chest,249,119,-6),
     wind=joint('Ink trails',stand,201,251,4),
     leftDrop=joint('Left pendant',head,196,75,9),rightDrop=joint('Right pendant',head,256,75,-9);
+  const tuft=joint('Bristles',wand,111,331,0);
+  // The tuft trails direction changes; its root stays seated in the ferrule.
+  joints[tuft].push([[12,4],[35,1],[49,-3.5],[73,-4],[89,1],[108,3.5]]);
   // The head leads, then the ribbons and the brush follow at different times.
   joints[head].push([[24,6],[51,1],[84,-5],[108,-2]]);
   joints[left].push([[14,-3],[39,10],[71,-2],[96,-9]]);
@@ -77,13 +80,14 @@ function inkDancer(){
   sweep(gold,[[229,467,0],[229,467,127,101],[229,469,127,101],[229,469,0]],0,56);
   for(let i=1;i<p.length;i+=3)p[i]-=p[i+1]*.23;
   bone=body;
-  flowing(silk,[[254,194,0],[255,211,23],[262,252,18],[267,287,13],[264,306,12],[265,329,15],[262,352,13],[244,407,8],[244,426,9],[245,434,0]],0,24);
+  const stocking=0x65494f,meshSleeve=0x956e65;
+  flowing(stocking,[[254,194,0],[255,211,23],[262,252,18],[267,287,13],[264,306,12],[265,329,15],[262,352,13],[244,407,8],[244,426,9],[245,434,0]],0,24);
   sweep(black,[[246,397,0],[245,407,10],[244,425,11],[241,439,13],[235,448,12],[233,452,0]],7,20);
   oval(gold,237,449,19,13,4,15);oval(black,237,445,20,13,6,16);
   oval(black,242,432,14,9,14,10,-3);line(gold,25,1.5,234,430,241,432,251,427);
   line(gold,20,1.6,235,421,244,425,254,419);oval(light,244,425,22,3,3,2);
   bone=leg;
-  flowing(silk,[[210,190,0],[212,219,22],[219,245,23],[237,291,17],[247,307,14],[253,316,0]],10,24);
+  flowing(stocking,[[210,190,0],[212,219,22],[219,245,23],[237,291,17],[247,307,14],[253,316,0]],10,24);
   sweep(black,[[252,313,0],[242,305,12],[218,270,13],[206,242,9],[200,235,0]],-10,18);
   line(gold,33,2,221,277,233,270,247,269);line(plum,32,4,224,283,237,276,248,275);
   // Layered bell coat, pleats, brocade and piping.
@@ -177,28 +181,30 @@ function inkDancer(){
   rod(114,319,311,92,5,red,55);rod(283,126,312,91,8,gold,55);rod(301,101,314,90,9,light,55);
   rod(101,339,173,255,11,gold,55);rod(128,307,169,259,6,light,64);
   for(const [x,y,r] of [[170,256,10],[138,294,12],[126,309,14],[104,333,20]])oval(gold,x,y,58,r,r*.86,r);
+  bone=tuft;
   sweep(cream,[[111,331,0],[92,347,27],[76,367,36],[56,396,30],[33,434,0]],50,32);
   for(let i=-3;i<=3;i++){
     const x=i*7;
-    sweep(i%2?0xd6ced0:0xfffaee,[[106+x,337+x*.56,0],[85+x,350+x*.6,7],[66+x,374+x*.6,8],[48+x*.7,405+x*.45,5],[33,434,0]],83-Math.abs(i)*3,12);
+    sweep(i%2?0xd6ced0:0xfffaee,[[106+x,337+x*.56,0],[85+x,350+x*.6,7,7,69-Math.abs(i)*3],[66+x,374+x*.6,8,8,80-Math.abs(i)*3],[48+x*.7,405+x*.45,5,5,70-Math.abs(i)*3],[33,434,0]],50,12);
   }
   for(let i=-3;i<=3;i++){
     const x=i*7;
-    flowing(0xb8acb3,[[94+x,342+x*.56,0],[72+x,360+x*.6,1.5],[53+x*.8,393+x*.5,2],[33,434,0]],91-Math.abs(i)*3,8);
+    flowing(0xb8acb3,[[94+x,342+x*.56,0,0,57],[72+x,360+x*.6,1.5,1.5,89-Math.abs(i)*3],[53+x*.8,393+x*.5,2,2,85-Math.abs(i)*3],[33,434,0,0,50]],50,8);
   }
+  bone=wand;
   rod(280,125,289,115,9,light,58);rod(298,107,305,99,10,gold,58);
   line(gold,94,5,57,320,80,339,108,348,124,373,126,396);
   line(light,99,1.6,58,318,80,336,109,345,126,373);
   line(light,88,3,84,338,109,309,137,330,117,356);
   bone=arm;
-  sweep(silk,[[204,107,0],[198,121,13],[191,165,10],[181,207,9],[172,240,7],[171,250,0]],44,16);
+  sweep(meshSleeve,[[204,107,0],[198,121,13],[191,165,10],[181,207,9],[172,240,7],[171,250,0]],44,16);
   line(gold,56,1.5,193,121,184,165,171,220);oval(red,175,230,51,9,5,7);
   for(let i=0;i<3;i++)line(i===1?red:light,54,1.2,168+i,226-i*5,185+i,231-i*5);
   oval(black,173,245,58,9,14,9,0);for(let i=0;i<4;i++)oval(silk,168+i*3,246+i,66,2,6,2,-2,10);
   bone=hand;
-  sweep(silk,[[250,104,0],[251,116,13],[244,145,11],[237,151,0]],45,16);
+  sweep(meshSleeve,[[250,104,0],[251,116,13],[244,145,11],[237,151,0]],45,16);
   oval(cream,253,114,50,12,12,12);oval(gold,255,116,60,7,7,5);
-  sweep(silk,[[254,145,0],[242,144,10],[220,137,11],[190,119,8],[178,114,0]],61,16);
+  sweep(meshSleeve,[[254,145,0],[242,144,10],[220,137,11],[190,119,8],[178,114,0]],61,16);
   for(let i=0;i<3;i++)oval(i===1?red:cream,187+i*6,117+i*3,62,4,10,9,-4);
   oval(cream,176,111,63,11,7,7,5);
   for(let i=0;i<4;i++)line(cream,65,1.9,176,109+i*2,165,102+i*4,156+i*2,99+i*5);
@@ -206,9 +212,37 @@ function inkDancer(){
   for(const [x,y,s] of [[76,100,1],[348,264,-1],[356,369,-1]]){
     for(let i=0;i<2;i++)flowing(i?teal:jade,[[x,y+i*5,0],[x+36*s,y+3+i*6,2],[x+85*s,y+4+i*7,3],[x+99*s,y+10+i*8,3],[x+86*s,y+17+i*9,4],[x+43*s,y+17+i*10,3],[x+21*s,y+15+i*9,0]],-58-i*4);
   }
+  // Raised brocade tabard, side ties and boot straps. Append trim so existing
+  // numbered selections on the staff and costume stay stable.
+  bone=body;
+  sweep(black,[[218,172,0],[221,185,10,3],[238,219,12,4],[249,252,13,4],[251,258,0]],57,20);
+  for(const s of [-1,1]){
+    line(cream,61,1,221+s*9,185,238+s*12,219,249+s*12,252,251,257);
+    for(let i=0;i<4;i++){
+      const x=229+5*i,y=200+14*i;
+      line(light,63,.85,x,y+5,x+s*6,y,x+s*5,y-4,x+s*2,y-2,x+s*4,y);
+    }
+    const x=275+s*5;
+    line(black,44,2,275,229,x+s*5,224,x+s*7,230,275,229,x,242);
+    oval(gold,x,242,45,1.3,2,1,0,8);
+  }
+  line(black,20,2,245,253,259,255,277,251);
+  line(gold,22,.65,245,254,259,256,277,252);
+  bone=leg;
+  line(black,38,2,209,261,224,253,239,252);
+  for(const s of [-1,1])line(black,42,1.6,223,254,223+9*s,249,223+10*s,255,223,254,223+s*4,264);
+  oval(light,223,254,44,2,2,1);
+  bone=wand;
+  for(let i=0;i<4;i++){
+    const x=163-9*i,y=269+11*i;
+    rod(x-10,y-8,x+10,y+8,1.7,i%2?gold:light,72);
+  }
+  bone=hand;
+  line(cream,70,2.4,175,111,174,104,169,100);
+  for(let i=0;i<3;i++)line(red,69,1,168-i*2,105+3*i,165-i*2,108+3*i);
   const result=singleLevel(new Float32Array(p),new Float32Array(p.length/3),new Uint32Array(faces));
   const hinges=joints.map(()=>[2,0]);
-  hinges[head]=[1,8/246];hinges[leg]=[0,10/246];hinges[hand]=[0,45/246];
+  hinges[tuft]=[2,50/246];hinges[head]=[1,8/246];hinges[leg]=[0,10/246];hinges[hand]=[0,45/246];
   result.paint.set(colors);Object.assign(result.levels[0],{name:'Ink Dancer',rig:{joints,runs,hinges}});
   return result;
 }

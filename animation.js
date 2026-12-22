@@ -90,7 +90,7 @@ function bindIsland(model,rig,id,parent,name){
     if(x===start.joint[2]&&y===start.joint[3]&&z===(rig.hinges?.[start.index][1]??0))return;
     joint.selectedIndex=start.index;start.joint[2]=x;start.joint[3]=y;
     if(rig.hinges||z)hinge()[1]=z;
-    updatePivotFields();show();
+    updatePivotFields();refreshHinge();
   }
   overlay.onpointerdown=e=>{
     if(grab||e.button!==0||!e.target.hasAttribute('data-id'))return;
@@ -286,8 +286,12 @@ function bindIsland(model,rig,id,parent,name){
   function updateJoint(){
     previewScope();
     rebuildKeys();updatePivotFields();const parent=current()[1];
-    $('parentJoint').textContent=parent<0?'Root joint':'Parent · '+rig.joints[parent][0];
+    $('parentJoint').disabled=parent<0;
+    $('parentJoint').textContent=parent<0?'Root joint':'Go to parent · '+rig.joints[parent][0];
   }
+  $('parentJoint').onclick=()=>{
+    joint.selectedIndex=current()[1];joint.onchange();joint.focus();
+  };
   joint.onchange=()=>{updateJoint();keyControls(Number(time.value));updateOverlay()};
   swing.oninput=()=>{
     const j=current(),frame=Number(time.value);
@@ -326,15 +330,19 @@ function bindIsland(model,rig,id,parent,name){
   function hinge(){
     rig.hinges??=rig.joints.map(()=>[2,0]);return rig.hinges[joint.selectedIndex];
   }
+  function refreshHinge(){
+    // Zero local rotation inherits the parent matrix regardless of pivot or axis.
+    if(jointAngle(current(),Number(time.value))===0)updateOverlay();else show();
+  }
   $('hingeAxis').onchange=()=>{
-    pause();hinge()[0]=Number($('hingeAxis').value);show();
+    pause();hinge()[0]=Number($('hingeAxis').value);refreshHinge();
   };
   for(const [axis,id] of ['pivotX','pivotY','pivotZ'].entries())$(id).onchange=()=>{
     pause();const field=$(id),value=field.valueAsNumber;
     const target=axis===2?hinge():current(),index=axis===2?1:2+axis;
     if(Number.isFinite(value)&&Math.abs(value)<=10000)target[index]=value;
     else field.value=target[index];
-    toggle.setAttribute('aria-pressed','true');show();
+    toggle.setAttribute('aria-pressed','true');refreshHinge();
   };
   $('motionView').onchange=()=>{
     const id=$('motionView').value;

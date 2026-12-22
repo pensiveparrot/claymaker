@@ -294,7 +294,7 @@ aside nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 body:has(#motion[open]) .views{visibility:hidden}
 body:has(#motion[open]) :is(.viewportTools,#navBar,#inspector>*,#wire,#notice,footer span:last-child){visibility:hidden}
 #motion p{margin:5px 0 8px;font-size:12px}
-#motion #parentJoint{margin-top:0}
+#motion #parentJoint{margin-top:0;white-space:normal;overflow-wrap:anywhere;min-height:36px}
 #motion #swing:disabled{opacity:.65}
 #motion #swing:disabled::-webkit-slider-thumb{background:#999}
 #motion label{justify-content:space-between;margin:7px 0 3px}

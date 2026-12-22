@@ -661,8 +661,9 @@ reverseStroke.onclick=()=>{
 };
 // Pointer Events button 5 is the inverted pen tip; mouse side buttons stay navigation.
 function penEraser(e){return e.pointerType==='pen'&&(e.button===5||!!(e.buttons&32))}
+function erasable(tool){return tool==='Paint'||tool==='Mask'||tool==='Stamp'}
 function reversed(e,tool){
-  if(penEraser(e)&&(tool==='Paint'||tool==='Mask'))return true;
+  if(penEraser(e)&&erasable(tool))return true;
   const latched=!e.ctrlKey&&!reverseStroke.hidden&&reverseStroke.getAttribute('aria-pressed')==='true';
   return tool!=='Move'&&tool!=='Smooth'&&tool!=='Relax'&&!!e.altKey!==latched;
 }
@@ -703,7 +704,7 @@ canvas.onpointerdown=e=>{
   e.preventDefault();
   if(e.pointerType!=='keyboard')canvas.setPointerCapture(e.pointerId);
   const [x,y]=cursor(e);
-  const erase=penEraser(e)&&(e.ctrlKey||brush==='Paint'||brush==='Mask');
+  const erase=penEraser(e)&&(e.ctrlKey||erasable(brush));
   const primary=e.button===0||erase;
   if((navMode!=='Draw'||(e.pointerType==='touch'&&$('touchNav').checked))&&primary){
     drag={id:e.pointerId,x,y,tool:navMode==='Pan'?'Pan':'Orbit'};

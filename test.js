@@ -575,6 +575,13 @@ try {
   $('undo').click();check(encode(mesh)===unpainted,'undo paint');
   $('redo').click();stroke(30,{altKey:true});check(encode(mesh)!==painted,'erase paint');
   const erased=encode(mesh),eraser={pointerType:'pen',button:5,pressure:1},cameraBefore=[panX,panY];
+  $('stampBrush').click();
+  for(const target of $('stampModes').children){
+    target.click();canvas.onpointerdown({...e,...eraser});
+    check(drag?.imprint&&drag.sign===-1,'pen eraser subtracts stamp '+target.textContent);
+    canvas.onpointercancel({...e,type:'pointercancel'});check(encode(mesh)===erased,'cancel eraser stamp');
+  }
+  $('stampModes').firstElementChild.click();$('paintBrush').click();
   $('undo').click();$('reverseStroke').click();stroke(30,eraser);
   check(encode(mesh)===erased&&panX===cameraBefore[0]&&panY===cameraBefore[1],'pen eraser matches subtract without panning or double reversal');
   $('reverseStroke').click();$('undo').click();$('invertMask').click();
