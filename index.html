@@ -146,6 +146,7 @@
         <h2 id="moveLabel">Drag direction</h2>
         <div id="moveModes" role="group" aria-labelledby="moveLabel" aria-describedby="moveHelp">
           <button id="moveFree" aria-pressed="true">Free</button>
+          <button id="moveDepth" aria-pressed="false">Depth</button>
           <button id="moveHorizontal" aria-pressed="false">Horizontal</button>
           <button id="moveVertical" aria-pressed="false">Vertical</button>
         </div>
@@ -407,6 +408,14 @@
   <label for="keyCurve">Between keys</label>
   <select id="keyCurve" aria-describedby="curveHelp"><option>Smooth</option><option>Linear</option><option>Hold</option></select>
   <p id="curveHelp">Add a key to choose timing.</p>
+  <details id="transferMotion">
+    <summary>Copy motion</summary>
+    <label for="motionSource">From joint</label><select id="motionSource" aria-describedby="transferHelp"></select>
+    <label id="invertLabel"><input type="checkbox" id="invertMotion">Invert angles</label>
+    <p id="transferHelp">Replace this joint’s Swing, keys and timing. Keep its parent, axis and pivot.</p>
+    <button id="copyMotion">Copy to selected joint</button>
+    <p role="status" id="copyResult"></p>
+  </details>
   <details id="editJoint">
     <summary>Edit selected joint</summary>
     <label for="editName">Joint name</label><input id="editName" maxlength="48" required>

@@ -100,6 +100,14 @@ function reviseJoint(rig,id,{name,parent}){
   if(parent!==undefined)j[1]=parent;
   if(name!==undefined)j[0]=name.trim();
 }
+function transferTrack(rig,to,from,invert=false){
+  const target=rig.joints[to],source=rig.joints[from];
+  if(!target||!source||to===from)throw Error('Select two different joints.');
+  const sign=invert?-1:1;
+  target.length=5;target[4]=sign*source[4];
+  if(source[5])target.push(source[5].map(([frame,angle])=>[frame,sign*angle]));
+  if(source[6])target.push(source[6]);
+}
 function bindIsland(model,rig,id,parent,name){
   const batch=bindingBatch(model,rig);
   if(!batch.add(Array.isArray(id)?id:[id],parent,name))return false;
@@ -400,7 +408,20 @@ function bindIsland(model,rig,id,parent,name){
     $('parentJoint').disabled=parent<0;
     $('parentJoint').textContent=parent<0?'Root joint':'Go to parent · '+rig.joints[parent][0];
     if($('editJoint').open)editFields();
+    const menu=$('motionSource'),to=joint.selectedIndex;
+    $('copyResult').textContent='';$('copyMotion').disabled=rig.joints.length<2;
+    if(menu.options.length!==rig.joints.length)menu.replaceChildren(...rig.joints.map(([name],i)=>new Option(`${i} · ${name}`,i)));
+    if(menu.dataset.previous!==undefined)menu.options[+menu.dataset.previous].disabled=false;
+    menu.options[to].disabled=true;menu.dataset.previous=to;
+    if(menu.selectedIndex===to||menu.selectedIndex<0)menu.selectedIndex=rig.joints.length===1?-1:to===0?1:0;
   }
+  $('transferMotion').ontoggle=()=>{if($('transferMotion').open)pause()};
+  $('copyMotion').onclick=()=>{
+    pause();const from=$('motionSource').selectedIndex;
+    transferTrack(rig,joint.selectedIndex,from,$('invertMotion').checked);
+    rebuildKeys();updateCurve();show();
+    $('copyResult').textContent=`Copied ${rig.joints[from][0]} to ${current()[0]}. Save motion to keep it.`;
+  };
   function editFields(){
     $('editName').value=current()[0];$('editResult').textContent='';
     const choices=rig.joints.slice(0,joint.selectedIndex).map(([name],id)=>new Option(`${id} · ${name}`,id));
@@ -412,7 +433,7 @@ function bindIsland(model,rig,id,parent,name){
     pause();const id=joint.selectedIndex,parent=Number($('editParent').value),old=current()[1];
     try{reviseJoint(rig,id,{name:$('editName').value,parent})}
     catch(error){$('editResult').textContent=error.message;$('editName').focus();return}
-    joint.options[id].textContent=current()[0];updateJoint();
+    joint.options[id].textContent=current()[0];$('motionSource').options[id].textContent=`${id} · ${current()[0]}`;updateJoint();
     if(old!==parent){
       // Lines precede the cached pivot buttons. Shift only the connector
       // prefix when crossing the root boundary; retain every pivot node.
@@ -505,6 +526,8 @@ function bindIsland(model,rig,id,parent,name){
     $('followLabel').hidden=follow.hidden=true;follow.checked=false;
     $('spotlight').setAttribute('aria-pressed',inspecting);
     toggle.setAttribute('aria-pressed',inspecting);
+    $('transferMotion').open=false;$('invertMotion').checked=false;
+    $('motionSource').replaceChildren();delete $('motionSource').dataset.previous;
     $('editJoint').open=false;$('rigTools').open=false;$('bindPart').removeAttribute('max');
     $('alsoBind').value='';$('alsoBind').removeAttribute('aria-invalid');
     $('bindPart').value=$('partNumber').value||1;$('jointName').value=$('bindStatus').textContent='';

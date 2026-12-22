@@ -483,7 +483,7 @@ for(const button of $('moveModes').children){
   button.onclick=()=>{
     $(moveMode).setAttribute('aria-pressed',false);
     moveMode=button.id;button.setAttribute('aria-pressed',true);
-    $('moveHelp').textContent=moveMode==='moveFree'?'Drag in any direction.':`${button.textContent} only in the current view. Select Free to unlock.`;
+    $('moveHelp').textContent=moveMode==='moveDepth'?'Up pulls toward you. Down pushes away. Sideways motion is ignored.':moveMode==='moveFree'?'Drag in any direction.':`${button.textContent} only in the current view. Select Free to unlock.`;
     controls();
   };
 }
@@ -794,7 +794,7 @@ canvas.onpointerdown=e=>{
     if(tool==='Move'||tool==='Layer'||drag.load)drag.fixedRadius=radius()/scale;
     if(tool==='Move'){
       drag.mode=moveMode;drag.gain=fineMove ? .25 : 1;
-      drag.ids=moveSelection(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds);
+      drag.ids=moveSelection(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds,drag);
       drag.patch=drag.partPatch||normalPatch(mesh,drag.ids);
     }
     if(tool==='Layer'||drag.load){drag.base=drag.before.p;drag.baseNormals=freezeNormals(drag.partIds)}
@@ -848,13 +848,10 @@ function movePointer(e,force=strokePressure(e),viewport){
   else if(drag.tool==='Move'){
     // Apply total displacement to the original selection, not to a moving falloff.
     view.matrix=null;
-    for(const a of drag.ids){
-      const i=3*a;
-      for(let k=0;k<3;k++)mesh.p[i+k]=drag.before.p[i+k];
-    }
-    const u=drag.mode==='moveVertical'?0:dx*drag.gain/scale,v=drag.mode==='moveHorizontal'?0:-dy*drag.gain/scale;
+    const depth=drag.mode==='moveDepth';
+    const u=depth||drag.mode==='moveVertical'?0:dx*drag.gain/scale,v=drag.mode==='moveHorizontal'?0:-dy*drag.gain/scale;
     drag.pressure=force;drag.lastX=e.clientX;drag.lastY=e.clientY;
-    stamp(drag.center,e,unrotate(rotation,u,v,0),force);refresh(false,drag.patch);return;
+    stamp(drag.center,e,unrotate(rotation,u,depth?0:v,depth?v:0),force);refresh(false,drag.patch);return;
   } else {
     const distance=Math.hypot(dx,dy),spacing=drag.spacing||Math.max(2,radius()*Number($('spacing').value)/100);
     const pressure=force;

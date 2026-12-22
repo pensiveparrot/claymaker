@@ -1067,18 +1067,22 @@ function frontSelection(n,rotation,part=null){
   return ids;
 }
 // A Move drag always deforms the same points relative to its starting mesh.
-function moveSelection(p,center,radius,group,part=null){
-  const stamps=group.matrices.map(m=>mapped(m,center)),ids=[];
+function moveSelection(p,center,radius,group,part=null,state=null){
+  const stamps=group.matrices.map(m=>mapped(m,center)),ids=[],owners=state?[]:null;
   const count=part?part.length:p.length/3;
   for(let i=0;i<count;i++){
     const vertex=part?part[i]:i;
-    if(nearestStamp(p,vertex*3,stamps,radius*radius)>=0)ids.push(vertex);
+    const owner=nearestStamp(p,vertex*3,stamps,radius*radius);
+    if(owner>=0){ids.push(vertex);owners?.push(owner)}
   }
+  if(state){state.owners=Uint8Array.from(owners);state.moveGroup=group;state.moveStamps=stamps}
   return ids;
 }
 function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,alpha=null,projection=null,indexForStroke=null,stroke=null) {
   let links,plane,maxChange=0;
-  const stamps=group.matrices.map(m=>mapped(m,center));
+  // Owners index the symmetry copies at contact, even if the next stroke's settings change.
+  if(stroke?.moveGroup)group=stroke.moveGroup;
+  const stamps=stroke?.moveStamps??group.matrices.map(m=>mapped(m,center));
   const subset=tool==='Move'?stroke?.ids:indexForStroke?.(stamps,radius);
   const total=subset?subset.length:mask.length;
   const polish=tool==='Polish';let planeOffset=0;
@@ -1116,10 +1120,11 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   const directions=(plane||delta)&&group.matrices.map(m=>mapped(m,plane||delta));
   const axis=group.axis,u=(axis+1)%3,v=(axis+2)%3;
   const centered=axis>=0&&Math.hypot(center[u],center[v])<1e-7;
-  const layer=tool==='Layer',source=layer||steady?stroke.base:p;
+  const layer=tool==='Layer',owners=tool==='Move'&&stroke?.owners;
+  const source=owners?stroke.before.p:layer||steady?stroke.base:p;
   for(let point=0;point<total;point++) {
     const a=subset?subset[point]:point;
-    const i=a*3,j=nearestStamp(source,i,stamps,radius*radius);
+    const i=a*3,j=owners?owners[point]:nearestStamp(source,i,stamps,radius*radius);
     if(j<0)continue;
     const c=stamps[j],direction=directions?.[j];
     const dx=c[0]-source[i],dy=c[1]-source[i+1],dz=c[2]-source[i+2];
@@ -1132,7 +1137,7 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
       stroke.peak[a]=Math.abs(w);
     }
     let amount=w*(1-mask[a]);
-    if(!amount&&!layer)continue;
+    if(!amount&&!layer&&!owners)continue;
     // Integrate along frozen normals. A smooth ceiling avoids a hard plateau
     // while preserving the wider, flatter Clay footprint and partial masks.
     if(steady){

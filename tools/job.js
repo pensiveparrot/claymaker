@@ -72,6 +72,10 @@ function changeRig(model,changes){
       if(edit.axis)rig.hinges[id][0]='XYZ'.indexOf(edit.axis);
       if(edit.pivot)[j[2],j[3],rig.hinges[id][1]]=edit.pivot;
     }
+    if(edit.copyFrom!==undefined){
+      if(edit.keys!==undefined)throw Error('Choose copyFrom or keys, not both');
+      transferTrack(rig,id,edit.copyFrom,edit.invert);
+    }else if(edit.invert!==undefined)throw Error('Invert requires copyFrom');
     if(edit.keys) {
       if(edit.keys.length)j[5]=edit.keys;else j.length=5;
     }
@@ -86,7 +90,7 @@ function packBytes(data){
   for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
   return btoa(s);
 }
-function applyStroke(model,{part,brush,strength,radius,path,rgb,height=.15},scratch){
+function applyStroke(model,{part,brush,strength,radius,path,rgb,delta,height=.15},scratch){
   const id=part-1,paint=brush==='Paint',mask=brush==='Mask';
   if(!mask&&model.levels[0].locks?.[id])throw Error(`Part ${part} is locked`);
   const patch=islandPatch(model,id),ids=paint?meshIslands(model).groups[id]:patch.vertices;
@@ -111,16 +115,17 @@ function applyStroke(model,{part,brush,strength,radius,path,rgb,height=.15},scra
       else{state.peak=coverage;state.height=height}
     }
   }
-  if(!mask&&!paint&&brush!=='Smooth'){
+  if(!mask&&!paint&&brush!=='Smooth'&&brush!=='Move'){
     scratch.normal??=new Float32Array(model.p.length);
     normals(model,scratch.normal,patch);
   }
   // Dab centers are explicit samples in the rest mesh, not screen pixels.
   const points=paint?model.positions:before.p,group=symmetryGroup();
+  if(brush==='Move')state.ids=moveSelection(before.p,path[0],radius,group,ids,state);
   const index=(paint||mask||frozen)&&path.length>1&&gridWorthwhile(ids.length,radius,1)?strokeIndex(points,ids):()=>ids;
   for(const center of path){
     if(paint)paintDab(model,rgb,strength,center,radius,group,1,null,index,state);
-    else dab(model,scratch.normal,brush,center,radius,strength,group,null,1,null,null,index,state);
+    else dab(model,scratch.normal,brush,center,radius,strength,group,delta,1,null,null,index,state);
   }
   if(!paint)propagate(model,before);
   const field=paint?'paint':mask?'mask':'p';

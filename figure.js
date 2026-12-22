@@ -245,9 +245,17 @@ function inkDancer(){
   for(let i=0;i<3;i++)line(i===1?red:light,54,1.2,168+i,226-i*5,185+i,231-i*5);
   oval(black,173,245,58,9,14,9,0);for(let i=0;i<4;i++)oval(silk,168+i*3,246+i,66,2,6,2,-2,10);
   bone=hand;
-  sweep(meshSleeve,[[250,104,0],[251,116,13],[244,145,11],[237,151,0]],45,16);
+  const sleeveStart=p.length/3;
+  sweep(meshSleeve,[[250,104,0],[251,116,12,13,45],[244,145,10,11,50],[237,151,0]],45,16);
   oval(cream,253,114,50,12,12,12);oval(gold,255,116,60,7,7,5);
-  sweep(meshSleeve,[[254,145,0],[242,144,10],[220,137,11],[190,119,8],[178,114,0]],61,16);
+  sweep(meshSleeve,[[254,145,0],[242,144,10,11,54],[220,137,10,11,59],[190,119,7,8,62],[178,114,0]],61,16);
+  // Warmer translucent-looking fabric at the elbow, fading into the cuff.
+  for(let v=sleeveStart;v<p.length/3;v++){
+    const j=4*v;
+    if(colors[j]!==meshSleeve>>16)continue;
+    const warmth=Math.round(34*Math.max(0,Math.min(1,(p[3*v+2]*246-42)/28)));
+    colors[j]+=warmth;colors[j+1]+=Math.round(warmth*.76);colors[j+2]+=Math.round(warmth*.7);
+  }
   for(let i=0;i<3;i++)oval(i===1?red:cream,187+i*6,117+i*3,62,4,10,9,-4);
   oval(cream,176,111,63,11,7,7,5);
   // Taper each gloved finger through a bent knuckle.

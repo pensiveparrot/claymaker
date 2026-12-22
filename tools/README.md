@@ -171,6 +171,14 @@ For example, after inspecting a robot with an unrigged, disconnected part 2:
 - `view`: `Front` (default), `Right`, `Left`, `Back`, `Top`, `Bottom` or `Isometric`. `frame` defaults to 0 and renders a single 768 × 768 image. Instead, `frames` takes 2–8 frame numbers in the requested order, inclusive range 0–120. Sheets use 384 × 384 tiles, up to four per row, left to right then down. By default one camera fit covers all requested poses; `follow:true` pans between them at constant scale. Separate jobs refit independently, so exported pixels are not a fixed-camera numerical comparison between jobs.
 - The PNG uses the active subdivision level. The GLB uses that level and the full animation if present. The project keeps editable rest geometry, levels and motion. The frame request never bakes a pose. MCP returns a JSON text content block and one PNG image block. CLI returns only the JSON report; the PNG is on disk either way.
 
+### Transfer a motion track
+
+```json
+{"changes":[{"joint":5,"copyFrom":4,"invert":true}],"frames":[0,39,78]}
+```
+
+This copies Left ribbon to Right ribbon, reversing local angles. Inspect joint 5 at frame 39: −10° instead of the source’s +10°. `copyFrom` is a different, existing zero-based joint. It copies Swing, keys and interpolation, not parent, pivot, axis, identity or bindings. Each key is independent. An unkeyed source clears target keys. The copy takes O(K) time and space for K source keys, excluding validation and posing. Changes run in order. Use `copyFrom` instead of `keys`; `invert` is optional and requires `copyFrom`. You may override `curve` after a keyed copy in the same change.
+
 ### Choose how poses connect
 
 Pass `curve` in `changes` on an existing keyed joint or alongside its first keys. The setting applies to the entire joint. `Smooth` eases at the endpoints, `Linear` keeps constant angular speed between keys, and `Hold` switches at key times. The angle is local to the parent. Frame 120 returns to zero even in Hold mode.
@@ -220,6 +228,14 @@ With `clay_build`, choose **either** an existing `source` **or** `primitives` fo
 ![Four rendered Copperwing poses](../copperwing.png)
 
 **Cost:** templates are shared by shape and detail within a build. A detail-1 sphere creates 1,026 vertices rather than building 16,386 and discarding the finer levels. After template generation, assembly writes O(V + F) points and faces. Binding accumulates pending assignments by part; with cached connectivity, the batch visits selected points for centroids and rebuilds runs once, O(V + S) expected for V vertices and S selected vertex visits including repeated bindings. This excludes rendering, browser launch, validation and serialization.
+
+### Pull a patch in 3D
+
+```json
+{"primitives":[{"shape":"Sphere","size":[1,1,1],"detail":2}],"strokes":[{"brush":"Move","part":1,"strength":0.5,"radius":0.22,"path":[[0,0,0.5]],"delta":[0,0,0.15]}],"view":"Right"}
+```
+
+Move uses one rest-space anchor, not a sampled path. `delta` is a displacement (each XYZ component −2 to 2 working units), not the endpoint. Strength 0–1 scales the pull before falloff and mask protection. Here the center moves +0.075 along Z. The Right view shows the profile; changing the camera does not rotate the vector. For an existing character, use `part` and `rest` from `clay_pick`, then inspect the new project before picking again. Unlike `transforms`, this shapes a local patch rather than moving the entire part.
 
 ### Sculpt and paint a character
 

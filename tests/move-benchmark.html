@@ -1,27 +1,31 @@
 <!doctype html><meta charset="utf-8"><title>Move benchmark</title>
 <pre id="result"></pre><script src="../mesh.js"></script>
 <script>
-// Both paths cache the Move selection. Only the normal update differs.
+// Compare the original restore + nearest search against the frozen-owner path.
 const mesh=subdivide(sphere()),base=mesh.p.slice(),group=symmetryGroup(1);
 const center=[.2,0,.98],radius=.15;
 const n=new Float32Array(base.length);
-function drag(local){
+function drag(local,reuse=false){
   mesh.p.set(base);normals(mesh,n);
   const start=performance.now();
-  const ids=moveSelection(base,center,radius,group),patch=local?normalPatch(mesh,ids):null;
+  const state={before:{p:base}};
+  const ids=state.ids=moveSelection(base,center,radius,group,null,reuse?state:null),patch=local?normalPatch(mesh,ids):null;
   for(let j=0;j<100;j++){
-    for(const a of ids)for(let k=0;k<3;k++)mesh.p[3*a+k]=base[3*a+k];
-    dab(mesh,n,'Move',center,radius,.6,group,[j/1000,.05,-.025],1,null,null,null,{ids});
+    if(!reuse)for(const a of ids)for(let k=0;k<3;k++)mesh.p[3*a+k]=base[3*a+k];
+    dab(mesh,n,'Move',center,radius,.6,group,[j/1000,.05,-.025],1,null,null,null,state);
     normals(mesh,n,patch);
   }
   return performance.now()-start;
 }
 drag(false);const expected=mesh.p.slice(),expectedNormals=n.slice();drag(true);
-const full=[],cached=[];
+drag(true,true);
+const full=[],cached=[],frozen=[];
 for(let i=0;i<7;i++){
   full.push(drag(false));cached.push(drag(true));
   if(!mesh.p.every((v,j)=>v===expected[j]&&n[j]===expectedNormals[j]))throw Error('Move mismatch');
+  frozen.push(drag(true,true));
+  if(!mesh.p.every((v,j)=>v===expected[j]&&n[j]===expectedNormals[j]))throw Error('Frozen Move mismatch');
 }
 const median=values=>values.sort((a,b)=>a-b)[3].toFixed(2);
-document.title=document.getElementById('result').textContent=`100 Move samples, median of 7: full normals ${median(full)} ms, local normals ${median(cached)} ms. Identical positions and normals.`;
+document.title=document.getElementById('result').textContent=`100 Move samples, median of 7: full normals ${median(full)} ms, local normals ${median(cached)} ms, local + frozen ${median(frozen)} ms. Identical positions and normals.`;
 </script>

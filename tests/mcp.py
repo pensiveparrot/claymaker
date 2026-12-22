@@ -68,6 +68,10 @@ with tempfile.TemporaryDirectory() as folder:
             curves,_=call('clay_build',source=linked['files']['project'],changes=[dict(joint=1,curve='Hold'),dict(joint=2,curve='Linear')])
             via_glb,_=call('clay_inspect',source=curves['files']['glb'])
             assert [j['curve'] for j in via_glb['joints']]==[None,'Hold','Linear',None]
+            mirrored,_=call('clay_build',source=curves['files']['project'],changes=[dict(joint=3,copyFrom=1,invert=True)])
+            assert mirrored['joints'][3]==dict(curves['joints'][3],curve='Hold',keys=[[30,-25]])
+            for edit in [dict(joint=1,copyFrom=1),dict(joint=1,invert=True),dict(joint=1,copyFrom=2,keys=[])]:
+                call('clay_build',fail=True,changes=[edit])
             call('clay_build',fail=True,changes=[dict(joint=0,curve='Linear')])
             call('clay_build',fail=True,source='pair.obj',strokes=[dict(part=1,brush='Smooth',strength=-1,radius=.1,path=[[0,0,0]])])
             for parent in [2,3]:
@@ -101,6 +105,11 @@ with tempfile.TemporaryDirectory() as folder:
             baseline=vertices(original)
             assert points[:3]==baseline[:3] and points[4:]==baseline[4:] and 0.02778<points[3][2]<0.02779
             assert sampled['effects']==[1]
+            pull=dict(stroke,brush='Move',delta=[0,0,.1],strength=.5)
+            pulled,_=call('clay_build',source='pair.obj',strokes=[pull])
+            assert pulled['effects']==[1] and abs(vertices(pulled)[3][2]-.075)<1e-6 and vertices(pulled)[:3]==baseline[:3]
+            for bad in [dict(pull,path=[anchor,anchor]),dict(stroke,brush='Move'),dict(stroke,delta=[0,0,1])]:
+                call('clay_build',fail=True,source='pair.obj',strokes=[bad])
             layer=dict(stroke,brush='Layer',height=.2)
             stamp,_=call('clay_build',source='pair.obj',strokes=[layer])
             repeat,_=call('clay_build',source='pair.obj',strokes=[dict(layer,path=[anchor]*8)])
@@ -191,6 +200,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 23 invalid jobs, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, eleven scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 29 invalid jobs, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

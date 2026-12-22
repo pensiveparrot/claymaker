@@ -541,6 +541,29 @@ try {
   $('undo').click();check(encode(mesh)===initial,'undo Layer');
   $('brushes').children[1].click();
   check(!$('moveOptions').hidden,'visible Move constraint controls');
+  check(!!$('moveDepth'),'depth axis for Move');$('moveDepth').click();
+  const depthBase=mesh.p.slice(),depthPen={...e,pointerType:'pen',pressure:1};
+  canvas.onpointerdown(depthPen);
+  const nearest=nearestStamp;let lookups=0;
+  try{
+    nearestStamp=(...args)=>{lookups++;return nearest(...args)};
+    canvas.onpointermove({...depthPen,clientY:e.clientY-25,clientX:e.clientX+16});
+    check(mesh.p[14]>depthBase[14]&&mesh.p.every((v,i)=>i%3===2||v===depthBase[i]),'Move depth ignores sideways motion');
+    canvas.onpointermove({...depthPen,pressure:0,clientY:e.clientY-30});
+    check(mesh.p.every((v,i)=>v===depthBase[i]),'Move zero force restores original');
+    check(!lookups,'Move reuses nearest symmetry assignment');
+  }finally{nearestStamp=nearest}
+  canvas.onpointercancel({...e,type:'pointercancel'});
+  keyPress('Enter');keyPress('ArrowDown');check(mesh.p[14]<depthBase[14],'keyboard pushes in depth');keyPress('Escape');
+  check(encode(mesh)===initial,'cancel depth move');
+  const wasMirrored=mirrors;
+  $('mirrorMode').click();const offsetDepth={...depthPen,clientX:e.clientX+50};
+  canvas.onpointerdown(offsetDepth);canvas.onpointermove({...offsetDepth,clientY:e.clientY-25});
+  const bothSides=mesh.p.slice();check(drag.owners.includes(1),'Move includes reflected points');$('noSym').onclick();
+  canvas.onpointermove({...offsetDepth,clientY:e.clientY-20,clientX:e.clientX+52});
+  canvas.onpointermove({...offsetDepth,clientY:e.clientY-25,clientX:e.clientX+52});
+  check(mesh.p.every((v,i)=>v===bothSides[i]),'mid-drag symmetry change affects next stroke only');
+  canvas.onpointercancel({...e,type:'pointercancel'});mirrors=wasMirrored;updateSymmetry();
   $('moveVertical').click();uploadedBytes();canvas.onpointerdown(e);
   const beforeMove=mesh.p.slice();canvas.onpointermove({...e,clientX:e.clientX+30,clientY:e.clientY+20});
   const verticalDelta=mesh.p[13]-beforeMove[13],sent=uploadedBytes();

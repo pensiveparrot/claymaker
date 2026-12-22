@@ -131,7 +131,7 @@ canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crossha
 @media(max-width:720px){#patterns{grid-template-columns:1fr 1fr}#stampModes{gap:2px}#stampModes button{font-size:10px}}
 #moveModes{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 #moveModes button{min-height:34px;font-size:12px;padding-inline:2px}
-#moveFree{grid-column:1/-1}
+#moveDepth::before{content:'↗ '}
 #moveHorizontal::before{content:'↔ '}
 #moveVertical::before{content:'↕ '}
 #movePrecision{width:100%;min-height:36px;padding-inline:4px}
@@ -314,17 +314,17 @@ body:has(#motion[open]) :is(.viewportTools,#navBar,#inspector>*,#wire,#notice,fo
 #loopKeys{width:100%;min-height:36px;margin-top:6px}
 #previewLoop output{font-variant-numeric:tabular-nums;color:inherit}
 #previewLoop summary,#jointFocus summary{cursor:pointer;color:var(--accent);padding:7px 0}
-#motion #followLabel:not([hidden]),#motion #branchLabel{display:flex;align-items:center;justify-content:flex-start;gap:6px;font-size:12px}
-#motion #followLabel,#motion #branchLabel{min-height:32px;cursor:pointer}
-#motion #followJoint,#motion #includeChildren{width:18px;height:18px;min-height:18px;accent-color:var(--accent)}
+#motion #invertLabel,#motion #followLabel:not([hidden]),#motion #branchLabel{display:flex;align-items:center;justify-content:flex-start;gap:6px;font-size:12px}
+#motion #invertLabel,#motion #followLabel,#motion #branchLabel{min-height:32px;cursor:pointer}
+#motion #invertMotion,#motion #followJoint,#motion #includeChildren{width:18px;height:18px;min-height:18px;accent-color:var(--accent)}
 #jointCount{display:block;color:#adddd6;font-size:12px;margin:3px 0 6px}
 #motion #frameJoint[aria-pressed=true],#motion #spotlight[aria-pressed=true]{color:#75ffe4;border-color:#75ffe4;background:#153a37}
 #sculptJoint,#lockJoint{width:100%;margin-bottom:8px}
-#editJoint,#rigTools{margin:6px 0;border-block:1px solid var(--line);padding-block:6px}
-#editJoint summary,#rigTools summary{cursor:pointer;color:var(--accent);padding:6px 0}
+#transferMotion,#editJoint,#rigTools{margin:6px 0;border-block:1px solid var(--line);padding-block:6px}
+#transferMotion summary,#editJoint summary,#rigTools summary{cursor:pointer;color:var(--accent);padding:6px 0}
 #editJoint input,#rigTools input{border:1px solid var(--line);border-radius:5px;background:#191c22;color:inherit;padding-inline:6px}
-#editJoint button,#rigTools button{width:100%;margin:6px 0}
-#editResult,#rigTools #bindStatus{color:var(--accent)}
+#transferMotion button,#editJoint button,#rigTools button{width:100%;margin:6px 0}
+#copyResult,#editResult,#rigTools #bindStatus{color:var(--accent)}
 #motion #playMotion,#motion #saveMotion{background:var(--accent);color:#241c18;font-weight:600}
 #animate{color:var(--accent)}
 @media(max-width:720px){#motion{padding:10px;width:min(198px,40vw);margin-right:4px}#motion button{padding:5px}#motion label{margin:7px 0 3px}#motion p{line-height:1.35}#motion #keyStrip button{padding:1px;min-width:0}}

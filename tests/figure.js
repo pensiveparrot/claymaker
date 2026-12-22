@@ -46,6 +46,17 @@ async function testFigure(){
   }
   $('stampModes').firstElementChild.click();$('brushes').firstElementChild.click();
   const jointCount=rig.joints.length;
+  verify(!!$('copyMotion'),'track transfer controls');
+  $('animate').click();$('joint').selectedIndex=5;$('joint').onchange();$('timeline').value=39;$('timeline').oninput();
+  $('motionSource').value=4;$('invertMotion').checked=true;$('copyMotion').click();
+  verify(+$('timeline').value===39&&+$('swing').value===-10,'opposite ribbon at same frame');
+  $('swing').value=-11;$('swing').oninput();$('saveMotion').click();
+  const copied=decode(encode(mesh)).levels[0].rig;
+  verify(copied.joints[4][5][1][1]===10&&copied.joints[5][5][1][1]===-11,'copied keys editable independently');
+  verify(copied.joints[5].slice(0,4).every((v,i)=>v===rig.joints[5][i])&&copied.joints[5][4]===-rig.joints[4][4],'transfer keeps identity parent and pivot');
+  $('undo').click();verify(encode(mesh)===text,'undo transferred motion');
+  const sleeve=meshIslands(mesh).groups.find(g=>partJoint(rig,g[0])===9&&new Set(g.map(v=>mesh.paint[4*v])).size>=8);
+  verify(!!sleeve,'shaded mesh sleeve on glove arm');
   verify(!!$('keyCurve'),'accessible interpolation chooser');
   const curveProbe=['Test',-1,0,0,0,[[20,20],[60,-20]]];
   for(const [mode,quarter] of [['Smooth',13.75],['Linear',10],['Hold',20]]){
