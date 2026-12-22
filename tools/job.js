@@ -129,7 +129,9 @@ function applyStroke(model,{part,brush,strength,radius,path,rgb,delta,core=0,con
   if(brush==='Move')state.ids=connected?
     connectedMove(before.p,path[0],radius,group,ids,state,model.faces):
     moveSelection(before.p,path[0],radius,group,ids,state);
-  const index=(paint||mask||frozen)&&path.length>1&&gridWorthwhile(ids.length,radius,1)?strokeIndex(points,ids):()=>ids;
+  const index=connected&&brush!=='Move'?
+    surfaceDabs(paint?model.positions:frozen?before.p:model.p,paint?model.levels.at(-1).faces:model.faces,ids):
+    (paint||mask||frozen)&&path.length>1&&gridWorthwhile(ids.length,radius,1)?strokeIndex(points,ids):()=>ids;
   for(const center of path){
     if(paint)paintDab(model,rgb,strength,center,radius,group,1,null,index,state);
     else dab(model,scratch.normal,brush,center,radius,strength,group,delta,1,null,null,index,state);

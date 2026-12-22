@@ -99,7 +99,18 @@ async function testFigure(){
   verify(drag.connected&&facePick.length>0&&facePick.every(v=>cheeks.includes(v)),'connected pull follows picked cheek and excludes floating features');
   canvas.onpointermove({...tap,clientY:tap.clientY-6});verify(mesh.p.some((v,i)=>v!==rest[i]),'connected facial sculpt preview');
   canvas.onpointercancel({...tap,type:'pointercancel'});$('connectedMove').click();$('brushes').firstElementChild.click();
-  verify(encode(mesh)===text,'cancel connected face study');$('historyMode').click();
+  verify(encode(mesh)===text,'cancel connected face study');
+  verify(!!$('surfaceStroke'),'connected freehand brushes');$('surfaceStroke').click();$('stayOnPart').click();
+  const cheekSet=new Set(cheeks);
+  for(const button of $('brushes').children){
+    const tool=button.textContent;if(['Stamp','Move'].includes(tool))continue;
+    button.click();const field=tool==='Paint'?'paint':tool==='Mask'?'mask':'p',saved=mesh[field].slice(),width=field==='paint'?4:field==='mask'?1:3;
+    canvas.onpointerdown(tap);canvas.onpointermove({...tap,clientY:tap.clientY+5});
+    verify(drag?.indexForStroke?.owner&&mesh[field].some((v,i)=>v!==saved[i])&&mesh[field].every((v,i)=>v===saved[i]||cheekSet.has(Math.floor(i/width))),tool+' follows cheek without Stay on part');
+    canvas.onpointercancel({...tap,type:'pointercancel'});
+  }
+  $('brushes').firstElementChild.click();$('stayOnPart').click();$('surfaceStroke').click();
+  verify(encode(mesh)===text,'cancel freehand cheek studies');$('historyMode').click();
   $('recordSeries').click();
   const faceDab=dx=>{const point={...tap,clientX:tap.clientX+dx};canvas.onpointerdown(point);canvas.onpointerup({...point,type:'pointerup'})};
   faceDab(0);const firstPass=encode(mesh);

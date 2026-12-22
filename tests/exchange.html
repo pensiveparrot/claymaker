@@ -345,6 +345,17 @@ test('edge Move matches independent repeated relaxation for a mirrored curved ca
   }
   assert(j>100&&j===ids.length);
 });
+test('freehand surface dabs reseed on contact, preserve overlap ownership and read smoothing neighbors',()=>{
+  const p=new Float32Array([0,0,0,.2,0,0,0,.2,0, 0,0,.04,.2,0,.04,0,.2,.04, 1,0,0,1,0,.04]);
+  const faces=new Uint32Array([0,1,2,3,5,4,1,6,2,6,7,2,7,4,5]),contact={vertex:0,b:1,c:2};
+  const index=surfaceDabs(p,faces,null,contact),a=index([[0,0,.03]],.4);
+  assert(a.join()==='0,1,2');Object.assign(contact,{vertex:3,b:4,c:5});
+  const b=index([[0,0,.01]],.4);assert(a===b&&[...b].sort().join()==='3,4,5');
+  const mix=index([[0,0,.01],[.1,0,.01]],.4);assert(mix.length===6&&index.owner[3]===0&&index.owner[0]===1);
+  const model={p,mask:new Float32Array(8),faces};
+  dab(model,null,'Smooth',[0,0,.04],.15,1,symmetryGroup(),null,1,null,null,index,{});
+  assert(Math.abs(p[9]-.1)<1e-6&&Math.abs(p[10]-.1)<1e-6&&p[0]===0);
+});
 test('connected Move cannot jump across a fold, even on one island',()=>{
   const p=new Float32Array([0,0,0,.2,0,0,0,.2,0, 0,0,.04,.2,0,.04,0,.2,.04, 1,0,0,1,0,.04]);
   const faces=new Uint32Array([0,1,2,3,5,4,1,6,2,6,7,2,7,4,5]);

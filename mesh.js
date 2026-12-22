@@ -998,7 +998,7 @@ function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,gr
     let amount=Math.abs(strength)*(1-weights[v]);
     if(!amount) continue;
     if(center){
-      const index=nearestStamp(positions,i,stamps,radius*radius);
+      const index=indexForStroke?.owner?.[v]??nearestStamp(positions,i,stamps,radius*radius);
       if(index<0)continue;
       const c=stamps[index];
       const d=((positions[i]-c[0])**2+(positions[i+1]-c[1])**2+(positions[i+2]-c[2])**2)/(radius*radius);
@@ -1388,44 +1388,59 @@ function moveSelection(p,center,radius,group,part=null,state=null){
 // Mirrored copies and XYZ jobs have no picked triangle: seed at nearest point.
 function connectedMove(p,center,radius,group,part,state,faces,contact=null){
   if(state.edgeDistance)return edgeMove(p,center,radius,group,part,state,faces,contact);
-  const stamps=group.matrices.map(m=>mapped(m,center)),size=p.length/3;
-  const {offsets,neighbors}=smoothLinks(faces,size),r2=radius*radius;
-  const visit=new Uint8Array(size),owner=new Int8Array(size).fill(-1),queue=[];
+  const stamps=group.matrices.map(m=>mapped(m,center));
+  const index=surfaceDabs(p,faces,part,contact&&{vertex:contact[0],b:contact[1],c:contact[2]});
+  index(stamps,radius);
+  // Recording and localized updates expect ascending IDs, not traversal order.
+  const ids=[],owners=[];
+  for(let v=0;v<index.owner.length;v++)if(index.owner[v]>=0){ids.push(v);owners.push(index.owner[v])}
+  state.connected=true;state.owners=Uint8Array.from(owners);state.moveGroup=group;state.moveStamps=stamps;
+  return ids;
+}
+// One reusable flood per stroke. Only clear points touched on the previous dab.
+// contact is updated in place by pick. Coarse Paint uses the finest graph and
+// the hit island, since the displayed triangle need not exist at that level.
+function surfaceDabs(p,faces,part,contact=null,islands=null){
+  const size=p.length/3,{offsets,neighbors}=smoothLinks(faces,size);
+  const visit=new Uint8Array(size),owner=new Int8Array(size).fill(-1),queue=[],ids=[],corners=[];
   if(part)for(const v of part)visit[v]=1;
   else visit.fill(1);
   function distance(v,c){
     const i=v*3,x=p[i]-c[0],y=p[i+1]-c[1],z=p[i+2]-c[2];
     return x*x+y*y+z*z;
   }
-  for(let j=0;j<stamps.length;j++){
-    const c=stamps[j],mark=j+2;
-    if(j&&stamps.slice(0,j).some(s=>s.every((x,k)=>Math.abs(x-c[k])<1e-12)))continue;
-    const candidates=j===0&&contact?contact:part;
-    let seed=-1,best=r2;
-    for(let k=0;k<(candidates?candidates.length:size);k++){
-      const v=candidates?candidates[k]:k;
-      if(!visit[v])continue;
-      const d=distance(v,c);
-      if(d<best){best=d;seed=v}
-    }
-    if(seed<0)continue;
-    queue.length=0;queue.push(seed);visit[seed]=mark;
-    for(let head=0;head<queue.length;head++){
-      const v=queue[head],prior=owner[v];
-      if(prior<0||distance(v,c)<distance(v,stamps[prior]))owner[v]=j;
-      for(let k=offsets[v];k<offsets[v+1];k++){
-        const w=neighbors[k];
-        if(!visit[w]||visit[w]===mark)continue;
-        visit[w]=mark;
-        if(distance(w,c)<r2)queue.push(w);
+  function index(stamps,radius){
+    for(const v of ids){owner[v]=-1;visit[v]=1}
+    ids.length=0;
+    const r2=radius*radius;
+    if(contact){corners[0]=contact.vertex;corners[1]=contact.b;corners[2]=contact.c}
+    for(let j=0;j<stamps.length;j++){
+      const c=stamps[j],mark=j+2;
+      if(j&&stamps.slice(0,j).some(s=>s.every((x,k)=>Math.abs(x-c[k])<1e-12)))continue;
+      const candidates=!j&&contact?(islands?islands.groups[islands.labels[contact.vertex]]:corners):part;
+      let seed=-1,best=r2;
+      for(let k=0;k<(candidates?candidates.length:size);k++){
+        const v=candidates?candidates[k]:k;
+        if(!visit[v])continue;
+        const d=distance(v,c);
+        if(d<best){best=d;seed=v}
+      }
+      if(seed<0)continue;
+      queue.length=0;queue.push(seed);visit[seed]=mark;
+      for(let head=0;head<queue.length;head++){
+        const v=queue[head],prior=owner[v];
+        if(prior<0)ids.push(v);
+        if(prior<0||distance(v,c)<distance(v,stamps[prior]))owner[v]=j;
+        for(let k=offsets[v];k<offsets[v+1];k++){
+          const w=neighbors[k];
+          if(visit[w]&&visit[w]!==mark&&distance(w,c)<r2){visit[w]=mark;queue.push(w)}
+        }
       }
     }
+    return ids;
   }
-  // Recording and localized updates expect ascending IDs, not traversal order.
-  const ids=[],owners=[];
-  for(let v=0;v<size;v++)if(owner[v]>=0){ids.push(v);owners.push(owner[v])}
-  state.connected=true;state.owners=Uint8Array.from(owners);state.moveGroup=group;state.moveStamps=stamps;
-  return ids;
+  index.owner=owner;
+  return index;
 }
 // Radius-bounded multi-source Dijkstra. Each vertex has at most one heap
 // slot. Compare owners after distance so overlapping mirrors never stack.
@@ -1542,7 +1557,13 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
     // Facing is an edit filter, not an adjacency boundary: a silhouette
     // point may read a neighbor that is itself ineligible for editing.
     const neighborhood=stroke?.frontOnly?stroke.partPatch?.vertices:subset;
-    if(neighborhood){
+    if(indexForStroke?.owner){
+      // A bounded dab still reads the original one-ring outside its footprint.
+      for(const a of subset)for(let t=links.offsets[a];t<links.offsets[a+1];t++){
+        const j=3*links.neighbors[t];
+        links.original[j]=p[j];links.original[j+1]=p[j+1];links.original[j+2]=p[j+2];
+      }
+    }else if(neighborhood){
       for(const a of neighborhood)for(let k=0;k<3;k++)links.original[3*a+k]=p[3*a+k];
     }else links.original.set(p);
   }
@@ -1554,7 +1575,7 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   const weights=owners&&!alpha?moveFalloff(stroke,radius,falloff):null;
   for(let point=0;point<total;point++) {
     const a=subset?subset[point]:point;
-    const i=a*3,j=owners?owners[point]:nearestStamp(source,i,stamps,radius*radius);
+    const i=a*3,j=owners?owners[point]:indexForStroke?.owner?.[a]??nearestStamp(source,i,stamps,radius*radius);
     if(j<0)continue;
     const c=stamps[j],direction=directions?.[j];
     let dx,dy,dz,d,w;

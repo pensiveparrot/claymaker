@@ -274,7 +274,9 @@ try {
   check(mesh.mask.slice(9).some(Boolean)&&!mesh.mask.slice(0,9).some(Boolean),'front-only mask skips back surface');$('undo').click();
   $('lower').click();$('paintBrush').click();selectRegion([[.48,0]]);
   check(mesh.paint.slice(36).some(Boolean)&&!mesh.paint.slice(0,36).some(Boolean),'front paint includes detail on lowered cage');
-  $('undo').click();$('higher').click();$('moveBrush').click();
+  $('undo').click();$('frontOnly').click();$('surfaceStroke').click();selectRegion([[.48,0]]);
+  check(mesh.paint.slice(36).some(Boolean)&&!mesh.paint.slice(0,36).some(Boolean),'connected coarse Paint seeds fine hit island without front filter');
+  $('undo').click();$('surfaceStroke').click();$('frontOnly').click();$('higher').click();$('moveBrush').click();
   const frozenShell=mesh.positions.slice();stroke(.48*scale);
   check(mesh.positions.slice(27).some((v,i)=>v!==frozenShell[i+27])&&mesh.positions.slice(0,27).every((v,i)=>v===frozenShell[i]),'front-only Move leaves thin back intact');
   $('frontOnly').click();$('islandShape').click();
@@ -542,6 +544,11 @@ try {
   check(colorFile.name.endsWith('.glb')&&new DataView(colorFile.data).getUint32(0,true)===0x46546c67,'GLB export');
   check(exported.name.endsWith('.stl')&&exported.data.byteLength===84+50*mesh.faces.length/3,'active level STL');
   const penMask={...e,ctrlKey:true,pointerType:'pen',pressure:.5};
+  check(!!$('surfaceStroke'),'surface-only freehand control');$('surfaceStroke').click();
+  canvas.onpointerdown(penMask);const restricted=drag.indexForStroke;
+  canvas.onpointermove({...penMask,clientX:e.clientX+42});
+  check(restricted?.owner&&drag.indexForStroke===restricted&&!drag.grid&&mesh.mask.some(v=>v>0),'connected pen mask keeps topology filter during travel');
+  canvas.onpointercancel({...penMask,type:'pointercancel'});$('surfaceStroke').click();
   const featherStart={...penMask,pressure:0},maskAtStart=mesh.mask.slice();
   canvas.onpointerdown(featherStart);
   canvas.onpointermove({...featherStart,clientX:e.clientX+42});
@@ -564,6 +571,10 @@ try {
   check(typeof drag.indexForStroke==='function','mask uses active-level grid');
   canvas.onpointercancel({...penMask,type:'pointercancel'});
   check(!$('ring').style.getPropertyValue('--force'),'force indicator resets');
+  $('maskBrush').click();$('maskShapes').firstElementChild.click();canvas.focus();aim=[x,y];keyPress('Enter');
+  const maskSize=radius(),maskHold=mesh.mask.slice(),stepKey=maskSize>25?'[':']';keyPress(stepKey);
+  check(radius()!==maskSize&&parseFloat($('ring').style.width)===radius()*2&&mesh.mask.every((v,i)=>v===maskHold[i]),'resize active keyboard mask without extra dab');
+  keyPress(stepKey==='['?']':'[');keyPress('Escape');$('brushes').firstElementChild.click();
   $('hotkeys').checked=false;keyPress('b');check(brush!=='Layer','disabled Layer shortcut');
   $('hotkeys').checked=true;keyPress('b');check(brush==='Layer'&&!$('layerOptions').hidden,'Layer shortcut and controls');
   $('layerHeight').value=20;$('layerHeight').dispatchEvent(new Event('input',{bubbles:true}));

@@ -19,6 +19,10 @@ Use an independent implementation and original artwork, icons, presets, and samp
 
 ## A sculpt from start to finish
 
+### Surface dabs
+
+Opt-in local reachability for all eleven freehand brushes. Reuse the connected Move flood, but reseed at each sample. Cached adjacency costs O(V + F) to build; per-stroke marks and owners cost O(V) to initialize. Reset only previous output IDs. For a single interactive triangle seed, each query costs O(P + 1 + E) for P previous points and E incident adjacency entries scanned. Additional symmetry stamps and XYZ jobs scan eligible points to find seeds. Coarse Paint scans the hit island on the finest graph. With M copies and N seed candidates, worst-case query cost O(P + MN + M² + ΣEᵢ). Ownership is nearest among reachable copies, not simply the nearest center. Masks attenuate edits without severing edges. Smooth and Relax snapshot the affected one-ring before writing. Filtered freehand strokes bypass the ordinary spatial grid; global completion checks, snapshots and shading may still touch the full mesh.
+
 ### Connected Move
 
 Follow surface is opt-in. Build active-level adjacency once in O(V + F) time and storage. For M ≤ 16 symmetry copies, use distinct visit marks and breadth-first traversal. The primary seed is the nearest eligible in-radius corner of the hit triangle. Copies and XYZ jobs search N eligible vertices. Resolve overlaps by nearest reachable stamp, breaking ties in stamp order. Scan vertex IDs in ascending order for sparse recording. Selection costs O(V + MN + ΣEᵢ + M²) including duplicate-center checks, where Eᵢ counts incident adjacency entries visited for stamp i. Temporary traversal memory is O(V + M). The ordinary single picked stamp needs no global nearest search, but still scans V for ordered output. Repeat drag evaluation remains O(S + M) for S selected points, excluding normals, rendering and snapshots. Euclidean falloff is unchanged; full masks do not split connectivity.

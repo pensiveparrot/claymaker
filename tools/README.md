@@ -406,7 +406,7 @@ With `clay_build`, choose **either** an existing `source` **or** `primitives` fo
 
 ### Move one side of a fold
 
-`connected: true` is optional and exclusive to Move. The tool starts at the eligible vertex closest to the rest-space anchor on the requested part, then follows edges only within the radius. This differs from the interactive picked triangle. Avoid anchors halfway between sheets. A small radius can miss every vertex.
+`connected: true` is optional for all twelve automation brushes. The tool starts at the eligible vertex closest to the rest-space anchor on the requested part, then follows edges only within the radius. This differs from the interactive picked triangle. Avoid anchors halfway between sheets. A small radius can miss every vertex.
 
 Generate a folded strip with `python tools/fold.py > jobs/fold.obj` in a POSIX shell (in Windows PowerShell use `python tools/fold.py | Set-Content -Encoding ascii jobs/fold.obj`). Use an existing `jobs` workspace. Run `clay_build` with the stroke omitted for the baseline, then `connected` false and true:
 
@@ -417,6 +417,26 @@ Generate a folded strip with `python tools/fold.py > jobs/fold.obj` in a POSIX s
 One component, 3,782 points. The ordinary pull changed 1,217 points; connected changed 657. Compare the blue side from above.
 
 ![One strip with and without Follow surface](../connected-move.png)
+
+### Connected freehand brushes
+
+Use `fold.obj` from the generator above. Run `clay_build` with `connected` false and true, each with `view` set to `Front` and `Back`. Use the same original input each time, not the previously painted output.
+
+```json
+{"source":"fold.obj","view":"Front","strokes":[{"part":1,"brush":"Paint","connected":true,"strength":1,"rgb":[180,15,90],"radius":0.36,"path":[[-0.5,0,0.09],[-0.25,0,0.09],[0,0,0.09],[0.25,0,0.09],[0.5,0,0.09]]}]}
+```
+
+Expected `effects`: `[1745]` without filtering, `[959]` with filtering. Each XYZ center reseeds on the nearest eligible point of the selected part. No automatic visibility test. The active graph is used except for Paint, which works at finest resolution. `edgeDistance` and `core` are still Move-only. Standard, Clay and Layer use stroke-start positions. For moving geometry, the nearest point can change between dabs.
+
+### Rose: paint an animated face
+
+Place [breeze.glb](../breeze.glb) in the workspace or substitute its generated path. These points target part 87 of that model only. Run `clay_build`:
+
+```json
+{"source":"breeze.glb","strokes":[{"part":87,"brush":"Paint","connected":true,"strength":0.33,"radius":0.027,"rgb":[233,103,114],"path":[[0.056,0.707,0.132],[0.056,0.698,0.13]]},{"part":87,"brush":"Paint","connected":true,"strength":0.33,"radius":0.027,"rgb":[233,103,114],"path":[[0.18,0.707,0.132],[0.18,0.698,0.13]]}],"focusJoint":3,"frames":[0,32,45,65]}
+```
+
+Expected `effects`: `[21,21]`. The [tested output](../rose.glb) retains all four animated layers and 21 joints. `clay_inspect` checks the returned reports, not the preservation of other applications’ proprietary controls.
 
 ### Edge distance
 

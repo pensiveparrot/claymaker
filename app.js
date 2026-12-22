@@ -207,6 +207,7 @@ function controls(){
   $('polishHelp').hidden=brush!=='Polish';
   if(brush==='Polish')$('polishHelp').textContent=reversed({},brush)?'Fill valleys below the local plane. Turn Reverse off to trim peaks.':'Trim peaks above the local plane. Reverse to fill valleys.';
   $('stayOnPart').hidden=$('frontOnly').hidden=regionActive();
+  $('surfaceStroke').hidden=regionActive()||brush==='Move'||brush==='Stamp';
   for(const item of $('brushes').children)item.setAttribute('aria-pressed',item.textContent===brush);
   $('stampTools').hidden=brush!=='Stamp';
   $('paintTools').hidden=brush!=='Paint'&&!(brush==='Stamp'&&stampTarget==='Paint');
@@ -234,6 +235,7 @@ function controls(){
   if(solo)mode+=' · Solo '+(solo.id+1);
   else if(!regionActive()&&partLock)mode+=' · One part';
   if(!regionActive()&&frontOnly)mode+=' · Front';
+  if(!$('surfaceStroke').hidden&&$('surfaceStroke').getAttribute('aria-pressed')==='true')mode+=' · Surface';
   if(mesh.levels[0].locks)mode+=' · Locks active';
   if(recording)mode=(recording==='series'?'Recording layer · ':'Recording next sculpt stroke · ')+mode;
   $('status').textContent=preview?'Preview  /  '+preview.kind:mode+(count>1&&!island?'  /  '+symLabel:'')+(maskVisible?'':'  /  Mask hidden');
@@ -790,6 +792,11 @@ $('steady').onclick=()=>{
   $('steady').firstElementChild.textContent=enabled?'On':'Off';
   notify(enabled?'Steady buildup · Lift to add another pass.':'Classic buildup · Retracing continues to raise the surface.');
 };
+$('surfaceStroke').onclick=()=>{
+  const button=$('surfaceStroke'),enabled=button.getAttribute('aria-pressed')!=='true';
+  button.setAttribute('aria-pressed',enabled);button.firstElementChild.textContent=enabled?'On':'Off';
+  controls();notify(enabled?'Each dab follows linked points inside the radius.':'Freehand dabs reach all eligible points in range.');
+};
 $('frontOnly').onclick=()=>{
   frontOnly=!frontOnly;
   $('frontOnly').setAttribute('aria-pressed',frontOnly);
@@ -848,7 +855,7 @@ function stamp(center,e,delta,pressure=strokePressure(e)){
     // Paint affects all levels. Layer and Steady query the stroke-start surface.
     const points=drag.tool==='Paint'?mesh.positions:drag.base||mesh.p;
     const count=drag.partIds?.length??points.length/3;
-    if(drag.hasDab&&!drag.grid&&count>=4096&&gridWorthwhile(count,drag.fixedRadius||radius()/scale,symmetry.matrices.length)){
+    if(!drag.indexForStroke?.owner&&drag.hasDab&&!drag.grid&&count>=4096&&gridWorthwhile(count,drag.fixedRadius||radius()/scale,symmetry.matrices.length)){
       drag.grid=strokeIndex(points,drag.partIds);drag.indexForStroke=drag.grid;
     }
     drag.hasDab=true;
@@ -883,7 +890,8 @@ canvas.onpointerdown=e=>{
     return;
   }
   const normalMove=brush==='Move'&&moveMode==='moveNormal';
-  const locks=mesh.levels[0].locks,selection=normalMove||(brush==='Move'&&followSurface)?{sample:true}:partLock||solo||locks?{}:null;
+  const linked=!$('surfaceStroke').hidden&&$('surfaceStroke').getAttribute('aria-pressed')==='true';
+  const locks=mesh.levels[0].locks,selection=linked||normalMove||(brush==='Move'&&followSurface)?{sample:true}:partLock||solo||locks?{}:null;
   const center=!preview&&primary?hit(x,y,selection):null;
   if(erase&&!center)return;
   if(!preview&&primary&&!center&&e.ctrlKey){
@@ -943,6 +951,12 @@ canvas.onpointerdown=e=>{
     if(tool==='Layer'||drag.load){drag.base=drag.before.p;drag.baseNormals=freezeNormals(drag.partIds)}
     if(tool==='Layer'){
       drag.peak=new Float32Array(mesh.mask.length);drag.height=Number($('layerHeight').value)/100;
+    }
+    if(linked){
+      drag.surface=Object.assign(selection,drag.surface);
+      const fine=allLevels&&mesh.level<mesh.levels.length-1;
+      drag.indexForStroke=surfaceDabs(allLevels?mesh.positions:drag.base||mesh.p,
+        fine?mesh.levels.at(-1).faces:mesh.faces,drag.partIds,selection,fine?meshIslands(mesh):null);
     }
     if(tool!=='Move'&&drag.pressure>0){stamp(center,e);if(tool!=='Paint'&&tool!=='Mask')refresh(true,drag.partPatch)}
   }
@@ -1035,7 +1049,7 @@ function movePointer(e,force=strokePressure(e),viewport){
       if(forceAtDab<=0)continue; // Preserve spacing, skip picking and brush work.
       const point=hit(drag.x+dx*t,drag.y+dy*t,surface,drag.load?drag:null,viewport);
       if(!point)continue;
-      if(surface){
+      if(surface?.labels){
         const id=surface.labels[surface.vertex];
         if(surface.locks?surface.locks[id]:id!==surface.id)continue;
       }
@@ -1262,8 +1276,8 @@ window.onkeydown=e=>{
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   const anchoredKey=drag?.id===-1&&(drag.tool==='Move'||drag.imprint);
   const deferred=drag?.id===-1&&drag.fixedRadius&&'[]{}'.includes(key);
-  const keyboardStrength=drag?.id===-1&&drag.center&&'.,<>'.includes(key);
-  if((!drag||deferred||keyboardStrength)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&key.length===1&&'[]{}.,<>'.includes(key)){
+  const keyboardEdit=drag?.id===-1&&drag.center&&(!drag.imprint||'.,<>'.includes(key));
+  if((!drag||keyboardEdit)&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&key.length===1&&'[]{}.,<>'.includes(key)){
     e.preventDefault();
     const size='[]{}'.includes(key),slider=$(size?'radius':'power');
     const step=e.shiftKey?1:5;

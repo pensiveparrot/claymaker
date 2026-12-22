@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>Surface dabs benchmark</title>
+<pre id="result"></pre><script src="../mesh.js"></script>
+<script>
+'use strict';
+const mesh=subdivide(sphere()),p=mesh.p,faces=mesh.faces;
+const contact={sample:true},points=[0,1,2].map(k=>faces[k]);
+[contact.vertex,contact.b,contact.c]=points;
+const center=[0,1,2].map(k=>points.reduce((sum,v)=>sum+p[3*v+k]/3,0));
+const stamps=[center];smoothLinks(faces,p.length/3);
+function batch(reuse){
+  const start=performance.now();let index,count=0;
+  for(let i=0;i<150;i++){
+    if(!index||!reuse)index=surfaceDabs(p,faces,null,contact);
+    const ids=index(stamps,.05+.01*(i%5));count+=ids.length;
+    for(const v of ids)if(index.owner[v]!==0)throw Error('wrong owner');
+  }
+  return [performance.now()-start,count];
+}
+const expected=batch(false)[1],runs=[[],[]];batch(true);
+for(let i=0;i<7;i++)for(const reuse of [i%2,1-i%2]){
+  const [ms,count]=batch(reuse);if(count!==expected)throw Error('visit count mismatch');runs[reuse].push(ms);
+}
+const [fresh,cached]=runs.map(a=>a.sort((a,b)=>a-b)[3].toFixed(2));
+document.title=document.getElementById('result').textContent=`${p.length/3} points, 150 surface queries, ${expected} visits: fresh ${fresh} ms, reuse ${cached} ms.`;
+</script>
