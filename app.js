@@ -739,14 +739,14 @@ canvas.onpointermove=e=>{
   }else changed=movePointer(e);
   if(changed)refresh(true,drag.partPatch);
 };
-function movePointer(e){
+function movePointer(e,force=strokePressure(e)){
   let [x,y]=cursor(e);if(!drag) return;
   if(drag.region){traceRegion(x,y);return}
   if(drag.imprint){previewStamp(e,x,y);return}
   if(drag.center&&drag.tool!=='Move'&&e.pointerType==='pen'){
     // A pressure-only sample is the starting force for the next segment, not
     // another dab. Compare raw coordinates, not the lagging stabilizer tip.
-    if(x===(drag.penX??drag.x)&&y===(drag.penY??drag.y))drag.pressure=strokePressure(e);
+    if(x===(drag.penX??drag.x)&&y===(drag.penY??drag.y))drag.pressure=force;
     drag.penX=x;drag.penY=y;
   }
   if(drag.center&&drag.tool!=='Move'&&drag.leash){
@@ -773,7 +773,7 @@ function movePointer(e){
     stamp(drag.center,e,unrotate(rotation,u,v,0));refresh(false,drag.patch);return;
   } else {
     const distance=Math.hypot(dx,dy),spacing=drag.spacing||Math.max(2,radius()*Number($('spacing').value)/100);
-    const pressure=strokePressure(e);
+    const pressure=force;
     // Sum the sampled path, not the chord from the last dab. Even a turn
     // shorter than one spacing contributes to every freehand brush.
     const carry=drag.travel||0,total=carry+distance,steps=Math.floor(total/spacing);
@@ -793,9 +793,15 @@ function movePointer(e){
   }
   drag.x=x;drag.y=y;
 }
-canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
+canvas.onlostpointercapture=e=>canvas.onpointercancel({pointerId:e.pointerId,type:'pointercancel'});
+canvas.onpointerup=canvas.onpointercancel=e=>{
   if(!drag||drag.id!==e.pointerId) return;
   if(drag.region){finishRegion(e);return}
+  // A quick flick can end beyond the final move. Pen-up reports zero
+  // pressure, so interpolate that last segment at the last contact force.
+  if(e.type==='pointerup'&&drag.center&&!drag.imprint&&drag.tool!=='Move'&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){
+    if(movePointer(e,drag.pressure))refresh(true,drag.partPatch);
+  }
   const {before,tool,sign,imprint}=drag;drag=null;
   $('ring').style.removeProperty('--force');
   if(imprint)sliders();

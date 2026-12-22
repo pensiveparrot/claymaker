@@ -64,6 +64,32 @@ async function testFigure(){
   verify(posed.some((v,i)=>i%3===2&&v!==rest[i]),'figure moves in depth');
   $('showRig').click();verify($('bones').querySelectorAll('circle').length===rig.joints.length,'joint overlay');
   const marker=$('bones').querySelector('circle'),frontX=marker.getAttribute('cx');
+  const targetJoint=$('bones').querySelectorAll('circle')[8];
+  const point=()=>[Number(targetJoint.getAttribute('cx')),Number(targetJoint.getAttribute('cy'))];
+  verify(dialog.contains(targetJoint)&&document.elementFromPoint(...point())===targetJoint,'joint directly reachable above viewport');
+  const selectJoint=()=>{const [clientX,clientY]=point();return {clientX,clientY,pointerId:78,button:0,bubbles:true}};
+  const fire=(type,props)=>targetJoint.dispatchEvent(new PointerEvent(type,props));
+  const pen=selectJoint(),pose=poseRig;let passes=0;
+  try{
+    poseRig=(...args)=>{passes++;return pose(...args)};
+    fire('pointerdown',pen);fire('pointerup',pen);
+    $('motionView').value='angle';$('motionView').onchange();
+    $('motionView').value='front';$('motionView').onchange();
+  }finally{poseRig=pose}
+  verify(passes===0,'selection and camera avoid vertex passes');
+  verify($('joint').selectedIndex===8&&targetJoint.getAttribute('aria-label').includes('Brush staff'),'tap selects named joint');
+  $('motionView').value='angle';$('motionView').onchange();
+  const startDrag=selectJoint();fire('pointerdown',startDrag);
+  fire('pointermove',{...startDrag,clientX:startDrag.clientX+18,clientY:startDrag.clientY-9});
+  verify(Math.abs(point()[0]-startDrag.clientX-18)<.01&&Math.abs(point()[1]-startDrag.clientY+9)<.01,'posed child tracks drag in rotated view');
+  fire('pointercancel',startDrag);verify(mesh.p.every((v,i)=>v===posed[i]),'cancel pivot drag restores pose');
+  fire('pointerdown',startDrag);fire('pointermove',{...startDrag,clientX:startDrag.clientX+24});
+  targetJoint.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  verify(dialog.open&&mesh.p.every((v,i)=>v===posed[i]),'Escape restores pivot without exiting Animate');
+  targetJoint.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+  verify(Math.abs(point()[0]-startDrag.clientX-1)<.01,'one pixel pivot nudge');
+  targetJoint.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}));
+  $('joint').selectedIndex=1;$('joint').onchange();
   $('motionView').value='side';$('motionView').onchange();
   verify(Math.abs(yaw+Math.PI/2)<1e-6&&marker.getAttribute('cx')!==frontX,'skeleton follows camera');
   verify(mesh.p.every((v,i)=>v===posed[i]),'changing view preserves pose');

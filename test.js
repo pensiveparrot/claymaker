@@ -370,6 +370,14 @@ try {
   stroke(0,{ctrlKey:true});check(uploadedBytes()===points*4,'mask upload only');$('undo').click();
   uploadedBytes();stroke(0);check(uploadedBytes()===points*24,'geometry upload only');$('undo').click();
   $('paintBrush').click();uploadedBytes();
+  const fast={...e,pointerType:'pen',pressure:.7},endFast={...fast,clientX:e.clientX+50};
+  canvas.onpointerdown(fast);canvas.onpointermove(endFast);const expectedFast=mesh.paint.slice();
+  canvas.onpointercancel({...fast,type:'pointercancel'});
+  canvas.onpointerdown(fast);canvas.onpointerup({...endFast,pressure:0,type:'pointerup'});
+  check(mesh.paint.every((v,i)=>v===expectedFast[i]),'quick pen release preserves last segment and force');$('undo').click();
+  const depthBefore=past.length;
+  canvas.onpointerdown(fast);canvas.onlostpointercapture({...fast,type:'lostpointercapture'});
+  check(!mesh.paint.some(Boolean)&&past.length===depthBefore,'capture loss cancels tentative paint');
   const feather={...e,pointerType:'pen',pressure:.003};
   canvas.onpointerdown(feather);
   for(let i=1;i<=10;i++)canvas.onpointermove({...feather,clientX:e.clientX+10*(i%2)});

@@ -89,9 +89,10 @@ async function runModels(){
   assimp=await assimpjs({wasmBinary});
   const files=await (await fetch('files.json')).json(),lines=[];
   let passed=0,rejected=0,animatedPoints=0,maxRootError=0;
-  for(const name of files){
+  for(const path of files){
+    const name=path.split('/').at(-1);
     try{
-      const bytes=await (await fetch(name)).arrayBuffer(),ext=name.split('.').pop().toLowerCase();
+      const bytes=await (await fetch(path)).arrayBuffer(),ext=name.split('.').pop().toLowerCase();
       const input=ext==='obj'||ext==='off'?new TextDecoder().decode(bytes):bytes;
       if(name==='CesiumMilkTruck.glb'){
         try{importGLB(bytes)}catch(e){
@@ -135,7 +136,7 @@ async function runModels(){
       }
       if(!(error<1e-5))throw Error('keyed root mismatch '+error);
       maxRootError=Math.max(maxRootError,error);animatedPoints+=model.mask.length;
-      lines.push(`${name}: ${'XYZ'[axis]} hinge; ${bytes.byteLength} bytes; ${model.weights.length} vertices; ${model.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${errors}`);
+      lines.push(`${path}: ${'XYZ'[axis]} hinge; ${bytes.byteLength} bytes; ${model.weights.length} vertices; ${model.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${errors}`);
       passed++;
     }catch(e){lines.push(`${name}: FAIL ${e.message}`)}
   }

@@ -270,7 +270,11 @@ aside nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #duelReport button{margin-left:8px;padding:7px 12px}
 #bones{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:9;stroke:#311827;stroke-width:1.5;fill:#fce6c8}
 #bones line{stroke:#ffae5f;stroke-width:2;filter:drop-shadow(0 1px 1px black)}
+#bones circle{pointer-events:all;cursor:grab;touch-action:none;stroke:transparent;stroke-width:14;filter:drop-shadow(0 1px 2px #000)}
+#bones circle:active{cursor:grabbing}
+#bones circle:focus-visible{outline:2px solid white;outline-offset:4px}
 #bones .selected{fill:#32f7db}
+#motion #pivotHelp{color:#adddd6}
 #motion{margin:auto 10px auto auto;width:min(240px,37vw);max-height:94vh;padding:16px;overflow:auto}
 #motion::backdrop{background:none;backdrop-filter:none}
 #motionTop{position:sticky;top:-16px;background:#21242b;z-index:1;display:flex;gap:4px;align-items:center}

@@ -55,6 +55,7 @@ function bindIsland(model,rig,id,parent,name){
   const dialog=$('motion'),time=$('timeline'),joint=$('joint'),swing=$('swing'),play=$('playMotion');
   let rig,restNormals,request=null;
   const overlay=$('bones'),toggle=$('showRig');
+  let matrices,grab=null;
   function skeleton(world){
     const rect=canvas.getBoundingClientRect();
     const points=rig.joints.map(([,parent,x,y],i)=>{
@@ -70,18 +71,66 @@ function bindIsland(model,rig,id,parent,name){
       if(!item.parentNode)overlay.append(item);
     };
     for(const [x,y,parent] of points)if(parent>=0)element('line',{x1:x,y1:y,x2:points[parent][0],y2:points[parent][1]});
-    points.forEach(([cx,cy],i)=>element('circle',{cx,cy,r:i===joint.selectedIndex?7:4,class:i===joint.selectedIndex?'selected':''}));
+    points.forEach(([cx,cy],i)=>element('circle',{cx,cy,r:i===joint.selectedIndex?7:5,
+      class:i===joint.selectedIndex?'selected':'',role:'button',tabindex:0,'data-id':i,
+      'aria-label':rig.joints[i][0]+' pivot','aria-pressed':i===joint.selectedIndex,'aria-describedby':'pivotHelp'}));
   }
-  toggle.onclick=()=>{
-    toggle.setAttribute('aria-pressed',toggle.getAttribute('aria-pressed')!=='true');show();
+  // The pivot itself only follows its ancestors. Invert camera rotation,
+  // then transpose the parent's orthonormal matrix (ignore translation).
+  function selectPivot(node){
+    pause();joint.selectedIndex=Number(node.dataset.id);joint.onchange();
+    const [,parent,x,y]=current();
+    return {joint:current(),x,y,z:rig.hinges?.[joint.selectedIndex][1]??0,parent:matrices[parent],index:joint.selectedIndex};
+  }
+  function shiftPivot(start,dx,dy){
+    const delta=unrotate(rotation,dx/scale,-dy/scale,0),m=start.parent;
+    const step=k=>m?m[k]*delta[0]+m[4+k]*delta[1]+m[8+k]*delta[2]:delta[k];
+    const x=start.x+step(0),y=start.y+step(1),z=start.z+step(2);
+    if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>10000)return;
+    if(x===start.joint[2]&&y===start.joint[3]&&z===(rig.hinges?.[start.index][1]??0))return;
+    joint.selectedIndex=start.index;start.joint[2]=x;start.joint[3]=y;
+    if(rig.hinges||z)hinge()[1]=z;
+    updatePivotFields();show();
+  }
+  overlay.onpointerdown=e=>{
+    if(grab||e.button!==0||!e.target.hasAttribute('data-id'))return;
+    e.preventDefault();e.target.focus({preventScroll:true});
+    grab={...selectPivot(e.target),id:e.pointerId,left:e.clientX,top:e.clientY};
+    if(e.isTrusted)e.target.setPointerCapture(e.pointerId);
   };
+  overlay.onpointermove=e=>{
+    if(grab?.id===e.pointerId)shiftPivot(grab,e.clientX-grab.left,e.clientY-grab.top);
+  };
+  overlay.onpointerup=e=>{
+    if(grab?.id!==e.pointerId)return;
+    overlay.onpointermove(e);grab=null;
+  };
+  function cancelGrab(){if(grab){shiftPivot(grab,0,0);grab=null}}
+  overlay.onlostpointercapture=overlay.onpointercancel=e=>{if(grab?.id===e.pointerId)cancelGrab()};
+  overlay.onkeydown=e=>{
+    if(e.key==='Escape'&&grab){e.preventDefault();cancelGrab();return}
+    if(grab||!e.target.hasAttribute('data-id'))return;
+    const delta={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]}[e.key];
+    if(!delta&&e.key!=='Enter'&&e.key!==' ')return;
+    e.preventDefault();const start=selectPivot(e.target),gain=e.shiftKey?10:1;
+    if(delta)shiftPivot(start,delta[0]*gain,delta[1]*gain);
+  };
+  toggle.onclick=()=>{
+    toggle.setAttribute('aria-pressed',toggle.getAttribute('aria-pressed')!=='true');updateOverlay();
+  };
+  function updateOverlay(){
+    const visible=toggle.getAttribute('aria-pressed')==='true';
+    $('pivotHelp').hidden=!visible;
+    if(visible)skeleton(matrices);else if(overlay.firstChild)overlay.replaceChildren();
+  }
+  new ResizeObserver(()=>{if(dialog.open)updateOverlay()}).observe(canvas);
   function show(){
     const frame=Number(time.value);
     keyControls(frame);
     time.style.setProperty('--progress',frame/1.2+'%');
     $('frameValue').value=frame+' / 120';time.setAttribute('aria-valuetext',frame+' of 120');
-    const world=poseRig(rig,frame,preview.original.positions,mesh.positions,restNormals,n);
-    if(toggle.getAttribute('aria-pressed')==='true')skeleton(world);else if(overlay.firstChild)overlay.replaceChildren();
+    matrices=poseRig(rig,frame,preview.original.positions,mesh.positions,restNormals,n);
+    updateOverlay();
     dirty|=GEOMETRY;pendingRanges=null;view.matrix=null;draw();
   }
   function pause(){
@@ -139,14 +188,16 @@ function bindIsland(model,rig,id,parent,name){
     pause();const j=current();j[5]=j[5].filter(k=>k[0]!==Number(time.value));
     if(!j[5].length)j.pop();rebuildKeys();show();$('setKey').focus();
   };
-  joint.onchange=()=>{
-    rebuildKeys();const parent=current()[1];
+  function updatePivotFields(){
     const [axis,z]=rig.hinges?.[joint.selectedIndex]||[2,0];
     $('hingeAxis').value=axis;$('pivotZ').value=z.toFixed(4);
     $('pivotX').value=current()[2].toFixed(4);$('pivotY').value=current()[3].toFixed(4);
+  }
+  function updateJoint(){
+    rebuildKeys();updatePivotFields();const parent=current()[1];
     $('parentJoint').textContent=parent<0?'Root joint':'Parent · '+rig.joints[parent][0];
-    if(dialog.open)show();
-  };
+  }
+  joint.onchange=()=>{updateJoint();keyControls(Number(time.value));updateOverlay()};
   swing.oninput=()=>{
     const j=current(),frame=Number(time.value);
     if(j[5]){
@@ -160,7 +211,7 @@ function bindIsland(model,rig,id,parent,name){
   function listJoints(index){
     $('rigTitle').textContent=(mesh.levels[0].name||'Sculpt')+' · '+rig.joints.length+' joint'+(rig.joints.length===1?'':'s');
     joint.replaceChildren(...rig.joints.map(([name])=>new Option(name)));
-    joint.selectedIndex=index;joint.onchange();
+    joint.selectedIndex=index;updateJoint();
   }
   $('addJoint').onclick=()=>{
     pause();const part=$('bindPart'),status=$('bindStatus');
@@ -170,7 +221,7 @@ function bindIsland(model,rig,id,parent,name){
       status.textContent='Limit: 128 joints.';return;
     }
     overlay.replaceChildren();toggle.setAttribute('aria-pressed','true');
-    time.value=0;listJoints(rig.joints.length-1);
+    time.value=0;listJoints(rig.joints.length-1);show();
     status.textContent=`Part ${part.value} bound to ${current()[0]}. Adjust the pivot below, then set Swing or add keys.`;
     $('jointName').value='';
   };
@@ -190,7 +241,7 @@ function bindIsland(model,rig,id,parent,name){
   $('motionView').onchange=()=>{
     const id=$('motionView').value;
     [yaw,pitch]=id==='angle'?[-Math.PI/6,Math.PI/24]:views[id];
-    camera();show();
+    camera();updateOverlay();
   };
   $('animate').onclick=()=>{
     if(preview||drag||loading)return;
@@ -209,7 +260,7 @@ function bindIsland(model,rig,id,parent,name){
     if(bake&&result.positions.some(v=>!Number.isFinite(v)||Math.abs(v)>=10000)){
       $('rigTitle').textContent='Pose exceeds coordinate limits.';return;
     }
-    dialog.close();overlay.replaceChildren();toggle.setAttribute('aria-pressed','false');preview=null;
+    grab=null;dialog.close();overlay.replaceChildren();toggle.setAttribute('aria-pressed','false');preview=null;
     if(mode){
       checkpoint(bake?'Bake pose':'Save motion',saved.original);
       const levels=result.levels.slice();levels[0]={...levels[0],rig:bake?undefined:rig};

@@ -341,8 +341,8 @@
 </dialog>
 <div id="popup" popover="auto" aria-label="Quick brushes"><nav id="picker"></nav></div>
 <footer><span id="status" role="status"></span><span>Drag background to orbit　 Right drag to pan　 Scroll to zoom</span><span><kbd>Shift</kbd> Smooth　 <kbd>Alt</kbd> Invert　 <kbd>Ctrl</kbd> Mask</span></footer>
-<svg id="bones" aria-hidden="true"></svg>
 <dialog id="motion" aria-labelledby="motionTitle">
+  <svg id="bones" role="group" aria-label="Joint pivots" aria-describedby="pivotHelp"></svg>
   <div id="motionTop"><h2 id="motionTitle">Animate</h2>
     <select id="motionView" aria-label="Animation camera"><option value="front">Front</option><option value="angle">¾ view</option><option value="side">Right</option><option value="leftView">Left</option><option value="topView">Top</option><option value="backView">Back</option></select>
     <button id="motionClose" aria-label="Cancel animation changes" title="Cancel · Escape">×</button>
@@ -351,7 +351,8 @@
   <label for="timeline">Frame <output id="frameValue"></output></label>
   <input id="timeline" type="range" min="0" max="120" value="0">
   <div class="transport"><button id="prevFrame" aria-label="Previous frame">−1</button><button id="playMotion" aria-pressed="false">Play</button><button id="nextFrame" aria-label="Next frame">+1</button></div>
-  <button id="showRig" aria-pressed="false">Show skeleton</button>
+  <button id="showRig" aria-pressed="false" aria-controls="bones">Show skeleton</button>
+  <p id="pivotHelp" hidden>Select a dot to pause. Drag or use arrows to move its pivot. Shift moves 10 px. Escape cancels a drag.</p>
   <label for="joint">Joint</label><select id="joint"></select>
   <p id="parentJoint"></p>
   <label for="hingeAxis">Rotation axis</label>

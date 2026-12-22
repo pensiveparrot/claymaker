@@ -46,9 +46,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         files = []
         for record in (ROOT / 'tests/models.txt').read_text().splitlines():
             digest, path = record.split()
-            name = Path(path).name
+            # Namespace fixtures by content so e.g. two different bunny.ply
+            # downloads never overwrite one another in the temporary server.
+            name = digest[:12] + '/' + Path(path).name
+            (temp / name).parent.mkdir(exist_ok=True)
             (temp / name).write_bytes(download('https://raw.githubusercontent.com/' + path, digest))
             files.append(name)
+        if len(files) != len(set(files)):
+            sys.exit('Sample filenames collide: references would silently test the same download twice')
         (temp / 'files.json').write_text(json.dumps(files))
     for package, digest in SCRIPTS.items():
         if models and (package.startswith('babylon') or '/exporters/' in package):
