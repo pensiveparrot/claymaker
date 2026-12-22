@@ -626,6 +626,12 @@ try {
   $('undo').click();check(encode(mesh)===unpainted,'undo paint');
   $('redo').click();stroke(30,{altKey:true});check(encode(mesh)!==painted,'erase paint');
   const erased=encode(mesh),eraser={pointerType:'pen',button:5,pressure:1},cameraBefore=[panX,panY];
+  for(const button of $('brushes').children){
+    if(!['Standard','Clay','Layer'].includes(button.textContent))continue;
+    button.click();const top=hit(x,y)[2];canvas.onpointerdown({...e,...eraser});
+    check(drag?.sign===-1&&hit(x,y)[2]<top,'inverted tip carves '+brush);
+    canvas.onpointercancel({...e,type:'pointercancel'});check(encode(mesh)===erased,'cancel carving '+brush);
+  }
   $('stampBrush').click();
   for(const target of $('stampModes').children){
     target.click();canvas.onpointerdown({...e,...eraser});

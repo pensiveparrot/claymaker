@@ -46,6 +46,23 @@ async function testFigure(){
   }
   $('stampModes').firstElementChild.click();$('brushes').firstElementChild.click();
   const jointCount=rig.joints.length;
+  verify(!!$('editParent'),'edit existing joint controls');
+  verify([15,16].every(id=>rig.joints[id]?.[1]===10&&rig.joints[id][5].length>=4),'independent mid and low ink arcs');
+  $('animate').click();$('joint').selectedIndex=15;$('joint').onchange();$('editJoint').open=true;$('editJoint').ontoggle();
+  $('timeline').value=33;$('timeline').oninput();const linkedPose=mesh.p.slice();
+  verify($('editParent').options.length===16&&$('editParent').value==='10','only earlier parents or root');
+  $('showRig').click();const bones=$('bones'),priorEdges=bones.querySelectorAll('line').length;
+  $('editName').value='   ';$('editParent').value='-1';$('applyJoint').click();
+  verify($('editResult').textContent&&mesh.p.every((v,i)=>v===linkedPose[i]),'blank name rejects parent change atomically');
+  $('editName').value='Ink · 弧';$('applyJoint').click();
+  verify(bones.querySelectorAll('line').length===priorEdges-1&&bones.querySelectorAll('circle').length===jointCount&&$('parentJoint').disabled,'detach removes exactly one bone and keeps every pivot');
+  $('editParent').value='1';$('applyJoint').click();
+  verify(bones.querySelectorAll('line').length===priorEdges&&bones.querySelectorAll('circle')[15].getAttribute('aria-label')==='Ink · 弧 pivot','reattach restores connector and accessible pivot');
+  verify($('joint').selectedIndex===15&&+$('timeline').value===33&&mesh.p.some((v,i)=>v!==linkedPose[i]),'reparent updates current pose without seeking');
+  verify($('joint').selectedOptions[0].textContent==='Ink · 弧'&&$('parentJoint').textContent.includes('Balance'),'updated name and navigation');
+  $('saveMotion').click();const revisedRig=decode(encode(mesh)).levels[0].rig;
+  verify(revisedRig.joints[15][1]===1&&revisedRig.joints[15][0]==='Ink · 弧'&&JSON.stringify(revisedRig.runs)===JSON.stringify(rig.runs),'joint edit saved without rebinding');
+  $('undo').click();verify(encode(mesh)===text,'joint edit single undo');
   const tuft=rig.joints.findIndex(j=>j[0]==='Bristles');
   verify(tuft>0&&rig.joints[tuft][1]===8&&rig.joints[tuft][5].length>=4,'keyed bristles follow staff');
   const tab=rig.joints.findIndex(j=>j[0]==='Brocade');

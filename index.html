@@ -404,6 +404,14 @@
     <button id="laterKey" aria-label="Move key one frame later">Later +1</button>
   </div>
   <button id="removeKey">Remove key</button>
+  <details id="editJoint">
+    <summary>Edit selected joint</summary>
+    <label for="editName">Joint name</label><input id="editName" maxlength="48" required>
+    <label for="editParent">Parent</label><select id="editParent" aria-describedby="parentHelp"></select>
+    <p id="parentHelp">Choose an earlier joint to inherit its motion, or no parent. Keys and rest pivot stay unchanged.</p>
+    <button id="applyJoint">Update joint</button>
+    <p id="editResult" role="status"></p>
+  </details>
   <details id="rigTools">
     <summary>Rig a part</summary>
     <p>Bind a connected part to a new child of the selected joint. Use the part number from Island.</p>

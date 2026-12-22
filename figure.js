@@ -23,6 +23,9 @@ function inkDancer(){
   joints[right].push([[18,2],[43,-11],[69,1],[99,8]]);
   joints[wand].push([[20,-6],[38,-8],[59,2],[86,8],[104,3]]);
   joints[wind].push([[36,5],[72,-2],[96,-4]]);
+  const middle=joint('Waist eddy',wind,294,275,0),lower=joint('Ankle eddy',wind,301,388,0);
+  joints[middle].push([[12,3],[32,-5],[63,4],[85,-3],[109,2]]);
+  joints[lower].push([[19,-2],[42,6],[68,-4],[94,5],[112,-1]]);
   joints[leftDrop].push([[12,-8],[31,-13],[48,6],[70,2],[94,12],[111,-4]]);
   joints[rightDrop].push([[15,-4],[36,-10],[50,5],[75,1],[90,11],[106,-2]]);
   const black=0x201c2c,hair=0x292333,silk=0x383044,shine=0x504458,gold=0xe6ac51,light=0xffda83,
@@ -240,9 +243,16 @@ function inkDancer(){
     const x=156+i*2,y=99+i*5;
     sweep(cream,[[178,109+2*i,0],[175,109+2*i,2.2],[166,102+4*i,1.9],[x+2,y,1.35],[x,y+1,0]],65+i*.6,8);
   }
-  bone=wind;
-  for(const [x,y,s] of [[76,100,1],[348,264,-1],[356,369,-1]]){
-    for(let i=0;i<2;i++)flowing(i?teal:jade,[[x,y+i*5,0],[x+36*s,y+3+i*6,2],[x+85*s,y+4+i*7,3],[x+99*s,y+10+i*8,3],[x+86*s,y+17+i*9,4],[x+43*s,y+17+i*10,3],[x+21*s,y+15+i*9,0]],-58-i*4);
+  // Pairs of brush-shaped trails curl behind the hand, waist and ankle.
+  // Vary the depth as the strokes loop back, instead of flat parallel tubes.
+  for(const [id,x,y,s,width] of [[wind,76,100,1,.65],[middle,343,264,-1,.82],[lower,356,367,-1,1]]){
+    bone=id;
+    for(let i=0;i<2;i++){
+      const r=width*(i?1:.42),h=y+i*6;
+      flowing(i?teal:jade,[[x,h,0,0,-61],[x+32*s,h-4,1.4*r,2*r,-65],
+        [x+83*s,h+1,3*r,5*r,-68],[x+103*s,h+10,4*r,6*r,-60],
+        [x+86*s,h+22,5*r,5*r,-48],[x+39*s,h+16,3*r,4*r,-43],[x+15*s,h+22,0,0,-47]],0);
+    }
   }
   // Raised brocade tabard, side ties and boot straps. Append trim so existing
   // numbered selections on the staff and costume stay stable.
@@ -290,6 +300,7 @@ function inkDancer(){
   }
   const result=singleLevel(new Float32Array(p),new Float32Array(p.length/3),new Uint32Array(faces));
   const hinges=joints.map(()=>[2,0]);
+  hinges[middle]=[0,-57/246];hinges[lower]=[2,-57/246];
   hinges[panel]=[2,57/246];hinges[tuft]=[2,50/246];hinges[head]=[1,8/246];hinges[leg]=[0,10/246];hinges[hand]=[0,45/246];
   result.paint.set(colors);Object.assign(result.levels[0],{name:'Ink Dancer',rig:{joints,runs,hinges}});
   return result;

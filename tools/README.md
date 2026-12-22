@@ -171,6 +171,18 @@ For example, after inspecting a robot with an unrigged, disconnected part 2:
 - `view`: `Front` (default), `Right`, `Left`, `Back`, `Top`, `Bottom` or `Isometric`. `frame` defaults to 0 and renders a single 768 × 768 image. Instead, `frames` takes 2–8 frame numbers in the requested order, inclusive range 0–120. Sheets use 384 × 384 tiles, up to four per row, left to right then down. By default one camera fit covers all requested poses; `follow:true` pans between them at constant scale. Separate jobs refit independently, so exported pixels are not a fixed-camera numerical comparison between jobs.
 - The PNG uses the active subdivision level. The GLB uses that level and the full animation if present. The project keeps editable rest geometry, levels and motion. The frame request never bakes a pose. MCP returns a JSON text content block and one PNG image block. CLI returns only the JSON report; the PNG is on disk either way.
 
+### Rename and reparent without rebinding
+
+Use `clay_inspect` to look up zero-based joint IDs on the intended source. This request uses the built-in Ink Dancer and changes only the waist curl, keeping its keys and vertex assignments:
+
+```json
+{"changes":[{"joint":15,"parent":1,"name":"Belt flourish"}],"frames":[0,33,63,94]}
+```
+
+- With `joint`, omit `parent` to leave it unchanged, set it to `-1` for an independent root, or choose an existing ID **less than** `joint`. Self and later IDs are errors even when a later joint would not form a cycle. The forward-only hierarchy keeps IDs stable. Names must contain non-whitespace text.
+- With `part` or `parts`, a new child still requires an existing nonnegative parent. Do not supply `joint` for a new binding.
+- The rest pivot, local keys and downstream children remain attached unless explicitly edited. The inherited pose can change. Compare the same frame at the same view before and after. Inspect the returned project to check IDs and use that project as `source` for further refinements.
+
 ### Construct and position pieces
 
 With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → transforms → strokes → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
@@ -233,6 +245,7 @@ print(trial['effects'], trial['files'])
 
 - `part` is required, one-based. No stroke affects a neighboring component, even with a very large radius. Locked parts reject geometry and paint strokes. Masks remain editable. A failed request writes no job artifacts.
 - `brush`: `Pinch` pulls points toward a center; `Crease` adds a narrow cut. `Flatten` projects toward a plane through the dab center; `Polish` trims peaks against a weighted local plane (negative strength fills valleys). These four sample the changing positions with stroke-start normals and scan the target component on every dab, O(S × D) for S active points and D samples. Start at strength 0.15 and inspect before increasing it. Avoid repeating the same center unintentionally.
+- `Layer` keeps the strongest influence per vertex within one stroke. Its optional `height` is a fraction of radius (0.01–0.50, default 0.15). A centered, full-strength unmasked dab of radius 0.2 at height 0.2 moves a point 0.04 working units along its starting normal. Negative strength carves. Repeating the same sample in one path does not stack relief; separate strokes do. Other brushes reject `height`.
 - `Standard` or `Clay` uses the editor’s Steady displacement curve along frozen normals. `Mask` adds protection; negative strength subtracts it. `Paint` requires three `rgb` integers from 0 to 255 and honors masks. Negative Paint strength erases; still supply `rgb`. Do not supply `rgb` to other brushes.
 - `strength` ranges from −1 to 1. Radius is 0.00001–2. `path` is an ordered list of 1–128 XYZ dab centers. These are explicit samples, not an interpolated polyline. For a continuous ridge start with spacing around 10% of radius. The brush uses 3D distance, not front-facing or visibility tests. Symmetry is off. Up to 32 strokes and 512 total samples per job.
 - Every stroke sees the previous result. Mask first to protect a detail; use negative Mask to uncover it later. Geometry and mask edits propagate to higher levels. Paint reaches every level. Separate geometry strokes lift the brush and reset the buildup limit. An edit does not automatically reposition joint pivots.
@@ -243,6 +256,14 @@ print(trial['effects'], trial['files'])
 
 ```json
 {"primitives":[{"shape":"Sphere","size":[1,1,1]},{"shape":"Sphere","size":[1,1,1]}],"strokes":[{"part":1,"brush":"Polish","strength":0.6,"radius":0.3,"path":[[0,0,0.5]]}]}
+```
+
+### Make a capped seam
+
+This complete request draws a short seam on a sphere. The center is deliberately repeated. Compare it with a second build with only one center sample or a different `height`.
+
+```json
+{"primitives":[{"shape":"Sphere","size":[1,1,1],"detail":2}],"strokes":[{"part":1,"brush":"Layer","height":0.2,"strength":1,"radius":0.12,"path":[[-0.06,0,0.496],[0,0,0.5],[0,0,0.5],[0.06,0,0.496]]}]}
 ```
 
 ### Review and iterate

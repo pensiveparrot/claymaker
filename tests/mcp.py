@@ -60,6 +60,13 @@ with tempfile.TemporaryDirectory() as folder:
             assert grouped['joints'][3]['parent']==2
             check_rig,_=call('clay_inspect',source=grouped['files']['glb'])
             assert check_rig['joints']==grouped['joints']
+            linked,_=call('clay_build',source=grouped['files']['project'],changes=[dict(joint=3,name='Fin',parent=1)])
+            assert linked['joints'][3]==dict(grouped['joints'][3],parent=1,name='Fin')
+            assert linked['components']==grouped['components']
+            relinked,_=call('clay_inspect',source=linked['files']['glb'])
+            assert relinked['joints']==linked['joints']
+            for parent in [2,3]:
+                call('clay_build',source=grouped['files']['project'],fail=True,changes=[dict(joint=2,parent=parent)])
             recipe=json.loads(subprocess.check_output([sys.executable,server.with_name('copperwing.py')]))
             moth,_=call('clay_build',**recipe)
             assert (moth['vertices'],moth['triangles'],moth['parts'])==(43444,86720,43)
@@ -89,6 +96,11 @@ with tempfile.TemporaryDirectory() as folder:
             baseline=vertices(original)
             assert points[:3]==baseline[:3] and points[4:]==baseline[4:] and 0.02778<points[3][2]<0.02779
             assert sampled['effects']==[1]
+            layer=dict(stroke,brush='Layer',height=.2)
+            stamp,_=call('clay_build',source='pair.obj',strokes=[layer])
+            repeat,_=call('clay_build',source='pair.obj',strokes=[dict(layer,path=[anchor]*8)])
+            assert vertices(stamp)==vertices(repeat) and abs(vertices(stamp)[3][2]-.06)<1e-6
+            call('clay_build',fail=True,source='pair.obj',strokes=[dict(stroke,height=.2)])
             protected,_=call('clay_build',source='pair.obj',strokes=[dict(stroke,brush='Mask'),stroke])
             assert protected['effects']==[1,0] and vertices(protected)==baseline
             assert protected['strokeBytes']==3*(4+12), 'only selected triangle needs a before image'
@@ -164,7 +176,7 @@ with tempfile.TemporaryDirectory() as folder:
             assert [p['joint'] for p in centers['hits']]==[13]*4
             assert (root/tracking['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,follow=True)
-            assert dancer['parts']==290 and len(dancer['joints'])==15 and len(preview[0]['data'])>10000
+            assert dancer['parts']==290 and len(dancer['joints'])==17 and len(preview[0]['data'])>10000
             assert (root/dancer['files']['glb']).read_bytes()==(server.parents[1]/'ink-dancer.glb').read_bytes()
             updated,_ = call('clay_build',source=dancer['files']['project'],changes=[{'joint':13,'keys':[[20,10]]}],frame=20,view='Isometric')
             assert updated['joints'][13]['keys']==[[20,10]]
@@ -174,6 +186,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 18 invalid jobs, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, eight scoped brushes, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 21 invalid jobs, parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, nine scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

@@ -676,7 +676,7 @@ reverseStroke.onclick=()=>{
 };
 // Pointer Events button 5 is the inverted pen tip; mouse side buttons stay navigation.
 function penEraser(e){return e.pointerType==='pen'&&(e.button===5||!!(e.buttons&32))}
-function erasable(tool){return tool==='Paint'||tool==='Mask'||tool==='Stamp'}
+function erasable(tool){return tool==='Paint'||tool==='Mask'||tool==='Stamp'||tool==='Standard'||tool==='Clay'||tool==='Layer'}
 function reversed(e,tool){
   if(penEraser(e)&&erasable(tool))return true;
   const latched=!e.ctrlKey&&!reverseStroke.hidden&&reverseStroke.getAttribute('aria-pressed')==='true';

@@ -64,9 +64,9 @@ function changeRig(model,changes){
       if(id!==undefined||(edit.parts&&edit.part!==undefined)||!batch.add(parts.map(p=>p-1),edit.parent,edit.name))
         throw Error('Binding requires distinct valid parts and parent, no joint ID, and room for a joint');
       id=rig.joints.length-1;
-    }else if(!rig.joints[id]||edit.parent!==undefined)throw Error('Specify an existing joint ID or a part and parent');
+    }
+    reviseJoint(rig,id,edit);
     const j=rig.joints[id];
-    if(edit.name!==undefined)j[0]=edit.name;
     if(edit.axis||edit.pivot){
       rig.hinges??=rig.joints.map(()=>[2,0]);
       if(edit.axis)rig.hinges[id][0]='XYZ'.indexOf(edit.axis);
@@ -85,7 +85,7 @@ function packBytes(data){
   for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
   return btoa(s);
 }
-function applyStroke(model,{part,brush,strength,radius,path,rgb},scratch){
+function applyStroke(model,{part,brush,strength,radius,path,rgb,height=.15},scratch){
   const id=part-1,paint=brush==='Paint',mask=brush==='Mask';
   if(!mask&&model.levels[0].locks?.[id])throw Error(`Part ${part} is locked`);
   const patch=islandPatch(model,id),ids=paint?meshIslands(model).groups[id]:patch.vertices;
@@ -99,11 +99,16 @@ function applyStroke(model,{part,brush,strength,radius,path,rgb},scratch){
     scratch.bytes+=ids.length*width*src.BYTES_PER_ELEMENT;
   }else{old.set(src);scratch.bytes+=src.byteLength}
   const before=atLevel({...model,[channel]:old},model.level),state={before};
-  if(paint||steady){
+  const frozen=steady||brush==='Layer';
+  if(paint||frozen){
     const coverage=scratch.coverage??=new Float32Array(model.weights.length);
     for(const v of ids)coverage[v]=0;
     if(paint)state.coverage=coverage;
-    else{state.base=before.p;state.load=coverage}
+    else{
+      state.base=before.p;
+      if(steady)state.load=coverage;
+      else{state.peak=coverage;state.height=height}
+    }
   }
   if(!mask&&!paint){
     scratch.normal??=new Float32Array(model.p.length);
@@ -111,7 +116,7 @@ function applyStroke(model,{part,brush,strength,radius,path,rgb},scratch){
   }
   // Dab centers are explicit samples in the rest mesh, not screen pixels.
   const points=paint?model.positions:before.p,group=symmetryGroup();
-  const index=(paint||mask||steady)&&path.length>1&&gridWorthwhile(ids.length,radius,1)?strokeIndex(points,ids):()=>ids;
+  const index=(paint||mask||frozen)&&path.length>1&&gridWorthwhile(ids.length,radius,1)?strokeIndex(points,ids):()=>ids;
   for(const center of path){
     if(paint)paintDab(model,rgb,strength,center,radius,group,1,null,index,state);
     else dab(model,scratch.normal,brush,center,radius,strength,group,null,1,null,null,index,state);
