@@ -343,7 +343,10 @@
 <footer><span id="status" role="status"></span><span>Drag background to orbit　 Right drag to pan　 Scroll to zoom</span><span><kbd>Shift</kbd> Smooth　 <kbd>Alt</kbd> Invert　 <kbd>Ctrl</kbd> Mask</span></footer>
 <svg id="bones" aria-hidden="true"></svg>
 <dialog id="motion" aria-labelledby="motionTitle">
-  <h2 id="motionTitle">Animate</h2>
+  <div id="motionTop"><h2 id="motionTitle">Animate</h2>
+    <select id="motionView" aria-label="Animation camera"><option value="front">Front</option><option value="angle">¾ view</option><option value="side">Right</option><option value="leftView">Left</option><option value="topView">Top</option><option value="backView">Back</option></select>
+    <button id="motionClose" aria-label="Cancel animation changes" title="Cancel · Escape">×</button>
+  </div>
   <p id="rigTitle"></p>
   <label for="timeline">Frame <output id="frameValue"></output></label>
   <input id="timeline" type="range" min="0" max="120" value="0">
@@ -351,6 +354,8 @@
   <button id="showRig" aria-pressed="false">Show skeleton</button>
   <label for="joint">Joint</label><select id="joint"></select>
   <p id="parentJoint"></p>
+  <label for="hingeAxis">Rotation axis</label>
+  <select id="hingeAxis"><option value="0">X · Tilt</option><option value="1">Y · Turn</option><option value="2">Z · Roll</option></select>
   <div class="transport"><button id="prevKey" aria-label="Previous keyframe">‹ ◆</button><button id="setKey">Key here</button><button id="nextKey" aria-label="Next keyframe">◆ ›</button></div>
   <div id="keyStrip" role="group" aria-label="Jump to a keyframe"></div>
   <label for="swing"><span id="angleLabel">Swing</span> <output id="swingValue"></output></label>
@@ -365,6 +370,7 @@
     <p id="bindStatus" role="status"></p>
     <label for="pivotX">Joint pivot X</label><input id="pivotX" type="number" step="0.01" min="-10000" max="10000">
     <label for="pivotY">Joint pivot Y</label><input id="pivotY" type="number" step="0.01" min="-10000" max="10000">
+    <label for="pivotZ">Joint pivot Z · depth</label><input id="pivotZ" type="number" step="0.01" min="-10000" max="10000">
   </details>
   <button id="saveMotion">Save motion</button>
   <button id="exportMotion">Export animated GLB</button>

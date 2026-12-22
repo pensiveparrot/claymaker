@@ -273,12 +273,17 @@ aside nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #bones .selected{fill:#32f7db}
 #motion{margin:auto 10px auto auto;width:min(240px,37vw);max-height:94vh;padding:16px;overflow:auto}
 #motion::backdrop{background:none;backdrop-filter:none}
+#motionTop{position:sticky;top:-16px;background:#21242b;z-index:1;display:flex;gap:4px;align-items:center}
+#motion #motionView{min-width:0;flex:1;padding-inline:3px}
+#motionClose{font-size:19px;min-width:30px;padding:3px}
+@media(max-width:720px){#motionTop{top:-10px}#motionTop h2{font-size:11px}#motion #motionView{font-size:12px}}
+body:has(#motion[open]) .views{visibility:hidden}
 body:has(#motion[open]) :is(.viewportTools,#navBar,#inspector>*,#wire,#notice,footer span:last-child){visibility:hidden}
 #motion p{margin:5px 0 8px;font-size:12px}
 #motion #parentJoint{margin-top:0}
 #motion #swing:disabled{opacity:.65}
 #motion #swing:disabled::-webkit-slider-thumb{background:#999}
-#motion label{justify-content:space-between;margin:12px 0 6px}
+#motion label{justify-content:space-between;margin:7px 0 3px}
 #motion input,#motion select,#motion>button{width:100%;margin:4px 0;min-height:32px}
 #motion .transport{display:grid;grid-template-columns:1fr 2fr 1fr;gap:5px}
 #motion .transport button{min-height:36px;padding:4px}

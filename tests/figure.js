@@ -3,6 +3,16 @@ async function testFigure(){
   let checks=0;
   function verify(ok,label){if(!ok)throw Error(label);checks++}
   const start=encode(mesh);
+  // Local X rotation around Z=1 followed by the parent's Y turn.
+  const probe={joints:[['parent',-1,0,0,30],['child',0,0,0,30]],runs:[[1,1]],hinges:[[1,0],[0,1]]};
+  const probeP=new Float32Array(3),probeN=new Float32Array(3);
+  poseRig(probe,30,new Float32Array([0,1,1]),probeP,new Float32Array([0,1,0]),probeN);
+  verify(Math.abs(probeP[0]-.75)<1e-6&&Math.abs(probeP[2]-1.5*Math.cos(Math.PI/6))<1e-6,'nested depth pivot');
+  verify(Math.abs(probeN[0]-.25)<1e-6&&Math.abs(probeN[2]-Math.sqrt(3)/4)<1e-6,'normal rotation excludes translation');
+  for(const hinges of [[[1,0]],[[3,0],[0,1]],[[1,NaN],[0,0]]]){
+    let refused=false;try{validateRig({...probe,hinges},1)}catch{refused=true}
+    verify(refused,'bad hinge rejected');
+  }
   $('animate').click();verify($('joint').options.length===1,'root joint fallback');
   $('saveMotion').click();verify(decode(encode(mesh)).levels[0].rig.joints.length===1,'fallback rig saved');
   const coarse=atLevel(mesh,0),coarseReturn=importGLB(animatedGLB(coarse,clay,mesh.levels[0].rig));
@@ -41,15 +51,24 @@ async function testFigure(){
   verify(dialog.open&&$('joint').options.length===rig.joints.length,'joint list');
   verify(!$('playMotion').matches('[aria-pressed=true]'),'no autoplay');
   const seek=i=>{$('timeline').value=i;$('timeline').dispatchEvent(new Event('input'))};
-  const fixed=rig.runs[0][0]*3;
-  for(let i=0;i<=120;i+=5){
+  const fixed=rig.runs[0][0]*3,rebuilt=new Float32Array(n.length);
+  let worst=0;
+  for(let i=0;i<=120;i++){
     seek(i);verify(mesh.p.every((v,k)=>Number.isFinite(v)&&(k>=fixed||v===rest[k])),'finite pose and fixed pedestal '+i);
+    normals(mesh,rebuilt);
+    for(let k=0;k<n.length;k++)worst=Math.max(worst,Math.abs(n[k]-rebuilt[k]));
   }
+  verify(worst<.001,'all live frame normals match full rebuild');
   verify(mesh.p.every((v,i)=>v===rest[i]),'exact loop seam');
   seek(30);const posed=mesh.p.slice();verify(posed.some((v,i)=>v!==rest[i]),'quarter pose');
-  const rebuilt=new Float32Array(n.length);normals(mesh,rebuilt);
-  verify(n.every((v,i)=>Math.abs(v-rebuilt[i])<.001),'rig normals match full rebuild');
-  $('showRig').click();verify($('bones').querySelectorAll('circle').length===rig.joints.length,'joint overlay');$('showRig').click();
+  verify(posed.some((v,i)=>i%3===2&&v!==rest[i]),'figure moves in depth');
+  $('showRig').click();verify($('bones').querySelectorAll('circle').length===rig.joints.length,'joint overlay');
+  const marker=$('bones').querySelector('circle'),frontX=marker.getAttribute('cx');
+  $('motionView').value='side';$('motionView').onchange();
+  verify(Math.abs(yaw+Math.PI/2)<1e-6&&marker.getAttribute('cx')!==frontX,'skeleton follows camera');
+  verify(mesh.p.every((v,i)=>v===posed[i]),'changing view preserves pose');
+  $('motionView').value='front';$('motionView').onchange();$('showRig').click();
+  verify($('motionClose').getBoundingClientRect().top>=0,'visible cancel control');
   seek(67);seek(30);verify(mesh.p.every((v,i)=>v===posed[i]),'drift-free scrubbing');
   verify(document.querySelectorAll('#timeline').length===1&&dialog.contains($('timeline'))&&$('timeline').type==='range','unique scrubbable motion range');
   $('nextFrame').click();verify(Number($('timeline').value)===31,'next frame');
@@ -65,14 +84,16 @@ async function testFigure(){
   const save=download;let file;
   try{download=(name,data)=>file=data;$('exportMotion').click()}finally{download=save}
   verify(file&&new DataView(file).getUint32(0,true)===0x46546c67,'animated GLB download');
-  $('cancelMotion').click();verify(!dialog.open&&encode(mesh)===text,'cancel restores rest');
+  $('motionClose').click();verify(!dialog.open&&encode(mesh)===text,'cancel restores rest');
   $('animate').click();$('rigTools').open=true;
   $('bindPart').value=4;$('jointName').value='Gold detail';$('addJoint').click();
   verify($('joint').options.length===jointCount+1&&$('joint').selectedIndex===jointCount,'custom child joint');
   verify(Number($('swing').value)===0&&Number($('timeline').value)===0&&mesh.p.every((v,i)=>v===rest[i]),'binding starts at rest without tearing');
+  $('hingeAxis').value='1';$('hingeAxis').onchange();$('pivotZ').value=.125;$('pivotZ').onchange();
   $('pivotX').value=.25;$('pivotX').dispatchEvent(new Event('change'));
   $('saveMotion').click();const custom=decode(encode(mesh)).levels[0].rig;
   verify(custom.joints[jointCount][0]==='Gold detail'&&custom.joints[jointCount][1]===1&&custom.joints[jointCount][2]===.25,'child name parent and pivot');
+  verify(custom.hinges[jointCount][0]===1&&custom.hinges[jointCount][1]===.125,'axis and depth saved');
   const ids=meshIslands(mesh).groups[3];
   verify(ids.every(v=>custom.runs.find(([end])=>v<end)[1]===jointCount),'whole component rebound');
   $('undo').click();verify(encode(mesh)===text,'bind undo');
@@ -110,7 +131,7 @@ async function testFigure(){
   $('keyStrip').children[2].click();verify(Number($('timeline').value)===59,'direct key jump');seek(20);
   $('showRig').click();const pivot=$('bones').querySelector('circle');seek(21);
   verify(pivot===$('bones').querySelector('circle'),'overlay reuses nodes');$('showRig').click();seek(20);
-  document.body.dataset.figure=`${checks} checks / ${mesh.mask.length} vertices / ${mesh.faces.length/3} triangles / ${meshIslands(mesh).groups.length} parts / ${rig.joints.length} joints`;
+  document.body.dataset.figure=`${checks} checks / ${mesh.mask.length} vertices / ${mesh.faces.length/3} triangles / ${meshIslands(mesh).groups.length} parts / ${rig.joints.length} joints / max normal delta ${worst.toPrecision(5)}`;
   document.title='PASS';
 }
 testFigure().catch(error=>document.title='FAIL: '+error.message);

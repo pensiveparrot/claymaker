@@ -5,6 +5,7 @@
 const model=subdivide(sphere()),group=symmetryGroup(1);
 function stroke(indexed,mask){
   model.paint.fill(0);model.mask.fill(0);
+  const state={before:{paint:model.paint.slice()}};
   const start=performance.now();
   let index;
   for(let i=0;i<100;i++){
@@ -12,7 +13,7 @@ function stroke(indexed,mask){
     const x=i/200,y=.15*Math.sin(i/12);
     const center=[x,y,Math.sqrt(1-x*x-y*y)];
     if(mask)dab(model,null,'Mask',center,.08,.4,group,null,1,null,null,index);
-    else paintDab(model,[70,80,190],.4,center,.08,group,1,null,index);
+    else paintDab(model,[70,80,190],.4,center,.08,group,1,null,index,state);
   }
   return performance.now()-start;
 }

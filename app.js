@@ -657,7 +657,7 @@ function stamp(center,e,delta,pressure=strokePressure(e)){
     }
     drag.hasDab=true;
   }
-  if(drag.tool==='Paint')paintDab(mesh,pigment,power*drag.sign,center,radius()/scale,symmetry,falloff,null,drag.indexForStroke);
+  if(drag.tool==='Paint')paintDab(mesh,pigment,power*drag.sign,center,radius()/scale,symmetry,falloff,null,drag.indexForStroke,drag);
   else dab(mesh,drag.baseNormals||n,drag.tool,center,drag.fixedRadius||radius()/scale,power*drag.sign,symmetry,delta,falloff,null,view,drag.indexForStroke,drag);
   // Geometry uploads are queued by refresh after normal reconstruction.
   if(drag.tool==='Paint'||drag.tool==='Mask'){

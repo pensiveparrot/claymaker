@@ -1,7 +1,7 @@
 index.html?test#figure 1280,820 PASS
-88 checks / 27472 vertices / 53948 triangles / 249 parts / 13 joints
+194 checks / 27472 vertices / 53948 triangles / 249 parts / 13 joints / max normal delta 0.000092086
 index.html?test#figure 660,760 PASS
-88 checks / 27472 vertices / 53948 triangles / 249 parts / 13 joints
+194 checks / 27472 vertices / 53948 triangles / 249 parts / 13 joints / max normal delta 0.000092086
 tests/exchange.html 1280,820 PASS
 index.html?test 1280,820 PASS
 Move bytes (partial/full): 29040/393264
@@ -11,6 +11,6 @@ index.html?test#ridges 1280,820 PASS
 standard inward or flat (classic/steady): 236/0
 clay inward or flat (classic/steady): 123/0
 index.html?test#duel 1280,820 PASS
-82 checks / 65528 vertices / 130464 triangles / 148 parts / 10263974 project bytes
+82 checks / 65528 vertices / 130464 triangles / 148 parts / 10263971 project bytes
 index.html?test#duel 660,760 PASS
 82 checks / 65528 vertices / 130464 triangles / 148 parts / 10264752 project bytes

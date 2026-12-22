@@ -414,6 +414,10 @@ function jointAngle(joint,frame){
 function validateRig(rig,count){
   const fail=()=>{throw Error('Invalid animation rig')};
   if(!rig||!Array.isArray(rig.joints)||!Array.isArray(rig.runs)||!rig.joints.length||rig.joints.length>128||rig.runs.length>count)fail();
+  if(rig.hinges!==undefined){
+    if(!Array.isArray(rig.hinges)||rig.hinges.length!==rig.joints.length)fail();
+    for(const h of rig.hinges)if(!Array.isArray(h)||h.length!==2||![0,1,2].includes(h[0])||!Number.isFinite(h[1])||Math.abs(h[1])>10000)fail();
+  }
   rig.joints.forEach((joint,i)=>{
     if(!Array.isArray(joint)||![5,6].includes(joint.length))fail();
     if(joint.length===6){
@@ -599,10 +603,12 @@ function strokeIndex(positions,part=null){
   };
 }
 // Premultiplied RGBA lets erasing reveal the current viewport material.
-function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,group=symmetryGroup(),falloff=1,alpha=null,indexForStroke=null){
+function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,group=symmetryGroup(),falloff=1,alpha=null,indexForStroke=null,stroke=null){
   const stamps=center&&group.matrices.map(m=>mapped(m,center));
   const subset=stamps&&indexForStroke?.(stamps,radius);
   const count=subset?subset.length:weights.length;
+  const source=stroke?stroke.before.paint:paint;
+  const coverage=stroke?(stroke.coverage??=new Float32Array(weights.length)):null;
   for(let point=0;point<count;point++){
     const v=subset?subset[point]:point;
     const i=3*v,j=4*v;
@@ -615,9 +621,12 @@ function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,gr
       const d=((positions[i]-c[0])**2+(positions[i+1]-c[1])**2+(positions[i+2]-c[2])**2)/(radius*radius);
       amount*=alpha?alpha(index,positions[i]-c[0],positions[i+1]-c[1],positions[i+2]-c[2],d):(1-d)**(2*falloff);
     }
+    // Accumulate coverage before quantizing, so a soft pen can deposit or
+    // erase less than half a byte per dab without losing the whole stroke.
+    if(coverage)amount=coverage[v]+=amount*(1-coverage[v]);
     for(let k=0;k<4;k++){
       const target=strength<0?0:k===3?255:rgb[k];
-      paint[j+k]=Math.round(paint[j+k]*(1-amount)+target*amount);
+      paint[j+k]=Math.round(source[j+k]*(1-amount)+target*amount);
     }
   }
 }

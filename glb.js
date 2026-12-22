@@ -57,7 +57,7 @@ function animatedGLB(model,color,rig){
 }
 // One rigid weight per vertex. Bind matrices use the same source-space
 // convention as POSITION. The mesh node is separate from the joint tree.
-function riggedClip(doc,geometry,model,{joints,runs}){
+function riggedClip(doc,geometry,model,{joints,runs,hinges}){
   let size=geometry.byteLength;
   const chunks=[new Uint8Array(geometry)],count=model.p.length/3;
   function append(array,type,width,extra={}){
@@ -75,21 +75,23 @@ function riggedClip(doc,geometry,model,{joints,runs}){
   // Active-level exports omit any higher-level vertex bindings.
   const active=[];
   for(const [end,id] of runs){active.push([Math.min(end,count),id]);if(end>=count)break}
-  doc.extras={clayMotion:{version:1,source,rig:{joints,runs:active}}};
+  doc.extras={clayMotion:{version:1,source,rig:{joints,runs:active,hinges}}};
   const bind=new Float32Array(joints.length*16),times=Float32Array.from({length:121},(_,i)=>i/30);
   const input=append(times,'SCALAR',1,{min:[0],max:[4]});
   const clip={name:'Sway',samplers:[],channels:[]};
   doc.nodes[0].skin=0;doc.nodes.push({name:'Armature'});doc.scenes[0].nodes.push(1);
   joints.forEach(([name,parent,x,y],i)=>{
     const px=x*scale+origin[0],py=y*scale+origin[1];
-    const translation=parent<0?[px,py,0]:[(x-joints[parent][2])*scale,(y-joints[parent][3])*scale,0];
+    // Older planar files bound at source Z=0. Keep their bytes stable.
+    const [axis,z]=hinges?.[i]||[2,0],pz=hinges?z*scale+origin[2]:0;
+    const translation=parent<0?[px,py,pz]:[(x-joints[parent][2])*scale,(y-joints[parent][3])*scale,hinges?(z-hinges[parent][1])*scale:0];
     const node=doc.nodes.push({name,translation})-1;
     (doc.nodes[parent+2].children??=[]).push(node);
-    bind.set([1,0,0,0,0,1,0,0,0,0,1,0,-px,-py,0,1],i*16);
+    bind.set([1,0,0,0,0,1,0,0,0,0,1,0,-px,-py,hinges?-pz:0,1],i*16);
     const q=new Float32Array(times.length*4);
     for(let f=0;f<times.length;f++){
       const half=jointAngle(joints[i],f)*Math.PI/360;
-      q[4*f+2]=Math.sin(half);q[4*f+3]=Math.cos(half);
+      q[4*f+axis]=Math.sin(half);q[4*f+3]=Math.cos(half);
     }
     clip.samplers.push({input,output:append(q,'VEC4',4),interpolation:'LINEAR'});
     clip.channels.push({sampler:i,target:{node,path:'rotation'}});

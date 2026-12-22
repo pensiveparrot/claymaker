@@ -1,24 +1,33 @@
 'use strict';
-// Parent-first planar rigid transforms. All pivots are in rest space. Rotate
-// normals with the same matrix instead of rebuilding adjacency every frame.
+// Parent-first rigid transforms. Each row stores three rotation terms and
+// one translation. A local hinge mixes only two columns of its parent.
 function poseRig(rig,frame,rest,out,restNormals,normalsOut){
-  const world=[];
+  const world=[],identity=[1,0,0,0,0,1,0,0,0,0,1,0];
   let moving=false;
   for(const joint of rig.joints){
     const [,parent,x,y]=joint,angle=jointAngle(joint,frame)*Math.PI/180;
-    if(angle)moving=true;
-    const [a,b,u,v]=world[parent]||[1,0,0,0];
-    const c=Math.cos(angle),s=Math.sin(angle),r=a*c-b*s,t=a*s+b*c;
-    world.push([r,t,u+(a-r)*x-(b-t)*y,v+(b-t)*x+(a-r)*y]);
+    const base=world[parent]||identity;
+    if(!angle){world.push(base);continue}
+    moving=true;
+    const [axis,z]=rig.hinges?.[world.length]||[2,0],pivot=[x,y,z];
+    const u=(axis+1)%3,v=(axis+2)%3,c=Math.cos(angle),s=Math.sin(angle),m=base.slice();
+    for(let row=0;row<12;row+=4){
+      const a=row+u,b=row+v;
+      m[a]=base[a]*c+base[b]*s;m[b]=base[b]*c-base[a]*s;
+      m[row+3]+=(base[a]-m[a])*pivot[u]+(base[b]-m[b])*pivot[v];
+    }
+    world.push(m);
   }
   if(!moving){out.set(rest);normalsOut.set(restNormals);return world}
   let i=0;
   for(const [end,id] of rig.runs){
-    const [a,b,x,y]=world[id];
+    const [a,b,c,tx,d,e,f,ty,g,h,k,tz]=world[id];
     for(;i<end*3;i+=3){
-      out[i]=a*rest[i]-b*rest[i+1]+x;out[i+1]=b*rest[i]+a*rest[i+1]+y;
+      const x=rest[i],y=rest[i+1],z=rest[i+2];
+      out[i]=a*x+b*y+c*z+tx;out[i+1]=d*x+e*y+f*z+ty;out[i+2]=g*x+h*y+k*z+tz;
       if(i<restNormals.length){
-        normalsOut[i]=a*restNormals[i]-b*restNormals[i+1];normalsOut[i+1]=b*restNormals[i]+a*restNormals[i+1];
+        const u=restNormals[i],v=restNormals[i+1],w=restNormals[i+2];
+        normalsOut[i]=a*u+b*v+c*w;normalsOut[i+1]=d*u+e*v+f*w;normalsOut[i+2]=g*u+h*v+k*w;
       }
     }
   }
@@ -29,14 +38,16 @@ function poseRig(rig,frame,rest,out,restNormals,normalsOut){
 function bindIsland(model,rig,id,parent,name){
   const {labels,groups}=meshIslands(model),points=groups[id];
   if(!points||rig.joints.length>=128)return false;
-  let x=0,y=0;
-  for(const v of points){x+=model.positions[3*v];y+=model.positions[3*v+1]}
+  let x=0,y=0,z=0;
+  for(const v of points){x+=model.positions[3*v];y+=model.positions[3*v+1];z+=model.positions[3*v+2]}
   const next=rig.joints.length,runs=[];let v=0;
   for(const [end,bone] of rig.runs)for(;v<end;v++){
     const joint=labels[v]===id?next:bone;
     if(runs.at(-1)?.[1]===joint)runs.at(-1)[0]=v+1;
     else runs.push([v+1,joint]);
   }
+  rig.hinges??=rig.joints.map(()=>[2,0]);
+  rig.hinges.push([2,z/points.length]);
   rig.joints.push([name||`Part ${id+1}`,parent,x/points.length,y/points.length,0]);
   rig.runs=runs;return true;
 }
@@ -47,8 +58,10 @@ function bindIsland(model,rig,id,parent,name){
   function skeleton(world){
     const rect=canvas.getBoundingClientRect();
     const points=rig.joints.map(([,parent,x,y],i)=>{
-      const [a,b,u,v]=world[i];
-      return [rect.left+rect.width/2+panX+scale*(a*x-b*y+u),rect.top+rect.height/2+panY-scale*(b*x+a*y+v),parent];
+      const [a,b,c,u,d,e,f,v,g,h,k,w]=world[i],z=rig.hinges?.[i][1]??0;
+      const projected=[];
+      projectPoint([a*x+b*y+c*z+u,d*x+e*y+f*z+v,g*x+h*y+k*z+w],rotation,projected,0);
+      return [rect.left+rect.width/2+panX+scale*projected[0],rect.top+rect.height/2+panY-scale*projected[1],parent];
     });
     let index=0;
     const element=(name,attrs)=>{
@@ -128,6 +141,8 @@ function bindIsland(model,rig,id,parent,name){
   };
   joint.onchange=()=>{
     rebuildKeys();const parent=current()[1];
+    const [axis,z]=rig.hinges?.[joint.selectedIndex]||[2,0];
+    $('hingeAxis').value=axis;$('pivotZ').value=z.toFixed(4);
     $('pivotX').value=current()[2].toFixed(4);$('pivotY').value=current()[3].toFixed(4);
     $('parentJoint').textContent=parent<0?'Root joint':'Parent · '+rig.joints[parent][0];
     if(dialog.open)show();
@@ -159,11 +174,23 @@ function bindIsland(model,rig,id,parent,name){
     status.textContent=`Part ${part.value} bound to ${current()[0]}. Adjust the pivot below, then set Swing or add keys.`;
     $('jointName').value='';
   };
-  for(const [axis,id] of ['pivotX','pivotY'].entries())$(id).onchange=()=>{
+  function hinge(){
+    rig.hinges??=rig.joints.map(()=>[2,0]);return rig.hinges[joint.selectedIndex];
+  }
+  $('hingeAxis').onchange=()=>{
+    pause();hinge()[0]=Number($('hingeAxis').value);show();
+  };
+  for(const [axis,id] of ['pivotX','pivotY','pivotZ'].entries())$(id).onchange=()=>{
     pause();const field=$(id),value=field.valueAsNumber;
-    if(Number.isFinite(value)&&Math.abs(value)<=10000)current()[2+axis]=value;
-    else field.value=current()[2+axis];
+    const target=axis===2?hinge():current(),index=axis===2?1:2+axis;
+    if(Number.isFinite(value)&&Math.abs(value)<=10000)target[index]=value;
+    else field.value=target[index];
     toggle.setAttribute('aria-pressed','true');show();
+  };
+  $('motionView').onchange=()=>{
+    const id=$('motionView').value;
+    [yaw,pitch]=id==='angle'?[-Math.PI/6,Math.PI/24]:views[id];
+    camera();show();
   };
   $('animate').onclick=()=>{
     if(preview||drag||loading)return;
@@ -173,7 +200,7 @@ function bindIsland(model,rig,id,parent,name){
     $('rigTools').open=false;$('bindPart').removeAttribute('max');
     $('bindPart').value=$('partNumber').value||1;$('jointName').value=$('bindStatus').textContent='';
     listJoints(Math.min(1,rig.joints.length-1));
-    time.value=0;dialog.showModal();frame();
+    time.value=0;$('motionView').value='front';dialog.showModal();dialog.scrollTop=0;frame();
     const overlap=Math.max(0,canvas.getBoundingClientRect().right-dialog.getBoundingClientRect().left);
     panX=-overlap/2;zoom*=1.15*Math.max(.2,1-overlap/canvas.clientWidth);camera();show();
   };
@@ -196,6 +223,6 @@ function bindIsland(model,rig,id,parent,name){
     catch(error){$('rigTitle').textContent=error.message}
   };
   $('saveMotion').onclick=()=>finish('save');$('bakeMotion').onclick=()=>finish('bake');
-  $('cancelMotion').onclick=()=>finish();dialog.oncancel=e=>{e.preventDefault();finish()};
+  $('motionClose').onclick=$('cancelMotion').onclick=()=>finish();dialog.oncancel=e=>{e.preventDefault();finish()};
   document.addEventListener('visibilitychange',()=>{if(document.hidden&&dialog.open)pause()});
 })();

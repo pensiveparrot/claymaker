@@ -32,7 +32,27 @@ function offCorners(text){
 async function corners(ext,bytes){
   if(ext==='off')return offCorners(bytes);
   let root;
-  if(ext==='glb')root=(await new Promise((resolve,reject)=>new THREE.GLTFLoader().parse(bytes,'',resolve,reject))).scene;
+  if(ext==='glb'){
+    const asset=await new Promise((resolve,reject)=>new THREE.GLTFLoader().parse(bytes,'',resolve,reject));
+    root=asset.scene;
+    const {parser}=asset;
+    // r128 can attach siblings in texture completion order. Traverse the
+    // same loaded objects in declared order, never sorting triangle data.
+    const pending=[[root,parser.json.scenes[parser.json.scene??0].nodes]];
+    while(pending.length){
+      const [parent,ids]=pending.pop();
+      const children=await Promise.all(ids.map(id=>parser.getDependency('node',id)));
+      const declared=new Set(children);let index=0;
+      for(let i=0;i<parent.children.length;i++){
+        if(declared.has(parent.children[i]))parent.children[i]=children[index++];
+      }
+      if(index!==children.length)throw Error('Three.js child count differs from declared scene');
+      ids.forEach((id,i)=>{
+        const next=parser.json.nodes[id].children;
+        if(next?.length)pending.push([children[i],next]);
+      });
+    }
+  }
   else if(ext==='obj')root=new THREE.OBJLoader().parse(bytes);
   else root=new THREE.Mesh(ext==='ply'?new THREE.PLYLoader().parse(bytes):new THREE.STLLoader().parse(bytes));
   root.updateMatrixWorld(true);
@@ -98,24 +118,24 @@ async function runModels(){
       const errors=await exchange(model,reference);
       // Exercise source-space inverse binds and an off-center keyed pivot on
       // every accepted download. This is new motion, not the source's rig.
-      const root={joints:[['Probe',-1,.25,-.125,0,[[30,20],[90,-20]]]],runs:[[model.mask.length,0]]};
+      const axis=passed%3,pivot=[.25,-.125,.375];
+      const root={joints:[['Probe',-1,pivot[0],pivot[1],0,[[30,20],[90,-20]]]],runs:[[model.mask.length,0]],hinges:[[axis,pivot[2]]]};
       const data=animatedGLB(model,[.5,.5,.5],root),returned=importGLB(data);
       if(JSON.stringify(returned.levels[0].rig)!==JSON.stringify(root)||returned.mask.length!==model.mask.length)throw Error('root rig changed');
       const gltf=await new Promise((ok,fail)=>new THREE.GLTFLoader().parse(data,'',ok,fail));
       const skin=gltf.scene.getObjectByProperty('isSkinnedMesh',true),player=new THREE.AnimationMixer(gltf.scene);
       player.clipAction(gltf.animations[0]).play();player.setTime(1);gltf.scene.updateMatrixWorld(true);
       const source=model.levels[0].source,point=new THREE.Vector3(),a=Math.PI/9;
+      const center=new THREE.Vector3(...pivot),direction=new THREE.Vector3().setComponent(axis,1),expected=new THREE.Vector3();
       let error=0;
       for(let v=0;v<model.mask.length;v++){
-        const x=model.p[3*v]-.25,y=model.p[3*v+1]+.125;
+        expected.fromArray(model.p,3*v).sub(center).applyAxisAngle(direction,a).add(center);
         skin.boneTransform(v,point);
-        error=Math.max(error,Math.abs((point.x-source.center[0])/source.scale-(.25+x*Math.cos(a)-y*Math.sin(a))),
-          Math.abs((point.y-source.center[1])/source.scale-(-.125+x*Math.sin(a)+y*Math.cos(a))),
-          Math.abs((point.z-source.center[2])/source.scale-model.p[3*v+2]));
+        for(let k=0;k<3;k++)error=Math.max(error,Math.abs((point.getComponent(k)-source.center[k])/source.scale-expected.getComponent(k)));
       }
       if(!(error<1e-5))throw Error('keyed root mismatch '+error);
       maxRootError=Math.max(maxRootError,error);animatedPoints+=model.mask.length;
-      lines.push(`${name}: ${bytes.byteLength} bytes; ${model.weights.length} vertices; ${model.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${errors}`);
+      lines.push(`${name}: ${'XYZ'[axis]} hinge; ${bytes.byteLength} bytes; ${model.weights.length} vertices; ${model.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${errors}`);
       passed++;
     }catch(e){lines.push(`${name}: FAIL ${e.message}`)}
   }
@@ -124,6 +144,7 @@ async function runModels(){
   figure.faces.forEach((v,i)=>{for(let k=0;k<3;k++)corners3[3*i+k]=figure.p[3*v+k]});
   lines.push(`Additional generated Ink Dancer: ${figure.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${await exchange(figure,corners3)}`);
   const rig=figure.levels[0].rig,clipFile=animatedGLB(figure,[.5,.5,.5],rig);
+  if(new Set(rig.hinges?.map(h=>h[0])).size!==3)throw Error('Expected all three rotation axes');
   if(!rig.joints.some(j=>j[5]))throw Error('No keyframed motion exported');
   const reopened=importGLB(clipFile);
   if(JSON.stringify(reopened.levels[0].rig)!==JSON.stringify(rig)||!reopened.p.every((x,i)=>x===figure.p[i]))throw Error('Animated GLB controls or rest positions changed');
@@ -142,7 +163,7 @@ async function runModels(){
     let v=0;
     for(const [end,id] of rig.runs)for(;v<end;v++){
       skinned.boneTransform(v,actual);
-      let x=figure.p[3*v],y=figure.p[3*v+1];
+      let x=figure.p[3*v],y=figure.p[3*v+1],z=figure.p[3*v+2];
       for(let i=id;i>=0;i=rig.joints[i][1]){
         const [,,px,py,amp,keys]=rig.joints[i];
         let degrees=Math.sin(Math.PI*frame/60)*amp;
@@ -152,10 +173,12 @@ async function runModels(){
           const t=(frame-first)/(last-first);
           degrees=start+(end-start)*(3*t*t-2*t*t*t);
         }
-        const a=degrees*Math.PI/180;
-        [x,y]=[px+Math.cos(a)*(x-px)-Math.sin(a)*(y-py),py+Math.sin(a)*(x-px)+Math.cos(a)*(y-py)];
+        const [axis,pz]=rig.hinges[i],a=degrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+        if(axis===0)[y,z]=[py+c*(y-py)-s*(z-pz),pz+s*(y-py)+c*(z-pz)];
+        else if(axis===1)[z,x]=[pz+c*(z-pz)-s*(x-px),px+s*(z-pz)+c*(x-px)];
+        else [x,y]=[px+c*(x-px)-s*(y-py),py+s*(x-px)+c*(y-py)];
       }
-      maxPoseError=Math.max(maxPoseError,Math.abs(x-actual.x),Math.abs(y-actual.y),Math.abs(figure.p[3*v+2]-actual.z));
+      maxPoseError=Math.max(maxPoseError,Math.abs(x-actual.x),Math.abs(y-actual.y),Math.abs(z-actual.z));
     }
   }
   if(!(maxPoseError<1e-6))throw Error('GLB animated pose error '+maxPoseError);

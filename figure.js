@@ -207,6 +207,8 @@ function inkDancer(){
     for(let i=0;i<2;i++)flowing(i?teal:jade,[[x,y+i*5,0],[x+36*s,y+3+i*6,2],[x+85*s,y+4+i*7,3],[x+99*s,y+10+i*8,3],[x+86*s,y+17+i*9,4],[x+43*s,y+17+i*10,3],[x+21*s,y+15+i*9,0]],-58-i*4);
   }
   const result=singleLevel(new Float32Array(p),new Float32Array(p.length/3),new Uint32Array(faces));
-  result.paint.set(colors);Object.assign(result.levels[0],{name:'Ink Dancer',rig:{joints,runs}});
+  const hinges=joints.map(()=>[2,0]);
+  hinges[head]=[1,8/246];hinges[leg]=[0,10/246];hinges[hand]=[0,45/246];
+  result.paint.set(colors);Object.assign(result.levels[0],{name:'Ink Dancer',rig:{joints,runs,hinges}});
   return result;
 }

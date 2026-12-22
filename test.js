@@ -370,6 +370,12 @@ try {
   stroke(0,{ctrlKey:true});check(uploadedBytes()===points*4,'mask upload only');$('undo').click();
   uploadedBytes();stroke(0);check(uploadedBytes()===points*24,'geometry upload only');$('undo').click();
   $('paintBrush').click();uploadedBytes();
+  const feather={...e,pointerType:'pen',pressure:.003};
+  canvas.onpointerdown(feather);
+  for(let i=1;i<=10;i++)canvas.onpointermove({...feather,clientX:e.clientX+10*(i%2)});
+  check(mesh.paint.some(Boolean),'sub-byte pressure accumulates during paint stroke');
+  canvas.onpointercancel({...feather,type:'pointercancel'});
+  check(!mesh.paint.some(Boolean),'cancel restores fractional paint');
   for(const field of ['paint','mask']){
     const start={...e,ctrlKey:field==='mask',pointerType:'pen',pressure:.6};
     canvas.onpointerdown(start);const beforeTurn=mesh[field].slice();
