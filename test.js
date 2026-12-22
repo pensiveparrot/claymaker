@@ -220,6 +220,27 @@ try {
     check(Math.abs(cached[2]-fresh[2])<1e-6,'incremental pick matches rebuild');
   }
   canvas.onpointercancel({...e,type:'pointercancel'});
+  for(const id of ['radius','power','stabilize']){
+    const slider=$(id),start=Number(slider.value);
+    $(id+'Plus').click();check(Number(slider.value)===start+1&&slider.hasAttribute('aria-valuetext'),'fine increase '+id);
+    $(id+'Minus').click();check(Number(slider.value)===start,'fine decrease '+id);
+  }
+  function uploadedBytes(){
+    const upload=gl.bufferData;
+    let bytes=0;
+    gl.bufferData=function(target,data,usage){
+      if(target===gl.ARRAY_BUFFER)bytes+=data.byteLength;
+      upload.call(this,target,data,usage);
+    };
+    try{renderModel(rotation,[1,1,0,0],true)}finally{gl.bufferData=upload}
+    return bytes;
+  }
+  const points=mesh.mask.length;
+  check(uploadedBytes()===points*32,'full upload after install');
+  stroke(0,{ctrlKey:true});check(uploadedBytes()===points*4,'mask upload only');$('undo').click();
+  uploadedBytes();stroke(0);check(uploadedBytes()===points*24,'geometry upload only');$('undo').click();
+  $('paintBrush').click();uploadedBytes();stroke(0);check(uploadedBytes()===points*4,'paint upload only');
+  $('undo').click();$('brushes').firstElementChild.click();
   $('reverseStroke').click();
   check($('status').textContent.includes('Reverse'),'reverse announced outside inspector');stroke(0);
   check(hit(x,y)[2]<1&&$('reverseStroke').getAttribute('aria-pressed')==='true','hands-free subtract');$('undo').click();
@@ -337,8 +358,18 @@ try {
   check(past.length===32&&$('steps').children.length===33,'history limit');
   $('pins').querySelector('button').click();
   check(encode(mesh)===pinned,'pin survives history limit');
-  requestAnimationFrame(()=>{
+  requestAnimationFrame(async()=>{
     const rgba=new Uint8Array(4);gl.readPixels(canvas.width/2,canvas.height/2,1,1,gl.RGBA,gl.UNSIGNED_BYTE,rgba);
-    document.title=gl.getError()===0&&rgba[3]===255&&edgeSource===mesh.faces?'PASS':'FAIL: WebGL';
+    try{
+      check(gl.getError()===0&&rgba[3]===255&&edgeSource===mesh.faces,'WebGL');
+      const previous=encode(mesh);
+      await openModel(new File([binarySTL(legacy)],'sample.STL'));
+      check(importDialog.open&&!$('stlNotes').hidden&&$('objNotes').hidden&&encode(mesh)===previous,'STL review before changes');
+      $('confirmImport').click();check(mesh.mask.length===3&&mesh.levels[0].name==='sample','confirm STL');
+      $('undo').click();check(encode(mesh)===previous,'undo STL import');
+      await openModel(new File(['solid empty'],'bad.stl'));
+      check(!importDialog.open&&encode(mesh)===previous,'invalid STL keeps sculpt');
+      document.title='PASS';
+    }catch(error){document.title='FAIL: '+error.stack}
   });
 }catch(error){document.title='FAIL: '+error.stack}

@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 SCRIPTS = {
     'three@0.128.0/build/three.min.js': '9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2',
+    'three@0.128.0/examples/js/exporters/STLExporter.js': 'f4d66fe588a813ec6eda415ef965553dd290bf7b27222698fbc1da076fb9865d',
     'three@0.128.0/examples/js/loaders/OBJLoader.js': 'e3c4cf3a6b061b6956e8e8d5cc360cf95da456dcced32961f859c8be6849a579',
     'three@0.128.0/examples/js/loaders/STLLoader.js': 'c392b93d1331e64082cbd76deb850fe5de11385472a3f4c5b7fe82ba216cb49e',
     'babylonjs@6.49.0/babylon.js': 'cde237d73d415597e1dd9a2d7d0d983d1be2eaa194cd26776301caf0b6b4084d',

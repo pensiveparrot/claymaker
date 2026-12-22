@@ -74,7 +74,7 @@ function finishRegion(e){
   }
   if(before){
     checkpoint(`${selection.region} · ${value?'Add':'Subtract'} mask`,before);
-    maskVisible=true;dirty=true;controls();
+    maskVisible=true;dirty|=MASK;controls();
   }
   draw();
 }

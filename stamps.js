@@ -93,5 +93,5 @@ function previewStamp(e,x,y){
     dab(mesh,drag.baseNormals||n,tool,center,size,strength,symmetry,null,1,alpha);
     if(tool==='Relief'){view.matrix=null;normals(mesh,n)}
   }
-  dirty=true;draw();
+  dirty|=tool==='Paint'?PAINT:tool==='Mask'?MASK:GEOMETRY;draw();
 }

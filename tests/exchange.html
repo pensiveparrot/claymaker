@@ -16,5 +16,23 @@ test('cached smoothing preserves simultaneous open-edge averaging',()=>{
   dab(sample,sample.p,'Smooth',[-1,-1,0],4,1,symmetryGroup());
   assert(sample.p[0]===0&&sample.p[1]===0&&sample.p[3]===-.125&&sample.p[4]===-.4375);
 });
+test('binary STL weld and restore coordinates',()=>{
+  const square=importOBJ('v 2 0 0\nv 6 0 0\nv 6 4 0\nv 2 4 0\nf 1 2 3 4');
+  const bytes=binarySTL(square);
+  new Uint8Array(bytes).set(new TextEncoder().encode('solid binary'));
+  const restored=importSTL(bytes);
+  assert(restored.mask.length===4&&obj(restored)===obj(square));
+  assert(obj(decode(encode(restored)))===obj(square));
+});
+test('reject malformed STL',()=>{
+  const valid=binarySTL(tri);
+  for(const bad of [valid.slice(0,80),valid.slice(0,-1),new ArrayBuffer(84),new TextEncoder().encode('solid ascii').buffer]){
+    let rejected=false;try{importSTL(bad)}catch(e){rejected=/STL/.test(e.message)}assert(rejected);
+  }
+  for(const x of [NaN,Infinity,2]){
+    const bad=valid.slice(0);new DataView(bad).setFloat32(108,x,true);
+    let rejected=false;try{importSTL(bad)}catch(e){rejected=/STL/.test(e.message)}assert(rejected);
+  }
+});
 document.title=failures.join('; ')||'PASS';
 </script>

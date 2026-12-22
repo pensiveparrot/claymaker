@@ -1,8 +1,15 @@
+quad via Three STLExporter: 4 welded vertices, max coordinate error 0
 quad: 4 points, 2 project triangles, 2 export triangles, 210 project bytes
+sphere via Three STLExporter: 16386 welded vertices, max coordinate error 0
 sphere: 16386 points, 32768 project triangles, 32768 export triangles, 1641966 project bytes
+box via Three STLExporter: 13826 welded vertices, max coordinate error 2.9802322387695312e-8
 box: 13826 points, 27648 project triangles, 27648 export triangles, 1381827 project bytes
+torus via Three STLExporter: 8192 welded vertices, max coordinate error 0
 torus: 8192 points, 16384 project triangles, 16384 export triangles, 799332 project bytes
+cylinder via Three STLExporter: 16386 welded vertices, max coordinate error 2.9802322387695312e-8
 cylinder: 16386 points, 32768 project triangles, 32768 export triangles, 1644444 project bytes
+capsule via Three STLExporter: 16386 welded vertices, max coordinate error 0
 capsule: 16386 points, 32768 project triangles, 32768 export triangles, 1655254 project bytes
+detailed via Three STLExporter: 65538 welded vertices, max coordinate error 5.960464477539063e-8
 detailed: 65538 points, 131072 project triangles, 2048 export triangles, 7285101 project bytes
-35 independent geometry imports; 7 editable round trips. PASS
+35 independent geometry imports; 7 STL returns; 7 editable round trips. PASS

@@ -75,7 +75,9 @@ function drawWire(){
 }
 gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
 let mesh,n,view,rotation,scale,panX,panY,yaw=0,pitch=0,zoom=1;
-let brush='Standard',drag=null,queued=false,dirty=false;
+// Bits follow the vertex attribute buffer order: position, normal, mask, RGBA.
+const GEOMETRY=3,MASK=4,PAINT=8;
+let brush='Standard',drag=null,queued=false,dirty=0;
 let mirrors=1,radial=false,radialAxis=2,symmetry=symmetryGroup(1);
 let maskShape='Brush',subtractMask=false,maskVisible=true;
 let stampTarget='Relief';
@@ -88,8 +90,9 @@ function renderModel(matrix,viewport,overlays){
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   if(dirty){
     [mesh.p,n,mesh.mask,mesh.paint.subarray(0,mesh.mask.length*4)].forEach((data,i)=>{
+      if(!(dirty&(1<<i)))return;
       gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
-    });dirty=false;
+    });dirty=0;
   }
   gl.uniform4fv(uniform('viewport'),viewport);
   gl.uniformMatrix3fv(uniform('rotation'),false,matrix);
@@ -155,7 +158,7 @@ function resize(){
 }
 function refresh(keepProjection=false){
   if(!keepProjection)view.matrix=null;
-  normals(mesh,n);dirty=true;draw();
+  normals(mesh,n);dirty|=GEOMETRY;draw();
 }
 function controls(){
   $('undo').disabled=!past.length;$('redo').disabled=!future.length;
@@ -195,6 +198,7 @@ function controls(){
 }
 function install(data){
   mesh=data;n=new Float32Array(mesh.p.length);view=new Float32Array(mesh.p.length);
+  dirty=MASK|PAINT;
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.faces,gl.STATIC_DRAW);refresh();controls();
 }
 function checkpoint(label,before=snapshot(mesh)){
@@ -388,7 +392,7 @@ Array.from($('symAxes').children).forEach((button,k)=>{
 for(const action of ['clear','invert','grow','shrink','blur','sharp']){
   $(action+'Mask').onclick=()=>{
     if(action!=='invert'&&!mesh.weights.some(Boolean)) return;
-    checkpoint($(action+'Mask').textContent+' mask');filterMask(mesh,action);controls();dirty=true;draw();
+    checkpoint($(action+'Mask').textContent+' mask');filterMask(mesh,action);controls();dirty|=MASK;draw();
   };
 }
 function changeLevel(step){
@@ -450,7 +454,7 @@ function fillPaint(erase){
   const before=snapshot(mesh);
   paintDab(mesh,pigment,erase?-1:1);
   if(mesh.paint.every((v,i)=>v===before.paint[i])) return;
-  checkpoint(erase?'Clear paint':'Fill paint',before);dirty=true;draw();controls();
+  checkpoint(erase?'Clear paint':'Fill paint',before);dirty|=PAINT;draw();controls();
 }
 $('fillPaint').onclick=()=>fillPaint(false);
 $('clearPaint').onclick=()=>fillPaint(true);
@@ -492,10 +496,24 @@ $('focusMode').onclick=()=>{
   $('ring').hidden=true;
 };
 const radius=() => Number($('radius').value);
+for(const [id,name] of [['radius','radius'],['power','strength'],['stabilize','stabilizer']]){
+  const input=$(id),row=document.createElement('div');
+  row.className='fineControl';input.before(row);
+  function stepButton(up){
+    const button=document.createElement('button');
+    button.id=id+(up?'Plus':'Minus');button.textContent=up?'+':'−';
+    button.setAttribute('aria-label',(up?'Increase ':'Decrease ')+name);
+    button.onclick=()=>{if(up)input.stepUp();else input.stepDown();sliders()};
+    return button;
+  }
+  row.append(stepButton(false),input,stepButton(true));
+}
 function sliders(){
   $('sizeValue').value=radius()+' px';$('strengthValue').value=$('power').value+'%';
   $('stabilizeValue').value=Number($('stabilize').value)?$('stabilize').value+' px':'Off';
   for(const input of $('settings').querySelectorAll('input[type=range]')){
+    const value=input.labels[0]?.querySelector('output');
+    if(value)input.setAttribute('aria-valuetext',value.value);
     input.style.setProperty('--progress',100*(input.value-input.min)/(input.max-input.min)+'%');
   }
   $('ring').style.width=$('ring').style.height=radius()*2+'px';
@@ -542,7 +560,8 @@ function stamp(center,e,delta,pressure=strokePressure(e)){
   const power=pressure*Number($('power').value)/100;
   if(drag.tool==='Paint') paintDab(mesh,pigment,power*drag.sign,center,radius()/scale,symmetry,falloff);
   else dab(mesh,n,drag.tool,center,radius()/scale,power*drag.sign,symmetry,delta,falloff,null,view);
-  dirty=true;draw();
+  dirty|=drag.tool==='Paint'?PAINT:drag.tool==='Mask'?MASK:GEOMETRY;
+  draw();
 }
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerleave=()=>{$('ring').hidden=true;pointer=null};
@@ -671,9 +690,11 @@ importDialog.onsubmit=e=>{
   }
 };
 importDialog.onclose=()=>{pendingImport=null};
-function reviewImport(data){
+function reviewImport(data,stl=false){
   pendingImport=data;
-  $('importName').textContent=data.levels[0].name+'.obj';
+  $('importFormat').textContent=stl?'Binary STL':'Wavefront OBJ';
+  $('stlNotes').hidden=!stl;$('objNotes').hidden=stl;
+  $('importName').textContent=data.levels[0].name+(stl?'.stl':'.obj');
   $('vertexCount').value=data.mask.length.toLocaleString();
   $('triangleCount').value=(data.faces.length/3).toLocaleString();
   importDialog.showModal();
@@ -683,20 +704,23 @@ async function openModel(file){
   loading=true;
   try{
     if(file.size>16000000) throw Error('File exceeds the 16 MB limit.');
-    const text=(await file.text()).trim();
+    const stl=/\.stl$/i.test(file.name);
+    const bytes=stl?await file.arrayBuffer():null;
+    const text=stl?'':(await file.text()).trim();
     if(preview||drag){notify('Finish the current edit, then reopen the file.',true);return}
     const project=text.startsWith('{')||text.startsWith('# Claymaker')||/\.clay(\.obj)?$/i.test(file.name);
     let data;
-    if(project){
+    if(stl)data=importSTL(bytes);
+    else if(project){
       try{data=decode(text)}catch{throw Error('Invalid Claymaker project. Check the original file.')}
     }else{
-      if(!/\.obj$/i.test(file.name)) throw Error('Choose a .clay, .clay.obj or .obj file.');
+      if(!/\.obj$/i.test(file.name)) throw Error('Choose a project, OBJ or binary STL file.');
       data=importOBJ(text);
     }
-    const name=file.name.replace(/(\.clay)?\.obj$|\.clay$/i,'')||'Sculpt';
+    const name=file.name.replace(/(\.clay)?\.obj$|\.(clay|stl)$/i,'')||'Sculpt';
     data.levels[0].name=name;
     if(project){replace(data,'Open · '+name);notify('Opened · '+name)}
-    else reviewImport(data);
+    else reviewImport(data,stl);
   }catch(error){notify(error.message,true)}
   finally{loading=false}
 }

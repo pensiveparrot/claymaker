@@ -1,6 +1,6 @@
 # ClayMaker
 
-A digital sculpting prototype that runs locally in your browser. Start with a shape or import an OBJ, sculpt with a mouse, pen, touch, or keyboard, and take the mesh into another 3D app.
+A digital sculpting prototype that runs locally in your browser. Start with a shape or import an OBJ or binary STL, sculpt with a mouse, pen, touch, or keyboard, and take the mesh into another 3D app.
 
 ## Why I made ClayMaker
 
@@ -21,6 +21,7 @@ ClayMaker is designed with interoperability in mind. ClayMaker clayfiles should 
 
 Open **Input & access** in the top bar. Settings are saved locally when browser storage is available. Try larger controls, high contrast, or a left-handed layout. You can also turn off single-key shortcuts.
 
+- **Precise adjustments:** use **− / +** beside Radius, Strength and Stabilizer to adjust by one pixel or one percentage point without dragging. These buttons work in both the inspector and the Space menu.
 - **Any input:** turn on **Reverse stroke** to carve with Standard, erase paint, or remove a brushed mask without holding a key. The setting stays on across compatible brushes; **Alt** temporarily flips it. Move and Smooth ignore it, and region masks have their own Subtract control.
 - **Mouse or trackpad:** choose **Orbit** or **Pan** to drag anywhere, even over the model. Use **− / +** to zoom and **Draw** to return to the brush.
 - **Pen:** try **Light touch** for more strength at low pressure, **Firm** for a gentler stroke, or **Constant** to ignore pressure. Lower stroke spacing for denser marks. Closely spaced marks build up faster.
@@ -43,26 +44,29 @@ Open **Drafts** and click a thumbnail to restore its geometry, subdivision level
 
 - **Save project → `.clay.obj`** keeps subdivision levels, masks, and vertex paint for ClayMaker. Other OBJ readers see the highest-resolution mesh, even if you saved while working on a lower level.
 - **Export OBJ → `.obj`** exports only the visible subdivision level. Use this for a lighter mesh or if another app rejects the project file.
-- **Studio → Geometry → Export binary STL** writes triangles and face normals at the active level in source coordinates. STL carries no units, paint, or editing data. Check scale and watertightness before printing. STL is export-only in ClayMaker.
+- **Studio → Geometry → Export binary STL** writes triangles and face normals at the active level in source coordinates. STL carries no units, paint, or editing data. Check scale and watertightness before printing.
 - **Paint → Export color OBJ** adds normalized RGB to each vertex of the active level. This is an optional OBJ extension. Use it only if your other app supports `v x y z r g b`.
 - **Studio → Download PNG** captures the current view on a transparent background. Visible masks and wireframe are included. The interface is not.
 - **Studio → Create model sheet** exports four views together as a 2048 × 2048 PNG, without masks or wireframe.
 
-Keep your original `.clay.obj`. ClayMaker stores editing data in OBJ comments that other apps may discard. To bring an edited mesh back, export it as a plain `.obj`. For older `.clay` projects, open and save again in ClayMaker instead of renaming the file.
+Keep your original `.clay.obj`. ClayMaker stores editing data in OBJ comments that other apps may discard. To bring an edited mesh back, export it as plain `.obj` or binary `.stl`. For older `.clay` projects, open and save again in ClayMaker instead of renaming the file.
 
 ### Importing a mesh
 
 Drop a file onto the workspace or press **Ctrl+O**. Check the counts and select **Import mesh**. ClayMaker centers the model for sculpting and restores its scale and placement on export.
 
-- Use triangles or convex quads. Quads are split into triangles. All objects become one mesh.
+- **OBJ:** Use triangles or convex quads. Quads are split into triangles. All objects become one mesh.
+- **Binary STL:** ClayMaker joins corners with exactly matching coordinates so you can sculpt across triangles. Touching shells may share vertices. Nearby but unequal coordinates stay separate. Convert ASCII STL to binary first.
 - UVs, materials, groups, and custom normals aren’t imported. Make sure faces point outward.
 - Limits: **16 MB**, **65,538 vertices**, and **131,072 triangles** after splitting.
 
 To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **File → Import → Wavefront (.obj)**. OBJ is unitless, so check scale and orientation.
 
+![Import review for a binary STL with 8,192 welded vertices](stl.png)
+
 ## Interoperability evidence
 
-**35 independent geometry imports passed, plus 7 ClayMaker project round trips.** These are parser tests in Edge, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
+**35 independent geometry imports, 7 STL returns and 7 editable project round trips passed.** These are parser tests in Edge, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
 
 ### What passed
 
@@ -80,9 +84,19 @@ The [recorded run](tests/interop-results.txt) gives exact file sizes and triangl
 
 The [test code](tests/interop.js) passes the actual writer output in memory to the readers. It compares **every triangle corner’s X, Y and Z** to the original mesh at 32-bit float precision, not just the bounding box or face count. It expands indexed geometry and accounts for Babylon’s A–C–B corner order. A missing triangle, non-finite value or changed coordinate fails the run. File pickers, materials, unit conventions, optional RGB extensions and third-party preservation of editing data are **not** covered.
 
+### Can another program send the geometry back?
+
+**Yes, for all seven tested meshes through Three.js.** This is a separate check from ClayMaker reopening its own file:
+
+1. Three.js reads the full `.clay.obj` project with OBJLoader and writes a **new binary STL** with STLExporter.
+2. ClayMaker reads that STL, joins matching corners and normalizes the mesh for sculpting. It exports another STL in the original coordinate system.
+3. Three.js reads the returned STL. The test compares its triangle count and every corner coordinate in order against the first OBJ import. The failure threshold is **0.000001 model units**.
+
+The quad, sphere, torus and capsule had **zero measured coordinate difference**. The box and cylinder differed by at most 0.000000030 units. The largest sculpt returned with all 65,538 vertices and 131,072 triangles, with a maximum difference under **0.000000060** units. See the [raw measurements](tests/interop-results.txt). These are absolute differences for the fixtures, not a precision guarantee at every possible scale. STL returns geometry, **not** paint, masks or subdivision history.
+
 ### Reproduce the checks
 
-From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. It does not upload your projects. Only this optional verification needs internet access. Expect `35 independent geometry imports; 7 editable round trips. PASS`.
+From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. It does not upload your projects. Only this optional verification needs internet access. Expect `35 independent geometry imports; 7 STL returns; 7 editable round trips. PASS`.
 
 ## Useful shortcuts
 
@@ -195,6 +209,8 @@ ClayMaker edits one mesh at a time. It does not yet support native ZBrush projec
 
 ### Development and performance checks
 
-Use a failing test first for changed behavior, then implement and refactor with the suite green. Open `index.html?test` in a separate tab for workspace regressions and [tests/exchange.html](tests/exchange.html) for binary STL layout, source coordinates and smooth-brush math. Both titles should change to `PASS`. The workspace tests modify the mesh in that tab. Add geometry writers to `geometryWriters` in `app.js`; test the bytes and an independent reader before claiming compatibility.
+Use a failing test first for changed behavior, then implement and refactor with the suite green. Run `python tests/browser.py` for both workspace sizes and the exchange tests offline (same browser argument as above). Open `index.html?test` in a separate tab for workspace regressions and [tests/exchange.html](tests/exchange.html) for binary STL layout, source coordinates and smooth-brush math. Both titles should change to `PASS`. The workspace tests modify the mesh in that tab. Add geometry writers to `geometryWriters` in `app.js`; test the bytes and an independent reader before claiming compatibility.
 
-Smooth now caches triangle neighbors per topology. With **V** vertices, **F** triangles and **S** symmetry copies, setup costs O(V + F) time and space. A warm dab scans vertices and visits only the selected neighbors: O(V × S + selected neighbor entries). It still has a full-mesh worst case. Binary STL writing is O(F) with exactly 84 + 50 × F output bytes. These bounds apply to those operations, not the entire app.
+Smooth now caches triangle neighbors per topology. With **V** vertices, **F** triangles and **S** symmetry copies, setup costs O(V + F) time and space. A warm dab scans vertices and visits only the selected neighbors: O(V × S + selected neighbor entries). It still has a full-mesh worst case. Binary STL writing is O(F) with exactly 84 + 50 × F output bytes. Reading and welding takes expected O(F) time with a coordinate map and O(V + F) storage. These bounds apply to those operations, not the entire app.
+
+The browser tests count bytes submitted to WebGL vertex buffers. A full mesh upload transfers 32 bytes per vertex. A paint-only or mask-only update now transfers 4 (87.5% less), and a geometry update transfers 24 (25% less). The uploads are still linear in the active vertex count. These measurements exclude index buffers and do not measure frame rate.

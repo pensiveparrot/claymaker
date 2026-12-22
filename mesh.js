@@ -169,6 +169,39 @@ function importOBJ(text){
     }
   }
   if(!faces.length) throw Error('No polygon faces found. Choose an OBJ mesh or Claymaker project.');
+  return importedMesh(p,faces,lo,hi,colors);
+}
+// Binary STL stores independent triangles. Weld only exact matches, so small
+// details aren't silently joined by a scale-dependent proximity threshold.
+function importSTL(bytes){
+  const data=new DataView(bytes);
+  const count=data.byteLength>=84?data.getUint32(80,true):0;
+  if(!count||data.byteLength!==84+count*50)throw Error('Expected a complete binary STL. Convert ASCII STL to binary first.');
+  if(count>131072)throw Error('STL exceeds 131,072 triangles. Reduce the mesh before importing.');
+  const vertices=new Map(),p=[],faces=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(let face=0;face<count;face++){
+    const start=faces.length;
+    for(let corner=0;corner<3;corner++){
+      const i=96+50*face+12*corner;
+      const x=data.getFloat32(i,true),y=data.getFloat32(i+4,true),z=data.getFloat32(i+8,true);
+      const key=x+','+y+','+z;
+      let id=vertices.get(key);
+      if(id===undefined){
+        if(vertices.size>=65538)throw Error('STL exceeds 65,538 unique vertices.');
+        id=vertices.size;vertices.set(key,id);p.push(x,y,z);
+        for(let k=0;k<3;k++){
+          const v=p[3*id+k];
+          if(!Number.isFinite(v)||Math.abs(v)>1e12)throw Error(`Invalid STL coordinate in triangle ${face+1}.`);
+          lo[k]=Math.min(lo[k],v);hi[k]=Math.max(hi[k],v);
+        }
+      }
+      if(faces[start]===id||faces[start+1]===id)throw Error(`Repeated STL vertex in triangle ${face+1}.`);
+      faces.push(id);
+    }
+  }
+  return importedMesh(p,faces,lo,hi);
+}
+function importedMesh(p,faces,lo,hi,colors){
   const center=lo.map((v,k)=>(v+hi[k])/2),scale=Math.max(...hi.map((v,k)=>v-lo[k]))/2;
   if(scale<1e-12) throw Error('Mesh has no usable extent.');
   return readProject({version:1,p,faces,colors,mask:new Array(p.length/3).fill(0),source:{center,scale}});
