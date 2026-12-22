@@ -98,13 +98,50 @@ function primitive(kind){
 function snapshot({positions,weights,levels,level}) {
   return atLevel({positions:positions.slice(),weights:weights.slice(),levels},level);
 }
+// Ordinary OBJ geometry is edited in a unit-sized local frame. Keep its
+// source transform on the shared base level for undo and all subdivisions.
+function importOBJ(text){
+  const p=[],faces=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  let lineNumber=0;
+  for(const raw of text.split(/\r\n?|\n/)){
+    lineNumber++;
+    const line=raw.split('#',1)[0].trim();
+    if(!/^[vf]\s/.test(line)) continue;
+    if(line.length>4096) throw Error(`Line ${lineNumber} is too long.`);
+    const [type,...values]=line.split(/\s+/);
+    if(type==='v'){
+      if(p.length>=65538*3) throw Error('Maximum 65,538 vertices. Reduce the mesh before importing.');
+      for(let k=0;k<3;k++){
+        const x=Number(values[k]);
+        if(!Number.isFinite(x)||Math.abs(x)>1e12) throw Error(`Invalid vertex on line ${lineNumber}.`);
+        p.push(x);lo[k]=Math.min(lo[k],x);hi[k]=Math.max(hi[k],x);
+      }
+    } else {
+      if(values.length!==3&&values.length!==4) throw Error(`Triangulate the polygon on line ${lineNumber} first.`);
+      const ids=values.map(token=>{
+        const index=Number(token.split('/',1)[0]);
+        const id=index<0?p.length/3+index:index-1;
+        if(!Number.isInteger(id)||id<0||id>=p.length/3) throw Error(`Invalid face index on line ${lineNumber}.`);
+        return id;
+      });
+      if(new Set(ids).size!==ids.length) throw Error(`Repeated vertex on line ${lineNumber}.`);
+      faces.push(ids[0],ids[1],ids[2]);
+      if(ids.length===4) faces.push(ids[0],ids[2],ids[3]);
+      if(faces.length>393216) throw Error('Maximum 131,072 triangles after triangulation.');
+    }
+  }
+  if(!faces.length) throw Error('No polygon faces found. Choose an OBJ mesh or Claymaker project.');
+  const center=lo.map((v,k)=>(v+hi[k])/2),scale=Math.max(...hi.map((v,k)=>v-lo[k]))/2;
+  if(scale<1e-12) throw Error('Mesh has no usable extent.');
+  return readProject({version:1,p,faces,mask:new Array(p.length/3).fill(0),source:{center,scale}});
+}
 function encode({positions,weights,levels,level}) {
   const base=levels[0];
   // OBJ readers see the full sculpt. Keep project-only data in short comment
   // lines so importers with fixed-size line buffers can skip it safely.
   const metadata=JSON.stringify({version:2,level,depth:levels.length,baseCount:base.count,
-    mask:Array.from(weights),faces:Array.from(base.faces)});
-  const lines=['# Claymaker 3',obj({p:positions,faces:levels.at(-1).faces})];
+    source:base.source,mask:Array.from(weights),faces:Array.from(base.faces)});
+  const lines=['# Claymaker 3',obj({p:positions,faces:levels.at(-1).faces,levels})];
   for(let i=0;i<metadata.length;i+=96) lines.push('# clay '+metadata.slice(i,i+96));
   return lines.join('\n')+'\n';
 }
@@ -131,17 +168,29 @@ function decode(text) {
   }
   return data;
 }
-function readProject({version,p,faces,mask,baseCount,depth,level}) {
-  if(![1,2].includes(version) || ![p,faces,mask].every(Array.isArray) || !mask.length || mask.length>65538 ||
+function readProject({version,p,faces,mask,baseCount,depth,level,source}) {
+  if(![p,faces,mask].every(Array.isArray)) throw Error('Invalid project');
+  if(source!==undefined){
+    const {center,scale}=source;
+    if(!Array.isArray(center)||center.length!==3||!center.every(Number.isFinite)||
+       !Number.isFinite(scale)||scale<=0||!p.every(Number.isFinite)) throw Error('Invalid source transform');
+    p=p.map((v,i)=>(v-center[i%3])/scale);
+  }
+  if(![1,2].includes(version) || !mask.length || mask.length>65538 ||
     p.length!==3*mask.length || !faces.length || faces.length%3 || faces.length>393216 ||
     !p.every(x=>Number.isFinite(x)&&Math.abs(x)<10000) || !mask.every(x=>Number.isFinite(x)&&x>=0&&x<=1) ||
     !faces.every(x=>Number.isInteger(x)&&x>=0&&x<mask.length)) throw Error('Invalid project');
   const positions=new Float32Array(p),weights=new Float32Array(mask),indices=new Uint32Array(faces);
-  if(version===1) return singleLevel(positions,weights,indices);
+  if(version===1){
+    const data=singleLevel(positions,weights,indices);
+    data.levels[0].source=source;
+    return data;
+  }
   if(!Number.isInteger(depth)||depth<1||depth>4||!Number.isInteger(level)||level<0||level>=depth||
      !Number.isInteger(baseCount)||baseCount<1||baseCount>mask.length||faces.length*4**(depth-1)>393216||
      indices.some(i=>i>=baseCount)) throw Error('Invalid subdivision data');
   let data=singleLevel(positions.subarray(0,3*baseCount),weights.subarray(0,baseCount),indices);
+  data.levels[0].source=source;
   for(let i=1;i<depth;i++) data=subdivide(data);
   if(data.weights.length!==mask.length) throw Error('Invalid point count');
   return atLevel({positions,weights,levels:data.levels},level);
@@ -160,19 +209,21 @@ function filterMask(mesh,action){
   const passes=2**(levels.length-1-level),blur=action==='blur';
   const combine=action==='grow'?Math.max:Math.min;
   const counts=new Uint32Array(weights.length);
-  if(blur) for(const index of faces) counts[index]++;
+  if(blur) for(const index of faces) counts[index]+=2;
   for(let pass=0;pass<passes;pass++){
     const source=weights.slice();
     for(let j=0;j<faces.length;j++){
       const a=faces[j],b=faces[j%3===2?j-2:j+1];
       weights[a]=blur?weights[a]+source[b]:combine(weights[a],source[b]);
+      weights[b]=blur?weights[b]+source[a]:combine(weights[b],source[a]);
     }
-    if(blur) for(let i=0;i<weights.length;i++) weights[i]/=1+counts[i];
+    if(blur) for(let i=0;i<weights.length;i++) weights[i]=(weights[i]+source[i])/(2+counts[i]);
   }
 }
-function obj({p,faces}) {
-  const lines=[];
-  for(let i=0;i<p.length;i+=3) lines.push(`v ${p[i]} ${p[i+1]} ${p[i+2]}`);
+function obj({p,faces,levels}) {
+  const lines=[],source=levels?.[0].source;
+  const coord=i=>source?p[i]*source.scale+source.center[i%3]:p[i];
+  for(let i=0;i<p.length;i+=3) lines.push(`v ${coord(i)} ${coord(i+1)} ${coord(i+2)}`);
   for(let i=0;i<faces.length;i+=3) lines.push(`f ${faces[i]+1} ${faces[i+1]+1} ${faces[i+2]+1}`);
   return lines.join('\n');
 }
@@ -223,10 +274,12 @@ function dab({p,mask,faces},n,tool,center,radius,strength,symmetry,delta,falloff
   }
   if(tool==='Smooth') {
     sum=new Float32Array(p.length);count=new Uint32Array(mask.length);
-    // One outgoing neighbor per incident triangle on the closed mesh.
+    // Include both ends so open boundary vertices see both neighbors.
     for(let j=0;j<faces.length;j++) {
-      const a=faces[j],b=faces[j%3===2?j-2:j+1];count[a]++;
-      for(let k=0;k<3;k++) sum[3*a+k]+=p[3*b+k];
+      const a=faces[j],b=faces[j%3===2?j-2:j+1];count[a]++;count[b]++;
+      for(let k=0;k<3;k++){
+        sum[3*a+k]+=p[3*b+k];sum[3*b+k]+=p[3*a+k];
+      }
     }
   }
   const [x,y,z]=center;
@@ -242,7 +295,7 @@ function dab({p,mask,faces},n,tool,center,radius,strength,symmetry,delta,falloff
     for(let k=0;k<3;k++) {
       let shift=n[i+k]*radius*.095;
       if(tool==='Move') shift=delta[k]*(k===0&&symmetry?(p[i]===0||x===0?0:side):1);
-      if(tool==='Smooth') shift=sum[i+k]/(count[a]||1)-p[i+k];
+      if(tool==='Smooth') shift=count[a]?sum[i+k]/count[a]-p[i+k]:0;
       if(tool==='Pinch') shift=[dx,dy,dz][k]*.25;
       if(tool==='Crease') shift=[dx,dy,dz][k]*.22-n[i+k]*radius*.11*(1-d)**4;
       if(plane){

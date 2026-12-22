@@ -23,7 +23,7 @@ main{display:grid;grid-template-columns:84px minmax(0,1fr) 242px;min-height:0}
 section{position:relative;overflow:hidden;background:radial-gradient(ellipse at 48% 42%,#464951,#24272d 85%)}
 canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crosshair}
 #ring{position:absolute;border:1px solid var(--accent);border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);box-shadow:0 0 1px #000}
-.views,.viewportTools,#quick,#wire,#stats{position:absolute;font-size:12px}
+.views,.viewportTools,#quick,#wire,#modelInfo{position:absolute;font-size:12px}
 .views,.viewportTools button,#quick,#wire{background-color:#1b1e24d9;border:1px solid #ffffff12;border-radius:7px}
 .views{top:16px;left:16px;padding:3px;gap:2px}
 .views button{padding:5px 10px}
@@ -45,7 +45,23 @@ canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crossha
 .focus{grid-template-rows:1fr}
 #wire{bottom:16px;right:16px}
 #wire[aria-pressed=true]{border-color:var(--accent)}
-#stats{bottom:24px;left:18px;pointer-events:none;color:#bac0cb;font:12px Consolas,monospace}
+#modelInfo{bottom:16px;left:18px;pointer-events:none;max-width:calc(50% - 90px)}
+#modelName,#importName{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;margin-bottom:4px}
+#stats{color:#bac0cb;font:12px Consolas,monospace}
+#notice,#dropHint,#importDialog{background:#21242b;border:1px solid #494e59;border-radius:12px;box-shadow:0 12px 50px #0007;color:inherit}
+#notice{position:fixed;top:74px;left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;overflow-wrap:anywhere;padding:12px 18px;pointer-events:none;border-left:3px solid var(--accent)}
+#notice.error{border-left-color:#ff7373}
+#dropHint:not([hidden]){position:fixed;inset:14px;pointer-events:none;display:grid;place-content:center;text-align:center;gap:8px;background:#17191def;border:2px dashed var(--accent)}
+#dropHint strong{font-size:22px;color:var(--accent)}
+#importDialog{padding:24px;width:min(400px,92vw)}
+#importDialog::backdrop{background:#090b10a8;backdrop-filter:blur(3px)}
+#importDialog h2{color:var(--accent);margin:0}
+#importDialog h1{font-size:22px;margin:6px 0 16px;letter-spacing:-.6px}
+#importDialog p{line-height:1.55;color:#c0c5ce}
+#summary{display:grid;grid-template-columns:1fr 1fr;background:#181b20;padding:14px;border-radius:7px;margin:14px 0;color:#afb5c1;font-size:12px}
+#summary output{display:block;font-size:18px;margin-bottom:3px;color:#eee}
+#importDialog form{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
+#confirmImport{background:var(--accent);color:#271808;font-weight:600}
 aside{border-left:1px solid var(--line)}
 aside>div{padding:15px 18px;border-bottom:1px solid var(--line)}
 #dock.undocked{display:grid;place-items:center;color:#aaaeb9}
@@ -90,6 +106,6 @@ footer{justify-content:space-between;color:#a6adba;font-size:12px;border-top:1px
 #status{color:var(--accent)}
 kbd{padding:1px 4px;border:1px solid #464952;border-radius:4px;color:#d9dbe0}
 @media(max-height:800px){h2{margin-bottom:9px}input[type=range]{margin:4px 0 8px}aside button{padding-block:6px}}
-@media(max-width:1080px){#quick kbd{display:none}#stats{font-size:10px;left:8px}}
+@media(max-width:1080px){#quick kbd{display:none}#stats{font-size:10px}#modelInfo{left:8px}}
 @media(max-width:940px){footer span:nth-child(2){display:none}main{grid-template-columns:74px minmax(0,1fr) 200px}aside>div{padding:12px}header{padding:8px;flex-wrap:wrap;gap:3px}button{padding:7px}}
 @media(max-width:720px){main{grid-template-columns:minmax(0,1fr) 155px;grid-template-rows:1fr auto}#brushes{grid-row:2;grid-column:1/-1;flex-direction:row;padding:4px}#brushes button{min-width:65px}aside>div{padding:8px}aside button{padding:7px 2px;font-size:12px}.history{margin:0 auto;padding:0;border:none}footer span:last-child,#stats,#frame,#wire{display:none}.viewportTools{top:6px;right:6px}.viewportTools button{padding:5px}.views{max-width:calc(100% - 70px);flex-wrap:wrap}b{font-size:15px;margin-right:6px}.views{top:6px;left:6px}.views button{padding:4px}#save{padding:7px}}

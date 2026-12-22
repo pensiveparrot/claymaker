@@ -9,7 +9,7 @@
 <body>
 <header>
   <b><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 1 30 9 23 13 16 9 9 13v7l7 4 14-8v8l-14 8L2 24V9z"/></svg>Claymaker</b>
-  <button id="newMesh" title="Choose a base mesh">＋ New</button><button id="openFile" title="Open project · Ctrl+O">Open</button>
+  <button id="newMesh" title="Choose a base mesh">＋ New</button><button id="openFile" title="Open Claymaker project or import OBJ · Ctrl+O">Open / Import</button>
   <input hidden type="file" id="file" accept=".clay,.obj">
   <div class="history"><button id="undo" title="Undo · Ctrl+Z">↶ Undo</button><button id="redo" title="Redo · Ctrl+Y">↷ Redo</button></div>
   <button id="exportObj" title="Export geometry at the current subdivision level">Export OBJ</button>
@@ -27,7 +27,7 @@
       <button id="focusMode" title="Toggle focus mode · H" aria-pressed="false">Focus</button>
     </div>
     <button id="quick" title="Brush menu · Space">Brush menu <kbd>Space</kbd></button>
-    <span id="stats"></span><button id="wire" title="Toggle wireframe · W" aria-pressed="false">Wireframe</button>
+    <div id="modelInfo"><strong id="modelName"></strong><span id="stats"></span></div><button id="wire" title="Toggle wireframe · W" aria-pressed="false">Wireframe</button>
   </section>
   <aside id="builder" hidden aria-label="New sculpt">
     <div>
@@ -82,6 +82,17 @@
     </div>
   </aside>
 </main>
+<div id="dropHint" hidden><strong>Drop to open</strong>Claymaker project or OBJ mesh · 16 MB max</div>
+<div id="notice" hidden role="status"></div>
+<dialog id="importDialog" aria-labelledby="importTitle">
+  <h2>Wavefront OBJ</h2>
+  <h1 id="importTitle">Import mesh</h1>
+  <strong id="importName"></strong>
+  <div id="summary"><span><output id="vertexCount"></output>Vertices</span><span><output id="triangleCount"></output>Triangles</span></div>
+  <p>Import as one sculpt. Quads become triangles. UVs, materials, groups and custom normals are not retained.</p>
+  <p>Scale and placement are restored on export. Undo brings back your previous sculpt.</p>
+  <form method="dialog"><button value="cancel">Cancel</button><button id="confirmImport" value="import">Import mesh</button></form>
+</dialog>
 <div id="popup" popover="auto" aria-label="Quick brushes"><nav id="picker"></nav></div>
 <footer><span id="status" role="status"></span><span>Drag background to orbit　 Right drag to pan　 Scroll to zoom</span><span><kbd>Shift</kbd> Smooth　 <kbd>Alt</kbd> Invert　 <kbd>Ctrl</kbd> Mask</span></footer>
 <script src="mesh.js"></script><script src="app.js"></script>

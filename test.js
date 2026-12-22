@@ -3,6 +3,21 @@ function check(condition,label){if(!condition)throw Error(label)}
 try {
   const x=canvas.clientWidth/2,y=canvas.clientHeight/2;
   const initial=encode(mesh);
+  const quad='v 100 50 20\nv 200 50 20\nv 200 150 20\nv 100 150 20\nf -4/1/1 -3/2/1 -2/3/1 -1/4/1 # quad';
+  const imported=importOBJ(quad);
+  check(imported.faces.join() === '0,1,2,0,2,3'&&imported.p[0]===-1,'quad and negative references');
+  check(obj(imported).startsWith(quad.split('f ')[0]),'source coordinates');
+  const split=subdivide(imported);
+  check(obj(decode(encode(split)))===obj(split),'source transform retained after subdivision and reopen');
+  for(const invalid of ['',quad.replace('-4/','-5/'),quad.replace('100 50','NaN 50'),quad.replace('-3/','-4/')]){
+    let failed=false;try{importOBJ(invalid)}catch{failed=true}
+    check(failed,'invalid OBJ rejected');
+  }
+  imported.levels[0].name='Quad';reviewImport(imported);
+  check(importDialog.open&&encode(mesh)===initial,'non-destructive review');
+  $('confirmImport').click();check(!importDialog.open&&mesh===imported,'confirm OBJ');
+  $('undo').click();check(encode(mesh)===initial,'undo import');
+  future.length=0;controls();
   $('materials').children[2].click();check(clay===palette.Slate,'material palette');
   $('materials').firstElementChild.click();
   $('newMesh').click();

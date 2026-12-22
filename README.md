@@ -17,15 +17,25 @@ Open `index.html` in a desktop browser with WebGL 2. No server, dependencies, or
 - Ctrl+Z undoes and Ctrl+Shift+Z redoes. Use Ctrl+I to invert a mask. Grow, Shrink, Blur, Sharpen and Clear affect the mask across levels.
 - Shift+D steps down to a coarser cage; D steps back up. A new sphere starts at level 3 (16,386 points), with 4,098 and 1,026 point cages below it. Ctrl+D at the top adds a fourth level (65,538 points) by splitting triangles linearly.
 - Lower-level strokes carry fine details along by preserving each midpoint's offset in object space. Large bends can distort detail because offsets do not rotate with the surface. This is not smooth subdivision.
-- **Save before closing.** Ctrl+S downloads `Sculpt.clay.obj`. Ctrl+O reopens the original project. No autosave or persistent history yet.
+- **Save before closing.** Ctrl+S downloads a `.clay.obj` project named after the current mesh. Ctrl+O reopens the original project. No autosave or persistent history yet.
 
 ![New sculpt preview with a torus](builder.png)
+
+### Importing a model
+
+Drop one `.obj` onto the workspace or choose **Open / Import** (Ctrl+O). Check the vertex and triangle counts before confirming. Cancel leaves the current sculpt untouched. After importing, Ctrl+Z restores the previous mesh.
+
+- Geometry only: triangles and convex quads with positive or relative indices. Quads split along the first-to-third vertex diagonal. Triangulate larger or concave polygons before exporting from the source app.
+- All objects become one mesh. Groups, UVs, materials and custom normals are discarded. Use outward-facing winding; backfaces are culled.
+- Files must be at most 16 MB, with up to 65,538 vertices and 131,072 triangles after splitting. The workspace centers the mesh for editing and restores its source coordinates on export, subject to floating-point precision.
+
+![OBJ import confirmation](import.png)
 
 ### Using a sculpt in ZBrush or another modeler
 
 1. **Save .clay.obj** writes a standard Wavefront OBJ containing the highest-resolution mesh, even when editing a lower level. Keep the final `.obj` extension so other apps recognize it.
 2. In ZBrush, use **Tool → Import**. In Blender, use **File → Import → Wavefront (.obj)**. Other apps need a compatible OBJ importer. OBJ is unitless; check scale and orientation after import.
-3. Keep the original file. Claymaker stores mask weights, subdivision topology and the active level in OBJ comments. Other tools get the mesh, not editable Claymaker levels or masks, and may remove the comments when saving. Claymaker's Open command expects an intact project, not arbitrary OBJ files.
+3. Keep the original file. Claymaker stores mask weights, subdivision topology and the active level in OBJ comments. Other tools get the mesh, not editable Claymaker levels or masks, and may remove the comments when saving. If another tool strips these comments, export the mesh with a plain `.obj` filename to import it as geometry instead. `.clay.obj` is reserved for intact projects.
 
 **Export OBJ** instead writes only the displayed level, without project comments. Use it for a lighter mesh or when an importer rejects the project file.
 

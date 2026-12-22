@@ -120,6 +120,7 @@ function controls(){
   $('sym').setAttribute('aria-pressed',symmetry);
   $('currentBrush').textContent=brush;
   for(const button of $('picker').children) button.setAttribute('aria-pressed',button.textContent===brush);
+  $('modelName').textContent=preview?preview.kind:mesh.levels[0].name||'Sculpt';
   $('stats').textContent=`${mesh.mask.length.toLocaleString()} points  ·  ${(mesh.faces.length/3).toLocaleString()} triangles`;
   $('status').textContent=preview?'Preview  /  '+preview.kind:brush+(symmetry?'  /  X mirror':'');
 }
@@ -177,7 +178,7 @@ function finishPreview(create){
   const result=mesh,saved=preview;
   preview=null;builderVisible(false);
   mesh=saved.original;
-  if(create){checkpoint();install(result)}
+  if(create){result.levels[0].name=saved.kind;checkpoint();install(result)}
   else {
     ({yaw,pitch,zoom,panX,panY,wire}=saved);
     $('wire').setAttribute('aria-pressed',wire);
@@ -208,7 +209,11 @@ for(const action of ['clear','invert','grow','shrink','blur','sharp']){
 }
 $('lower').onclick=()=>install(atLevel(mesh,mesh.level-1));
 $('higher').onclick=()=>install(atLevel(mesh,mesh.level+1));
-$('divide').onclick=()=>{checkpoint();install(subdivide(mesh))};
+$('divide').onclick=()=>{
+  const next=subdivide(mesh);
+  if(next.mask.length>65538){notify('Subdivision would exceed the 65,538 point limit.',true);return}
+  checkpoint();install(next);
+};
 // Keep a second pointer from changing the active cage mid-stroke.
 document.addEventListener('click',e=>{if(drag&&e.target.closest('button')) e.stopPropagation()},true);
 const brushIcons={
@@ -356,18 +361,76 @@ function download(name,text){
   const link=document.createElement('a');link.download=name;link.href=URL.createObjectURL(new Blob([text]));link.click();
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
-$('save').onclick=()=>download('Sculpt.clay.obj',encode(mesh));
-$('exportObj').onclick=()=>download('Sculpt.obj',obj(mesh));
-$('openFile').onclick=()=>$('file').click();
-$('file').onchange=async e=>{
-  const file=e.target.files[0];if(!file)return;e.target.value='';
+let noticeTimer;
+function notify(message,error=false){
+  clearTimeout(noticeTimer);
+  const notice=$('notice');notice.textContent=message;notice.hidden=false;
+  notice.classList.toggle('error',error);
+  noticeTimer=setTimeout(()=>notice.hidden=true,error?6500:3000);
+}
+function saveFile(project){
+  const name=(mesh.levels[0].name||'Sculpt')+(project?'.clay.obj':'.obj');
+  download(name,project?encode(mesh):obj(mesh));
+  notify('Download requested · '+name);
+}
+$('save').onclick=()=>saveFile(true);
+$('exportObj').onclick=()=>saveFile(false);
+const importDialog=$('importDialog');
+let pendingImport=null,loading=false;
+importDialog.onsubmit=e=>{
+  if(e.submitter?.value==='import'&&pendingImport){
+    replace(pendingImport);notify('Mesh imported · '+mesh.levels[0].name);
+  }
+};
+importDialog.onclose=()=>{pendingImport=null};
+function reviewImport(data){
+  pendingImport=data;
+  $('importName').textContent=data.levels[0].name+'.obj';
+  $('vertexCount').value=data.mask.length.toLocaleString();
+  $('triangleCount').value=(data.faces.length/3).toLocaleString();
+  importDialog.showModal();
+}
+async function openModel(file){
+  if(!file||loading||drag||preview||importDialog.open)return;
+  loading=true;
   try{
-    if(file.size>16000000) throw Error();
-    const data=decode(await file.text());if(!drag&&!preview) replace(data);
-  }catch{$('status').textContent='Open an original .clay.obj or legacy .clay project.'}
+    if(file.size>16000000) throw Error('File exceeds the 16 MB limit.');
+    const text=(await file.text()).trim();
+    if(preview||drag){notify('Finish the current edit, then reopen the file.',true);return}
+    const project=text.startsWith('{')||text.startsWith('# Claymaker')||/\.clay(\.obj)?$/i.test(file.name);
+    let data;
+    if(project){
+      try{data=decode(text)}catch{throw Error('Invalid Claymaker project. Check the original file.')}
+    }else{
+      if(!/\.obj$/i.test(file.name)) throw Error('Choose a .clay, .clay.obj or .obj file.');
+      data=importOBJ(text);
+    }
+    const name=file.name.replace(/(\.clay)?\.obj$|\.clay$/i,'')||'Sculpt';
+    data.levels[0].name=name;
+    if(project){replace(data);notify('Opened · '+name)}
+    else reviewImport(data);
+  }catch(error){notify(error.message,true)}
+  finally{loading=false}
+}
+$('openFile').onclick=()=>$('file').click();
+$('file').onchange=e=>{openModel(e.target.files[0]);e.target.value=''};
+window.ondragover=e=>{
+  if(!e.dataTransfer.types.includes('Files'))return;
+  e.preventDefault();
+  const blocked=preview||drag||loading||importDialog.open;
+  e.dataTransfer.dropEffect=blocked?'none':'copy';
+  $('dropHint').hidden=!!blocked;
+};
+window.ondragleave=e=>{if(!e.relatedTarget)$('dropHint').hidden=true};
+window.ondrop=e=>{
+  e.preventDefault();$('dropHint').hidden=true;
+  const files=e.dataTransfer.files;
+  if(files.length!==1){notify('Drop one file at a time.',true);return}
+  openModel(files[0]);
 };
 window.onkeydown=e=>{
   const key=e.key.toLowerCase();
+  if(importDialog.open)return;
   if(preview){
     if(key==='escape') finishPreview(false);
     if((e.ctrlKey||e.metaKey)&&['s','o','d'].includes(key)) e.preventDefault();
