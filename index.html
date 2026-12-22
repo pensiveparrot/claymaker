@@ -132,7 +132,8 @@
         <div id="pigments" role="group" aria-label="Paint colors"></div>
         <div id="paintActions"><button id="fillPaint" title="Fill unmasked vertices">Fill</button><button id="clearPaint" title="Erase paint on unmasked vertices">Clear</button></div>
         <button id="colorOBJ" title="Export active level with nonstandard RGB vertex colors">Export color OBJ</button>
-        <p>Hold Alt to erase. Masks protect paint.</p>
+        <button id="exportPLY" aria-describedby="plyHint">Export color PLY</button>
+        <p id="plyHint">Binary PLY includes active geometry and vertex RGB over the base material.</p>
       </div>
       <div id="maskTools" hidden>
         <div id="maskShapes" role="group" aria-label="Mask shape">
@@ -149,6 +150,14 @@
         </div>
       </div>
       <div id="strokeSettings">
+      <div id="strokeSetup">
+        <select id="strokePreset" aria-label="Stroke setup" title="Radius, strength, stabilizer and falloff">
+          <option value="custom" disabled>Custom</option><option value="balanced" selected>Balanced</option>
+          <option value="detail">Detail</option><option value="broad">Broad</option>
+          <option value="saved" id="savedStroke" disabled>My setup</option>
+        </select>
+        <button id="rememberStroke" aria-label="Store current stroke settings as My setup" title="Replace My setup with current brush settings">Store</button>
+      </div>
       <label for="radius">Radius <output id="sizeValue"></output></label><input type="range" id="radius" min="8" max="240" value="64">
       <label for="power">Strength <output id="strengthValue"></output></label><input type="range" id="power" min="1" max="100" value="45">
       <label for="stabilize" title="Trail distance for drawing strokes. Does not affect Move.">Stabilizer <output id="stabilizeValue"></output></label><input type="range" id="stabilize" min="0" max="80" value="0">

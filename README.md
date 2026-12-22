@@ -21,6 +21,7 @@ ClayMaker is designed with interoperability in mind. ClayMaker clayfiles should 
 
 Open **Input & access** in the top bar. Settings are saved locally when browser storage is available. Try larger controls, high contrast, or a left-handed layout. You can also turn off single-key shortcuts.
 
+- **Stroke setups:** choose **Detail** for narrow, stabilized strokes, **Broad** for a gentle wide brush, or **Balanced** for the defaults. Select **Store** to replace **My setup** with your current radius, strength, stabilizer and falloff. Choose **My setup** to restore them without switching tools or colors. It stays in this browser when local storage is available.
 - **Precise adjustments:** use **− / +** beside Radius, Strength and Stabilizer to adjust by one pixel or one percentage point without dragging. These buttons work in both the inspector and the Space menu.
 - **Any input:** turn on **Reverse stroke** to carve with Standard, erase paint, or remove a brushed mask without holding a key. The setting stays on across compatible brushes; **Alt** temporarily flips it. Move and Smooth ignore it, and region masks have their own Subtract control.
 - **Mouse or trackpad:** choose **Orbit** or **Pan** to drag anywhere, even over the model. Use **− / +** to zoom and **Draw** to return to the brush.
@@ -45,6 +46,7 @@ Open **Drafts** and click a thumbnail to restore its geometry, subdivision level
 - **Save project → `.clay.obj`** keeps subdivision levels, masks, and vertex paint for ClayMaker. Other OBJ readers see the highest-resolution mesh, even if you saved while working on a lower level.
 - **Export OBJ → `.obj`** exports only the visible subdivision level. Use this for a lighter mesh or if another app rejects the project file.
 - **Studio → Geometry → Export binary STL** writes triangles and face normals at the active level in source coordinates. STL carries no units, paint, or editing data. Check scale and watertightness before printing.
+- **Paint → Export color PLY** writes active-level triangles and 8-bit vertex colors in binary little-endian PLY. Use this when your other app supports PLY vertex colors but ignores color OBJ. PLY is export-only here.
 - **Paint → Export color OBJ** adds normalized RGB to each vertex of the active level. This is an optional OBJ extension. Use it only if your other app supports `v x y z r g b`.
 - **Studio → Download PNG** captures the current view on a transparent background. Visible masks and wireframe are included. The interface is not.
 - **Studio → Create model sheet** exports four views together as a 2048 × 2048 PNG, without masks or wireframe.
@@ -66,23 +68,33 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 ## Interoperability evidence
 
-**35 independent geometry imports, 7 STL returns and 7 editable project round trips passed.** These are parser tests in Edge, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
+**49 independent geometry imports, 7 STL returns and 7 editable project round trips passed.** These are parser tests in Edge, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
 
 ### What passed
 
-- **Three.js r128:** OBJLoader read 7/7 `.clay.obj` projects and 7/7 plain `.obj` exports. STLLoader read 7/7 binary `.stl` exports.
+- **Three.js r128:** OBJLoader read 7/7 `.clay.obj` projects and 7/7 plain `.obj` exports. STLLoader read 7/7 binary `.stl` exports. PLYLoader read 7/7 binary color `.ply` exports, and OBJLoader read 7/7 color `.obj` exports.
 - **Babylon.js 6.49.0:** OBJFileLoader read 7/7 `.clay.obj` projects and 7/7 plain `.obj` exports in a right-handed scene.
 - **ClayMaker:** all 7 projects reopened and saved again with byte-for-byte identical project text. This checks ClayMaker editing data separately from the geometry seen by other software.
 
 ### Why these cases matter
 
-The [recorded run](tests/interop-results.txt) gives exact file sizes and triangle counts. Every case went through all five external import paths above.
+The [recorded run](tests/interop-results.txt) gives exact file sizes and triangle counts. Every case went through all seven external import paths above.
 
 - **Offset quad:** negative OBJ indices, a nonzero origin, and a non-square extent. The readers had to recover the original coordinates of both triangles, not ClayMaker’s normalized working space.
 - **Five built-in shapes:** sphere, cylinder and capsule (32,768 triangles each), welded box (27,648), and torus (16,384). This includes curved surfaces, hard corners and a hole through the mesh.
-- **Four-level sculpt:** 65,538 points, a displaced vertex, partial mask and paint. Both OBJ readers saw **131,072 triangles** in the 7,285,101-byte project. Plain OBJ and STL contained **2,048 triangles** each because the coarsest level was active. The project kept the fine geometry.
+- **Four-level sculpt:** 65,538 points, a displaced vertex, partial mask and paint. Both OBJ readers saw **131,072 triangles** in the 7,285,101-byte project. Plain OBJ, RGB OBJ, PLY and STL contained **2,048 triangles** each because the coarsest level was active. The project kept the fine geometry.
 
-The [test code](tests/interop.js) passes the actual writer output in memory to the readers. It compares **every triangle corner’s X, Y and Z** to the original mesh at 32-bit float precision, not just the bounding box or face count. It expands indexed geometry and accounts for Babylon’s A–C–B corner order. A missing triangle, non-finite value or changed coordinate fails the run. File pickers, materials, unit conventions, optional RGB extensions and third-party preservation of editing data are **not** covered.
+The [test code](tests/interop.js) passes the actual writer output in memory to the readers. It compares **every triangle corner’s X, Y and Z** to the original mesh at 32-bit float precision, not just the bounding box or face count. It expands indexed geometry and accounts for Babylon’s A–C–B corner order. A missing triangle, non-finite value or changed coordinate fails the run. File pickers, materials, unit conventions and third-party preservation of editing data are **not** covered.
+
+### Did the vertex colors survive?
+
+**Yes, in Three.js r128.** For each test case, a copy of the mesh was painted with a repeating pattern. The test checks the reader’s output against three fixed RGB values, not a screenshot:
+
+- No paint → base material **(51, 102, 153)**.
+- Partial paint → blended **(45, 101, 146)**.
+- Opaque paint → **(237, 16, 7)**.
+
+All **72,206 PLY vertex colors** and **433,158 color OBJ triangle-corner colors** matched at 8-bit precision. The counts differ because this OBJ reader expands shared vertices into triangle corners. These are numeric color checks; other viewers may apply different lighting or color management. Neither format retains editable paint opacity.
 
 ### Can another program send the geometry back?
 
@@ -96,7 +108,7 @@ The quad, sphere, torus and capsule had **zero measured coordinate difference**.
 
 ### Reproduce the checks
 
-From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. It does not upload your projects. Only this optional verification needs internet access. Expect `35 independent geometry imports; 7 STL returns; 7 editable round trips. PASS`.
+From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. It does not upload your projects. Only this optional verification needs internet access. Expect `49 independent geometry imports; 7 STL returns; 7 editable round trips. PASS`.
 
 ## Useful shortcuts
 
@@ -153,6 +165,8 @@ For finer details, subdivide first. Projects keep the stamped result, not the or
 Press **P**, pick a swatch or click the color bar for a custom color, then drag on the mesh. Hold **Alt** to erase. **Fill** and **Clear** affect all unmasked vertices. **Ctrl+Z** undoes a stroke or fill.
 
 Paint lives on vertices, not a texture. No UVs are needed. Subdivide before painting small details. A stroke affects points across the subdivision stack, so step up to the highest level to inspect the result.
+
+![Paint workspace with Detail stroke settings and color export options](color.png)
 
 The project stores paint in OBJ comments. Regular OBJ readers see geometry only. **Export color OBJ** blends paint with the current base material and writes the resulting RGB without lighting or masks. ClayMaker can import those colors again, but they’ll be opaque.
 
@@ -212,5 +226,9 @@ ClayMaker edits one mesh at a time. It does not yet support native ZBrush projec
 Use a failing test first for changed behavior, then implement and refactor with the suite green. Run `python tests/browser.py` for both workspace sizes and the exchange tests offline (same browser argument as above). Open `index.html?test` in a separate tab for workspace regressions and [tests/exchange.html](tests/exchange.html) for binary STL layout, source coordinates and smooth-brush math. Both titles should change to `PASS`. The workspace tests modify the mesh in that tab. Add geometry writers to `geometryWriters` in `app.js`; test the bytes and an independent reader before claiming compatibility.
 
 Smooth now caches triangle neighbors per topology. With **V** vertices, **F** triangles and **S** symmetry copies, setup costs O(V + F) time and space. A warm dab scans vertices and visits only the selected neighbors: O(V × S + selected neighbor entries). It still has a full-mesh worst case. Binary STL writing is O(F) with exactly 84 + 50 × F output bytes. Reading and welding takes expected O(F) time with a coordinate map and O(V + F) storage. These bounds apply to those operations, not the entire app.
+
+**Local paint benchmark:** open [tests/paint-benchmark.html](tests/paint-benchmark.html) locally. On the test machine in Edge, 100 mirrored dabs on 65,538 vertices took **92.70 ms** scanning all vertices versus **9.70 ms** using a spatial grid (median of seven runs, index construction included). Both paths produced identical RGBA bytes. This tests the paint kernel, not picking, rendering or frame rate.
+
+The first dab scans all points. On larger meshes the next dab builds a stroke-local grid in expected O(V) time and space. Later local dabs cost expected O(C + K × S), where C counts cells queried across symmetry copies and K counts candidate vertices. Very large brushes fall back to scanning. Short strokes may not recover the setup cost; the worst case remains O(V × S) per dab.
 
 The browser tests count bytes submitted to WebGL vertex buffers. A full mesh upload transfers 32 bytes per vertex. A paint-only or mask-only update now transfers 4 (87.5% less), and a geometry update transfers 24 (25% less). The uploads are still linear in the active vertex count. These measurements exclude index buffers and do not measure frame rate.

@@ -327,10 +327,39 @@ function nearestStamp(p,i,stamps,radius2){
   }
   return best;
 }
+// Positions are fixed during a paint stroke. Bucket all levels together and
+// visit each overlapping bucket once, even where mirror copies coincide.
+function paintIndex(positions){
+  const cells=new Map(),candidates=new Uint32Array(positions.length/3),visited=new Set();
+  const cell=x=>Math.floor(x*8);
+  for(let i=0;i<positions.length;i+=3){
+    const key=`${cell(positions[i])},${cell(positions[i+1])},${cell(positions[i+2])}`;
+    if(!cells.has(key))cells.set(key,[]);
+    cells.get(key).push(i/3);
+  }
+  return (stamps,radius)=>{
+    // Avoid spending more time enumerating empty cells than scanning points.
+    if((Math.ceil(radius*16)+1)**3*stamps.length>candidates.length/4)return null;
+    visited.clear();let count=0;
+    for(const [x,y,z] of stamps){
+      for(let a=cell(x-radius);a<=cell(x+radius);a++)
+        for(let b=cell(y-radius);b<=cell(y+radius);b++)
+          for(let c=cell(z-radius);c<=cell(z+radius);c++){
+            const bucket=cells.get(`${a},${b},${c}`);
+            if(!bucket||visited.has(bucket))continue;
+            visited.add(bucket);candidates.set(bucket,count);count+=bucket.length;
+          }
+    }
+    return candidates.subarray(0,count);
+  };
+}
 // Premultiplied RGBA lets erasing reveal the current viewport material.
-function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,group=symmetryGroup(),falloff=1,alpha=null){
+function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,group=symmetryGroup(),falloff=1,alpha=null,indexForStroke=null){
   const stamps=center&&group.matrices.map(m=>mapped(m,center));
-  for(let v=0;v<weights.length;v++){
+  const subset=stamps&&indexForStroke?.(stamps,radius);
+  const count=subset?subset.length:weights.length;
+  for(let point=0;point<count;point++){
+    const v=subset?subset[point]:point;
     const i=3*v,j=4*v;
     let amount=Math.abs(strength)*(1-weights[v]);
     if(!amount) continue;
@@ -365,6 +394,24 @@ function binarySTL({p,faces,levels}){
     write(x/len);write(y/len);write(z/len);
     for(let j=i;j<i+3;j++)for(let k=0;k<3;k++)write(coord(3*faces[j]+k));
     offset+=2; // zero attribute bytes
+  }
+  return data.buffer;
+}
+function binaryPLY({p,faces,levels,paint},baseColor){
+  const header=new TextEncoder().encode(['ply','format binary_little_endian 1.0',`element vertex ${p.length/3}`,
+    'property float x','property float y','property float z','property uchar red','property uchar green',
+    'property uchar blue',`element face ${faces.length/3}`,'property list uchar int vertex_indices','end_header',''].join('\n'));
+  const data=new DataView(new ArrayBuffer(header.length+p.length/3*15+faces.length/3*13));
+  new Uint8Array(data.buffer).set(header);
+  let offset=header.length;
+  const coord=sourceCoordinates(p,levels);
+  for(let i=0,j=0;i<p.length;i+=3,j+=4){
+    for(let k=0;k<3;k++){data.setFloat32(offset,coord(i+k),true);offset+=4}
+    for(let k=0;k<3;k++)data.setUint8(offset++,Math.round(paint[j+k]+baseColor[k]*(255-paint[j+3])));
+  }
+  for(let i=0;i<faces.length;i+=3){
+    data.setUint8(offset++,3);
+    for(let k=0;k<3;k++){data.setInt32(offset,faces[i+k],true);offset+=4}
   }
   return data.buffer;
 }

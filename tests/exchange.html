@@ -34,5 +34,21 @@ test('reject malformed STL',()=>{
     let rejected=false;try{importSTL(bad)}catch(e){rejected=/STL/.test(e.message)}assert(rejected);
   }
 });
+test('paint index matches full scan including overlaps and erasing',()=>{
+  const a=sphere(),b=snapshot(a),index=paintIndex(a.positions);
+  for(const size of [.05,.2,2.5])for(const strength of [.65,-.4]){
+    const args=[[50,160,255],strength,[.01,.02,.99],size,symmetryGroup(3),.5,null];
+    paintDab(a,...args);paintDab(b,...args,index);
+    assert(a.paint.every((v,i)=>b.paint[i]===v));
+  }
+  assert(a.paint.some(Boolean));
+});
+test('PLY color and length',()=>{
+  tri.paint.set([10,20,30,255,45,20,10,128]);
+  const bytes=new Uint8Array(binaryPLY(tri,[0,0,1]));
+  const start=bytes.length-3*15-13;
+  assert(new TextDecoder().decode(bytes.slice(0,start)).endsWith('end_header\n'));
+  assert(bytes[start+12]===10&&bytes[start+29]===137&&bytes[start+44]===255);
+});
 document.title=failures.join('; ')||'PASS';
 </script>

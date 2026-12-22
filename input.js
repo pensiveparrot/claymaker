@@ -31,6 +31,32 @@ $('resetAccess').onclick=()=>{
   }
   applyInputOptions(true);
 };
+// Stroke setups deliberately exclude the active tool, pigment and symmetry.
+const strokeFields=['radius','power','stabilize'];
+const strokeSetups={balanced:[64,45,0,1],detail:[18,30,12,.5],broad:[120,28,0,2]};
+const setupKey=settingsKey+':stroke';
+try{
+  const saved=location.search==='?test'?null:JSON.parse(localStorage.getItem(setupKey));
+  if(Array.isArray(saved)&&saved.length===4&&[.5,1,2].includes(saved[3])&&
+    strokeFields.every((id,i)=>Number.isInteger(saved[i])&&saved[i]>=+$(id).min&&saved[i]<=+$(id).max)){
+    strokeSetups.saved=saved;$('savedStroke').disabled=false;
+  }
+}catch{/* Local storage is optional. */}
+$('rememberStroke').onclick=()=>{
+  const saved=[...strokeFields.map(id=>Number($(id).value)),falloff];
+  strokeSetups.saved=saved;$('savedStroke').disabled=false;$('strokePreset').value='saved';
+  try{
+    if(location.search!=='?test')localStorage.setItem(setupKey,JSON.stringify(saved));
+    notify('Stroke stored · Choose My setup to restore it.');
+  }catch{notify('My setup is available in this tab only.')}
+};
+$('strokePreset').onchange=e=>{
+  const name=e.target.value,values=strokeSetups[name];
+  if(!values)return;
+  strokeFields.forEach((id,i)=>$(id).value=values[i]);
+  $('falloff').querySelector(`[data-curve="${values[3]}"]`).click();
+  e.target.value=name;sliders();
+};
 function strokePressure(e){
   if(e.pointerType!=='pen')return 1;
   const p=Math.min(1,Math.max(0,e.pressure??1));

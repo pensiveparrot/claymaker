@@ -1,15 +1,29 @@
 quad via Three STLExporter: 4 welded vertices, max coordinate error 0
+quad PLY: 4 RGB triples verified
+quad color OBJ: 6 corner RGB triples verified
 quad: 4 points, 2 project triangles, 2 export triangles, 210 project bytes
 sphere via Three STLExporter: 16386 welded vertices, max coordinate error 0
+sphere PLY: 16386 RGB triples verified
+sphere color OBJ: 98304 corner RGB triples verified
 sphere: 16386 points, 32768 project triangles, 32768 export triangles, 1641966 project bytes
 box via Three STLExporter: 13826 welded vertices, max coordinate error 2.9802322387695312e-8
+box PLY: 13826 RGB triples verified
+box color OBJ: 82944 corner RGB triples verified
 box: 13826 points, 27648 project triangles, 27648 export triangles, 1381827 project bytes
 torus via Three STLExporter: 8192 welded vertices, max coordinate error 0
+torus PLY: 8192 RGB triples verified
+torus color OBJ: 49152 corner RGB triples verified
 torus: 8192 points, 16384 project triangles, 16384 export triangles, 799332 project bytes
 cylinder via Three STLExporter: 16386 welded vertices, max coordinate error 2.9802322387695312e-8
+cylinder PLY: 16386 RGB triples verified
+cylinder color OBJ: 98304 corner RGB triples verified
 cylinder: 16386 points, 32768 project triangles, 32768 export triangles, 1644444 project bytes
 capsule via Three STLExporter: 16386 welded vertices, max coordinate error 0
+capsule PLY: 16386 RGB triples verified
+capsule color OBJ: 98304 corner RGB triples verified
 capsule: 16386 points, 32768 project triangles, 32768 export triangles, 1655254 project bytes
 detailed via Three STLExporter: 65538 welded vertices, max coordinate error 5.960464477539063e-8
+detailed PLY: 1026 RGB triples verified
+detailed color OBJ: 6144 corner RGB triples verified
 detailed: 65538 points, 131072 project triangles, 2048 export triangles, 7285101 project bytes
-35 independent geometry imports; 7 STL returns; 7 editable round trips. PASS
+49 independent geometry imports; 7 STL returns; 7 editable round trips. PASS

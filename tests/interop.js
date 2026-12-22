@@ -50,6 +50,28 @@ async function run(){
       verify('Babylon '+kind,expected,part.getVerticesData('position'),part.getIndices(),true);
       part.dispose();comparisons+=2;
     }
+    // Use fixed known answers rather than reimplementing the compositing formula.
+    const base=[.2,.4,.6],colored=snapshot(mesh);
+    const samples=[[0,0,0,0],[20,50,70,128],[237,16,7,255]];
+    const expectedRGB=[[51,102,153],[45,101,146],[237,16,7]];
+    for(let i=0;i<mesh.p.length/3;i++)colored.paint.set(samples[i%3],4*i);
+    const ply=new THREE.PLYLoader().parse(binaryPLY(colored,base));
+    verify('Three PLY',mesh,ply.attributes.position.array,ply.index.array);
+    const colors=ply.attributes.color;
+    check(colors.count===mesh.p.length/3,'PLY color count');
+    for(let i=0;i<colors.count;i++)for(let k=0;k<3;k++){
+      const expected=expectedRGB[i%3][k];
+      check(Math.round(colors.array[3*i+k]*255)===expected,`${name} PLY vertex ${i} channel ${k}`);
+    }
+    log(`${name} PLY: ${colors.count} RGB triples verified`);comparisons++;
+    const rgbObj=new THREE.OBJLoader().parse(obj(colored,base)).children[0].geometry;
+    verify('Three color OBJ',mesh,rgbObj.attributes.position.array);
+    const rgb=rgbObj.attributes.color;
+    check(rgb.count===mesh.faces.length,'color OBJ corner count');
+    for(let i=0;i<rgb.count;i++)for(let k=0;k<3;k++){
+      check(Math.round(rgb.array[3*i+k]*255)===expectedRGB[mesh.faces[i]%3][k],`${name} color OBJ corner ${i}`);
+    }
+    log(`${name} color OBJ: ${rgb.count} corner RGB triples verified`);comparisons++;
     const stl=new THREE.STLLoader().parse(binarySTL(mesh));
     verify('Three STL',mesh,stl.attributes.position.array);comparisons++;
     log(`${name}: ${fine.p.length/3} points, ${fine.faces.length/3} project triangles, ${mesh.faces.length/3} export triangles, ${project.length} project bytes`);

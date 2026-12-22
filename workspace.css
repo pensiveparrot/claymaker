@@ -88,7 +88,10 @@ canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crossha
 #patterns img{display:block;width:76%;max-width:50px;margin:0 auto 4px;border-radius:50%}
 #loadStamp{width:100%}
 #stampTools p{color:#bbc1ce;font-size:12px;line-height:1.5}
-#settings:has(#stampTools:not([hidden])) :is(#falloff,.fineControl:has(#stabilize),label[for=stabilize]){display:none}
+#strokeSetup{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;margin-bottom:12px}
+#strokeSetup :is(button,select){min-width:0;font-size:12px;padding:7px 5px}
+#strokeSetup select{width:100%;background:#191c21;border-color:var(--line)}
+#settings:has(#stampTools:not([hidden])) :is(#strokeSetup,#falloff,.fineControl:has(#stabilize),label[for=stabilize]){display:none}
 .fineControl{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
 #settings .fineControl input{flex:1;min-width:0;margin:0}
 #settings .fineControl button{width:30px;min-height:28px;padding:0;font-size:17px;line-height:1;touch-action:manipulation}
@@ -107,8 +110,8 @@ canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crossha
 #pigments button{padding:0;border-radius:5px;height:24px;border:1px solid #ffffff22}
 #pigments button[aria-pressed=true],#pigments button:hover{outline:1px solid white;outline-offset:2px}
 #paintActions{display:flex;gap:5px}
-#paintActions button,#colorOBJ{width:100%;font-size:12px;padding:7px 2px}
-#colorOBJ{margin-top:5px}
+#paintActions button,#colorOBJ,#exportPLY{width:100%;font-size:12px;padding:7px 2px}
+#colorOBJ,#exportPLY{margin-top:5px}
 #paintTools p{margin:8px 0 0;color:#b9bec9;font-size:12px}
 @media(max-height:740px){#brushes button{min-height:51px}}
 #picker svg,#falloff svg{display:block;height:20px;margin:0 auto 5px;stroke:currentColor;stroke-width:1.5;fill:none}

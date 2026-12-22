@@ -465,6 +465,7 @@ $('colorOBJ').onclick=()=>{
 let falloff=1;
 for(const button of $('falloff').children){
   button.onclick=()=>{
+    if(falloff!==Number(button.dataset.curve))$('strokePreset').value='custom';
     falloff=Number(button.dataset.curve);
     for(const item of $('falloff').children) item.setAttribute('aria-pressed',item===button);
   };
@@ -503,7 +504,7 @@ for(const [id,name] of [['radius','radius'],['power','strength'],['stabilize','s
     const button=document.createElement('button');
     button.id=id+(up?'Plus':'Minus');button.textContent=up?'+':'−';
     button.setAttribute('aria-label',(up?'Increase ':'Decrease ')+name);
-    button.onclick=()=>{if(up)input.stepUp();else input.stepDown();sliders()};
+    button.onclick=()=>{if(up)input.stepUp();else input.stepDown();input.dispatchEvent(new Event('input',{bubbles:true}))};
     return button;
   }
   row.append(stepButton(false),input,stepButton(true));
@@ -518,7 +519,10 @@ function sliders(){
   }
   $('ring').style.width=$('ring').style.height=radius()*2+'px';
 }
-$('settings').oninput=sliders;
+$('settings').oninput=e=>{
+  if(e.target.closest('.fineControl'))$('strokePreset').value='custom';
+  sliders();
+};
 function hit(x,y){return pick(mesh,rotation,(x-canvas.clientWidth/2-panX)/scale,(canvas.clientHeight/2-y-panY)/scale,view)}
 // Project secondary brush centers once per frame instead of per pen sample.
 let guideQueued=false;
@@ -558,7 +562,12 @@ function cursor(e){
 }
 function stamp(center,e,delta,pressure=strokePressure(e)){
   const power=pressure*Number($('power').value)/100;
-  if(drag.tool==='Paint') paintDab(mesh,pigment,power*drag.sign,center,radius()/scale,symmetry,falloff);
+  if(drag.tool==='Paint'){
+    // Don't build an index for a single tap or a tiny mesh.
+    if(drag.painted&&mesh.weights.length>=4096)drag.indexForStroke??=paintIndex(mesh.positions);
+    paintDab(mesh,pigment,power*drag.sign,center,radius()/scale,symmetry,falloff,null,drag.indexForStroke);
+    drag.painted=true;
+  }
   else dab(mesh,n,drag.tool,center,radius()/scale,power*drag.sign,symmetry,delta,falloff,null,view);
   dirty|=drag.tool==='Paint'?PAINT:drag.tool==='Mask'?MASK:GEOMETRY;
   draw();
@@ -675,7 +684,8 @@ function notify(message,error=false){
   noticeTimer=setTimeout(()=>notice.hidden=true,error?6500:3000);
 }
 // Writers consume the same mesh contract; project writers can use all levels.
-const geometryWriters=[['save','.clay.obj',encode],['exportObj','.obj',obj],['exportSTL','.stl',binarySTL]];
+const geometryWriters=[['save','.clay.obj',encode],['exportObj','.obj',obj],
+  ['exportSTL','.stl',binarySTL],['exportPLY','.ply',data=>binaryPLY(data,clay)]];
 for(const [id,suffix,write] of geometryWriters){
   $(id).onclick=()=>{
     const name=(mesh.levels[0].name||'Sculpt')+suffix;
@@ -771,6 +781,6 @@ window.onkeydown=e=>{
   }
   const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
-  if(!drag&&(key==='['||key===']')){$('radius').value=radius()+(key==='['?-5:5);sliders()}
+  if(!drag&&(key==='['||key===']')){$('radius').value=radius()+(key==='['?-5:5);$('strokePreset').value='custom';sliders()}
 };
 install(sphere());frame();updateSymmetry();updateLighting();$('materials').firstElementChild.click();resize();new ResizeObserver(resize).observe(canvas);

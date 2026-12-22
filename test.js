@@ -220,6 +220,11 @@ try {
     check(Math.abs(cached[2]-fresh[2])<1e-6,'incremental pick matches rebuild');
   }
   canvas.onpointercancel({...e,type:'pointercancel'});
+  const chooseStroke=value=>{$('strokePreset').value=value;$('strokePreset').dispatchEvent(new Event('change'))};
+  $('rememberStroke').click();chooseStroke('detail');
+  check(radius()===18&&falloff===.5&&$('stabilize').value==='12','detail setup');
+  $('radiusPlus').click();check($('strokePreset').value==='custom','edited setup');
+  chooseStroke('saved');check(radius()===64&&falloff===1&&$('stabilize').value==='0','restore stroke');
   for(const id of ['radius','power','stabilize']){
     const slider=$(id),start=Number(slider.value);
     $(id+'Plus').click();check(Number(slider.value)===start+1&&slider.hasAttribute('aria-valuetext'),'fine increase '+id);
@@ -239,7 +244,12 @@ try {
   check(uploadedBytes()===points*32,'full upload after install');
   stroke(0,{ctrlKey:true});check(uploadedBytes()===points*4,'mask upload only');$('undo').click();
   uploadedBytes();stroke(0);check(uploadedBytes()===points*24,'geometry upload only');$('undo').click();
-  $('paintBrush').click();uploadedBytes();stroke(0);check(uploadedBytes()===points*4,'paint upload only');
+  $('paintBrush').click();uploadedBytes();
+  canvas.onpointerdown(e);check(!drag.indexForStroke,'paint tap skips grid');
+  canvas.onpointermove({...e,clientX:e.clientX+45});
+  check(typeof drag.indexForStroke==='function','moving paint brush uses grid');
+  canvas.onpointerup({...e,type:'pointerup',clientX:e.clientX+45});
+  check(uploadedBytes()===points*4,'paint upload only');
   $('undo').click();$('brushes').firstElementChild.click();
   $('reverseStroke').click();
   check($('status').textContent.includes('Reverse'),'reverse announced outside inspector');stroke(0);
@@ -250,6 +260,9 @@ try {
   const realDownload=download;
   let exported;
   try{download=(name,data)=>exported={name,data};$('exportSTL').click()}finally{download=realDownload}
+  let colorFile;
+  try{download=(name,data)=>colorFile={name,data};$('exportPLY').click()}finally{download=realDownload}
+  check(colorFile.name.endsWith('.ply')&&colorFile.data instanceof ArrayBuffer,'PLY export');
   check(exported.name.endsWith('.stl')&&exported.data.byteLength===84+50*mesh.faces.length/3,'active level STL');
   const coverageByCurve=Array.from($('falloff').children,button=>{
     button.click();stroke(0,{ctrlKey:true});
