@@ -267,6 +267,11 @@ try {
     canvas.onpointermove(endStamp);canvas.onpointerup({...endStamp,type:'pointerup'});
     check(encode(mesh)===imprint&&past.length===1,'stamp does not accumulate');
     $('undo').click();check(encode(mesh)===initial,'stamp undo');
+    const penStart={...startStamp,pointerType:'pen',pressure:.7},penEnd={...endStamp,pointerType:'pen',pressure:.7};
+    canvas.onpointerdown(penStart);canvas.onpointermove(penEnd);const previewed=encode(mesh);
+    canvas.onpointercancel({...penStart,type:'pointercancel'});
+    canvas.onpointerdown(penStart);canvas.onpointerup({...penEnd,type:'pointerup',pressure:0});
+    check(encode(mesh)===previewed,'quick release matches stamp preview '+target.textContent);$('undo').click();
   }
   $('stampModes').firstElementChild.click();
   canvas.onpointerdown({...startStamp,altKey:true});check(hit(x,y)[2]<1,'recessed stamp');

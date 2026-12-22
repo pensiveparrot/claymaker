@@ -45,7 +45,21 @@ async function testFigure(){
     let refused=false;try{validateRig(bad,mesh.mask.length)}catch{refused=true}
     verify(refused,'invalid key rejected');
   }
-  verify(!removePart(mesh,2).levels[0].rig,'topology drops stale bindings');
+  const staff=rig.runs.findIndex(([,id])=>id===8),staffVertex=rig.runs[staff-1][0];
+  const staffPart=meshIslands(mesh).labels[staffVertex],staffOnly=extractPart(mesh,staffPart);
+  const staffRig=staffOnly.levels[0].rig;
+  verify(staffRig?.runs.length===1&&staffRig.runs[0][1]===8,'extracted staff preserves binding');
+  const refined=subdivide(staffOnly);
+  verify(refined.levels[0].rig?.runs[0][0]===refined.mask.length,'midpoints inherit staff joint');
+  const doubled=duplicatePart(mesh,staffPart,'+X');
+  verify(doubled.levels[0].rig?.runs.at(-1)[1]===8,'copy follows staff');
+  verify(encode(removePart(doubled,meshIslands(doubled).groups.length-1))===text,'remove copy restores exact original rig');
+  verify(encode(mesh)===text,'topology operations preserve undo source');
+  for(const scene of [staffOnly,refined,doubled,removePart(mesh,staffPart)]){
+    const saved=decode(encode(scene)),motion=saved.levels[0].rig;
+    verify(JSON.stringify(motion?.joints)===JSON.stringify(rig.joints),'key tree survives topology');
+    verify(JSON.stringify(importGLB(animatedGLB(saved,clay,motion)).levels[0].rig)===JSON.stringify(motion),'edited topology survives animated GLB');
+  }
   $('undo').click();verify(encode(mesh)===start,'example undo');$('redo').click();
   $('animate').click();const dialog=$('motion');
   verify(dialog.open&&$('joint').options.length===rig.joints.length,'joint list');
@@ -103,10 +117,19 @@ async function testFigure(){
   function timeTrack(){return !!$('timeline').style.getPropertyValue('--progress')}
   const raf=window.requestAnimationFrame;let tick;
   try{
+    performance.now=()=>1000;
     window.requestAnimationFrame=fn=>{tick=fn;return 0};
     $('playMotion').click();tick(performance.now()+510);
     verify(Number($('timeline').value)>=45,'clock advances');$('playMotion').click();
-  }finally{window.requestAnimationFrame=raf}
+    verify($('playRate')?.value==='1','normal speed by default');
+    seek(30);$('playRate').value='.25';$('playMotion').click();tick(performance.now()+1010);
+    verify(Number($('timeline').value)===37,'quarter speed uses current frame');
+    $('playRate').value='.5';$('playRate').onchange();tick(performance.now()+510);
+    verify(Number($('timeline').value)===44,'live speed change does not jump');
+    $('playRate').value='2';$('playRate').onchange();tick(performance.now()+1500);
+    verify(Number($('timeline').value)===14,'double speed crosses seam');
+    $('playMotion').click();$('playRate').value='1';seek(30);
+  }finally{delete performance.now;window.requestAnimationFrame=raf}
   const save=download;let file;
   try{download=(name,data)=>file=data;$('exportMotion').click()}finally{download=save}
   verify(file&&new DataView(file).getUint32(0,true)===0x46546c67,'animated GLB download');
@@ -127,6 +150,12 @@ async function testFigure(){
   verify(bindIsland(multi,multiRig,1,0,'Plate'),'multi-level part bound');
   const labels=meshIslands(multi).labels;
   verify(labels.every((id,v)=>multiRig.runs.find(([end])=>end>v)[1]===id),'coarse and fine bindings remain isolated');
+  multi.levels[0].rig=multiRig;
+  const fine=subdivide(multi),copy=duplicatePart(fine,1,'+X');
+  for(const scene of [fine,copy,removePart(copy,1)]){
+    const reopened=decode(encode(scene)),runs=reopened.levels[0].rig.runs;
+    verify(meshIslands(reopened).labels.every((id,v)=>runs.find(([end])=>end>v)[1]===Math.min(1,id)),'edited cages retain all vertex assignments');
+  }
   const rebound=importGLB(animatedGLB(mesh,clay,custom));
   verify(JSON.stringify(rebound.levels[0].rig)===JSON.stringify(custom),'custom bindings survive GLB');
   const loaded=importGLB(file);

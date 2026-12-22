@@ -138,14 +138,18 @@ function bindIsland(model,rig,id,parent,name){
   }
   play.onclick=()=>{
     if(request!==null){pause();return}
-    const start=performance.now()-Number(time.value)*1000/30;
+    const start=performance.now(),first=Number(time.value),rate=Number($('playRate').value);
     play.textContent='Pause';play.setAttribute('aria-pressed','true');
     function tick(now){
-      const frame=Math.floor(Math.max(0,now-start)*.03)%120;
+      const frame=(first+Math.floor(Math.max(0,now-start)*.03*rate))%120;
       if(frame!==Number(time.value)){time.value=frame;show()}
       request=requestAnimationFrame(tick);
     }
     request=requestAnimationFrame(tick);
+  };
+  $('playRate').onchange=()=>{
+    // Restart the preview clock at the displayed frame, not at frame zero.
+    if(request!==null){pause();play.onclick()}
   };
   time.oninput=()=>{pause();show()};
   $('prevFrame').onclick=()=>{time.stepDown();time.oninput()};

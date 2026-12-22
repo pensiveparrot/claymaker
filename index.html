@@ -351,6 +351,7 @@
   <label for="timeline">Frame <output id="frameValue"></output></label>
   <input id="timeline" type="range" min="0" max="120" value="0">
   <div class="transport"><button id="prevFrame" aria-label="Previous frame">−1</button><button id="playMotion" aria-pressed="false">Play</button><button id="nextFrame" aria-label="Next frame">+1</button></div>
+  <label id="rateLabel" for="playRate">Preview speed<select id="playRate" aria-label="Preview speed, does not affect export"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option></select></label>
   <button id="showRig" aria-pressed="false" aria-controls="bones">Show skeleton</button>
   <p id="pivotHelp" hidden>Select a dot to pause. Drag or use arrows to move its pivot. Shift moves 10 px. Escape cancels a drag.</p>
   <label for="joint">Joint</label><select id="joint"></select>

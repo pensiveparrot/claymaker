@@ -6,26 +6,31 @@ function offCorners(text){
   const result=assimp.ConvertFileList(files,'assjson');
   try{
     if(!result.IsSuccess())throw Error('Assimp rejected OFF');
-    // Independent token-level reference for these triangle-only fixtures.
+    // Independent token-level reference for triangles and convex quads.
     // Compare Assimp's expanded stream before using full precision numbers.
     const [magic,...fields]=text.trim().split(/\s+/),values=fields.map(Number);
     const [points,count]=values,start=3+points*3;
-    if(magic!=='OFF'||start+4*count!==values.length)throw Error('Unexpected OFF layout');
+    if(magic!=='OFF'||!Number.isInteger(count)||count<1||start+4*count>values.length)throw Error('Unexpected OFF layout');
     const scene=JSON.parse(new TextDecoder().decode(result.GetFile(0).GetContent()));
-    const corners=new Float64Array(count*9);let cursor=0,triangle=0;
+    const triangles=count+(values.length-start-4*count);
+    const corners=new Float64Array(triangles*9);let cursor=0,row=start,second=false;
     for(const {vertices,faces} of scene.meshes)for(const face of faces){
-      const row=start+4*triangle++;
-      if(face.length!==3||values[row]!==3)throw Error('Expected OFF triangles');
-      for(let j=0;j<3;j++)for(let k=0;k<3;k++){
-        const x=values[3+3*values[row+1+j]+k],actual=vertices[3*face[j]+k];
+      const size=values[row];
+      if((size!==3&&size!==4)||(face.length!==3&&face.length!==size))throw Error('Unexpected OFF polygon');
+      const order=face.length===4?[0,1,2,0,2,3]:[0,1,2];
+      for(const j of order)for(let k=0;k<3;k++){
+        const corner=second&&j?j+1:j;
+        const x=values[3+3*values[row+1+corner]+k],actual=vertices[3*face[j]+k];
         // Half a unit in the sixth significant digit, plus float conversion.
         const limit=.5*10**(Math.floor(Math.log10(Math.abs(x)))-5)+Math.abs(x)*2e-7;
         const error=Math.abs(x-actual);
         if(!(error<=limit))throw Error(`Assimp OFF corner ${cursor}: ${actual} vs ${x}`);
         assimpError=Math.max(assimpError,error);corners[cursor++]=x;
       }
+      second=size===4&&face.length===3&&!second;
+      if(!second)row+=size+1;
     }
-    if(cursor!==corners.length)throw Error('Assimp OFF corner count');
+    if(cursor!==corners.length||row!==values.length)throw Error('Assimp OFF corner count');
     return corners;
   }finally{result.delete();files.delete()}
 }

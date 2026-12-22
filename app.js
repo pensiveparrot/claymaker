@@ -709,7 +709,7 @@ canvas.onpointerdown=e=>{
       drag.frontOnly=true;drag.partIds=frontSelection(facing,rotation,drag.partIds);
     }
     if(drag.partIds)drag.indexForStroke=()=>drag.partIds;
-    if(tool==='Stamp'){beginStamp(e);return}
+    if(tool==='Stamp'){beginStamp();return}
     if((tool==='Standard'||tool==='Clay')&&$('steady').getAttribute('aria-pressed')==='true'){
       // Keep the initial pick index separate from the evolving viewport.
       drag.frozenView=view;view=new Float32Array(mesh.p.length);
@@ -743,7 +743,10 @@ canvas.onpointermove=e=>{
 function movePointer(e,force=strokePressure(e)){
   let [x,y]=cursor(e);if(!drag) return;
   if(drag.region){traceRegion(x,y);return}
-  if(drag.imprint){previewStamp(e,x,y);return}
+  if(drag.imprint){
+    drag.pressure=force;drag.lastX=e.clientX;drag.lastY=e.clientY;
+    previewStamp(force,x,y);return;
+  }
   if(drag.center&&drag.tool!=='Move'&&e.pointerType==='pen'){
     // A pressure-only sample is the starting force for the next segment, not
     // another dab. Compare raw coordinates, not the lagging stabilizer tip.
@@ -801,8 +804,9 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
   if(drag.region){finishRegion(e);return}
   // A quick flick can end beyond the final move. Pen-up reports zero
   // pressure, so interpolate that last segment at the last contact force.
-  const moved=drag.tool!=='Move'||drag.lastX!==e.clientX||drag.lastY!==e.clientY;
-  if(e.type==='pointerup'&&drag.center&&!drag.imprint&&moved&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){
+  const anchored=drag.tool==='Move'||drag.imprint;
+  const moved=!anchored||drag.lastX!==e.clientX||drag.lastY!==e.clientY;
+  if(e.type==='pointerup'&&drag.center&&moved&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){
     if(movePointer(e,drag.pressure))refresh(true,drag.partPatch);
   }
   const {before,tool,sign,imprint}=drag;drag=null;

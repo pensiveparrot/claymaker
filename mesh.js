@@ -1,4 +1,16 @@
 'use strict';
+// Rebuild runs in output vertex order without mutating the undo source.
+// Keep the whole hierarchy: even an unweighted ancestor can drive a child.
+function rigRemap(rig){
+  if(!rig)return null;
+  const ids=new Uint8Array(rig.runs.at(-1)[0]),runs=[];
+  let start=0,count=0;
+  for(const [end,id] of rig.runs){ids.fill(id,start,end);start=end}
+  return {rig:{...rig,runs},append(v){
+    const id=ids[v],last=runs.at(-1);count++;
+    if(last?.[1]===id)last[0]=count;else runs.push([count,id]);
+  }};
+}
 // Subdivision shares edge midpoints, including at the symmetry plane.
 function subdivide({p, faces, mask, levels=[],paint}, spherical=false) {
   const v=Array.from(p), weights=Array.from(mask), indices=[], edges=new Map(),parents=[];
@@ -28,7 +40,14 @@ function subdivide({p, faces, mask, levels=[],paint}, spherical=false) {
     }
   }
   const cages=[...levels,next];
-  if(cages[0]?.rig)cages[0]={...cages[0],rig:undefined};
+  const bindings=rigRemap(cages[0]?.rig);
+  if(bindings){
+    for(let v=0;v<mask.length;v++)bindings.append(v);
+    // Bound islands are rigid. For a mixed edge in an external project,
+    // break the equal-weight tie by the lower original vertex index.
+    for(let i=0;i<parents.length;i+=2)bindings.append(Math.min(parents[i],parents[i+1]));
+    cages[0]={...cages[0],rig:bindings.rig};
+  }
   return atLevel({positions:new Float32Array(v),weights:new Float32Array(weights),paint:colors,levels:cages},levels.length);
 }
 // Subdivision appends vertices, so all coarse cages are views into the same arrays.
@@ -858,10 +877,11 @@ function islandPatch(mesh,id,level=mesh.level){
   return patch;
 }
 function extractPart(mesh,id){
+  const bindings=rigRemap(mesh.levels[0].rig);
   const {vertices}=islandPatch(mesh,id,mesh.levels.length-1);
   const remap=new Map(),positions=new Float32Array(vertices.length*3),weights=new Float32Array(vertices.length),paint=new Uint8Array(vertices.length*4);
   vertices.forEach((old,i)=>{
-    remap.set(old,i);weights[i]=mesh.weights[old];
+    bindings?.append(old);remap.set(old,i);weights[i]=mesh.weights[old];
     for(let k=0;k<3;k++)positions[3*i+k]=mesh.positions[3*old+k];
     for(let k=0;k<4;k++)paint[4*i+k]=mesh.paint[4*old+k];
   });
@@ -873,6 +893,7 @@ function extractPart(mesh,id){
     });
     const level={count:vertices.length,faces};
     if(l===0){
+      if(bindings)level.rig=bindings.rig;
       level.source=original.source;
       level.name=(original.name||'Sculpt')+'-part-'+(id+1);
     }else{
@@ -911,7 +932,7 @@ function removePart(mesh,id){
 // originals first, then copies, so subdividing the saved base recreates the
 // exact same edge order. Never weld coincident vertices or resample detail.
 function rebuildParts(mesh,id,axis=-1,shift=0){
-  const copy=axis!==-1,{labels}=meshIslands(mesh);
+  const copy=axis!==-1,{labels}=meshIslands(mesh),bindings=rigRemap(mesh.levels[0].rig);
   const size=mesh.weights.length+(copy?1:-1)*islandPatch(mesh,id,mesh.levels.length-1).vertices.length;
   const positions=new Float32Array(3*size),weights=new Float32Array(size),paint=new Uint8Array(4*size);
   const original=new Uint32Array(mesh.weights.length),duplicate=copy?new Uint32Array(mesh.weights.length):null;
@@ -919,6 +940,7 @@ function rebuildParts(mesh,id,axis=-1,shift=0){
   const levels=mesh.levels.map((level,l)=>{
     const part=islandPatch(mesh,id,l),parents=[],faces=new Uint32Array(level.faces.length+(copy?3:-3)*part.offsets.length);
     function append(v,map){
+      bindings?.append(v);
       const target=count++;map[v]=target;weights[target]=mesh.weights[v];
       for(let k=0;k<3;k++)positions[3*target+k]=mesh.positions[3*v+k]+(map===duplicate&&k===axis?shift:0);
       for(let k=0;k<4;k++)paint[4*target+k]=mesh.paint[4*v+k];
@@ -934,7 +956,7 @@ function rebuildParts(mesh,id,axis=-1,shift=0){
     for(let i=0;i<level.faces.length;i+=3)if(copy||labels[level.faces[i]]!==id)triangle(i,original);
     if(copy)for(const i of part.offsets)triangle(i,duplicate);
     previous=level.count;
-    return l?{faces,count,parents:new Uint32Array(parents)}:{...level,rig:undefined,faces,count};
+    return l?{faces,count,parents:new Uint32Array(parents)}:{...level,rig:bindings?.rig,faces,count};
   });
   return atLevel({positions,weights,paint,levels},mesh.level);
 }

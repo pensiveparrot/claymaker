@@ -71,17 +71,17 @@ function alphaSampler(pixels,angle,size,viewMatrix,group){
     return (top*(1-fy)+bottom*fy)/255*Math.min(1,(1-d)*6);
   };
 }
-function beginStamp(e){
+function beginStamp(){
   drag.imprint=currentAlpha;drag.tool=stampTarget;
   if(stampTarget==='Relief')drag.baseNormals=n.slice();
-  previewStamp(e,drag.x,drag.y);
+  previewStamp(drag.pressure,drag.x,drag.y);
 }
-function previewStamp(e,x,y){
+function previewStamp(pressure,x,y){
   const {before,imprint,tool,center,sign}=drag;
   const dx=x-drag.x,dy=y-drag.y,length=Math.hypot(dx,dy);
   const pixels=length<4?radius():Math.min(Number($('radius').max),Math.max(8,length)),size=pixels/scale;
   const alpha=alphaSampler(imprint.pixels,length<4?0:Math.atan2(dy,dx),size,rotation,symmetry);
-  const strength=sign*Number($('power').value)/100*strokePressure(e);
+  const strength=sign*Number($('power').value)/100*pressure;
   const ring=$('ring');ring.style.left=drag.x+'px';ring.style.top=drag.y+'px';
   ring.style.width=ring.style.height=2*pixels+'px';
   // Every preview starts from the same snapshot, regardless of event frequency.

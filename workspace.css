@@ -290,6 +290,8 @@ body:has(#motion[open]) :is(.viewportTools,#navBar,#inspector>*,#wire,#notice,fo
 #motion label{justify-content:space-between;margin:7px 0 3px}
 #motion input,#motion select,#motion>button{width:100%;margin:4px 0;min-height:32px}
 #motion .transport{display:grid;grid-template-columns:1fr 2fr 1fr;gap:5px}
+#motion #rateLabel{display:flex;align-items:center;gap:4px;margin:4px 0;font-size:12px}
+#motion #playRate{width:64px;margin:0;padding:3px}
 #motion .transport button{min-height:36px;padding:4px}
 #keyStrip{position:relative;display:flex;flex-wrap:wrap;gap:3px;max-height:96px;overflow-y:auto;margin-top:5px}
 #keyStrip button{flex:1 0 27px;min-height:30px;padding:2px;font-variant-numeric:tabular-nums}
