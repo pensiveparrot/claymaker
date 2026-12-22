@@ -235,7 +235,7 @@
         </select>
         <button id="rememberStroke" aria-label="Store current stroke settings as My setup" title="Replace My setup with current brush settings">Store</button>
       </div>
-      <label for="radius">Radius <output id="sizeValue"></output></label><input type="range" id="radius" min="8" max="240" value="64">
+      <label for="radius">Radius <output id="sizeValue"></output></label><input type="range" id="radius" title="[ / ]: 5 px · Shift + [ / ]: 1 px" aria-keyshortcuts="[ ] Shift+[ Shift+]" min="8" max="240" value="64">
       <label for="power">Strength <output id="strengthValue"></output></label><input type="range" id="power" min="1" max="100" value="45">
       <label for="stabilize" title="Trail distance for drawing strokes. Does not affect Move.">Stabilizer <output id="stabilizeValue"></output></label><input type="range" id="stabilize" min="0" max="80" value="0">
       <div id="falloff" role="group" aria-label="Brush falloff">
@@ -335,6 +335,7 @@
 <dialog id="author" aria-labelledby="authorTitle">
   <h2>From the author</h2>
   <h1 id="authorTitle">Why ClayMaker?</h1>
+  <p><a href="guide.html" target="_blank" rel="noopener">User guide · Sculpt, rig, animate and automate ↗</a></p>
   <p>This is <strong>pensiveparrot</strong>, the author of ClayMaker. If you’re curious why ClayMaker was created, please watch <a href="https://www.youtube.com/watch?v=5Xhs11FMI0w" target="_blank" rel="noopener noreferrer">this video ↗</a>.</p>
   <p>ClayMaker is designed with interoperability in mind. The goal is for ClayMaker clayfiles (<code>.clay.obj</code>) to work in any modern 3D software that imports OBJ, including ZBrush.</p>
   <p>I haven’t tested ZBrush because I don’t support these companies. Try it out yourself and see!</p>

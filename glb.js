@@ -66,15 +66,13 @@ function riggedClip(doc,geometry,model,{joints,runs,hinges}){
     return doc.accessors.push({bufferView,type,count:array.length/width,componentType:array instanceof Uint8Array?5121:5126,...extra})-1;
   }
   const ids=new Uint8Array(4*count),weights=new Float32Array(4*count);
+  const active=activeRuns(runs,count);
   let v=0;
-  for(const [end,id] of runs)for(;v<Math.min(count,end);v++){ids[4*v]=id;weights[4*v]=1}
+  for(const [end,id] of active)for(;v<end;v++){ids[4*v]=id;weights[4*v]=1}
   const attr=doc.meshes[0].primitives[0].attributes;
   attr.JOINTS_0=append(ids,'VEC4',4);attr.WEIGHTS_0=append(weights,'VEC4',4);
   const source=model.levels[0].source,scale=source?.scale??1,origin=source?.center??[0,0,0];
   // Preserve authoring controls alongside the standard sampled glTF clip.
-  // Active-level exports omit any higher-level vertex bindings.
-  const active=[];
-  for(const [end,id] of runs){active.push([Math.min(end,count),id]);if(end>=count)break}
   doc.extras={clayMotion:{version:1,source,rig:{joints,runs:active,hinges}}};
   const bind=new Float32Array(joints.length*16),times=Float32Array.from({length:121},(_,i)=>i/30);
   const input=append(times,'SCALAR',1,{min:[0],max:[4]});

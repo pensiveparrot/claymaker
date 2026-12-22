@@ -1,0 +1,90 @@
+'use strict';
+// Runs only in a temporary copy of the offline app, never the user's open tab.
+function loadModel(){
+  if(!job.source)return inkDancer();
+  const name=job.source.toLowerCase(),reader=meshReaders[name.split('.').pop()];
+  const bytes=Uint8Array.from(atob(job.data),c=>c.charCodeAt(0));
+  if(reader.binary)return reader.read(bytes.buffer);
+  const text=new TextDecoder().decode(bytes);
+  return name.endsWith('.clay.obj')||text.startsWith('# Claymaker 3')?decode(text):reader.read(text);
+}
+function changeRig(model,changes){
+  const base=model.levels[0];
+  const rig=base.rig??={joints:[['Root',-1,0,0,0]],runs:[[model.weights.length,0]]};
+  for(const edit of changes){
+    let id=edit.joint;
+    if(edit.part!==undefined){
+      if(id!==undefined||!rig.joints[edit.parent]||!bindIsland(model,rig,edit.part-1,edit.parent,edit.name))
+        throw Error('Binding requires an existing part and parent, no joint ID, and room for a joint');
+      id=rig.joints.length-1;
+    }else if(!rig.joints[id]||edit.parent!==undefined)throw Error('Specify an existing joint ID or a part and parent');
+    const j=rig.joints[id];
+    if(edit.name!==undefined)j[0]=edit.name;
+    if(edit.axis||edit.pivot){
+      rig.hinges??=rig.joints.map(()=>[2,0]);
+      if(edit.axis)rig.hinges[id][0]='XYZ'.indexOf(edit.axis);
+      if(edit.pivot)[j[2],j[3],rig.hinges[id][1]]=edit.pivot;
+    }
+    if(edit.keys) {
+      if(edit.keys.length)j[5]=edit.keys;else j.length=5;
+    }
+  }
+  validateRig(rig,model.weights.length);
+}
+function packBytes(data){
+  const bytes=typeof data==='string'?new TextEncoder().encode(data):new Uint8Array(data);
+  if(bytes.length>16000000)throw Error('Output exceeds ClayMaker’s 16 MB input limit');
+  let s='';
+  for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
+  return btoa(s);
+}
+function runJob(){
+  const model=loadModel(),base=model.levels[0];
+  if(job.changes?.length)changeRig(model,job.changes);
+  const rig=base.rig,{groups}=meshIslands(model),first=(job.firstPart??1)-1;
+  const joints=(rig?.joints||[]).map(([name,parent,x,y,swing,keys],id)=>{
+    const [axis,z]=rig.hinges?.[id]||[2,0];
+    return {id,name,parent,axis:'XYZ'[axis],pivot:[x,y,z],swing,keys:keys||[]};
+  });
+  let run=0;
+  const components=groups.slice(first,first+100).map((points,i)=>{
+    while(rig&&points[0]>=rig.runs[run][0])run++;
+    return {part:first+i+1,name:base.partNames?.[first+i]||'',points:points.length,joint:rig?.runs[run][1]??null};
+  });
+  const report={vertices:model.mask.length,triangles:model.faces.length/3,parts:groups.length,components,joints};
+  if(!job.build)return report;
+  report.project=packBytes(encode(model));
+  report.glb=packBytes(rig?animatedGLB(model,clay,rig):binaryGLB(model,clay));
+  install(model);
+  const frames=job.frames||[job.frame??0],size=job.frames?384:768,cols=Math.min(4,frames.length);
+  const matrix=viewMatrix(...sheetAngles[job.view||'Front']);
+  // Fit one camera to every pose. Cache only active-level samples, not full projects.
+  let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity;
+  const active=rig&&{...rig,runs:activeRuns(rig.runs,mesh.mask.length)};
+  const poses=frames.map(frame=>{
+    const p=mesh.p.slice(),norm=n.slice();
+    if(active)poseRig(active,frame,mesh.p,p,n,norm);
+    const {span,x,y}=sheetBounds(p,matrix);
+    left=Math.min(left,x-span/2);right=Math.max(right,x+span/2);
+    bottom=Math.min(bottom,y-span/2);top=Math.max(top,y+span/2);
+    return {p,norm};
+  });
+  const fit=1.8/Math.max(.000001,right-left,top-bottom);
+  const image=document.createElement('canvas'),ctx=image.getContext('2d');
+  image.width=size*cols;image.height=size*Math.ceil(frames.length/cols);
+  canvas.width=canvas.height=size;
+  poses.forEach(({p,norm},i)=>{
+    mesh.p.set(p);n.set(norm);dirty|=GEOMETRY;pendingRanges=null;
+    renderModel(matrix,[fit,fit,-fit*(left+right)/2,-fit*(bottom+top)/2],false);
+    if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL render failed');
+    ctx.drawImage(canvas,i%cols*size,Math.floor(i/cols)*size);
+  });
+  report.frames=frames;
+  report.image=image.toDataURL('image/png').split(',')[1];
+  return report;
+}
+let result;
+try{result=runJob()}catch(error){result={error:error.message}}
+const output=document.createElement('pre');output.id='job';
+output.textContent=JSON.stringify(result).replace(/[<>&]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
+document.body.replaceChildren(output);

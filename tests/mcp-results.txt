@@ -1,0 +1,1 @@
+PASS: stdio negotiation, tool discovery, 7 invalid jobs, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key and 4-frame sheet

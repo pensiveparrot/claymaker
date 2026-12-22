@@ -179,6 +179,11 @@ async function testFigure(){
   $('exitSolo').click();verify(gl.getBufferParameter(gl.ELEMENT_ARRAY_BUFFER,gl.BUFFER_SIZE)===mesh.faces.byteLength,'full triangle buffer restored');
   $('islandShape').click();$('partName').value='Nib 🖌';$('renamePart').click();
   verify(decode(new TextDecoder().decode(new TextEncoder().encode(encode(mesh)))).levels[0].partNames[staffPart]==='Nib 🖌','UTF-8 part name');
+  for(const modifier of ['ctrlKey','metaKey']){
+    const nativeUndo=new KeyboardEvent('keydown',{key:'z',[modifier]:true,bubbles:true,cancelable:true});
+    $('partName').dispatchEvent(nativeUndo);
+    verify(!nativeUndo.defaultPrevented&&mesh.levels[0].partNames?.[staffPart]==='Nib 🖌','text undo never changes project '+modifier);
+  }
   search('nib');verify(choices.options.length===1&&Number(choices.value)===staffPart,'custom label filter');
   search('missing');verify(!choices.options.length&&choices.disabled,'empty search');
   search('');$('undo').click();verify(encode(mesh)===text,'rename undo restores rig');

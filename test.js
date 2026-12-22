@@ -334,7 +334,13 @@ try {
     $('pressureMode').value=mode;
     check(strokePressure({pointerType:'pen',pressure:.25})===expected,'pressure '+mode);
   }
-  canvas.focus();aim=null;keyPress('Enter');keyPress('ArrowRight');
+  canvas.focus();aim=null;
+  const previousRadius=radius();
+  canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'}',shiftKey:true,bubbles:true}));
+  check(radius()===previousRadius+1&&$('status').textContent.includes(radius()+' px'),'announce fine keyboard radius');
+  canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'{',shiftKey:true,bubbles:true}));
+  check(radius()===previousRadius,'restore fine radius');
+  keyPress('Enter');keyPress('ArrowRight');
   check(drag?.id===-1&&hit(x,y)[2]>1,'keyboard stroke');
   keyPress('Escape');check(!drag&&encode(mesh)===initial,'cancel keyboard stroke');
   keyPress('Enter');keyPress('ArrowLeft');keyPress('Enter');

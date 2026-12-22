@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClayMaker · Artist and automation guide</title>
+<style>
+:root{color-scheme:dark;background:#191b20;color:#edf0f5;font:17px/1.65 system-ui,sans-serif}body{max-width:78ch;margin:auto;padding:2rem 5vw 5rem}a{color:#ffba90;text-underline-offset:.18em}a:focus-visible{outline:3px solid #7efce0;outline-offset:3px}h1,h2,h3{line-height:1.25}h1{font-size:clamp(2rem,6vw,3.3rem)}h2{margin-top:2.5em;border-top:1px solid #545963;padding-top:1em}h3,dt{color:#97ead9}dt{font-weight:700}dd{margin:0 0 1rem}nav,aside,pre{padding:1rem 1.3rem;background:#262a32;border-radius:.6rem}nav ol{columns:2;margin:0;padding-left:1.6rem}li{margin-bottom:.5rem}pre{overflow:auto;font-size:.87rem}code,kbd{font-family:ui-monospace,monospace;color:#ffceac}img{width:100%;height:auto;border-radius:.5rem}aside{border-left:4px solid #85e4ce}p,li,dd{overflow-wrap:anywhere}figure{margin:1.5rem 0}figcaption{font-size:.9em;color:#c6cbd4}@media(max-width:620px){nav ol{columns:1}}@media print{*{background:white!important;color:black!important}pre{white-space:pre-wrap}h2,h3{break-after:avoid}}
+</style>
+<body><header id="top"><a href="index.html">Open ClayMaker</a> · Offline reference
+<h1>From first stroke to animated character</h1>
+<p>ClayMaker edits triangle meshes in your browser. No account or build is required. Start with a mouse, pen, touchscreen or keyboard. You need WebGL 2. The optional automation tools use Python and a separate headless browser.</p></header>
+<nav aria-label="Guide chapters"><ol>
+<li><a href="#start">First sculpt</a></li><li><a href="#input">Input and navigation</a></li><li><a href="#brush">Choose a brush</a></li><li><a href="#detail">Detail and symmetry</a></li><li><a href="#parts">Masks, locks and Solo</a></li><li><a href="#paint">Paint and stamps</a></li><li><a href="#pose">Transform and deform</a></li><li><a href="#motion">Direct Ink Dancer</a></li><li><a href="#rig">Rig your own model</a></li><li><a href="#output">Render and exchange</a></li><li><a href="#save">History and recovery</a></li><li><a href="#ai">AI, MCP and scripts</a></li><li><a href="#help">Troubleshooting</a></li></ol></nav>
+<main><h2 id="start">1. Make a first sculpt</h2>
+<ol><li>Open <a href="index.html">index.html</a>. Keep the starter sphere or use <strong>New</strong> to choose a basic shape. Save important work before replacing it.</li>
+<li>Choose <strong>Move</strong>. Make a large brush and drag the lower silhouette down to form a chin. Orbit to the side and pull a small nose forward. Use Precision for small corrections.</li>
+<li>Press <kbd>1</kbd> for Front. Enable X mirror for a pair of cheeks. Choose <strong>Clay</strong> at modest strength and layer a few short strokes. Lift between passes to build volume.</li>
+<li>Hold <kbd>Shift</kbd> while starting a stroke to smooth hard edges. Use a smaller <strong>Crease</strong> for the mouth. Turn mirror off for asymmetric details.</li>
+<li>Press <kbd>W</kbd> to see triangles. If a mark catches only one vertex, enlarge the brush or add a subdivision level before attempting a finer line.</li>
+<li>Save with <kbd>Ctrl+S</kbd>. Keep the <code>.clay.obj</code> file. Reopen with <kbd>Ctrl+O</kbd> to verify the project before closing the tab.</li></ol>
+<aside>To learn on a finished mesh instead, choose <strong>New → Open Ink Dancer</strong>. This replaces the current scene, not just the camera. Undo returns to your prior sculpt. The example starts with mirror off and Stay on part enabled.</aside>
+<h2 id="input">2. Set up your hands and camera</h2>
+<p>Open <strong>Input &amp; access</strong>. Try Larger controls, High contrast or Left-handed layout independently. Disable single-key shortcuts if a speech or assistive tool types letters into the page. These preferences are local, not project data.</p>
+<dl><dt>Mouse and trackpad</dt><dd>Drag on a surface to draw. Drag empty space to orbit. Right-drag to pan. Scroll over the detail you want to enlarge. If the model fills the screen, switch Draw to Orbit or Pan, then return to Draw. F frames the model.</dd>
+<dt>Pen</dt><dd>Start with Linear. Light touch reaches stronger marks with less effort; Firm gives more room at low pressure. Constant is useful if the driver reports erratic pressure. An inverted pen tip subtracts in Paint, Mask and Stamp when the driver reports an eraser. Reverse stroke is a hands-free alternative to holding Alt.</dd>
+<dt>Touch</dt><dd>Use one finger with Draw, Orbit or Pan. Pinch for zoom and move two fingers together to pan. Adding the second finger cancels the unfinished stroke. Enable Finger input navigates only when drawing with a stylus.</dd>
+<dt>Keyboard</dt><dd>Tab to the skip link and press Enter. Arrows move the brush ten pixels, Alt+arrows one pixel. Enter starts a stroke; move, then Enter finishes. Escape or leaving the canvas cancels. Shift+arrows orbit while idle. + and − zoom around the keyboard cursor. Island selection takes just one Enter.</dd></dl>
+<p><kbd>Space</kbd> opens the brush palette. <kbd>[</kbd> and <kbd>]</kbd> change radius by five pixels; hold Shift for one pixel on layouts producing { and }. The status line announces the result. H toggles Focus. Use 1, 3, 7 for front, right and top, Shift with those keys for opposite views, and 5 for isometric.</p>
+<h2 id="brush">3. Choose the right brush</h2>
+<p>First set Radius large enough to reach several triangles. Strength changes the effect of a dab; falloff controls the transition at its edge. Lower spacing fills gaps but can increase buildup. Increase Stabilizer for long flowing lines; reduce it for short hooks or corners. Use Store to keep a personal setup.</p>
+<dl><dt>Move</dt><dd>Pull a region from the initial contact point. It does not keep collecting new vertices as you drag. Use axis constraints and ¼ speed for silhouette cleanup.</dd>
+<dt>Standard and Clay</dt><dd>Standard lifts a rounded ridge. Clay builds a broader mass. Steady limits buildup relative to the starting surface within a stroke. Lift and draw again for more height. Turn Steady off to compare classic accumulation.</dd>
+<dt>Layer</dt><dd>Lay down a capped strip with the strongest influence per point. Use it for seams or appliqué. This is a brush, not a stack of independently adjustable sculpt layers.</dd>
+<dt>Crease and Pinch</dt><dd>Cut a narrow fold with Crease; draw existing surface points toward a line with Pinch. Use low strength to avoid bunching triangles.</dd>
+<dt>Smooth and Relax</dt><dd>Smooth softens forms. Relax redistributes points along the local tangent plane to reduce crowding without another subdivision. Neither creates new topology.</dd>
+<dt>Flatten and Polish</dt><dd>Flatten establishes a plane. Polish trims high areas against a local plane; Reverse fills valleys. Mask adjoining ridges before sharpening a bevel.</dd>
+<dt>Mask, Paint and Stamp</dt><dd>Protect areas, apply vertex color, or project a reusable shape. See sections 5 and 6.</dd></dl>
+<h2 id="detail">4. Manage detail, repetition and thin surfaces</h2>
+<p>Work from large forms to small. Ctrl+D subdivides at the highest level. Shift+D goes down and D moves back up. Edit the coarse shape, then check the fine level again. Higher levels retain offsets relative to their parent edges; subdivision is linear and does not automatically round a box. A level is not a separate object.</p>
+<p>Use X, Y and Z for mirror planes or choose Radial for repeated details. Confirm the preview markers before painting ornaments. A mirrored stamp can reach another component unless restricted. <strong>Front faces only</strong> tests normal direction at stroke start, not visibility through intervening surfaces. For a thin shell or nearby costume piece, combine it with Stay on part or Solo.</p>
+<p>Limits per assembly: 65,538 points, 131,072 triangles and four levels. An unavailable Subdivide button can mean the next level would exceed the limit. Save a component as a separate project for more room.</p>
+<h2 id="parts">5. Protect, find and isolate parts</h2>
+<ul><li><strong>Mask:</strong> M or Ctrl-drag paints protection. Alt reverses. Use a rectangle, ellipse or lasso for broad areas and check the depth option. Grow or shrink the boundary, blur to feather it, sharpen to tighten it. Ctrl+I inverts. V hides shading, not protection. Clear removes the mask.</li>
+<li><strong>Island:</strong> Press I, choose Select only, then pick a connected piece. Connectivity follows shared vertex indices, not appearance. Browse parts searches numbers, names and rig labels. Rename a selection to make later searches easier. Ctrl+Z or Cmd+Z inside the name field edits text rather than undoing the model.</li>
+<li><strong>Stay on part:</strong> Each stroke is limited to the surface where it began. It is not a persistent lock.</li>
+<li><strong>Lock part:</strong> Keep a piece visible while protecting its sculpt and paint. Search Locked or choose Unlock all. Masks and animation still work. Locks survive project saves.</li>
+<li><strong>Solo:</strong> Select part 217 on Ink Dancer, enter Solo, then W. Only the small staff fitting is drawn and pickable. F reframes it. Escape cancels a stroke first, then exits Solo. Ordinary model exports still include the assembly. Use Save part for a separate file.</li></ul>
+<p>Duplicate along a chosen direction or remove an unwanted piece. Copies retain their binding. Rebind a copy if it must move independently. Undo is safer than deleting and trying to reconstruct the original placement.</p>
+<h2 id="paint">6. Paint an ornament</h2>
+<ol><li>Pick a costume component and enter Solo. Press P. Select a color with the picker or a swatch. Fill establishes a base; the mask protects untouched regions.</li>
+<li>Use short lighter strokes to layer color. Reverse reveals the material underneath. Color lives on vertices, so a coarse surface cannot hold sharp texture detail.</li>
+<li>Press A for Stamp. Choose a pattern or load a PNG, JPEG or WebP. Choose Relief for geometry, Mask for protection, or Paint for color.</li>
+<li>Press at the center, drag outward to size and rotate, then release. Escape cancels. Try reversing Relief to engrave a mark. Inspect from the side before continuing.</li></ol>
+<h2 id="pose">7. Transform without changing the rig</h2>
+<p>T opens Transform for the model. For just one accessory use Island → Transform part. Pick the selection center or origin as pivot. Drag an axis, use numerical nudges, rotate, or unlink scale for independent axes. G opens Deform for twist, taper, bulge and bend. Inspect both sides for folds. Reset and try a smaller amount if surfaces cross.</p>
+<p>Apply commits a static change; Escape cancels the preview. Masks attenuate edits. Static movement does not automatically reposition existing joint pivots. For motion over time, use Animate instead.</p>
+<h2 id="motion">8. Direct Ink Dancer</h2>
+<figure><img src="preview-loop.png" loading="lazy" alt="Ink Dancer with the skeleton visible and Brush staff selected at frame 20"><figcaption>The highlighted pivot belongs to the selected joint. The other dots remain selectable.</figcaption></figure>
+<ol><li>Open Ink Dancer → Animate. The four-second clip starts paused. Press Play and switch from Front to a three-quarter view to see depth motion.</li>
+<li>Select Bristles and turn on Spotlight joint. Watch at ¼ speed. Go to parent selects Brush staff. Include child joints to highlight both. Spotlight never overwrites saved mask data.</li>
+<li>Scrub to frame 20. Expand Preview loop → Loop key interval. Frames 20–38 repeat. Alternatively mark In and Out yourself. Reset restores the full range. Preview speed and range do not change export timing.</li>
+<li>At frame 20 adjust Key angle slightly. Earlier and Later move a key one frame without crossing its neighbors. Jump with numbered key buttons. Key here samples the current angle on an unoccupied frame.</li>
+<li>Choose Save motion to keep the animation on the rest mesh, then Save project. Export animated GLB for playback elsewhere. Bake pose instead freezes the current frame and removes the rig. Save a copy first.</li></ol>
+<aside>Frames 0 and 120 are the same rest pose. Editable keys are 1–119. Swing is sinusoidal until a first key replaces it with eased interpolation. Removing the last key restores Swing. A short preview range may jump at the boundary.</aside>
+<h2 id="rig">9. Rig a separate accessory</h2>
+<p>Use a mesh with disconnected pieces, such as a character with a separate hat. This rig uses one rigid weight per vertex and one rotation axis per joint. It does not bend a continuous elbow with blended weights.</p>
+<ol><li>In Island select the accessory and note its number. Verify the selection with Frame selected. If the whole model highlights, the accessory may not be a separate component.</li>
+<li>Open Animate. For an unrigged model, set the whole-model Swing to zero if you want a stationary body. Select the joint that should carry the accessory.</li>
+<li>Expand Rig a part, check the part number, name the joint and choose Bind child joint. The initial pivot is the part centroid.</li>
+<li>Show skeleton. Drag the new dot to the attachment point. Arrow keys nudge a focused marker one pixel, Shift+arrows ten. Escape cancels a pending drag. Check depth from the side or enter Pivot Z.</li>
+<li>Choose X for tilt, Y for turn or Z for roll. Set keys at frames 30 and 90, for example +12° and −12°. Check the parent and child together before saving.</li>
+<li>To sculpt only that branch, Save &amp; sculpt joint masks the others. To protect the branch instead, Save &amp; lock parts keeps your existing mask. Include child joints changes the scope.</li></ol>
+<h2 id="output">10. Render, share and reopen</h2>
+<p>Open Studio with L. Adjust lighting and material. Export a transparent PNG for one view or a four-view sheet for review. Choose Technical for standard views, Showcase for angled views, then adjust labels and background. Model sheets use the same scale across views.</p>
+<dl><dt>Keep editing here</dt><dd>Save <code>.clay.obj</code>. It contains highest-level OBJ triangles plus ClayMaker comments for the editable state. Keep the original: another editor may discard those comments. Duplicating the file is safer than round-tripping the only copy.</dd>
+<dt>Share a static mesh</dt><dd>Plain OBJ exports the active level. OFF and STL carry geometry, not paint. STL does not declare units. PLY carries vertex RGB. GLB carries indexed geometry, normals and colors. Vertex RGB in OBJ is a nonstandard option.</dd>
+<dt>Share animation</dt><dd>Use Export animated GLB in Animate, not the static export. ClayMaker reopens its own verified motion metadata. Arbitrary third-party skins, compressed GLBs and modified animation tracks may fail. Convert to uncompressed static triangles if only geometry is needed.</dd></dl>
+<p>Open or drop one model at a time. Review counts and colors before importing. Check scale in the destination application. ClayMaker preserves original coordinates where supported; it cannot infer units, restore missing UVs or guarantee compatibility with every application. Direct ZBrush compatibility has not been tested.</p>
+<h2 id="save">11. History is not a backup</h2>
+<p>Ctrl+Z undoes and Ctrl+Shift+Z redoes. Open History with J to inspect up to 32 steps and pin up to five versions for the current session. Drafts stores up to three local recovery entries when browser storage is available. Save current draft before a risky experiment. A different browser profile, storage cleanup or private browsing may leave no recovery data. Save named project files at milestones.</p>
+<h2 id="ai">12. Run a script or connect an AI assistant</h2>
+<p>The optional local tool starts a disposable Chromium profile and runs the same mesh, animation and rendering code. It does not take over this tab. Save first and copy the project to a dedicated workspace. In a terminal at the repository root, try:</p>
+<pre><code>echo '{}' | python tools/clay_mcp.py --workspace jobs --run clay_inspect</code></pre>
+<p>That command uses a POSIX shell. In PowerShell use <code>'{}' | python tools/clay_mcp.py --workspace jobs --run clay_inspect</code>. Omitting source selects Ink Dancer. Inspect returns names, IDs and part bindings. Build writes a new folder rather than overwriting the original.</p>
+<figure><img src="mcp-poses.png" loading="lazy" alt="Four WebGL renders of the character at frames zero, twenty, fifty-nine and eighty-six"><figcaption>One build with frames [0,20,59,86]. The camera is fixed across the sheet.</figcaption></figure>
+<p>See <a href="tools/README.md">the MCP and CLI reference</a> for client configuration, schemas, examples and privacy limits. An AI client can send tool results to its provider. Only share files you are authorized to process.</p>
+<h2 id="help">13. Troubleshooting</h2>
+<dl><dt>No stroke appears</dt><dd>Return to Draw, close previews, check strength, mask, locks, Solo and Front faces only. Try Standard on a visible surface. For touch check Finger input navigates only.</dd>
+<dt>A mark lands on the opposite side</dt><dd>Disable symmetry and reduce radius. Use a front view plus Stay on part, or isolate one surface.</dd>
+<dt>The figure is missing</dt><dd>Exit Solo and press F. If an animation preview is active, switch to Front. If the screen is blank, check WebGL 2 and browser graphics acceleration.</dd>
+<dt>Fine lines look jagged</dt><dd>Check wireframe density. Reduce spacing, use a slightly larger radius and test stabilization before subdividing. Avoid adding resolution solely to compensate for high brush strength.</dd>
+<dt>My export lost animation</dt><dd>Check whether you baked a pose or exported static geometry. Reopen the original project and export from Animate. Test the GLB in an animation-capable viewer.</dd>
+<dt>How can I verify my installation?</dt><dd>Open the <a href="index.html?test#figure">automated figurine test</a> in a separate tab. It runs synthetic edits and should finish with title PASS. The <a href="index.html?test#duel">near-limit scene</a> is a separate regression. Do not use a test page as a working session.</dd></dl></main>
+<footer><a href="#top">Back to contents</a> · <a href="index.html">Open ClayMaker</a></footer></body></html>

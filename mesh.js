@@ -456,6 +456,13 @@ function jointAngle(joint,frame){
   const [a,x]=keys[lo-1]||[0,0],[b,y]=keys[lo]||[120,0],t=(frame-a)/(b-a);
   return x+(y-x)*t*t*(3-2*t);
 }
+// Fine levels append vertices. Preview and GLB share the same binding prefix.
+function activeRuns(runs,count){
+  if(runs.at(-1)[0]===count)return runs;
+  const active=[];
+  for(const [end,id] of runs){active.push([Math.min(end,count),id]);if(end>=count)break}
+  return active;
+}
 function validateRig(rig,count){
   const fail=()=>{throw Error('Invalid animation rig')};
   if(!rig||!Array.isArray(rig.joints)||!Array.isArray(rig.runs)||!rig.joints.length||rig.joints.length>128||rig.runs.length>count)fail();

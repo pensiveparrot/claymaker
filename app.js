@@ -973,6 +973,8 @@ window.onkeydown=e=>{
   const key=e.key.toLowerCase();
   if(document.querySelector('dialog[open]')||e.defaultPrevented)return;
   if(e.target===canvas&&(!preview||!['Escape','Enter'].includes(e.key))&&canvasKey(e))return;
+  // Never undo an entire sculpt while editing a part name, search, or numeric field.
+  if((e.ctrlKey||e.metaKey)&&['y','z'].includes(key)&&e.target.matches('input:not([type=range],[type=checkbox]),textarea'))return;
   if(e.target.matches('input,select')&&key!=='escape'&&!e.ctrlKey&&!e.metaKey)return;
   if(!e.ctrlKey&&!e.metaKey&&!$('hotkeys').checked&&key.length===1)return;
   if(e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!drag&&e.target!==$('pinName')){
@@ -1001,6 +1003,12 @@ window.onkeydown=e=>{
   }
   const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',b:'layerBrush',i:'islandShape',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
-  if(!drag&&(key==='['||key===']')){$('radius').value=radius()+(key==='['?-5:5);$('strokePreset').value='custom';sliders()}
+  if(!drag&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&['[',']','{','}'].includes(key)){
+    e.preventDefault();
+    const step=e.shiftKey?1:5;
+    $('radius').value=radius()+('[{'.includes(key)?-step:step);
+    $('strokePreset').value='custom';sliders();
+    $('status').textContent=`${brush} · Radius ${radius()} px`;
+  }
 };
 install(sphere());frame();updateSymmetry();updateLighting();$('materials').firstElementChild.click();resize();new ResizeObserver(resize).observe(canvas);
