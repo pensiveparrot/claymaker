@@ -126,6 +126,12 @@ with tempfile.TemporaryDirectory() as folder:
             baseline=vertices(original)
             mix=dict(source=original['files']['project'],shapeMix=dict(source=sampled['files']['project'],amount=.5))
             halfway,_=call('clay_build',**mix)
+            layered,_=call('clay_build',source=mix['source'],shapeMix=dict(mix['shapeMix'],layer='Detail'))
+            assert layered['layers']==[dict(name='Detail',amount=.5,points=1)]
+            faded,_=call('clay_build',source=layered['files']['project'],layerEdit=dict(index=0,amount=0))
+            assert abs(vertices(faded)[3][2])<1e-6 and faded['layers'][0]['amount']==0
+            for edit in [dict(index=1,amount=0),dict(index=0,amount=-1)]:
+                call('clay_build',fail=True,source=layered['files']['project'],layerEdit=edit)
             assert halfway['mixedPoints']==1 and abs(vertices(halfway)[3][2]-points[3][2]/2)<1e-6
             for bad in [dict(source='pair.obj',amount=2),dict(source='../pair.obj',amount=1),dict(source=built['files']['project'],amount=.5)]:
                 call('clay_build',fail=True,source='pair.obj',shapeMix=bad)
@@ -226,6 +232,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 40 invalid jobs, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 42 invalid jobs, editable sculpt layers, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

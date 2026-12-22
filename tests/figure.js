@@ -27,6 +27,7 @@ async function testFigure(){
   const text=encode(mesh),rig=mesh.levels[0].rig,rest=mesh.p.slice();
   verify(partLock&&symmetry.matrices.length===1,'asymmetric figure starts with isolated brush');
   const cheeks=meshIslands(mesh).groups.find(g=>g.length>900&&partJoint(rig,g[0])===3&&mesh.paint[4*g[0]]===255);
+  verify(meshIslands(mesh).groups.filter(g=>partJoint(rig,g[0])===3&&new Set(g.map(v=>mesh.paint[4*v+2])).size>=8).length>=3,'both irises have graduated pigment');
   verify(cheeks.some(v=>Math.abs(mesh.p[v*3]*246+197-226)<2&&Math.abs(250-mesh.p[v*3+1]*246-77)<2&&mesh.p[v*3+2]*246>35),'modeled nose bridge on face');
   verify(cheeks&&new Set(cheeks.map(v=>mesh.paint[4*v+1])).size>=12,'continuous cheek pigment on the face itself');
   const rect=canvas.getBoundingClientRect(),tap={pointerId:-1,button:0,pointerType:'keyboard',preventDefault(){},
@@ -43,6 +44,16 @@ async function testFigure(){
   verify(mesh.p.every((v,i)=>v===Math.fround(fullStudy[i]+.35*(rest[i]-fullStudy[i]))),'35 percent face pin across all points');
   verify(mesh.levels[0].rig===rig&&mesh.paint.every((v,i)=>v===pins[0].data.paint[i]),'mix leaves animation and paint untouched');
   $('undo').click();verify(mesh.p.every((v,i)=>v===fullStudy[i]),'undo mix independently of stroke');
+  verify(!!$('keepLayer'),'persistent sculpt layer control');
+  $('pins').querySelector('.mixPin').click();$('mixAmount').value=35;$('mixAmount').oninput();$('keepLayer').click();
+  const layeredText=encode(mesh),layered=decode(layeredText);
+  verify(layered.levels[0].layers[0].amount===.35&&encode(layered)===layeredText,'face layer project round trip');
+  verify(layered.levels[0].layers[0].delta.length<mesh.p.length,'sparse facial layer');
+  $('sculptLayers').querySelector('button').click();$('mixAmount').value=100;$('mixAmount').oninput();$('applyMix').click();
+  verify(mesh.p.every((v,i)=>Math.abs(v-rest[i])<1e-6)&&mesh.levels[0].rig===rig,'adjust saved layer without replacing rig');
+  $('undo').click();verify(encode(mesh)===layeredText,'undo layer slider');
+  $('flattenLayers').click();verify(!mesh.levels[0].layers&&mesh.p.every((v,i)=>v===layered.p[i]),'flatten preserves evaluated coordinates');
+  $('undo').click();$('undo').click();verify(mesh.p.every((v,i)=>v===fullStudy[i]),'undo layer creation');
   $('pins').querySelector('button:last-child').click();$('sculptMode').click();
   $('undo').click();verify(encode(mesh)===text,'sculpt undo');
   $('stampBrush').click();

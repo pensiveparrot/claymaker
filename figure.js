@@ -170,7 +170,13 @@ function inkDancer(){
     const x=226+s*12;
     oval(skin,226+s*28,72,8,5,8,5);
     oval(0xfff7f5,x,69,34,7.2,6.1,3,-s,24);oval(0x4b2a6c,x,69,37,5.6,6.1,2,0,24);
-    oval(0xaa7eee,x,70.6,39,4.6,3.9,1,0,24);oval(0x291838,x,68,40,2.6,3.9,1);
+    const iris=p.length/3;
+    oval(0xaa7eee,x,70.6,39,4.6,3.9,1,0,24);
+    for(let v=iris;v<p.length/3;v++){
+      const t=Math.max(0,Math.min(1,(250-p[3*v+1]*246-66.7)/7.8));
+      colors[4*v]=Math.round(87+122*t);colors[4*v+1]=Math.round(48+113*t);colors[4*v+2]=Math.round(149+104*t);
+    }
+    oval(0x291838,x,68,40,2.6,3.9,1);
     oval(0xffffff,x-1.6,66,42,1.6,1.7,.7);oval(0xffffff,x+2,71,42,1,1,.6);
     flowing(black,[[x-s*7,68,0],[x-s*4,63,1],[x+s,62,1.35],[x+s*6,64,1.2],[x+s*9,62,0]],40,10);
     flowing(hair,[[x-s*6,60,0],[x,57,.85],[x+s*4,58,.8],[x+s*6,59,0]],34,8);

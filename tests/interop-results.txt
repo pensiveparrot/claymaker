@@ -10,6 +10,7 @@ Assimp part-4.clay.obj: 1 part, 128 triangles, max coordinate error 2.3841857821
 Part 4: 128 triangles in expected placement, 3 levels, editable round trip passed
 Assimp part-5.clay.obj: 1 part, 128 triangles, max coordinate error 0
 Part 5: 128 triangles in expected placement, 3 levels, editable round trip passed
+Quad: 4-point sculpt layer at 50%; reopened layer returns to original plane at 0%.
 Assimp islands.clay.obj: 1 part, 8 triangles, max coordinate error 0
 islands via Three STLExporter: 8 welded vertices, max coordinate error 0
 Assimp islands.obj: 1 part, 8 triangles, max coordinate error 0
@@ -31,7 +32,7 @@ quad PLY: 4 RGB triples verified
 quad via Three PLYExporter LE: 4 RGB triples, max coordinate error 0
 quad via Three PLYExporter BE: 4 RGB triples, max coordinate error 0
 quad color OBJ: 6 corner RGB triples verified
-quad: 4 points, 2 project triangles, 2 export triangles, 210 project bytes
+quad: 4 points, 2 project triangles, 2 export triangles, 328 project bytes
 Assimp sphere.clay.obj: 1 part, 32768 triangles, max coordinate error 4.996337890084135e-7
 sphere via Three STLExporter: 16386 welded vertices, max coordinate error 0
 Assimp sphere.obj: 1 part, 32768 triangles, max coordinate error 4.996337890084135e-7

@@ -568,7 +568,10 @@ try {
     check(!lookups,'Move reuses nearest symmetry assignment');
   }finally{nearestStamp=nearest}
   canvas.onpointercancel({...e,type:'pointercancel'});
-  keyPress('Enter');keyPress('ArrowDown');check(mesh.p[14]<depthBase[14],'keyboard pushes in depth');keyPress('Escape');
+  keyPress('Enter');keyPress('ArrowDown');check(mesh.p[14]<depthBase[14],'keyboard pushes in depth');
+  const keyPush=mesh.p[14]-depthBase[14];keyPress('Home');
+  check(Math.abs(mesh.p[14]-depthBase[14]-keyPush*.9)<1e-6,'keyboard pressure adjusts anchored Move without extra travel');
+  keyPress('End');check(mesh.p[14]-depthBase[14]===keyPush,'restore anchored pressure');keyPress('Escape');
   check(encode(mesh)===initial,'cancel depth move');
   const wasMirrored=mirrors;
   $('mirrorMode').click();const offsetDepth={...depthPen,clientX:e.clientX+50};
@@ -667,6 +670,11 @@ try {
   mixAt(100);check(encode(mesh)===edited,'full pinned shape');mixAt(0);check(encode(mesh)===branch,'zero mix restores exact shape');
   mixAt(50);const halfShape=encode(mesh);check(mesh.positions.every((v,i)=>v===Math.fround((startMix[i]+pins[0].data.positions[i])/2)),'absolute blend not accumulated');
   $('mixDialog').oncancel({preventDefault(){}});check(encode(mesh)===branch&&!preview&&document.activeElement===mix,'cancel shape mix and restore focus');
+  mix.click();mixAt(0);$('keepLayer').click();
+  check(mesh.levels[0].layers[0].amount===0&&mesh.positions.every((p,i)=>p===startMix[i]),'store inactive layer');
+  $('sculptLayers').firstElementChild.click();mixAt(50);$('applyMix').click();
+  check(mesh.levels[0].layers[0].amount===.5&&document.activeElement===$('sculptLayers').firstElementChild,'layer focus after adjustment');
+  $('undo').click();$('undo').click();check(encode(mesh)===branch,'layer metadata undo isolation');
   mix.click();mixAt(50);$('applyMix').click();check(encode(mesh)===halfShape&&encode(pins[0].data)===edited,'apply shape mix preserves pin');
   $('undo').click();check(encode(mesh)===branch,'undo shape mix');
   $('pins').querySelector('button').click();check(encode(mesh)===edited,'load pin');

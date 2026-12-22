@@ -272,7 +272,20 @@ function replace(data,label){checkpoint(label);install(data);frame()}
 $('undo').onclick=()=>jumpTo(past.length-1);
 $('redo').onclick=()=>jumpTo(past.length+1);
 $('scrub').oninput=e=>jumpTo(Number(e.target.value));
+function renderLayers(){
+  const layers=mesh.levels[0].layers||[];
+  $('flattenLayers').hidden=!layers.length;
+  $('sculptLayers').replaceChildren(...layers.map(({name,amount},index)=>{
+    const button=document.createElement('button');button.textContent=`${name} · ${Math.round(100*amount)}%`;
+    button.onclick=()=>mixPin(name,null,button,index);return button;
+  }));
+}
+$('flattenLayers').onclick=()=>{
+  if(drag||preview||!mesh.levels[0].layers)return;
+  checkpoint('Flatten sculpt layers');storeLayers(mesh,undefined);controls();$('pinName').focus();
+};
 function renderSteps(){
+  renderLayers();
   const labels=[...past.map(s=>s.edit),currentEdit,...future.map(s=>s.edit).reverse()];
   const slider=$('scrub'),steps=$('steps');
   slider.max=labels.length-1;slider.value=past.length;slider.disabled=labels.length===1;
@@ -311,30 +324,44 @@ function renderPins(){
     row.append(load,mix,remove);return row;
   }));
 }
-function mixPin(name,target,opener){
+function mixPin(name,target,opener,index=null){
   if(preview||drag||loading)return;
   let mix;
-  try{mix=shapeMixer(mesh,target)}catch(error){notify(error.message,true);return}
+  const editing=index!==null;
+  try{mix=editing?layerMixer(mesh,index):shapeMixer(mesh,target)}catch(error){notify(error.message,true);return}
   if(!mix.count){notify('No unprotected shape differences.');return}
   leaveSolo();
   const dialog=$('mixDialog'),slider=$('mixAmount'),original=mesh;
   const active=mix.ids.filter(v=>v<mesh.mask.length),patch=normalPatch(mesh,active);
   preview={kind:'Shape mix',original};mesh=snapshot(original);
-  $('mixName').textContent=name;slider.value=50;
+  $('mixTitle').textContent=editing?'Sculpt layer':'Mix pinned shape';
+  $('mixLabel').textContent=editing?'Layer strength':'Pinned share';
+  $('keepLayer').hidden=editing;
+  $('mixHelp').textContent=editing?'0% removes this offset. 100% applies it fully. Masks were captured when the layer was made.':'0% keeps this shape. 100% uses the pin where masks and locks allow. Keep as layer saves an adjustable offset.';
+  $('applyMix').textContent=editing?'Apply':'Apply mix';
+  $('mixName').textContent=name;slider.value=editing?Math.round(mix.amount*100):50;
   slider.oninput=()=>{
-    const count=mix.apply(mesh,Number(slider.value)/100);
+    let count;
+    try{count=mix.apply(mesh,Number(slider.value)/100)}catch(error){
+      mix.apply(mesh,mix.amount);refresh(false,patch);$('mixCount').textContent=error.message;$('applyMix').disabled=true;return;
+    }
     $('mixValue').value=slider.value+'%';slider.style.setProperty('--progress',slider.value+'%');
-    slider.setAttribute('aria-valuetext',slider.value+'% pinned shape');
+    slider.setAttribute('aria-valuetext',slider.value+(editing?'% layer strength':'% pinned shape'));
     $('mixCount').textContent=count.toLocaleString()+' points changed across all levels';
     $('applyMix').disabled=!count;refresh(false,patch);
   };
-  function finish(apply){
+  function finish(apply,keep=false){
+    const amount=Number(slider.value)/100;
+    if(keep){
+      try{keepLayer(mesh,mix,name,amount)}catch(error){$('mixCount').textContent=error.message;return}
+    }else if(editing&&apply)mix.save(mesh,amount);
     dialog.close();preview=null;
-    if(apply)checkpoint('Mix · '+name,original);else{mesh=original;refresh(false,patch)}
-    slider.oninput=dialog.oncancel=$('cancelMix').onclick=$('applyMix').onclick=null;
-    controls();opener.focus({preventScroll:true});
+    if(apply)checkpoint((keep?'Keep layer · ':editing?'Layer strength · ':'Mix · ')+name,original);else{mesh=original;refresh(false,patch)}
+    slider.oninput=dialog.oncancel=$('cancelMix').onclick=$('applyMix').onclick=$('keepLayer').onclick=null;
+    controls();(editing?$('sculptLayers').children[index]:opener).focus({preventScroll:true});
   }
   dialog.oncancel=e=>{e.preventDefault();finish(false)};
+  $('keepLayer').onclick=()=>finish(true,true);
   $('cancelMix').onclick=()=>finish(false);$('applyMix').onclick=()=>finish(true);
   controls();slider.oninput();dialog.showModal();slider.focus();
 }
@@ -496,6 +523,7 @@ function changeLevel(step){
 $('lower').onclick=()=>changeLevel(-1);
 $('higher').onclick=()=>changeLevel(1);
 $('divide').onclick=()=>{
+  if(mesh.levels[0].layers){notify('Flatten sculpt layers in History before subdividing.',true);return}
   const next=subdivide(mesh);
   if(next.mask.length>65538){notify('Subdivision would exceed the 65,538 point limit.',true);return}
   checkpoint('Subdivide · Level '+(next.level+1));install(next);

@@ -113,6 +113,13 @@ async function run(){
     part.dispose();comparisons+=3;
     log(`Part ${id+1}: ${expected.faces.length/3} triangles in expected placement, ${back.levels.length} levels, editable round trip passed`);
   }
+  const raised=snapshot(cases.quad);
+  for(let i=2;i<raised.p.length;i+=3)raised.p[i]+=.25;
+  keepLayer(cases.quad,shapeMixer(cases.quad,raised),'Lift · 高',.5);
+  const editable=decode(encode(cases.quad));
+  check(editable.levels[0].layers[0].name==='Lift · 高','layer name round trip');
+  adjustLayer(editable,0,0);check(editable.p[2]===0,'adjust layer after project return');
+  log('Quad: 4-point sculpt layer at 50%; reopened layer returns to original plane at 0%.');
   for(const [name,mesh] of Object.entries(cases)){
     const project=encode(mesh),fine=atLevel(mesh,mesh.levels.length-1);
     check(encode(decode(project))===project,name+' editable round trip');

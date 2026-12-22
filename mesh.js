@@ -19,6 +19,7 @@ function rigRemap(rig){
 }
 // Subdivision shares edge midpoints, including at the symmetry plane.
 function subdivide({p, faces, mask, levels=[],paint}, spherical=false) {
+  if(levels[0]?.layers)throw Error('Flatten sculpt layers in History before subdividing.');
   const v=Array.from(p), weights=Array.from(mask), indices=[], edges=new Map(),parents=[];
   function midpoint(a,b) {
     const key=Math.min(a,b)*mask.length+Math.max(a,b);
@@ -195,7 +196,14 @@ function shapeMixer(model,target){
   }
   const base=new Float32Array(3*ids.length);
   for(let j=0;j<ids.length;j++)for(let k=0;k<3;k++)base[3*j+k]=p[3*ids[j]+k];
-  return {ids,count:ids.length,apply(out,amount){
+  return {ids,count:ids.length,capture(){
+    const delta=[];
+    ids.forEach((v,j)=>{
+      delta.push(v);
+      for(let k=0;k<3;k++)delta.push((q[3*v+k]-base[3*j+k])*(1-model.weights[v]));
+    });
+    return delta;
+  },apply(out,amount){
     let changed=0;
     for(let j=0;j<ids.length;j++){
       const v=ids[j],t=amount*(1-model.weights[v]);let moved=false;
@@ -208,6 +216,68 @@ function shapeMixer(model,target){
     }
     return changed;
   }};
+}
+// The project OBJ is always the evaluated surface. Sparse working-space
+// offsets let a layer change by (new amount - previous amount) after edits.
+function validateLayers(layers,count){
+  const bad=()=>{throw Error('Invalid sculpt layer data.')};
+  if(!Array.isArray(layers)||!layers.length||layers.length>8)bad();
+  let entries=0;
+  for(const layer of layers){
+    if(!layer||typeof layer.name!=='string'||!layer.name.trim()||layer.name.length>48||/[\x00-\x1f]/.test(layer.name))bad();
+    const {amount,delta}=layer;
+    if(!Number.isFinite(amount)||amount<0||amount>1||!Array.isArray(delta)||!delta.length||delta.length%4)bad();
+    entries+=delta.length/4;
+    if(entries>32000)throw Error('Layers exceed 32,000 point edits. Flatten or mix a smaller area.');
+    let prev=-1;
+    for(let i=0;i<delta.length;i+=4){
+      const v=delta[i];if(!Number.isInteger(v)||v<=prev||v>=count)bad();prev=v;
+      for(let k=1;k<=3;k++)if(!Number.isFinite(delta[i+k])||Math.abs(delta[i+k])>20000)bad();
+    }
+  }
+  return layers;
+}
+function storeLayers(model,layers){
+  model.levels=model.levels.slice();model.levels[0]={...model.levels[0],layers};
+}
+function keepLayer(model,mix,name,amount){
+  const layers=model.levels[0].layers||[];
+  if(layers.length>=8)throw Error('Eight layers already stored. Flatten before adding another.');
+  if(!mix.count)throw Error('No editable shape differences.');
+  const next=[...layers,{name,amount,delta:mix.capture()}];
+  validateLayers(next,model.weights.length);
+  const changed=mix.apply(model,amount);storeLayers(model,next);return changed;
+}
+function layerMixer(model,index){
+  const {layers,locks}=model.levels[0],layer=layers?.[index];
+  if(!layer)throw Error('Choose an existing sculpt layer.');
+  const {delta,amount,name}=layer,ids=[],labels=locks&&meshIslands(model).labels;
+  for(let i=0;i<delta.length;i+=4){
+    if(locks?.[labels[delta[i]]])throw Error('Unlock the affected parts before adjusting this layer.');
+    ids.push(delta[i]);
+  }
+  const original=model.positions;
+  return {ids,count:ids.length,amount,name,apply(out,value){
+    if(!Number.isFinite(value)||value<0||value>1)throw Error('Invalid layer strength.');
+    // Validate all affected coordinates before an in-place edit. No full
+    // snapshot is needed: the sorted vertex IDs are unique.
+    const scale=value-amount;
+    for(let i=0;i<delta.length;i+=4)for(let k=0;k<3;k++){
+      const x=Math.fround(original[3*delta[i]+k]+scale*delta[i+1+k]);
+      if(Math.abs(x)>=10000)throw Error('Layer exceeds coordinate limits.');
+    }
+    for(let i=0;i<delta.length;i+=4)for(let k=0;k<3;k++){
+      const j=3*delta[i]+k;
+      out.positions[j]=original[j]+scale*delta[i+1+k];
+    }
+    return value===amount?0:ids.length;
+  },save(out,value){
+    const next=layers.slice();next[index]={...layer,amount:value};storeLayers(out,next);
+  }};
+}
+function adjustLayer(model,index,value){
+  const mix=layerMixer(model,index);
+  mix.apply(model,value);mix.save(model,value);
 }
 function snapshot({positions,weights,paint,levels,level}) {
   return atLevel({positions:positions.slice(),weights:weights.slice(),paint:paint.slice(),levels},level);
@@ -592,7 +662,7 @@ function encode({positions,weights,paint,levels,level}) {
   // lines so importers with fixed-size line buffers can skip it safely.
   const metadata=JSON.stringify({version:2,level,depth:levels.length,baseCount:base.count,
     colors:paint.some(Boolean)?Array.from(paint):undefined,
-    source:base.source,rig:base.rig,partNames:base.partNames,locks:base.locks,mask:Array.from(weights),faces:Array.from(base.faces)})
+    source:base.source,rig:base.rig,layers:base.layers,partNames:base.partNames,locks:base.locks,mask:Array.from(weights),faces:Array.from(base.faces)})
     // Keep UTF-16 surrogate pairs out of the fixed-width chunk boundaries.
     .replace(/[\ud800-\udfff]/g,c=>'\\u'+c.charCodeAt(0).toString(16));
   const lines=['# Claymaker 3',obj({p:positions,faces:levels.at(-1).faces,levels})];
@@ -617,6 +687,7 @@ function decode(text) {
   }
   const meta=JSON.parse(chunks.join(''));
   const data=readProject({...meta,p});
+  if(meta.layers!==undefined)data.levels[0].layers=validateLayers(meta.layers,data.weights.length);
   if(meta.rig!==undefined)data.levels[0].rig=validateRig(meta.rig,data.weights.length);
   if(meta.locks!==undefined){
     if(!Array.isArray(meta.locks)||meta.locks.length!==meshIslands(data).groups.length||
@@ -1105,6 +1176,7 @@ function removePart(mesh,id){
 // originals first, then copies, so subdividing the saved base recreates the
 // exact same edge order. Never weld coincident vertices or resample detail.
 function rebuildParts(mesh,id,axis=-1,shift=0){
+  if(mesh.levels[0].layers)throw Error('Flatten sculpt layers in History before changing topology.');
   const copy=axis!==-1,{labels}=meshIslands(mesh),bindings=rigRemap(mesh.levels[0].rig);
   const size=mesh.weights.length+(copy?1:-1)*islandPatch(mesh,id,mesh.levels.length-1).vertices.length;
   const positions=new Float32Array(3*size),weights=new Float32Array(size),paint=new Uint8Array(4*size);

@@ -152,7 +152,9 @@ function canvasKey(e){
     }
   }else if(!preview&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&(e.key==='Home'||e.key==='End')){
     keyForce=Math.max(1,Math.min(10,keyForce+(e.key==='Home'?-1:1)));
-    showForce(keyPointer(e,'pointermove'));
+    const contact=keyPointer(e,'pointermove');
+    if(drag?.tool==='Move'||drag?.imprint)canvas.onpointermove(contact);
+    else showForce(contact);
     $('status').textContent=`Keyboard pressure · ${keyForce*10}%`;
   }else if(!drag&&!preview&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&['PageUp','PageDown'].includes(e.key)){
     const buttons=$('brushes').children,count=buttons.length;

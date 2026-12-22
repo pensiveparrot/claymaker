@@ -194,7 +194,12 @@ function pixelHits(model,poses,frames,matrix,size,cols){
 function runJob(){
   const model=loadModel(),base=model.levels[0];
   if(job.maskFromJoint!==undefined)maskFromJoint(model,base.rig,job.maskFromJoint);
-  const mixedPoints=job.shapeMix?shapeMixer(model,loadModel(job.shapeMix)).apply(model,job.shapeMix.amount):0;
+  if(job.layerEdit)adjustLayer(model,job.layerEdit.index,job.layerEdit.amount);
+  let mixedPoints=0;
+  if(job.shapeMix){
+    const mix=shapeMixer(model,loadModel(job.shapeMix)),{layer,amount}=job.shapeMix;
+    mixedPoints=layer?keepLayer(model,mix,layer,amount):mix.apply(model,amount);
+  }
   for(const transform of job.transforms||[])transformPartJob(model,transform);
   const scratch={bytes:0};
   const effects=(job.strokes||[]).map(stroke=>applyStroke(model,stroke,scratch));
@@ -211,7 +216,8 @@ function runJob(){
     while(rig&&points[0]>=rig.runs[run][0])run++;
     return {...describePart(model,points),locked:!!base.locks?.[first+i],part:first+i+1,name:base.partNames?.[first+i]||'',points:points.length,joint:rig?.runs[run][1]??null};
   });
-  const report={effects,mixedPoints,strokeBytes:scratch.bytes,vertices:model.mask.length,triangles:model.faces.length/3,parts:groups.length,components,joints};
+  const layers=(model.levels[0].layers||[]).map(({name,amount,delta})=>({name,amount,points:delta.length/4}));
+  const report={layers,effects,mixedPoints,strokeBytes:scratch.bytes,vertices:model.mask.length,triangles:model.faces.length/3,parts:groups.length,components,joints};
   if(!job.build)return report;
   report.project=packBytes(encode(model));
   report.glb=packBytes(rig?animatedGLB(model,clay,rig):binaryGLB(model,clay));

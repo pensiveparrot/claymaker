@@ -56,7 +56,8 @@ schemas = {
                           items=dict(type='array',minItems=2,maxItems=2,items=integer(0,1535)))), ['pixels']),
     'clay_build': obj(dict(**camera, maskFromJoint=dict(**integer(0,127),description='Load parent influence for this source joint into its sculpt mask before transforms and strokes. Other joints unchanged.'),
                            primitives=dict(type='array',minItems=1,maxItems=64,items=piece),
-                           shapeMix=obj(dict(source=source,amount=dict(type='number',minimum=0,maximum=1,description='Blend toward matching indexed shape before transforms. Respects current masks and locks.')),['source','amount']),
+                           layerEdit=obj(dict(index=integer(0,7),amount=dict(type='number',minimum=0,maximum=1)),['index','amount']),
+                           shapeMix=obj(dict(source=source,layer=dict(type='string',maxLength=48,description='Store as an editable project layer with this name'),amount=dict(type='number',minimum=0,maximum=1,description='Blend toward matching indexed shape before transforms. Respects current masks and locks.')),['source','amount']),
                            transforms=dict(type='array',minItems=1,maxItems=64,items=transform),
                            strokes=dict(type='array',maxItems=32,items=stroke),
                            changes=dict(type='array', maxItems=128, items=change)))
