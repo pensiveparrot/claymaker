@@ -1,0 +1,26 @@
+<!doctype html><meta charset="utf-8"><title>Connected part benchmark</title>
+<pre id="result"></pre><script src="../mesh.js"></script><script>
+'use strict';
+// Same selected part for both paths. Compare to a full masked scan with full normals.
+const original=woodland(),patch=islandPatch(original,2),sym=symmetryGroup();
+const center=original.p.slice(3*patch.vertices[0],3*patch.vertices[0]+3);
+function run(local){
+  const m=snapshot(original),n=new Float32Array(m.p.length);normals(m,n);
+  if(!local){m.mask.fill(1);for(const v of patch.vertices)m.mask[v]=0}
+  const subset=local?()=>patch.vertices:null;
+  const t=performance.now();
+  for(let i=0;i<80;i++){
+    dab(m,n,'Standard',center,.17,.15,sym,null,1,null,null,subset);
+    normals(m,n,local?patch:null);
+  }
+  return {ms:performance.now()-t,p:m.p,n};
+}
+const times=[[],[]];
+for(let i=0;i<8;i++){
+  const a=run(false),b=run(true);
+  for(const key of ['p','n'])if(!a[key].every((v,j)=>Object.is(v,b[key][j])))throw Error(key+' differs');
+  if(!b.p.some((v,j)=>v!==original.p[j]))throw Error('No deformation');
+  if(i){times[0].push(a.ms);times[1].push(b.ms)}
+}
+result.textContent=`PASS · ${patch.vertices.length} / ${original.mask.length} vertices · 80 dabs + normals · median full vs local: ${times.map(t=>t.sort((a,b)=>a-b)[3].toFixed(2)).join(' vs ')} ms`;
+</script>

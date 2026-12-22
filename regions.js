@@ -22,6 +22,7 @@ const partNumber=$('partNumber');
 function updatePartControls(){
   const {groups}=meshIslands(mesh);
   $('islandExample').hidden=groups.length!==1;
+  $('partExport').hidden=groups.length===1;
   partNumber.max=groups.length;
   if(!partNumber.value||!partNumber.validity.valid)partNumber.value=1;
   $('partCount').value='of '+groups.length.toLocaleString();
@@ -31,6 +32,8 @@ function showPartSize(){
   const id=partNumber.valueAsNumber-1,group=meshIslands(mesh).groups[id];
   $('partSize').value=group?group.length.toLocaleString()+' points · all levels':'Choose a valid part';
   $('applyPart').disabled=!group;
+  $('exportPart').disabled=!group;
+  $('exportPart').textContent=group?`Save part ${id+1}`:'Save part';
   $('prevPart').disabled=!group||id===0;
   $('nextPart').disabled=!group||id+1===Number(partNumber.max);
 }
@@ -38,6 +41,14 @@ $('islandExample').onclick=()=>{
   $('partAction').value='only';partNumber.value=2;
   replace(woodland(),'Example · Woodland');
   $('applyPart').focus();notify('Apply to part 2 to protect everything except the cap.');
+};
+$('partFormat').onchange=()=>{
+  $('partHint').textContent=$('partFormat').value==='.clay.obj'?'All levels, masks and paint. The full model stays open.':'Active level only. The full model stays open.';
+};
+$('exportPart').onclick=()=>{
+  const id=partNumber.valueAsNumber-1;
+  if(!meshIslands(mesh).groups[id])return;
+  exportGeometry(extractPart(mesh,id),geometryWriters[$('partFormat').selectedIndex]);
 };
 partNumber.oninput=showPartSize;
 $('prevPart').onclick=()=>{partNumber.stepDown();showPartSize()};

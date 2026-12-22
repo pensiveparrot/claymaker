@@ -77,7 +77,7 @@ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
 let mesh,n,view,rotation,scale,panX,panY,yaw=0,pitch=0,zoom=1;
 // Bits follow the vertex attribute buffer order: position, normal, mask, RGBA.
 const GEOMETRY=3,MASK=4,PAINT=8;
-let brush='Standard',drag=null,queued=false,dirty=0,pendingRanges=null;
+let brush='Standard',drag=null,queued=false,dirty=0,pendingRanges=null,partLock=false;
 let mirrors=1,radial=false,radialAxis=2,symmetry=symmetryGroup(1);
 let maskShape='Brush',subtractMask=false,maskVisible=true;
 let stampTarget='Relief';
@@ -187,6 +187,7 @@ function controls(){
   Array.from($('symAxes').children).forEach((button,k)=>button.setAttribute('aria-pressed',radial?radialAxis===k:!!(mirrors&(1<<k))));
   $('currentBrush').textContent=brush;
   $('reverseStroke').hidden=regionActive()||brush==='Move'||brush==='Smooth';
+  $('stayOnPart').hidden=regionActive();
   for(const item of $('brushes').children)item.setAttribute('aria-pressed',item.textContent===brush);
   $('stampTools').hidden=brush!=='Stamp';
   $('paintTools').hidden=brush!=='Paint'&&!(brush==='Stamp'&&stampTarget==='Paint');
@@ -209,6 +210,7 @@ function controls(){
   if(regionActive())mode=`${maskShape} · ${subtractMask?'Subtract':'Add'}`;
   if(island)mode='Island · '+$('partAction').selectedOptions[0].textContent;
   if(brush==='Move')mode='Move · '+$(moveMode).textContent+(fineMove?' · ¼ speed':'');
+  if(!regionActive()&&partLock)mode+=' · One part';
   $('status').textContent=preview?'Preview  /  '+preview.kind:mode+(count>1&&!island?'  /  '+symLabel:'')+(maskVisible?'':'  /  Mask hidden');
 }
 function install(data){
@@ -575,6 +577,12 @@ function showCopies(){
     dot.style.top=canvas.clientHeight/2+panY-project(1)+'px';
   }
 }
+$('stayOnPart').onclick=()=>{
+  partLock=!partLock;
+  $('stayOnPart').setAttribute('aria-pressed',partLock);
+  $('stayOnPart').firstElementChild.textContent=partLock?'On':'Off';
+  controls();notify(partLock?'Strokes affect only the connected part where they start.':'Strokes can affect nearby parts.');
+};
 const reverseStroke=$('reverseStroke');
 reverseStroke.onclick=()=>{
   const enabled=reverseStroke.getAttribute('aria-pressed')!=='true';
@@ -601,7 +609,9 @@ function stamp(center,e,delta,pressure=strokePressure(e)){
   if(drag.tool==='Paint'||drag.tool==='Mask'||drag.tool==='Layer'){
     // Paint affects all levels. Layer queries the frozen stroke-start surface.
     const points=drag.tool==='Paint'?mesh.positions:drag.base||mesh.p;
-    if(drag.hasDab&&points.length>=4096*3)drag.indexForStroke??=strokeIndex(points);
+    if(drag.hasDab&&!drag.grid&&(drag.partIds?.length??points.length/3)>=4096){
+      drag.grid=strokeIndex(points,drag.partIds);drag.indexForStroke=drag.grid;
+    }
     drag.hasDab=true;
   }
   if(drag.tool==='Paint')paintDab(mesh,pigment,power*drag.sign,center,radius()/scale,symmetry,falloff,null,drag.indexForStroke);
@@ -628,24 +638,34 @@ canvas.onpointerdown=e=>{
     else beginRegion(e,x,y);
     return;
   }
-  const center=!preview&&e.button===0?hit(x,y):null;
+  const selection=partLock?{}:null;
+  const center=!preview&&e.button===0?hit(x,y,selection):null;
   if(!preview&&!center&&e.ctrlKey){$('clearMask').click();return}
   const tool=center?(e.ctrlKey?'Mask':e.shiftKey?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:reversed(e,tool)?-1:1};
   if(center){
     drag.before=snapshot(mesh);drag.pressure=strokePressure(e);showForce(e);
+    if(selection){
+      const {groups,labels}=meshIslands(mesh),id=labels[selection.vertex];
+      if(groups.length>1){
+        drag.partPatch=islandPatch(mesh,id);
+        const allLevels=tool==='Paint'||(tool==='Stamp'&&stampTarget==='Paint');
+        const ids=allLevels?groups[id]:drag.partPatch.vertices;
+        drag.partIds=ids;drag.indexForStroke=()=>ids;
+      }
+    }
     if(tool==='Stamp'){beginStamp(e);return}
     if(tool==='Move'||tool==='Layer')drag.fixedRadius=radius()/scale;
     if(tool==='Move'){
       drag.mode=moveMode;drag.gain=fineMove ? .25 : 1;
-      drag.ids=moveSelection(mesh.p,center,drag.fixedRadius,symmetry);
-      drag.patch=normalPatch(mesh,drag.ids);
+      drag.ids=moveSelection(mesh.p,center,drag.fixedRadius,symmetry,drag.partPatch?.vertices);
+      drag.patch=drag.partPatch||normalPatch(mesh,drag.ids);
     }
     if(tool==='Layer'){
       drag.base=drag.before.p;drag.baseNormals=n.slice();
       drag.peak=new Float32Array(mesh.mask.length);drag.height=Number($('layerHeight').value)/100;
     }
-    if(tool!=='Move'){stamp(center,e);if(tool!=='Paint'&&tool!=='Mask')refresh(true)}
+    if(tool!=='Move'){stamp(center,e);if(tool!=='Paint'&&tool!=='Mask')refresh(true,drag.partPatch)}
   }
 };
 canvas.onpointermove=e=>{
@@ -657,7 +677,7 @@ canvas.onpointermove=e=>{
   if(samples?.length>1){
     for(const point of samples)if(movePointer(point))changed=true;
   }else changed=movePointer(e);
-  if(changed)refresh(true);
+  if(changed)refresh(true,drag.partPatch);
 };
 function movePointer(e){
   let [x,y]=cursor(e);if(!drag) return;
@@ -743,12 +763,15 @@ function notify(message,error=false){
 const geometryWriters=[['save','.clay.obj',encode],['exportObj','.obj',obj],
   ['exportSTL','.stl',binarySTL],['exportPLY','.ply',data=>binaryPLY(data,clay)],
   ['exportGLB','.glb',data=>binaryGLB(data,clay)]];
-for(const [id,suffix,write] of geometryWriters){
-  $(id).onclick=()=>{
-    const name=(mesh.levels[0].name||'Sculpt')+suffix;
-    try{download(name,write(mesh));notify('Download requested · '+name)}
-    catch(error){notify('Export failed · '+error.message,true)}
-  };
+function exportGeometry(data,[,suffix,write]){
+  const name=(data.levels[0].name||'Sculpt')+suffix;
+  try{download(name,write(data));notify('Download requested · '+name)}
+  catch(error){notify('Export failed · '+error.message,true)}
+}
+for(const writer of geometryWriters){
+  const [id,suffix]=writer;
+  $(id).onclick=()=>exportGeometry(mesh,writer);
+  $('partFormat').add(new Option(suffix==='.clay.obj'?'Project · .clay.obj':suffix.slice(1).toUpperCase(),suffix));
 }
 const importDialog=$('importDialog');
 let pendingImport=null,loading=false;

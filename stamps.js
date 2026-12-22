@@ -87,12 +87,11 @@ function previewStamp(e,x,y){
   // Every preview starts from the same snapshot, regardless of event frequency.
   if(tool==='Paint'){
     mesh.paint.set(before.paint);
-    paintDab(mesh,pigment,strength,center,size,symmetry,1,alpha);
+    paintDab(mesh,pigment,strength,center,size,symmetry,1,alpha,drag.indexForStroke);
   }else{
     mesh.p.set(before.p);mesh.mask.set(before.mask);
-    dab(mesh,drag.baseNormals||n,tool,center,size,strength,symmetry,null,1,alpha);
-    if(tool==='Relief'){view.matrix=null;normals(mesh,n)}
+    dab(mesh,drag.baseNormals||n,tool,center,size,strength,symmetry,null,1,alpha,null,drag.indexForStroke);
+    if(tool==='Relief'){refresh(false,drag.partPatch);return}
   }
-  if(tool==='Relief')pendingRanges=null;
-  dirty|=tool==='Paint'?PAINT:tool==='Mask'?MASK:GEOMETRY;draw();
+  dirty|=tool==='Paint'?PAINT:MASK;draw();
 }

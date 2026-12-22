@@ -422,17 +422,18 @@ function nearestStamp(p,i,stamps,radius2){
 }
 // Positions are fixed during paint and mask strokes. Bucket the supplied points and
 // visit each overlapping bucket once, even where mirror copies coincide.
-function strokeIndex(positions){
-  const cells=new Map(),candidates=new Uint32Array(positions.length/3),visited=new Set();
+function strokeIndex(positions,part=null){
+  const cells=new Map(),candidates=new Uint32Array(part?part.length:positions.length/3),visited=new Set();
   const cell=x=>Math.floor(x*8);
-  for(let i=0;i<positions.length;i+=3){
+  for(let j=0;j<candidates.length;j++){
+    const i=3*(part?part[j]:j);
     const key=`${cell(positions[i])},${cell(positions[i+1])},${cell(positions[i+2])}`;
     if(!cells.has(key))cells.set(key,[]);
     cells.get(key).push(i/3);
   }
   return (stamps,radius)=>{
     // Avoid spending more time enumerating empty cells than scanning points.
-    if((Math.ceil(radius*16)+1)**3*stamps.length>candidates.length/4)return null;
+    if((Math.ceil(radius*16)+1)**3*stamps.length>candidates.length/4)return part;
     visited.clear();let count=0;
     for(const [x,y,z] of stamps){
       for(let a=cell(x-radius);a<=cell(x+radius);a++)
@@ -535,9 +536,12 @@ function normalPatch({p,faces},ids){
   for(let i=0;i<faces.length;i+=3){
     if(flags[faces[i]]||flags[faces[i+1]]||flags[faces[i+2]])offsets.push(i);
   }
+  return {vertices,offsets,flags,ranges:uploadRanges(vertices,p.length)};
+}
+function uploadRanges(vertices,positionCount){
   // Sorted dirty vertices: collapse each of 32 blocks to one span. The
   // affected normals include every moved vertex, so both buffers share spans.
-  const spans=[],blockSize=Math.ceil(flags.length/32);
+  const spans=[],blockSize=Math.ceil(positionCount/96);
   let block=-1,span;
   for(const id of vertices){
     const next=Math.floor(id/blockSize);
@@ -547,8 +551,7 @@ function normalPatch({p,faces},ids){
     span.length=3*(id+1)-span.start;
   }
   const covered=spans.reduce((sum,s)=>sum+s.length,0);
-  const ranges=covered<p.length*.75?spans:null;
-  return {vertices,offsets,flags,ranges};
+  return covered<positionCount*.75?spans:null;
 }
 function normals({p,faces},n,patch=null) {
   if(patch){
@@ -561,7 +564,7 @@ function normals({p,faces},n,patch=null) {
     const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
     const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2];
     for(let j=i;j<i+3;j++) {
-      if(patch&&!patch.flags[faces[j]])continue;
+      if(patch?.flags&&!patch.flags[faces[j]])continue;
       const k=faces[j]*3;
       n[k]+=y*w-z*v;n[k+1]+=z*u-x*w;n[k+2]+=x*v-y*u;
     }
@@ -653,17 +656,72 @@ function meshIslands(mesh){
   }
   return links.islands={groups,labels};
 }
+// Preserve original vertex and face order. All faces in an island are internal,
+// so its normal update needs neither a boundary pass nor a per-vertex flag array.
+function islandPatch(mesh,id,level=mesh.level){
+  const islands=meshIslands(mesh),{faces,count}=mesh.levels[level];
+  islands.patches??=new WeakMap();
+  let patches=islands.patches.get(faces);
+  if(!patches){
+    patches=islands.groups.map(()=>({vertices:[],offsets:[]}));
+    for(let i=0;i<count;i++)patches[islands.labels[i]]?.vertices.push(i);
+    for(let i=0;i<faces.length;i+=3)patches[islands.labels[faces[i]]].offsets.push(i);
+    islands.patches.set(faces,patches);
+  }
+  const patch=patches[id];
+  if(!patch)throw Error('Select a valid connected part.');
+  if(patch.ranges===undefined)patch.ranges=uploadRanges(patch.vertices,count*3);
+  return patch;
+}
+function extractPart(mesh,id){
+  const {vertices}=islandPatch(mesh,id,mesh.levels.length-1);
+  const remap=new Map(),positions=new Float32Array(vertices.length*3),weights=new Float32Array(vertices.length),paint=new Uint8Array(vertices.length*4);
+  vertices.forEach((old,i)=>{
+    remap.set(old,i);weights[i]=mesh.weights[old];
+    for(let k=0;k<3;k++)positions[3*i+k]=mesh.positions[3*old+k];
+    for(let k=0;k<4;k++)paint[4*i+k]=mesh.paint[4*old+k];
+  });
+  const levels=mesh.levels.map((original,l)=>{
+    const {vertices,offsets}=islandPatch(mesh,id,l);
+    const faces=new Uint32Array(3*offsets.length);
+    offsets.forEach((offset,i)=>{
+      for(let k=0;k<3;k++)faces[3*i+k]=remap.get(original.faces[offset+k]);
+    });
+    const level={count:vertices.length,faces};
+    if(l===0){
+      level.source=original.source;
+      level.name=(original.name||'Sculpt')+'-part-'+(id+1);
+    }else{
+      const previous=mesh.levels[l-1].count,parents=[];
+      for(const v of vertices)if(v>=previous){
+        const i=2*(v-previous);
+        parents.push(remap.get(original.parents[i]),remap.get(original.parents[i+1]));
+      }
+      level.parents=new Uint32Array(parents);
+    }
+    return level;
+  });
+  return atLevel({positions,weights,paint,levels},mesh.level);
+}
 // A Move drag always deforms the same points relative to its starting mesh.
-function moveSelection(p,center,radius,group){
+function moveSelection(p,center,radius,group,part=null){
   const stamps=group.matrices.map(m=>mapped(m,center)),ids=[];
-  for(let i=0;i<p.length;i+=3)if(nearestStamp(p,i,stamps,radius*radius)>=0)ids.push(i/3);
+  const count=part?part.length:p.length/3;
+  for(let i=0;i<count;i++){
+    const vertex=part?part[i]:i;
+    if(nearestStamp(p,vertex*3,stamps,radius*radius)>=0)ids.push(vertex);
+  }
   return ids;
 }
 function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,alpha=null,projection=null,indexForStroke=null,stroke=null) {
   let links,plane,maxChange=0;
+  const stamps=group.matrices.map(m=>mapped(m,center));
+  const subset=tool==='Move'?stroke?.ids:indexForStroke?.(stamps,radius);
+  const total=subset?subset.length:mask.length;
   if(tool==='Flatten'||tool==='Clay') {
     plane=[0,0,0];
-    for(let i=0;i<p.length;i+=3){
+    for(let point=0;point<total;point++){
+      const i=3*(subset?subset[point]:point);
       const dist=(p[i]-center[0])**2+(p[i+1]-center[1])**2+(p[i+2]-center[2])**2;
       const weight=Math.max(0,1-dist/(radius*radius));
       for(let k=0;k<3;k++) plane[k]+=n[i+k]*weight;
@@ -674,15 +732,14 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   if(tool==='Smooth') {
     links=smoothLinks(faces,mask.length);
     links.original??=new Float32Array(p.length);
-    links.original.set(p);
+    if(subset){
+      for(const a of subset)for(let k=0;k<3;k++)links.original[3*a+k]=p[3*a+k];
+    }else links.original.set(p);
   }
-  const stamps=group.matrices.map(m=>mapped(m,center));
   const directions=(plane||delta)&&group.matrices.map(m=>mapped(m,plane||delta));
   const axis=group.axis,u=(axis+1)%3,v=(axis+2)%3;
   const centered=axis>=0&&Math.hypot(center[u],center[v])<1e-7;
   const layer=tool==='Layer',source=layer?stroke.base:p;
-  const subset=tool==='Move'?stroke?.ids:(tool==='Mask'||layer)&&indexForStroke?.(stamps,radius);
-  const total=subset?subset.length:mask.length;
   for(let point=0;point<total;point++) {
     const a=subset?subset[point]:point;
     const i=a*3,j=nearestStamp(source,i,stamps,radius*radius);

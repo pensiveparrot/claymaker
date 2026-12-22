@@ -61,6 +61,10 @@ canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crossha
 #partNumber{width:100%;min-width:0;padding:4px;border-radius:6px;border:1px solid var(--line);background:#17191e;color:inherit;text-align:center}
 #partSize{display:block;font-size:11px;margin:7px 0 12px}
 #applyPart{width:100%;min-height:36px;background:#493228;color:var(--accent);border-color:#81523e}
+#partExport{border-top:1px solid var(--line);padding-top:12px;margin-top:14px}
+#partFormat,#exportPart{width:100%;min-height:36px;margin-top:6px;padding:6px 4px}
+#exportPart{color:#251812;background:var(--accent);font-weight:600}
+#partHint{font-size:12px;color:#c7cbd5;line-height:1.4;margin:6px 0}
 #islandExample{width:100%;margin-top:8px;padding:9px 4px;border-color:#555b67;font-size:12px}
 #islandHelp{font-size:12px;color:#c7cbd5;line-height:1.5}
 .largeUI #maskShapes #islandShape{flex-basis:100%}
@@ -194,9 +198,9 @@ dialog form{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 #exportGLB{border-color:#89563f;background:#402f2b;color:var(--accent)}
 #openSheet,#exportSTL{margin-top:7px;border-color:#43464e}
 #geometryTitle{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
-#reverseStroke{width:100%;margin-bottom:12px;padding:6px;font-size:12px}
-#reverseStroke:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:34px}
-#reverseStroke span{font-weight:600}
+#stayOnPart,#reverseStroke{width:100%;margin-bottom:7px;padding:6px;font-size:12px}
+#stayOnPart:not([hidden]),#reverseStroke:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:34px}
+#stayOnPart span,#reverseStroke span{font-weight:600}
 #capture #stlCount{font-size:13px}
 #reverseStroke[aria-pressed=true]{border-color:#ea8888;color:#ffbaba;background:#512a32}
 #sheetDialog{width:fit-content;max-width:96vw;padding:0;overflow:auto}

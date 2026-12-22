@@ -56,6 +56,25 @@ async function run(){
     sphere:sphere(),box:primitive('Box'),torus:torus(),cylinder:primitive('Cylinder'),capsule:primitive('Capsule'),
     detailed:atLevel(painted,0)};
   let comparisons=0,returns=0;
+  // Compare part exports against the original assembly's triangle streams,
+  // not against the extraction code that produced the files.
+  const pair=subdivide(subdivide(islands));
+  pair.paint.set([101,45,8,128],16);pair.positions[pair.positions.length-1]+=.125;
+  for(let id=0;id<2;id++){
+    const file=encode(extractPart(atLevel(pair,0),id)),back=decode(file);
+    const half=pair.faces.length/2,expected={...pair,faces:pair.faces.slice(id*half,(id+1)*half)};
+    check(back.level===0&&back.levels.length===3&&back.weights.every(v=>v===1-id)&&encode(back)===file,'extracted project data');
+    if(id===1)check(back.paint[0]===101&&back.paint[3]===128,'part paint');
+    verifyAssimp(api,`part-${id+1}.clay.obj`,file,expected);
+    const objPart=new THREE.OBJLoader().parse(file);
+    verify('Three extracted',expected,objPart.children[0].geometry.attributes.position.array);
+    const loaded=await new BABYLON.OBJFileLoader().importMeshAsync(null,scene,file,'');
+    const part=loaded.meshes[0];
+    check(objPart.children.length===1&&loaded.meshes.length===1,'part mesh count');
+    verify('Babylon extracted',expected,part.getVerticesData('position'),part.getIndices(),true);
+    part.dispose();comparisons+=3;
+    log(`Part ${id+1}: ${half/3} triangles in original placement, ${back.levels.length} levels, editable round trip passed`);
+  }
   for(const [name,mesh] of Object.entries(cases)){
     const project=encode(mesh),fine=atLevel(mesh,mesh.levels.length-1);
     check(encode(decode(project))===project,name+' editable round trip');
@@ -152,7 +171,7 @@ async function run(){
     verify('Three STL',mesh,stl.attributes.position.array);comparisons++;
     log(`${name}: ${fine.p.length/3} points, ${fine.faces.length/3} project triangles, ${mesh.faces.length/3} export triangles, ${project.length} project bytes`);
   }
-  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} GLB returns; ${Object.keys(cases).length} editable round trips. PASS`);
+  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} GLB returns; ${Object.keys(cases).length+2} editable round trips. PASS`);
 }
 run().catch(e=>log('FAIL: '+e.stack)).finally(()=>fetch('/report',{
   method:'POST',body:document.getElementById('report').textContent

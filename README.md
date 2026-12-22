@@ -76,18 +76,24 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 ## Interoperability evidence
 
-**128 checks passed: 88 independent geometry imports, 16 color PLY returns, 8 GLB returns, 8 STL returns and 8 editable project round trips.** These are parser tests in Edge, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
+**136 checks passed: 94 independent geometry imports, 16 color PLY returns, 8 GLB returns, 8 STL returns and 10 editable project round trips.** These are parser tests in Edge, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
 
 ### What passed
 
-- **Assimp via assimpjs 0.0.10 (WebAssembly):** 24/24 imports across `.clay.obj`, plain OBJ and GLB. The largest project came back as two mesh parts, not one. No triangles were lost.
-- **Three.js r128:** 48/48 imports across `.clay.obj`, plain OBJ, color OBJ, binary STL, color PLY and GLB.
-- **Babylon.js 6.49.0:** 16/16 imports across `.clay.obj` and plain OBJ in a right-handed scene.
-- **ClayMaker:** all 8 projects reopened and saved again with byte-for-byte identical project text. This checks ClayMaker editing data separately from the geometry seen by other software.
+- **Assimp via assimpjs 0.0.10 (WebAssembly):** 26/26 imports across `.clay.obj`, plain OBJ and GLB. The largest project came back as two mesh parts, not one. No triangles were lost.
+- **Three.js r128:** 50/50 imports across `.clay.obj`, plain OBJ, color OBJ, binary STL, color PLY and GLB.
+- **Babylon.js 6.49.0:** 18/18 imports across `.clay.obj` and plain OBJ in a right-handed scene.
+- **ClayMaker:** all 10 projects reopened and saved again with byte-for-byte identical project text. This checks ClayMaker editing data separately from the geometry seen by other software.
 
 ### Why these cases matter
 
-The [recorded run](tests/interop-results.txt) gives exact file sizes and triangle counts. Every case went through eleven external import paths. Of those, three read the editable `.clay.obj` file directly as OBJ geometry: **24 successful project imports** across Assimp, Three.js and Babylon.js. The other eight paths tested exported geometry, not the editable project.
+The [recorded run](tests/interop-results.txt) gives exact file sizes and triangle counts. **30/30 direct project imports passed.** Each of three independent readers opened eight full projects and two separately saved parts. The eight full models also went through eight additional export paths each (64 imports). This gives 30 + 64 = 94 independent reads. The 32 external returns and 10 ClayMaker editing checks are counted separately.
+
+**Can I send a single part without losing its placement?** The [part test](tests/interop.js) starts with two tetrahedra, masks the first, subdivides twice, adds paint and moves a fine vertex. It switches back to the coarse level before saving each part. A wrong export could send only four triangles, include the other part, or recenter the geometry.
+
+- **Expected:** each file contains 4 × 4² = 64 triangles. The reference is the corresponding half of the *original assembly’s* finest triangle stream, not the output of the extraction routine.
+- **Observed:** Three.js, Babylon.js and Assimp each recovered all 64 triangles from each file in place. The test compares all 576 coordinate values per file per reader, accounting for Babylon’s winding order. Assimp reported zero maximum error on both files. See the first four lines of the [raw log](tests/interop-results.txt).
+- **Editable return:** ClayMaker recovered three levels with the coarse level active, verified the per-part mask values and a painted RGBA sample, then reproduced both files byte for byte. Other readers were tested for geometry, not for understanding ClayMaker comments.
 
 - **Two disconnected pieces:** the `islands` fixture contains two tetrahedra with one masked. Each OBJ reader recovered all eight triangles in the correct locations. Assimp reported one mesh part with zero measured coordinate error. ClayMaker reopened the project with both connected components and exactly the original four masked vertices. This does not mean other readers understand the mask or preserve separate object names.
 - **Offset quad:** negative OBJ indices, a nonzero origin, and a non-square extent. The readers had to recover the original coordinates of both triangles, not ClayMaker’s normalized working space.
@@ -96,7 +102,7 @@ The [recorded run](tests/interop-results.txt) gives exact file sizes and triangl
 
 The [test code](tests/interop.js) checks **every triangle corner’s X, Y and Z**, not just the bounding box or face count. Three.js and Babylon.js receive the writer output in memory. The test expands indexed geometry and accounts for Babylon’s A–C–B corner order, requiring exact agreement at 32-bit float precision.
 
-**Assimp check:** the runner gives Assimp UTF-8 bytes with `.clay.obj` and `.obj` filenames and reads its AssJSON conversion. It walks every part in order, checks for triangles and compares the combined corner stream with the source mesh. The allowed absolute difference is 0.000001 model units to accommodate decimal output. The largest measured difference across 24 files was below **0.000000500**. The [raw log](tests/interop-results.txt) records part count, triangle count and maximum error for each file. If your importer splits a model, check that all parts are selected before editing. File pickers, materials, unit conventions and third-party preservation of editing data are **not** covered.
+**Assimp check:** the runner gives Assimp UTF-8 bytes with `.clay.obj` and `.obj` filenames and reads its AssJSON conversion. It walks every part in order, checks for triangles and compares the combined corner stream with the source mesh. The allowed absolute difference is 0.000001 model units to accommodate decimal output. The largest measured difference across 26 files was below **0.000000500**. The [raw log](tests/interop-results.txt) records part count, triangle count and maximum error for each file. If your importer splits a model, check that all parts are selected before editing. File pickers, materials, unit conventions and third-party preservation of editing data are **not** covered.
 
 ### What did the GLB readers see?
 
@@ -142,7 +148,7 @@ The two-piece mesh, quad, sphere, torus and capsule had **zero measured coordina
 
 ### Reproduce the checks
 
-From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader and exporter scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. A temporary loopback server serves only the test files and receives the report when the exporters finish. It does not upload your projects. Only this optional verification needs internet access. Expect `88 independent geometry imports; 8 STL returns; 16 color PLY returns; 8 GLB returns; 8 editable round trips. PASS`.
+From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader and exporter scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. A temporary loopback server serves only the test files and receives the report when the exporters finish. It does not upload your projects. Only this optional verification needs internet access. Expect `94 independent geometry imports; 8 STL returns; 16 color PLY returns; 8 GLB returns; 10 editable round trips. PASS`.
 
 ## Useful shortcuts
 
@@ -200,7 +206,18 @@ Press **I** or choose **Mask → Island**. Select **Add mask**, **Remove mask** 
 
 **Try it:** from the starting sphere, press **I → Open example → Apply to part**. The Woodland example has 11 parts. Only its cap is editable; the stem and nine spots are protected. Undo twice to return to the sphere.
 
-![Woodland example with only the mushroom cap editable](islands.png)
+### Sculpt without touching neighboring pieces
+
+Turn on **Stay on part** in the brush settings. Start a stroke on a spot and even a large brush won't edit the cap underneath. Lift and start on the cap to work there next. The lock follows the first hit of each stroke, including symmetry copies, without adding a mask. Existing masks still protect the surface. This works with pointing devices and keyboard strokes. It does not separate folded surfaces on the same connected piece, or constrain whole-model actions such as Fill.
+
+### Save one part without changing the model
+
+Press **I** and choose a part number. Under **Export part**, choose a format and press **Save part**. You don't need to apply a mask first. Saving leaves the assembly open and does not add an undo step.
+
+- **Project · .clay.obj** keeps all subdivision levels, active level, mask and paint. Ordinary OBJ readers see the finest geometry.
+- **OBJ, STL, PLY or GLB** use the active level and the same format rules as whole-model export. All five options keep the part in its original coordinate system. The format menu comes from `geometryWriters` in `app.js`.
+
+![Woodland with the cap selected for separate project export](part-export.png)
 
 ## Protect part of a sculpt
 
@@ -296,6 +313,8 @@ Smooth now caches triangle neighbors per topology. With **V** vertices, **F** tr
 **Move benchmark:** [tests/move-benchmark.html](tests/move-benchmark.html) compares 100 mirrored drag samples on 65,538 vertices. Both paths cache the selection and include deformation, setup and normal recalculation. In Edge the median of seven runs was **253.00 ms** rebuilding all normals versus **9.40 ms** updating affected normals. Final positions and normals matched exactly. Picking, GPU uploads and rendering are not timed.
 
 For K selected points, selection and neighborhood setup cost O(V × S + F) time and O(V + F) extra space. Subsequent samples cost O(K × S + A), where A counts affected vertices and their incident triangles. A brush covering most of the model falls back to a full normal update; the worst case remains O(V × S + F). GLB export takes O(V + F) time and space.
+
+**Stay on part:** open [tests/part-benchmark.html](tests/part-benchmark.html) locally. On Woodland’s first spot (1,026 of 29,718 vertices), 80 Standard dabs plus normal updates took **106.20 ms** using a full scan with the rest masked versus **6.20 ms** using the cached part. Positions and normals matched exactly after every run. Edge median of seven runs after warmup; excludes topology setup, picking, history and rendering. Building the part lists costs O(V + F) time and space per level. With one brush center, this kernel then visits O(vertices + faces in the part) per dab. For one large connected mesh the worst case remains linear in the whole mesh. This is not an end-to-end frame rate measurement.
 
 **Mask filters:** [tests/filter-benchmark.html](tests/filter-benchmark.html) times ten cycles of Grow, Blur and Shrink on 65,538 points. Median of seven runs in Edge: **229.90 ms** traversing triangle edges vs **31.10 ms** with cached neighbors. Final weights matched exactly. This measures repeated filtering after setup, not history snapshots or rendering. Each pass remains O(V + F), but reuses scratch storage. Island discovery also costs O(V + F) once per topology. A cached surface hit maps to its part in O(1); changing a mask still needs an undo snapshot.
 

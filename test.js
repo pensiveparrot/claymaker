@@ -173,9 +173,30 @@ try {
   selectRegion([[0,0]]);
   check(mesh.weights.join()==='0,0,0,1,1,1,0,0,0,1,1,1'&&$('partNumber').value==='2','front island only, through subdivision');
   const islandStep=past.length;selectRegion([[0,0]]);check(past.length===islandStep,'skip redundant part mask');
+  const saveDownload=download,assembly=encode(mesh);let separate;
+  try{download=(name,data)=>separate={name,data};$('exportPart').click()}finally{download=saveDownload}
+  const extracted=decode(separate.data);
+  check(separate.name.endsWith('-part-2.clay.obj')&&extracted.weights.length===6&&extracted.weights.every(Boolean)&&extracted.level===0,'export selected editable part');
+  try{
+    download=(name,data)=>separate={name,data};
+    for(const [suffix,read] of [['.obj',importOBJ],['.stl',importSTL],['.ply',importPLY],['.glb',importGLB]]){
+      $('partFormat').value=suffix;$('exportPart').click();
+      check(separate.name.endsWith('-part-2'+suffix)&&obj(read(separate.data))===obj(extracted),'active part export '+suffix);
+    }
+  }finally{download=saveDownload;$('partFormat').selectedIndex=0}
+  check(encode(mesh)===assembly&&past.length===islandStep,'part export leaves assembly intact');
   $('partAction').value='only';$('applyPart').click();
   check(mesh.weights.join()==='1,1,1,0,0,0,1,1,1,0,0,0','edit only selected part');
   $('partAction').value='remove';$('partNumber').value=1;$('applyPart').click();check(!mesh.weights.some(Boolean),'choose hidden part without pointing');
+  $('maskShapes').firstElementChild.click();$('stayOnPart').click();
+  const thin=importOBJ('v -1 -1 0\nv 1 -1 0\nv 0 1 0\nv -1 -1 .02\nv 1 -1 .02\nv 0 1 .02\nf 1 2 3\nf 4 5 6');
+  replace(subdivide(thin),'Close parts');selectRegion([[.48,0]]);
+  check(mesh.mask.slice(9).some(Boolean)&&!mesh.mask.slice(0,9).some(Boolean),'brush stays on front part');
+  $('paintBrush').click();selectRegion([[.48,0]]);
+  check(mesh.paint.slice(36).some(Boolean)&&!mesh.paint.slice(0,36).some(Boolean),'paint stays on part');
+  $('islandShape').click();$('clearMask').click();stroke(scale*.48,{ctrlKey:true});
+  check(mesh.mask.slice(9).some(Boolean)&&!mesh.mask.slice(0,9).some(Boolean),'temporary Ctrl mask brush respects part lock');
+  $('stayOnPart').click();
   $('partAction').value='add';jumpTo(0);check(!$('islandExample').hidden,'example offered on single part');
   $('islandExample').click();check(meshIslands(mesh).groups.length===11&&$('islandExample').hidden,'multipart example');
   check(encode(decode(encode(mesh)))===encode(mesh),'example project round trip');

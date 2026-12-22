@@ -175,5 +175,29 @@ test('cached filters match edge traversal at coarse levels',()=>{
     assert(smoothLinks(faces,m.weights.length).maskScratch instanceof Float32Array);
   }
 });
+test('extract interleaved part with editable detail and original placement',()=>{
+  const src=importOBJ('v 10 0 0\nv 11 0 0\nv 10 2 0\nv 11 2 0\nv 10 0 2\nv 11 0 2\nf 1 3 5\nf 2 4 6');
+  const m=atLevel(subdivide(subdivide(src)),1);
+  m.weights[1]=.25;m.paint.set([80,40,20,100],4);m.positions[m.positions.length-1]+=.125;
+  const before=encode(m),part=extractPart(m,1);
+  assert(encode(m)===before&&part.level===1&&part.levels.length===3&&part.weights.length===15);
+  assert(part.paint[0]===80&&part.weights[0]===.25&&part.positions.at(-1)===m.positions.at(-1));
+  assert(obj(atLevel(part,0)).startsWith('v 11 0 0')&&encode(decode(encode(part)))===encode(part));
+  const fine=atLevel(part,2),snapshotBefore=snapshot(part);part.p[0]+=.25;propagate(part,snapshotBefore);
+  assert(fine.p[3*part.mask.length]!==snapshotBefore.positions[3*part.mask.length]);
+});
+test('locked dabs leave overlapping parts untouched',()=>{
+  const mesh=importOBJ('v -1 -1 0\nv 1 -1 0\nv 0 1 0\nv -1 -1 0\nv 1 -1 0\nv 0 1 0\nf 1 2 3\nf 4 5 6');
+  const patch=islandPatch(mesh,1),base=mesh.p.slice(),n=new Float32Array(base.length);normals(mesh,n);
+  assert(patch===islandPatch(mesh,1)&&patch.vertices.join()==='3,4,5');
+  dab(mesh,n,'Standard',[0,0,0],3,1,symmetryGroup(),null,1,null,null,()=>patch.vertices);
+  assert(mesh.p[2]===base[2]&&mesh.p[11]>base[11]);
+  normals(mesh,n,patch);const full=n.slice();normals(mesh,full);assert(full.every((v,i)=>v===n[i]));
+});
+test('part grid excludes nearby points even for broad brush fallback',()=>{
+  const points=new Float32Array(3*1000),ids=Array.from({length:500},(_,i)=>i*2+1);
+  const grid=strokeIndex(points,ids);
+  for(const radius of [.01,10])assert(grid([[0,0,0]],radius).join()===ids.join());
+});
 document.title=failures.join('; ')||'PASS';
 </script>

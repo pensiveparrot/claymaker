@@ -119,6 +119,7 @@
     <div id="dock">
      <div id="settings">
       <h2>Brush <span id="currentBrush"></span></h2>
+      <button id="stayOnPart" aria-pressed="false" title="Keep each stroke and its symmetry copies on the connected part where it starts">Stay on part <span aria-hidden="true">Off</span></button>
       <button id="reverseStroke" aria-pressed="false" title="Reverse brush direction without holding Alt. Alt temporarily flips this setting.">Reverse stroke <span aria-hidden="true">Off</span></button>
       <div id="stampTools" hidden>
         <div id="stampModes" role="group" aria-label="Stamp target"><button aria-pressed="true">Relief</button><button>Paint</button><button>Mask</button></div>
@@ -166,6 +167,12 @@
           <div class="partStepper"><button id="prevPart" aria-label="Previous part">−</button><input id="partNumber" type="number" min="1" value="1" step="1"><button id="nextPart" aria-label="Next part">+</button></div>
           <output id="partSize" for="partNumber"></output>
           <button id="applyPart" aria-describedby="islandHelp">Apply to part</button>
+          <div id="partExport">
+            <label for="partFormat">Export part</label>
+            <select id="partFormat" aria-describedby="partHint"></select>
+            <p id="partHint">All levels, masks and paint. The full model stays open.</p>
+            <button id="exportPart" aria-describedby="partHint">Save part</button>
+          </div>
           <button id="islandExample" hidden title="Replace the current mesh with Woodland. Undo returns to your sculpt.">Open example · undoable</button>
           <p id="islandHelp">Tap a part, press Enter on the canvas or choose its number. Edit only replaces the mask and protects other parts. Symmetry is ignored.</p>
         </div>
