@@ -314,9 +314,29 @@ function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,gr
     }
   }
 }
+function sourceCoordinates(p,levels){
+  const source=levels?.[0].source;
+  return i=>source?p[i]*source.scale+source.center[i%3]:p[i];
+}
+function binarySTL({p,faces,levels}){
+  const count=faces.length/3,data=new DataView(new ArrayBuffer(84+50*count));
+  const coord=sourceCoordinates(p,levels);
+  data.setUint32(80,count,true);
+  let offset=84;
+  function write(value){data.setFloat32(offset,value,true);offset+=4}
+  for(let i=0;i<faces.length;i+=3){
+    const a=faces[i]*3,b=faces[i+1]*3,c=faces[i+2]*3;
+    const ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2];
+    const vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];
+    const x=uy*vz-uz*vy,y=uz*vx-ux*vz,z=ux*vy-uy*vx,len=Math.hypot(x,y,z)||1;
+    write(x/len);write(y/len);write(z/len);
+    for(let j=i;j<i+3;j++)for(let k=0;k<3;k++)write(coord(3*faces[j]+k));
+    offset+=2; // zero attribute bytes
+  }
+  return data.buffer;
+}
 function obj({p,faces,levels,paint},baseColor=null) {
-  const lines=[],source=levels?.[0].source;
-  const coord=i=>source?p[i]*source.scale+source.center[i%3]:p[i];
+  const lines=[],coord=sourceCoordinates(p,levels);
   for(let i=0;i<p.length;i+=3){
     let line=`v ${coord(i)} ${coord(i+1)} ${coord(i+2)}`;
     if(baseColor){
@@ -385,8 +405,24 @@ function pick(mesh,m,x,y,view) {
   }
   return Number.isFinite(depth)?unrotate(m,x,y,depth):null;
 }
+// Topology is immutable across history snapshots. Keep both directions and
+// repeated edges to preserve the original triangle-weighted smoothing rule.
+const smoothCache=new WeakMap();
+function smoothLinks(faces,size){
+  if(smoothCache.has(faces))return smoothCache.get(faces);
+  const offsets=new Uint32Array(size+1),neighbors=new Uint32Array(2*faces.length);
+  for(const a of faces)offsets[a+1]+=2;
+  for(let i=1;i<=size;i++)offsets[i]+=offsets[i-1];
+  const cursor=offsets.slice();
+  for(let i=0;i<faces.length;i++){
+    const a=faces[i],b=faces[i%3===2?i-2:i+1];
+    neighbors[cursor[a]++]=3*b;neighbors[cursor[b]++]=3*a;
+  }
+  const links={offsets,neighbors,original:new Float32Array(3*size)};
+  smoothCache.set(faces,links);return links;
+}
 function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,alpha=null,projection=null) {
-  let sum,count,plane,maxChange=0;
+  let links,plane,maxChange=0;
   if(tool==='Flatten'||tool==='Clay') {
     plane=[0,0,0];
     for(let i=0;i<p.length;i+=3){
@@ -398,14 +434,8 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
     plane=plane.map(x=>x/len);
   }
   if(tool==='Smooth') {
-    sum=new Float32Array(p.length);count=new Uint32Array(mask.length);
-    // Include both ends so open boundary vertices see both neighbors.
-    for(let j=0;j<faces.length;j++) {
-      const a=faces[j],b=faces[j%3===2?j-2:j+1];count[a]++;count[b]++;
-      for(let k=0;k<3;k++){
-        sum[3*a+k]+=p[3*b+k];sum[3*b+k]+=p[3*a+k];
-      }
-    }
+    links=smoothLinks(faces,mask.length);
+    links.original.set(p);
   }
   const stamps=group.matrices.map(m=>mapped(m,center));
   const directions=(plane||delta)&&group.matrices.map(m=>mapped(m,plane||delta));
@@ -427,7 +457,12 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
       if((mirror&&Math.abs(p[i+k])<1e-7)||(onAxis&&k!==axis))continue;
       let shift=n[i+k]*radius*.095;
       if(tool==='Move') shift=((mirror&&Math.abs(center[k])<1e-7)||(centered&&k!==axis))?0:direction[k];
-      if(tool==='Smooth') shift=count[a]?sum[i+k]/count[a]-p[i+k]:0;
+      if(links){
+        const start=links.offsets[a],end=links.offsets[a+1];
+        let sum=0;
+        for(let t=start;t<end;t++)sum=Math.fround(sum+links.original[links.neighbors[t]+k]);
+        shift=end>start?sum/(end-start)-p[i+k]:0;
+      }
       if(tool==='Pinch') shift=[dx,dy,dz][k]*.25;
       if(tool==='Crease') shift=[dx,dy,dz][k]*.22-n[i+k]*radius*.11*(1-d)**4;
       if(plane){

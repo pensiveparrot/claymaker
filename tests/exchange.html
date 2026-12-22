@@ -1,0 +1,20 @@
+<!doctype html><meta charset="utf-8"><title>Running</title>
+<script src="../mesh.js"></script>
+<script>
+const failures=[];
+function test(name,run){try{run()}catch(e){failures.push(name+': '+e.message)}}
+function assert(ok){if(!ok)throw Error('assertion failed')}
+const tri=importOBJ('v 2 0 0\nv 6 0 0\nv 2 4 0\nf 1 2 3');
+test('STL byte layout, normal, source coordinates',()=>{
+  const data=new DataView(binarySTL(tri));
+  assert(data.byteLength===134&&data.getUint32(80,true)===1&&data.getUint16(132,true)===0);
+  [0,0,1,2,0,0,6,0,0,2,4,0].forEach((x,i)=>assert(data.getFloat32(84+4*i,true)===x));
+});
+test('cached smoothing preserves simultaneous open-edge averaging',()=>{
+  const sample=snapshot(tri),links=smoothLinks(sample.faces,3);
+  assert(links===smoothLinks(sample.faces,3));
+  dab(sample,sample.p,'Smooth',[-1,-1,0],4,1,symmetryGroup());
+  assert(sample.p[0]===0&&sample.p[1]===0&&sample.p[3]===-.125&&sample.p[4]===-.4375);
+});
+document.title=failures.join('; ')||'PASS';
+</script>

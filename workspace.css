@@ -155,7 +155,13 @@ dialog form{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 #presets button{padding:8px 1px;font-size:12px}
 #capture p{color:#b9bec9;font-size:12px;line-height:1.5}
 #capture output{font-size:15px}
-#openSheet{margin-top:7px;border-color:#43464e}
+#openSheet,#exportSTL{margin-top:7px;border-color:#43464e}
+#geometryTitle{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
+#reverseStroke{width:100%;margin-bottom:12px;padding:6px;font-size:12px}
+#reverseStroke:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:34px}
+#reverseStroke span{font-weight:600}
+#capture #stlCount{font-size:13px}
+#reverseStroke[aria-pressed=true]{border-color:#ea8888;color:#ffbaba;background:#512a32}
 #sheetDialog{width:fit-content;max-width:96vw;padding:0;overflow:auto}
 #sheetLayout{display:grid;grid-template-columns:min(68dvh,59vw,680px) 256px;align-items:center}
 #sheetPreview{position:static;width:100%;height:auto;cursor:default;display:block;background:repeating-conic-gradient(#585c65 0 25%,#656972 0 50%) 0/20px 20px}

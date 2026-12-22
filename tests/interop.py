@@ -1,0 +1,42 @@
+"""Run isolated, version-pinned third-party importer checks. No app dependencies."""
+import hashlib
+import html
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+
+ROOT = Path(__file__).resolve().parents[1]
+EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
+SCRIPTS = {
+    'three@0.128.0/build/three.min.js': '9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2',
+    'three@0.128.0/examples/js/loaders/OBJLoader.js': 'e3c4cf3a6b061b6956e8e8d5cc360cf95da456dcced32961f859c8be6849a579',
+    'three@0.128.0/examples/js/loaders/STLLoader.js': 'c392b93d1331e64082cbd76deb850fe5de11385472a3f4c5b7fe82ba216cb49e',
+    'babylonjs@6.49.0/babylon.js': 'cde237d73d415597e1dd9a2d7d0d983d1be2eaa194cd26776301caf0b6b4084d',
+    'babylonjs-loaders@6.49.0/babylonjs.loaders.min.js': '4365319782f7bc89036c501c23551698b87360e0d789b7199309ec21d0dcdfc2',
+}
+
+with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
+    temp = Path(folder)
+    page = temp / 'index.html'
+    scripts = []
+    for package, digest in SCRIPTS.items():
+        data = subprocess.check_output(['curl', '-fsSL', '--max-time', '45', 'https://cdn.jsdelivr.net/npm/' + package])
+        if hashlib.sha256(data).hexdigest() != digest:
+            sys.exit('Unexpected content: ' + package)
+        path = temp / Path(package).name
+        path.write_bytes(data)
+        scripts.append(path.name)
+    for path in [ROOT / 'mesh.js', ROOT / 'tests/interop.js']:
+        (temp / path.name).write_bytes(path.read_bytes())
+        scripts.append(path.name)
+    page.write_text('<!doctype html><meta charset=utf-8><pre id="report"></pre>' + ''.join(
+        f'<script src="{name}"></script>' for name in scripts))
+    result = subprocess.check_output([sys.argv[1] if len(sys.argv)>1 else EDGE, '--headless',
+        '--user-data-dir=' + str(temp / 'profile'), '--no-first-run', '--disable-extensions',
+        '--virtual-time-budget=15000', '--dump-dom', page.as_uri()], stderr=subprocess.PIPE, timeout=80)
+    report = html.unescape(re.search(r'<pre id="report">(.*?)</pre>', result.decode(), re.S)[1]).strip()
+    print(report.replace('\r', ''))
+    if not report.endswith('PASS'):
+        sys.exit(1)

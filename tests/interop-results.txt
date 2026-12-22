@@ -1,0 +1,8 @@
+quad: 4 points, 2 project triangles, 2 export triangles, 210 project bytes
+sphere: 16386 points, 32768 project triangles, 32768 export triangles, 1641966 project bytes
+box: 13826 points, 27648 project triangles, 27648 export triangles, 1381827 project bytes
+torus: 8192 points, 16384 project triangles, 16384 export triangles, 799332 project bytes
+cylinder: 16386 points, 32768 project triangles, 32768 export triangles, 1644444 project bytes
+capsule: 16386 points, 32768 project triangles, 32768 export triangles, 1655254 project bytes
+detailed: 65538 points, 131072 project triangles, 2048 export triangles, 7285101 project bytes
+35 independent geometry imports; 7 editable round trips. PASS

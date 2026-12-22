@@ -177,6 +177,7 @@ function controls(){
   $('radialMode').setAttribute('aria-pressed',radial);
   Array.from($('symAxes').children).forEach((button,k)=>button.setAttribute('aria-pressed',radial?radialAxis===k:!!(mirrors&(1<<k))));
   $('currentBrush').textContent=brush;
+  $('reverseStroke').hidden=regionActive()||brush==='Move'||brush==='Smooth';
   for(const item of $('brushes').children)item.setAttribute('aria-pressed',item.textContent===brush);
   $('stampTools').hidden=brush!=='Stamp';
   $('paintTools').hidden=brush!=='Paint'&&!(brush==='Stamp'&&stampTarget==='Paint');
@@ -188,7 +189,8 @@ function controls(){
   for(const button of $('picker').children) button.setAttribute('aria-pressed',button.textContent===brush);
   $('modelName').textContent=preview?preview.kind:mesh.levels[0].name||'Sculpt';
   $('stats').textContent=`${mesh.mask.length.toLocaleString()} points  ·  ${(mesh.faces.length/3).toLocaleString()} triangles`;
-  const mode=regionActive()?`${maskShape} · ${subtractMask?'Subtract':'Add'}`:brush;
+  $('stlCount').textContent=(mesh.faces.length/3).toLocaleString()+' triangles';
+  const mode=regionActive()?`${maskShape} · ${subtractMask?'Subtract':'Add'}`:brush+(reversed({},brush)?' · Reverse':'');
   $('status').textContent=preview?'Preview  /  '+preview.kind:mode+(count>1?'  /  '+symLabel:'')+(maskVisible?'':'  /  Mask hidden');
 }
 function install(data){
@@ -518,12 +520,22 @@ function showCopies(){
     dot.style.top=canvas.clientHeight/2+panY-project(1)+'px';
   }
 }
+const reverseStroke=$('reverseStroke');
+reverseStroke.onclick=()=>{
+  const enabled=reverseStroke.getAttribute('aria-pressed')!=='true';
+  reverseStroke.setAttribute('aria-pressed',enabled);
+  reverseStroke.firstElementChild.textContent=enabled?'On':'Off';controls();
+};
+function reversed(e,tool){
+  const latched=!e.ctrlKey&&!reverseStroke.hidden&&reverseStroke.getAttribute('aria-pressed')==='true';
+  return tool!=='Move'&&tool!=='Smooth'&&!!e.altKey!==latched;
+}
 function cursor(e){
   pointer=[e.clientX,e.clientY];
   const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
   if(!guideQueued){guideQueued=true;requestAnimationFrame(showCopies)}
   const ring=$('ring');ring.hidden=!!preview||navMode!=='Draw'||(regionActive()&&!e.ctrlKey&&e.pointerType!=='keyboard');ring.style.left=x+'px';ring.style.top=y+'px';
-  ring.style.borderColor=e.ctrlKey?'#fff':e.shiftKey?'#7edbff':e.altKey?'#ff6767':brush==='Paint'?$('pigment').value:'#ffab80';
+  ring.style.borderColor=e.ctrlKey?'#fff':e.shiftKey?'#7edbff':reversed(e,brush)?'#ff6767':brush==='Paint'?$('pigment').value:'#ffab80';
   return [x,y];
 }
 function stamp(center,e,delta,pressure=strokePressure(e)){
@@ -552,7 +564,7 @@ canvas.onpointerdown=e=>{
   const center=!preview&&e.button===0?hit(x,y):null;
   if(!preview&&!center&&e.ctrlKey){$('clearMask').click();return}
   const tool=center?(e.ctrlKey?'Mask':e.shiftKey?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
-  drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:e.altKey&&!['Smooth','Move'].includes(tool)?-1:1};
+  drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:reversed(e,tool)?-1:1};
   if(center){
     drag.before=snapshot(mesh);drag.pressure=strokePressure(e);
     if(tool==='Stamp'){beginStamp(e);return}
@@ -643,13 +655,14 @@ function notify(message,error=false){
   notice.classList.toggle('error',error);
   noticeTimer=setTimeout(()=>notice.hidden=true,error?6500:3000);
 }
-function saveFile(project){
-  const name=(mesh.levels[0].name||'Sculpt')+(project?'.clay.obj':'.obj');
-  download(name,project?encode(mesh):obj(mesh));
-  notify('Download requested · '+name);
+// Writers consume the same mesh contract; project writers can use all levels.
+const geometryWriters=[['save','.clay.obj',encode],['exportObj','.obj',obj],['exportSTL','.stl',binarySTL]];
+for(const [id,suffix,write] of geometryWriters){
+  $(id).onclick=()=>{
+    const name=(mesh.levels[0].name||'Sculpt')+suffix;
+    download(name,write(mesh));notify('Download requested · '+name);
+  };
 }
-$('save').onclick=()=>saveFile(true);
-$('exportObj').onclick=()=>saveFile(false);
 const importDialog=$('importDialog');
 let pendingImport=null,loading=false;
 importDialog.onsubmit=e=>{

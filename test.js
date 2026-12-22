@@ -220,6 +220,16 @@ try {
     check(Math.abs(cached[2]-fresh[2])<1e-6,'incremental pick matches rebuild');
   }
   canvas.onpointercancel({...e,type:'pointercancel'});
+  $('reverseStroke').click();
+  check($('status').textContent.includes('Reverse'),'reverse announced outside inspector');stroke(0);
+  check(hit(x,y)[2]<1&&$('reverseStroke').getAttribute('aria-pressed')==='true','hands-free subtract');$('undo').click();
+  stroke(0,{altKey:true});check(hit(x,y)[2]>1,'temporary direction reversal');$('undo').click();
+  $('reverseStroke').click();
+  check($('stlCount').textContent.includes((mesh.faces.length/3).toLocaleString()),'STL triangle count preview');
+  const realDownload=download;
+  let exported;
+  try{download=(name,data)=>exported={name,data};$('exportSTL').click()}finally{download=realDownload}
+  check(exported.name.endsWith('.stl')&&exported.data.byteLength===84+50*mesh.faces.length/3,'active level STL');
   const coverageByCurve=Array.from($('falloff').children,button=>{
     button.click();stroke(0,{ctrlKey:true});
     const amount=mesh.mask.reduce((a,b)=>a+b,0);$('undo').click();return amount;

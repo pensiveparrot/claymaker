@@ -119,6 +119,7 @@
     <div id="dock">
      <div id="settings">
       <h2>Brush <span id="currentBrush"></span></h2>
+      <button id="reverseStroke" aria-pressed="false" title="Reverse brush direction without holding Alt. Alt temporarily flips this setting.">Reverse stroke <span aria-hidden="true">Off</span></button>
       <div id="stampTools" hidden>
         <div id="stampModes" role="group" aria-label="Stamp target"><button aria-pressed="true">Relief</button><button>Paint</button><button>Mask</button></div>
         <div id="patterns" role="group" aria-label="Stamp patterns"></div>
@@ -192,6 +193,10 @@
       <p>Transparent background. Includes visible masks and wireframe.</p>
       <button id="savePNG">Download PNG</button>
       <button id="openSheet">Create model sheet</button>
+      <h2 id="geometryTitle">Geometry</h2>
+      <output id="stlCount"></output>
+      <p id="stlHint">Active level only. No color or units. Check size and watertightness before printing.</p>
+      <button id="exportSTL" aria-describedby="stlCount stlHint">Export binary STL</button>
     </div>
   </aside>
 </main>

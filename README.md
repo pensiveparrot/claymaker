@@ -6,7 +6,7 @@ A digital sculpting prototype that runs locally in your browser. Start with a sh
 
 This is pensiveparrot, the author of ClayMaker. If you are curious why ClayMaker was created, please watch [this video](https://www.youtube.com/watch?v=5Xhs11FMI0w).
 
-ClayMaker is designed with interoperability in mind. ClayMaker clayfiles should be usable by any modern 3D software that imports OBJ, ZBrush for example. **ZBrush is untested, because I do not support these companies!** Try it out yourself & see.
+ClayMaker is designed with interoperability in mind. ClayMaker clayfiles should be usable by any modern 3D software that imports OBJ, ZBrush for example. **ZBrush is untested, because I do not support these companies!** Try it out yourself & see. [See exactly which importers passed and how to repeat the checks.](#interoperability-evidence)
 
 ## Start sculpting
 
@@ -21,6 +21,7 @@ ClayMaker is designed with interoperability in mind. ClayMaker clayfiles should 
 
 Open **Input & access** in the top bar. Settings are saved locally when browser storage is available. Try larger controls, high contrast, or a left-handed layout. You can also turn off single-key shortcuts.
 
+- **Any input:** turn on **Reverse stroke** to carve with Standard, erase paint, or remove a brushed mask without holding a key. The setting stays on across compatible brushes; **Alt** temporarily flips it. Move and Smooth ignore it, and region masks have their own Subtract control.
 - **Mouse or trackpad:** choose **Orbit** or **Pan** to drag anywhere, even over the model. Use **− / +** to zoom and **Draw** to return to the brush.
 - **Pen:** try **Light touch** for more strength at low pressure, **Firm** for a gentler stroke, or **Constant** to ignore pressure. Lower stroke spacing for denser marks. Closely spaced marks build up faster.
 - **Touch:** pinch to zoom and drag with two fingers to pan. Adding a second finger cancels the first finger’s unfinished stroke. Enable **Finger input navigates only** to reserve sculpting for a pen or mouse.
@@ -42,6 +43,7 @@ Open **Drafts** and click a thumbnail to restore its geometry, subdivision level
 
 - **Save project → `.clay.obj`** keeps subdivision levels, masks, and vertex paint for ClayMaker. Other OBJ readers see the highest-resolution mesh, even if you saved while working on a lower level.
 - **Export OBJ → `.obj`** exports only the visible subdivision level. Use this for a lighter mesh or if another app rejects the project file.
+- **Studio → Geometry → Export binary STL** writes triangles and face normals at the active level in source coordinates. STL carries no units, paint, or editing data. Check scale and watertightness before printing. STL is export-only in ClayMaker.
 - **Paint → Export color OBJ** adds normalized RGB to each vertex of the active level. This is an optional OBJ extension. Use it only if your other app supports `v x y z r g b`.
 - **Studio → Download PNG** captures the current view on a transparent background. Visible masks and wireframe are included. The interface is not.
 - **Studio → Create model sheet** exports four views together as a 2048 × 2048 PNG, without masks or wireframe.
@@ -57,6 +59,30 @@ Drop a file onto the workspace or press **Ctrl+O**. Check the counts and select 
 - Limits: **16 MB**, **65,538 vertices**, and **131,072 triangles** after splitting.
 
 To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **File → Import → Wavefront (.obj)**. OBJ is unitless, so check scale and orientation.
+
+## Interoperability evidence
+
+**35 independent geometry imports passed, plus 7 ClayMaker project round trips.** These are parser tests in Edge, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
+
+### What passed
+
+- **Three.js r128:** OBJLoader read 7/7 `.clay.obj` projects and 7/7 plain `.obj` exports. STLLoader read 7/7 binary `.stl` exports.
+- **Babylon.js 6.49.0:** OBJFileLoader read 7/7 `.clay.obj` projects and 7/7 plain `.obj` exports in a right-handed scene.
+- **ClayMaker:** all 7 projects reopened and saved again with byte-for-byte identical project text. This checks ClayMaker editing data separately from the geometry seen by other software.
+
+### Why these cases matter
+
+The [recorded run](tests/interop-results.txt) gives exact file sizes and triangle counts. Every case went through all five external import paths above.
+
+- **Offset quad:** negative OBJ indices, a nonzero origin, and a non-square extent. The readers had to recover the original coordinates of both triangles, not ClayMaker’s normalized working space.
+- **Five built-in shapes:** sphere, cylinder and capsule (32,768 triangles each), welded box (27,648), and torus (16,384). This includes curved surfaces, hard corners and a hole through the mesh.
+- **Four-level sculpt:** 65,538 points, a displaced vertex, partial mask and paint. Both OBJ readers saw **131,072 triangles** in the 7,285,101-byte project. Plain OBJ and STL contained **2,048 triangles** each because the coarsest level was active. The project kept the fine geometry.
+
+The [test code](tests/interop.js) passes the actual writer output in memory to the readers. It compares **every triangle corner’s X, Y and Z** to the original mesh at 32-bit float precision, not just the bounding box or face count. It expands indexed geometry and accounts for Babylon’s A–C–B corner order. A missing triangle, non-finite value or changed coordinate fails the run. File pickers, materials, unit conventions, optional RGB extensions and third-party preservation of editing data are **not** covered.
+
+### Reproduce the checks
+
+From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. It does not upload your projects. Only this optional verification needs internet access. Expect `35 independent geometry imports; 7 editable round trips. PASS`.
 
 ## Useful shortcuts
 
@@ -167,4 +193,8 @@ Open **Studio** to try Classic, Side, Overhead, or Low key lighting. Adjust dire
 
 ClayMaker edits one mesh at a time. It does not yet support native ZBrush projects, remeshing, layers, or UV texture painting. See the [product specification](SPEC.md) for planned features and parity goals.
 
-To run the smoke tests, open `index.html?test` in a separate tab. The tests modify the mesh in that tab. The title should change to `PASS`.
+### Development and performance checks
+
+Use a failing test first for changed behavior, then implement and refactor with the suite green. Open `index.html?test` in a separate tab for workspace regressions and [tests/exchange.html](tests/exchange.html) for binary STL layout, source coordinates and smooth-brush math. Both titles should change to `PASS`. The workspace tests modify the mesh in that tab. Add geometry writers to `geometryWriters` in `app.js`; test the bytes and an independent reader before claiming compatibility.
+
+Smooth now caches triangle neighbors per topology. With **V** vertices, **F** triangles and **S** symmetry copies, setup costs O(V + F) time and space. A warm dab scans vertices and visits only the selected neighbors: O(V × S + selected neighbor entries). It still has a full-mesh worst case. Binary STL writing is O(F) with exactly 84 + 50 × F output bytes. These bounds apply to those operations, not the entire app.
