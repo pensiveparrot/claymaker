@@ -16,6 +16,28 @@ button:focus-visible,select:focus-visible{outline:2px solid var(--accent)}
 header button,#brushes button,.views button{background:none}
 .history{border-left:1px solid var(--line);padding-left:12px;margin:0 auto 0 8px}
 #exportObj{border-color:#43464e}
+#drafts{display:flex;align-items:center;gap:7px}
+#draftDot{width:7px;height:7px;border-radius:50%;background:#a4aab6}
+#drafts[data-state=saved] #draftDot{background:#88dbae}
+#drafts[data-state=busy] #draftDot{background:var(--accent)}
+#drafts[data-state=error] #draftDot{background:#ff8585}
+#draftState{font-size:11px;color:#b7bdc9}
+#library{width:min(462px,94vw)}
+#closeLibrary{padding:2px 9px;font-size:18px}
+#autoLabel{background:#191b20;border-radius:7px;padding:11px 13px}
+#autosave{width:17px;height:17px;accent-color:var(--accent);cursor:pointer}
+#draftList{display:grid;gap:8px;font-size:12px;color:#b7bdc9;margin:18px 0}
+#draftList>div{display:flex;align-items:center;gap:5px;padding:4px;border-radius:8px;background:#2b2f37}
+#draftList button:first-child{display:flex;align-items:center;gap:12px;min-width:0;flex:1;text-align:left;padding:7px}
+#draftList img{width:76px;height:56px;background:#191c22;border-radius:5px}
+#draftList span{display:grid;min-width:0;gap:3px}
+#draftList strong{font-size:14px;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;color:#f0f1f3}
+#draftList small{font-size:11px}
+.removeDraft{background:none;padding:7px;color:#c3c8d1}
+.removeDraft:hover{color:#ff8585}
+#keepDraft{width:100%;background:var(--accent);color:#251912;font-weight:600}
+@media(max-width:940px){#draftState{display:none}#drafts{padding-inline:4px}}
+@media(max-width:460px){#draftList img{width:48px;height:36px}#library{padding:14px}}
 #save{background:var(--accent);color:#231810;font-weight:600;padding-inline:17px}
 #save:hover{background:#ffbb98}
 main{display:grid;grid-template-columns:84px minmax(0,1fr) 242px;min-height:0}

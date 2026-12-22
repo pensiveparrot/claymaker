@@ -13,9 +13,19 @@ ClayMaker is designed with interoperability in mind. ClayMaker clayfiles should 
 1. Download or clone this repository. If you downloaded a ZIP, extract it first.
 2. Open **`index.html`** in a desktop browser with WebGL 2. No install, server, or internet connection needed.
 3. Drag on the sphere to sculpt. Hold **Shift** to smooth. Drag the background to orbit, right-drag to pan, and scroll to zoom.
-4. Press **Ctrl+S** to download your project. **Save before closing:** there’s no autosave yet.
+4. Press **Ctrl+S** to download your project. ClayMaker also keeps local recovery drafts when browser storage is available.
 
 ![ClayMaker workspace with brush tools and a terracotta sphere](preview.png)
+
+## Recover a sculpt
+
+Open **Drafts** and click a thumbnail to restore its geometry, subdivision levels, masks, and paint. Restoring a draft is undoable. The green dot means the last draft write finished, not that a project file was downloaded.
+
+- Autosave keeps the **three most recently edited sculpts** in this browser. Opening another project or importing a model starts a new draft. The oldest draft is replaced when a fourth is saved.
+- Turn off **Autosave edits** to use **Save current draft** manually. Turning it off leaves existing drafts in place. Delete removes a local draft, not your downloaded files.
+- Drafts don’t include history, pins, camera, or studio settings. A different browser, moving the app, private browsing, or clearing browser storage can make drafts unavailable. **Save project** is still the way to keep a permanent copy.
+
+![Local draft recovery with three recent sculpts](drafts.png)
 
 ## Which file should I use?
 

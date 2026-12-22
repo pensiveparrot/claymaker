@@ -12,6 +12,7 @@
   <button id="newMesh" title="Choose a base mesh">＋ New</button><button id="openFile" title="Open ClayMaker project or import OBJ · Ctrl+O">Open / Import</button>
   <input hidden type="file" id="file" accept=".clay,.obj">
   <div class="history"><button id="undo" title="Undo · Ctrl+Z">↶ Undo</button><button id="redo" title="Redo · Ctrl+Y">↷ Redo</button></div>
+  <button id="drafts" title="Local drafts and recovery"><span id="draftDot"></span>Drafts <span id="draftState"></span></button>
   <button id="exportObj" title="Export geometry at the current subdivision level">Export OBJ</button>
   <button id="save" title="Save editable .clay.obj with full-resolution geometry · Ctrl+S">Save project</button>
 </header>
@@ -137,6 +138,14 @@
     </div>
   </aside>
 </main>
+<dialog id="library" aria-labelledby="libraryTitle">
+  <h2>On this device <button id="closeLibrary" aria-label="Close drafts">×</button></h2>
+  <h1 id="libraryTitle">Local drafts</h1>
+  <label id="autoLabel">Autosave edits <input id="autosave" type="checkbox" checked></label>
+  <p id="recoveryHelp">Keep the three most recently edited sculpts in this browser. Restore a draft to continue editing it. Use Save project for a permanent copy.</p>
+  <div id="draftList" aria-live="polite"></div>
+  <button id="keepDraft">Save current draft</button>
+</dialog>
 <dialog id="author" aria-labelledby="authorTitle">
   <h2>From the author</h2>
   <h1 id="authorTitle">Why ClayMaker?</h1>
@@ -158,7 +167,7 @@
 </dialog>
 <div id="popup" popover="auto" aria-label="Quick brushes"><nav id="picker"></nav></div>
 <footer><span id="status" role="status"></span><span>Drag background to orbit　 Right drag to pan　 Scroll to zoom</span><span><kbd>Shift</kbd> Smooth　 <kbd>Alt</kbd> Invert　 <kbd>Ctrl</kbd> Mask</span></footer>
-<script src="mesh.js"></script><script src="app.js"></script><script src="transform.js"></script>
+<script src="mesh.js"></script><script src="app.js"></script><script src="transform.js"></script><script src="drafts.js"></script>
 <script>
 if(location.search==='?test') {
   const script=document.createElement('script');script.src='test.js';document.body.append(script);

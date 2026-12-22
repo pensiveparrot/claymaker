@@ -101,6 +101,7 @@ function draw(){
     if(wire){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1)}
     gl.drawElements(gl.TRIANGLES,mesh.faces.length,gl.UNSIGNED_INT,0);
     if(wire){gl.disable(gl.POLYGON_OFFSET_FILL);drawWire()}
+    if(!drag&&!preview)window.recovery?.capture();
     // Read the drawing buffer before WebGL discards it after compositing.
     if(snapshotName){
       const name=snapshotName;snapshotName=null;
@@ -161,6 +162,7 @@ function checkpoint(label,before=snapshot(mesh)){
   past.push({...before,edit:currentEdit});
   if(past.length>32) past.shift();
   future.length=0;currentEdit=label;
+  window.recovery?.changed();
 }
 function jumpTo(index){
   if(drag||preview||index===past.length||index<0||index>past.length+future.length)return;
@@ -171,7 +173,7 @@ function jumpTo(index){
     to.push({...mesh,edit:currentEdit});
     mesh=from.pop();currentEdit=mesh.edit;
   }
-  install(mesh);
+  install(mesh);window.recovery?.changed();
 }
 function replace(data,label){checkpoint(label);install(data);frame()}
 $('undo').onclick=()=>jumpTo(past.length-1);
@@ -334,8 +336,12 @@ for(const action of ['clear','invert','grow','shrink','blur','sharp']){
     checkpoint($(action+'Mask').textContent+' mask');filterMask(mesh,action);controls();dirty=true;draw();
   };
 }
-$('lower').onclick=()=>install(atLevel(mesh,mesh.level-1));
-$('higher').onclick=()=>install(atLevel(mesh,mesh.level+1));
+function changeLevel(step){
+  install(atLevel(mesh,mesh.level+step));
+  window.recovery?.changed();
+}
+$('lower').onclick=()=>changeLevel(-1);
+$('higher').onclick=()=>changeLevel(1);
 $('divide').onclick=()=>{
   const next=subdivide(mesh);
   if(next.mask.length>65538){notify('Subdivision would exceed the 65,538 point limit.',true);return}
@@ -506,7 +512,7 @@ canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
   const {before,tool,sign}=drag;drag=null;
   $('guide').hidden=true;
   if(e.type==='pointerup') cursor(e);
-  if(!before) return;
+  if(!before){draw();return}
   if(e.type==='pointercancel'){install(before);return}
   const field=tool==='Paint'?'paint':tool==='Mask'?'mask':'p';
   if(mesh[field].every((v,i)=>v===before[field][i]))return;
