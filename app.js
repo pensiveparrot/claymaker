@@ -187,6 +187,7 @@ function controls(){
   Array.from($('symAxes').children).forEach((button,k)=>button.setAttribute('aria-pressed',radial?radialAxis===k:!!(mirrors&(1<<k))));
   $('currentBrush').textContent=brush;
   $('reverseStroke').hidden=regionActive()||brush==='Move'||brush==='Smooth'||brush==='Relax';
+  $('steady').hidden=brush!=='Standard'&&brush!=='Clay';
   $('relaxHelp').hidden=brush!=='Relax';
   $('polishHelp').hidden=brush!=='Polish';
   if(brush==='Polish')$('polishHelp').textContent=reversed({},brush)?'Fill valleys below the local plane. Turn Reverse off to trim peaks.':'Trim peaks above the local plane. Reverse to fill valleys.';
@@ -580,7 +581,9 @@ $('settings').oninput=e=>{
   if(e.target.closest('#strokeSettings .fineControl'))$('strokePreset').value='custom';
   sliders();
 };
-function hit(x,y,selection){return pick(mesh,rotation,(x-canvas.clientWidth/2-panX)/scale,(canvas.clientHeight/2-y-panY)/scale,view,selection)}
+function hit(x,y,selection,reference=null){
+  return pick(reference?.before||mesh,rotation,(x-canvas.clientWidth/2-panX)/scale,(canvas.clientHeight/2-y-panY)/scale,reference?.frozenView||view,selection);
+}
 // Project secondary brush centers once per frame instead of per pen sample.
 let guideQueued=false;
 function showCopies(){
@@ -604,6 +607,12 @@ function setPartLock(enabled){
   $('stayOnPart').setAttribute('aria-pressed',partLock);
   $('stayOnPart').firstElementChild.textContent=partLock?'On':'Off';
 }
+$('steady').onclick=()=>{
+  const enabled=$('steady').getAttribute('aria-pressed')!=='true';
+  $('steady').setAttribute('aria-pressed',enabled);
+  $('steady').firstElementChild.textContent=enabled?'On':'Off';
+  notify(enabled?'Steady buildup · Lift to add another pass.':'Classic buildup · Retracing continues to raise the surface.');
+};
 $('frontOnly').onclick=()=>{
   frontOnly=!frontOnly;
   $('frontOnly').setAttribute('aria-pressed',frontOnly);
@@ -637,8 +646,8 @@ function showForce(e){
 }
 function stamp(center,e,delta,pressure=strokePressure(e)){
   const power=pressure*Number($('power').value)/100;
-  if(drag.tool==='Paint'||drag.tool==='Mask'||drag.tool==='Layer'){
-    // Paint affects all levels. Layer queries the frozen stroke-start surface.
+  if(drag.tool==='Paint'||drag.tool==='Mask'||drag.base){
+    // Paint affects all levels. Layer and Steady query the stroke-start surface.
     const points=drag.tool==='Paint'?mesh.positions:drag.base||mesh.p;
     if(drag.hasDab&&!drag.grid&&(drag.partIds?.length??points.length/3)>=4096){
       drag.grid=strokeIndex(points,drag.partIds);drag.indexForStroke=drag.grid;
@@ -697,14 +706,20 @@ canvas.onpointerdown=e=>{
     }
     if(drag.partIds)drag.indexForStroke=()=>drag.partIds;
     if(tool==='Stamp'){beginStamp(e);return}
-    if(tool==='Move'||tool==='Layer')drag.fixedRadius=radius()/scale;
+    if((tool==='Standard'||tool==='Clay')&&$('steady').getAttribute('aria-pressed')==='true'){
+      // Keep the initial pick index separate from the evolving viewport.
+      drag.frozenView=view;view=new Float32Array(mesh.p.length);
+      drag.load=new Float32Array(mesh.mask.length);
+      drag.spacing=Math.max(1,radius()*Math.min(14,Number($('spacing').value))/100);
+    }
+    if(tool==='Move'||tool==='Layer'||drag.load)drag.fixedRadius=radius()/scale;
     if(tool==='Move'){
       drag.mode=moveMode;drag.gain=fineMove ? .25 : 1;
       drag.ids=moveSelection(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds);
       drag.patch=drag.partPatch||normalPatch(mesh,drag.ids);
     }
+    if(tool==='Layer'||drag.load){drag.base=drag.before.p;drag.baseNormals=n.slice()}
     if(tool==='Layer'){
-      drag.base=drag.before.p;drag.baseNormals=n.slice();
       drag.peak=new Float32Array(mesh.mask.length);drag.height=Number($('layerHeight').value)/100;
     }
     if(tool!=='Move'){stamp(center,e);if(tool!=='Paint'&&tool!=='Mask')refresh(true,drag.partPatch)}
@@ -754,16 +769,18 @@ function movePointer(e){
     const u=drag.mode==='moveVertical'?0:dx*drag.gain/scale,v=drag.mode==='moveHorizontal'?0:-dy*drag.gain/scale;
     stamp(drag.center,e,unrotate(rotation,u,v,0));refresh(false,drag.patch);return;
   } else {
-    const distance=Math.hypot(dx,dy),spacing=Math.max(2,radius()*Number($('spacing').value)/100);
+    const distance=Math.hypot(dx,dy),spacing=drag.spacing||Math.max(2,radius()*Number($('spacing').value)/100);
     const pressure=strokePressure(e);
-    const steps=Math.min(24,Math.floor(distance/spacing));
+    const limit=drag.load?256:24;
+    const steps=Math.min(limit,Math.floor(distance/spacing));
     if(!steps) return;
     // Carry the unstamped remainder into the next pointer event.
-    const stride=steps===24?1/steps:spacing/distance;
+    const stride=steps===limit?1/steps:spacing/distance;
+    if(drag.load)drag.flow=Math.min(1,spacing/(drag.fixedRadius*scale*.14));
     x=drag.x+dx*steps*stride;y=drag.y+dy*steps*stride;
     for(let i=1;i<=steps;i++){
       const surface=drag.surface;
-      const point=hit(drag.x+dx*i*stride,drag.y+dy*i*stride,surface);
+      const point=hit(drag.x+dx*i*stride,drag.y+dy*i*stride,surface,drag.load?drag:null);
       if(point&&(!surface||surface.labels[surface.vertex]===surface.id))stamp(point,e,null,drag.pressure+(pressure-drag.pressure)*i*stride);
     }
     drag.pressure+=(pressure-drag.pressure)*steps*stride;

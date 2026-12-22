@@ -1,3 +1,6 @@
+windmill.obj: 202816 bytes; 1959 vertices; 2722 triangles; max errors project/GLB/PLY/STL/OFF: 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 5.7062e-7
+bumpy.off: 68987 bytes; 1250 vertices; 2496 triangles; max errors project/GLB/PLY/STL/OFF: 2.9922e-7 / 2.9922e-7 / 2.9922e-7 / 2.9922e-7 / 1.1621e-7
+box.obj: 410 bytes; 8 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 decimated-knight.off: 40307 bytes; 502 vertices; 1000 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.3281e-8
 camelhead.off: 766702 bytes; 11381 vertices; 22704 triangles; max errors project/GLB/PLY/STL/OFF: 3.0437e-8 / 3.0437e-8 / 3.0437e-8 / 3.0437e-8 / 1.4896e-8
 3holes.off: 212841 bytes; 3596 vertices; 7200 triangles; max errors project/GLB/PLY/STL/OFF: 4.4601e-8 / 4.4601e-8 / 4.4601e-8 / 4.4601e-8 / 1.4896e-8
@@ -34,4 +37,4 @@ armadillo.obj: 4036311 bytes; 43243 vertices; 86482 triangles; max errors projec
 spot.obj: 330624 bytes; 2930 vertices; 5856 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 7.5907e-8
 Additional generated Dragon Duel: 130464 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Assimp OFF cross-check: max AssJSON error 0.000522347 vs raw OFF coordinates
-32 models; 160 geometry comparisons; 1 expected rejection. PASS
+35 models; 175 geometry comparisons; 1 expected rejection. PASS

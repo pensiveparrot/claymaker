@@ -908,7 +908,8 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   const subset=tool==='Move'?stroke?.ids:indexForStroke?.(stamps,radius);
   const total=subset?subset.length:mask.length;
   const polish=tool==='Polish';let planeOffset=0;
-  if(tool==='Flatten'||tool==='Clay'||polish) {
+  const steady=stroke?.load;
+  if(tool==='Flatten'||(tool==='Clay'&&!steady)||polish) {
     plane=[0,0,0];
     let sum=0,x=0,y=0,z=0;
     for(let point=0;point<total;point++){
@@ -940,7 +941,7 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   const directions=(plane||delta)&&group.matrices.map(m=>mapped(m,plane||delta));
   const axis=group.axis,u=(axis+1)%3,v=(axis+2)%3;
   const centered=axis>=0&&Math.hypot(center[u],center[v])<1e-7;
-  const layer=tool==='Layer',source=layer?stroke.base:p;
+  const layer=tool==='Layer',source=layer||steady?stroke.base:p;
   for(let point=0;point<total;point++) {
     const a=subset?subset[point]:point;
     const i=a*3,j=nearestStamp(source,i,stamps,radius*radius);
@@ -955,8 +956,15 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
       if(Math.abs(w)<=stroke.peak[a])continue;
       stroke.peak[a]=Math.abs(w);
     }
-    const amount=w*(1-mask[a]);
+    let amount=w*(1-mask[a]);
     if(!amount&&!layer)continue;
+    // Integrate along frozen normals. A smooth ceiling avoids a hard plateau
+    // while preserving the wider, flatter Clay footprint and partial masks.
+    if(steady){
+      const clay=tool==='Clay',cap=clay ? .26 : .34;
+      steady[a]+=w*(stroke.flow??1)*(clay ? .075 : .095)/cap;
+      amount=cap*Math.tanh(steady[a])*(1-mask[a]);
+    }
     // Accumulate XYZ in one adjacency pass, keeping the original rounding.
     let sx=0,sy=0,sz=0;
     if(links){
@@ -974,11 +982,11 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
     }
     const height=plane ? dx*direction[0]+dy*direction[1]+dz*direction[2]+planeOffset : 0;
     if(polish&&height*strength>=0)continue;
-    const onAxis=axis>=0&&Math.abs(p[i+u])+Math.abs(p[i+v])<1e-7;
+    const onAxis=axis>=0&&Math.abs(source[i+u])+Math.abs(source[i+v])<1e-7;
     for(let k=0;k<3;k++) {
       const mirror=group.mirrors&(1<<k);
-      if((mirror&&Math.abs(p[i+k])<1e-7)||(onAxis&&k!==axis))continue;
-      let shift=n[i+k]*radius*(layer?stroke.height:.095);
+      if((mirror&&Math.abs(source[i+k])<1e-7)||(onAxis&&k!==axis))continue;
+      let shift=n[i+k]*radius*(steady?1:layer?stroke.height:.095);
       if(tool==='Move') shift=((mirror&&Math.abs(center[k])<1e-7)||(centered&&k!==axis))?0:direction[k];
       if(links)shift=k===0?sx:k===1?sy:sz;
       if(tool==='Pinch') shift=[dx,dy,dz][k]*.25;

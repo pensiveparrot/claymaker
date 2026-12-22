@@ -17,6 +17,23 @@ ClayMaker is designed with interoperability in mind. ClayMaker clayfiles should 
 
 ![ClayMaker workspace with brush tools and a terracotta sphere](preview.png)
 
+## Smoother Standard and Clay strokes
+
+**Steady buildup is on by default.** Drag back and forth to shape one ridge. Lift and start a new stroke to add height. Turn it off in the brush panel for the original Standard behavior or Clay’s plane-based buildup. For thin pieces, also try **Front faces only**. These settings prevent some new folds; they do not repair existing intersections.
+
+![Same full-pressure stroke on identical spheres. Classic produces angular folds on the left, Steady produces rounded relief on the right.](ridges.png)
+
+**Reproduce the comparison:** open `index.html?test#ridges` locally at 1280 × 820. The [replay](tests/ridges.js) sends the same 96 synthetic pen movements through the canvas handlers for each sphere: two figure eights, full pressure and strength, 64 px radius, 5% spacing, symmetry and stabilizer off. The panels are WebGL captures from that run, not illustrations.
+
+| Brush | Classic: inward or flat triangles | Steady: inward or flat triangles |
+|---|---:|---:|
+| Standard | 240 | **0** |
+| Clay | 136 | **0** |
+
+The test checks each triangle’s signed orientation relative to the sphere center. This detects folds on this outward-relief fixture, not every possible self-intersection. Counts can vary with viewport size. It also requires the new stroke to change the mesh.
+
+**What changed?** Repeated dabs used to chase the displaced surface. Recomputing normals between input events also made the result depend on how a browser grouped pen samples. Steady picks and displaces against the geometry and normals at stroke start. Pressure accumulates toward a smooth limit of 34% of radius for Standard and 26% for Clay, before masking. Clay uses a broader footprint. Steady caps requested spacing at 14% of radius (1 px minimum) and reduces flow for closely spaced dabs. Extremely long jumps are limited to 256 interpolated dabs per segment.
+
 ## Dragon Duel: live stress test
 
 **Try it yourself:** choose **New → Open Dragon Duel**. This replaces the current sculpt in one undoable step. Two opposing dragons, their horns, teeth, scales and sparks are real painted geometry, not a background image. Turn on **Stay on part** and drag a horn with Move, or use **I → Select only → Transform part** to pose a tooth. This is a single-level assembly, not a welded, print-ready solid.
@@ -30,9 +47,11 @@ ClayMaker is designed with interoperability in mind. ClayMaker clayfiles should 
 | Vertices | 65,528 of 65,538 allowed |
 | Triangles | 130,464 of 131,072 allowed |
 | Connected painted parts | 148 |
-| Desktop, 1280 × 820 | 74/74 checks passed |
-| Compact, 660 × 760 | 74/74 checks passed |
+| Desktop, 1280 × 820 | 82/82 checks passed |
+| Compact, 660 × 760 | 82/82 checks passed |
 | Edited project | About 10.27 MB; stroke footprint varies with viewport size |
+
+**Does input batching change the sculpt?** Dragon Duel replays a pressure-varying, 96-sample path on a dragon with Standard and Clay. Each brush receives individual events, then the exact same samples in one coalesced event. Both must deform the surface, give identical Float32 positions, stay within the tested displacement bound, and roll back the project, GPU buffers and history on cancellation. This regression failed before Steady buildup on both layouts.
 
 **What did those checks prove?** [The live test](tests/duel.js) opens the example through the New panel. It exercises **all 13 brushes** through the canvas handlers. Synthetic pen strokes vary pressure on Standard, Move, Clay, Layer, Crease, Smooth, Relax, Mask, Pinch, Flatten, Polish and Paint. Stamp uses mouse input. Before those strokes, the test starts a keyboard stroke and cancels it with Escape, then interrupts a touch stroke with a second finger. Both must restore the original project and GPU buffers without adding history. **Front faces only** and **Stay on part** run together. Before each stroke, the test independently checks that the target has points facing both toward and away from the camera. Every brush must change its target without editing other parts or any back-facing point. A separate [thin-shell regression](test.js) checks Mask, Paint and Move on two closely spaced sheets with opposite winding, including painting fine vertices from a coarse cage. The test recomputes full normals and reads back the WebGL position, normal, mask and paint buffers after each stroke. It checks one undo step per stroke, exact undo/redo of the project text, and capacity guards for subdivision and an oversized duplicate.
 
@@ -103,10 +122,13 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 ### Downloaded models: what really came back?
 
-**33 files from 20 public repositories.** Thirty-two imported, reopened as editable projects and passed **160/160 geometry comparisons**. One unsupported animation was correctly rejected, not counted as a successful import. This suite is separate from the generated fixtures below. These are complete public sample files, not tests performed inside the original desktop software.
+**36 files from 21 public repositories.** Thirty-five imported, reopened as editable projects and passed **175/175 geometry comparisons**. One unsupported animation was correctly rejected, not counted as a successful import. This suite is separate from the generated fixtures below. These are complete public sample files, not tests performed inside the original desktop software.
 
 | Source and sample | Input | Triangles checked | Largest absolute coordinate difference¹ |
 |---|---|---:|---:|
+| [WebGL Fundamentals windmill](https://github.com/gfxfundamentals/webgl-fundamentals/tree/master/webgl/resources/models/windmill) | OBJ, Blender export | 2,722 | 9.5367e−7 |
+| [libigl bumpy](https://github.com/libigl/libigl-tutorial-data/blob/644dd4104843b6d736745d9dafbd70bf8d175648/bumpy.off) | OFF | 2,496 | 2.9922e−7 |
+| [Assimp box](https://github.com/assimp/assimp/blob/master/test/models/OBJ/box.obj) | OBJ | 12 | 0 |
 | [libigl decimated knight](https://github.com/libigl/libigl-tutorial-data) | OFF | 1,000 | 1.4901e−8 |
 | [libigl camel head](https://github.com/libigl/libigl-tutorial-data) | OFF | 22,704 | 3.0437e−8 |
 | [libigl three holes](https://github.com/libigl/libigl-tutorial-data) | OFF | 7,200 | 4.4601e−8 |
@@ -146,12 +168,12 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 **Reproduce:** run `python tests/interop.py --models` from the repository root with Python 3, curl and Edge, or append a Chromium executable path. The runner downloads each model from `https://raw.githubusercontent.com/` plus its manifest path, verifies the exact bytes, and serves the temporary files only on localhost. If an upstream branch changes its sample, verification stops rather than silently testing a different file. Expected final line:
 
 ```text
-32 models; 160 geometry comparisons; 1 expected rejection. PASS
+35 models; 175 geometry comparisons; 1 expected rejection. PASS
 ```
 
-**What counts as passing?** Three.js r128 reads OBJ, GLB, PLY and STL, applying GLB world transforms. OFF uses a separate text reference and Assimp as described below. ClayMaker imports the same source bytes, saves a `.clay.obj`, reopens it and must reproduce identical project text. The test reads that project as OBJ plus fresh GLB, OFF, PLY and STL exports from the reopened project. Each of the five paths must match the reference corner count, order and XYZ positions. That covers **363,065 triangles per path (1,815,325 across the five outputs, excluding Dragon Duel)**. The maximum absolute error must not exceed `0.000001 × max(1, largest absolute source coordinate)` for that model. This measures geometry, not textures, animation, vertex identity, colors or third-party preservation of editing metadata.
+**What counts as passing?** Three.js r128 reads OBJ, GLB, PLY and STL, applying GLB world transforms. OFF uses a separate text reference and Assimp as described below. ClayMaker imports the same source bytes, saves a `.clay.obj`, reopens it and must reproduce identical project text. The test reads that project as OBJ plus fresh GLB, OFF, PLY and STL exports from the reopened project. Each of the five paths must match the reference corner count, order and XYZ positions. That covers **368,295 triangles per path (1,841,475 across the five outputs, excluding Dragon Duel)**. The maximum absolute error must not exceed `0.000001 × max(1, largest absolute source coordinate)` for that model. This measures geometry, not textures, animation, vertex identity, colors or third-party preservation of editing metadata.
 
-**How is OFF verified?** The nine downloaded OFF models contain 100,386 triangles. The [test reader](tests/models.js) independently expands the raw numbers and zero-based indices of these triangle-only fixtures and every exported OFF. Assimp via assimpjs 0.0.10 must also open each file and recover the same ordered triangle coordinates. The table above compares original and exported coordinates using the full text precision, not Assimp’s rounded JSON.
+**How is OFF verified?** The ten downloaded OFF models contain 102,882 triangles. The [test reader](tests/models.js) independently expands the raw numbers and zero-based indices of these triangle-only fixtures and every exported OFF. Assimp via assimpjs 0.0.10 must also open each file and recover the same ordered triangle coordinates. The table above compares original and exported coordinates using the full text precision, not Assimp’s rounded JSON.
 
 The first comparison using Assimp JSON directly failed on eight models. Its six-significant-digit formatting can introduce more error than the geometry conversion. We kept the original geometry threshold and separately check each Assimp coordinate against its OFF text value: at most half a unit in the sixth significant digit plus `2e−7 × |value|` for float conversion. The largest observed JSON difference was **0.000522347** source units. The raw log records that separately. These checks do not establish that the MeshLab or CGAL desktop tools themselves opened a ClayMaker project.
 
@@ -469,6 +491,8 @@ For K selected points, selection and neighborhood setup cost O(V × S + F) time 
 **Stay on part:** open [tests/part-benchmark.html](tests/part-benchmark.html) locally. On Woodland’s first spot (1,026 of 29,718 vertices), 80 Standard dabs plus normal updates took **106.20 ms** using a full scan with the rest masked versus **6.20 ms** using the cached part. Positions and normals matched exactly after every run. Edge median of seven runs after warmup; excludes topology setup, picking, history and rendering. Building the part lists costs O(V + F) time and space per level. With one brush center, this kernel then visits O(vertices + faces in the part) per dab. For one large connected mesh the worst case remains linear in the whole mesh. This is not an end-to-end frame rate measurement.
 
 **Mask filters:** [tests/filter-benchmark.html](tests/filter-benchmark.html) times ten cycles of Grow, Blur and Shrink on 65,538 points. Median of seven runs in Edge: **229.90 ms** traversing triangle edges vs **31.10 ms** with cached neighbors. Final weights matched exactly. This measures repeated filtering after setup, not history snapshots or rendering. Each pass remains O(V + F), but reuses scratch storage. Island discovery also costs O(V + F) once per topology. A cached surface hit maps to its part in O(1); changing a mask still needs an undo snapshot.
+
+**Steady buildup benchmark:** [Run the comparison](tests/paint-benchmark.html) locally in Edge. On a 65,538-vertex sphere, 100 mirrored dabs at radius 0.08 took **130.40 ms full scan vs 12.00 ms indexed** for Standard and **107.20 ms vs 13.30 ms** for Clay. Each indexed run reproduced the full scan’s vertex positions exactly. Medians of seven runs after warmup, including grid construction on the second dab; excludes snapshot, picking, normal updates, drawing and history. This compares two implementations of Steady, not Classic versus Steady. Building the grid takes expected O(V) time and O(V) space. With fixed symmetry, queries visit overlapping cells and their candidates, falling back to a linear scan for broad brushes. Worst case remains O(V) per dab.
 
 **Local brush benchmark:** open [tests/paint-benchmark.html](tests/paint-benchmark.html) in Edge. For 100 mirrored dabs on 65,538 vertices, the median of seven runs including grid construction was:
 

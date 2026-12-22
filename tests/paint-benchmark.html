@@ -27,5 +27,28 @@ for(const mask of [false,true]){
   }
   reports.push(`${field}: full ${median(full).toFixed(2)} ms, indexed ${median(indexed).toFixed(2)} ms. Identical values.`);
 }
+const base=model.p.slice(),frozen=new Float32Array(base.length);
+model.mask.fill(0);normals(model,frozen);
+for(const tool of ['Standard','Clay']){
+  function trace(indexed){
+    model.p.set(base);
+    const state={base,load:new Float32Array(model.mask.length)},start=performance.now();
+    let index;
+    for(let i=0;i<100;i++){
+      if(indexed&&i===1)index=strokeIndex(base);
+      const x=i/200,y=.15*Math.sin(i/12);
+      dab(model,frozen,tool,[x,y,Math.sqrt(1-x*x-y*y)],.08,.4,group,null,1,null,null,index,state);
+    }
+    return performance.now()-start;
+  }
+  const full=[],indexed=[];
+  trace(false);const expected=model.p.slice();trace(true);
+  if(!expected.some((v,j)=>v!==base[j]))throw Error(tool+' no relief');
+  for(let i=0;i<7;i++){
+    full.push(trace(false));indexed.push(trace(true));
+    if(!model.p.every((v,j)=>v===expected[j]))throw Error(tool+' mismatch');
+  }
+  reports.push(`${tool} steady: full ${median(full).toFixed(2)} ms, indexed ${median(indexed).toFixed(2)} ms. Identical positions.`);
+}
 document.title=document.getElementById('result').textContent=reports.join('\n');
 </script>

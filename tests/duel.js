@@ -43,6 +43,22 @@ async function liveDuel(report){
     verify(!drag&&past.length===start&&encode(mesh)===baseline&&verifyGPU(),'touch rollback');
     $('frontOnly').click();
     verify($('frontOnly').getAttribute('aria-pressed')==='true','front filtering enabled');
+    // Replay pressure changes and repeated reversals on the same near-limit mesh.
+    for(const name of ['Standard','Clay']){
+      choose(name);
+      const events=Array.from({length:96},(_,i)=>pointer(-.64+.09*Math.sin(i*.25),.13+.025*Math.sin(i*.5),.6+.4*Math.cos(i*.2)));
+      function trace(batch){
+        canvas.onpointerdown(pointer(-.64,.13,1));
+        if(batch)canvas.onpointermove({...events.at(-1),getCoalescedEvents:()=>events});
+        else events.forEach(e=>canvas.onpointermove(e));
+        const p=mesh.p.slice();canvas.onpointercancel({...events.at(-1),type:'pointercancel'});return p;
+      }
+      const individual=trace(false),grouped=trace(true);
+      verify(individual.some((v,i)=>v!==mesh.p[i]),name+' pressure stress edits');
+      verify(individual.every((v,i)=>v===grouped[i]),name+' identical batched stroke');
+      verify(individual.every((v,i)=>Math.abs(v-mesh.p[i])<=.35*radius()/scale),name+' retracing limit');
+      verify(encode(mesh)===baseline&&verifyGPU()&&past.length===start,name+' stress rollback');
+    }
     const brushes=Array.from($('brushes').children,b=>b.textContent).filter(name=>name!=='Mask');
     brushes.push('Mask');
     verify(brushes.includes('Polish'),'Polish available');

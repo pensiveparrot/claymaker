@@ -129,6 +129,7 @@
       <h2>Brush <span id="currentBrush"></span></h2>
       <p id="polishHelp" role="status" hidden></p>
       <p id="relaxHelp" hidden>Slide points along the surface to even out spacing. Use low strength to keep ridges sharp.</p>
+      <button id="steady" aria-pressed="true" aria-describedby="steadyHelp" title="Limit buildup. Lift to build higher. Turn off for classic behavior.">Steady buildup <span aria-hidden="true">On</span></button>
       <button id="frontOnly" aria-pressed="false" title="Protect points facing away from the camera at stroke start. Not an occlusion test.">Front faces only <span aria-hidden="true">Off</span></button>
       <button id="stayOnPart" aria-pressed="false" title="Keep each stroke and its symmetry copies on the connected part where it starts">Stay on part <span aria-hidden="true">Off</span></button>
       <button id="reverseStroke" aria-pressed="false" title="Reverse brush direction without holding Alt. Alt temporarily flips this setting.">Reverse stroke <span aria-hidden="true">Off</span></button>
@@ -274,7 +275,8 @@
   <h1 id="accessTitle">Input &amp; accessibility</h1>
   <label for="pressureMode">Pen pressure<select id="pressureMode"><option value="soft">Light touch</option><option value="linear" selected>Linear</option><option value="firm">Firm</option><option value="off">Constant</option></select></label>
   <label for="spacing">Stroke spacing <output id="spacingText"></output></label>
-  <input id="spacing" type="range" min="5" max="60" value="14">
+  <input id="spacing" type="range" min="5" max="60" value="14" aria-describedby="steadyHelp">
+  <p id="steadyHelp">Steady buildup limits Standard and Clay to 14% spacing (minimum 1 px). Lift to build higher. Turn it off for classic strokes.</p>
   <label>Finger input navigates only<input type="checkbox" id="touchNav"></label>
   <label>Left-handed layout<input type="checkbox" id="leftHand"></label>
   <label>Larger controls<input type="checkbox" id="largeUI"></label>
@@ -341,7 +343,7 @@
 <script src="mesh.js"></script><script src="duel.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script>
 <script>
 if(location.search==='?test') {
-  const script=document.createElement('script');script.src=location.hash==='#duel'?'tests/duel.js':'test.js';document.body.append(script);
+  const script=document.createElement('script');script.src=location.hash==='#duel'?'tests/duel.js':location.hash==='#ridges'?'tests/ridges.js':'test.js';document.body.append(script);
 }
 </script>
 </body></html>

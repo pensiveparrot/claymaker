@@ -312,6 +312,28 @@ try {
     check(Math.abs(cached[2]-fresh[2])<1e-6,'incremental pick matches rebuild');
   }
   canvas.onpointercancel({...e,type:'pointercancel'});
+  // Retrace a fast pen stroke at the densest spacing, as individual events or one batch.
+  for(const name of ['Standard','Clay']){
+    Array.from($('brushes').children).find(b=>b.textContent===name).click();
+    $('spacing').value=5;$('power').value=100;
+    const pen={...e,pointerType:'pen',pressure:1};
+    const path=Array.from({length:16},(_,i)=>({...pen,clientX:e.clientX+[36,72,36,0][i%4]}));
+    function replay(batch){
+      canvas.onpointerdown(pen);
+      if(batch)canvas.onpointermove({...pen,getCoalescedEvents:()=>path});
+      else path.forEach(sample=>canvas.onpointermove(sample));
+      const result=mesh.p.slice();canvas.onpointercancel({...pen,type:'pointercancel'});
+      return result;
+    }
+    const single=replay(false),batch=replay(true);
+    check(single.some((v,i)=>v!==mesh.p[i])&&single.every((v,i)=>v===batch[i]),name+' consistent across pen event batches');
+    check(single.every((v,i)=>Math.abs(v-mesh.p[i])<=.35*radius()/scale),name+' bounded retracing');
+    check(!$('steady').hidden&&$('steady').getAttribute('aria-pressed')==='true',name+' accessible steady mode');
+    check($('steady').getAttribute('aria-describedby')==='steadyHelp'&&$('steadyHelp').textContent.includes('14%'),'steady spacing limit explained');
+    $('steady').click();check($('steady').getAttribute('aria-pressed')==='false','classic buildup available');
+    canvas.onpointerdown(pen);check(!drag.load,'classic uses live surface');canvas.onpointercancel({...pen,type:'pointercancel'});$('steady').click();
+  }
+  $('brushes').firstElementChild.click();$('spacing').value=14;$('power').value=45;
   const chooseStroke=value=>{$('strokePreset').value=value;$('strokePreset').dispatchEvent(new Event('change'))};
   $('rememberStroke').click();chooseStroke('detail');
   check(radius()===18&&falloff===.5&&$('stabilize').value==='12','detail setup');
