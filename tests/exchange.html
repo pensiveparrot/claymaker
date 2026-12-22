@@ -258,7 +258,9 @@ test('ASCII STL welds corners and rejects incomplete or non-finite facets',()=>{
   const file='solid sample\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1e0 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid sample';
   const parse=s=>importSTL(new TextEncoder().encode(s).buffer);
   assert(parse(file).faces.length===3);
-  for(const value of [file.replace('1e0','Infinity'),file.replace('endloop',''),file.replace('endsolid','bad'),file+'\nvertex 0 0 0']){
+  const both=file+'\n'+file.replace('vertex 0 1 0','vertex 0 0 1');
+  assert(parse(both).faces.length===6&&parse(both).mask.length===4);
+  for(const value of [both.slice(0,-10),file+'\nsolid bad',file.replace('1e0','Infinity'),file.replace('endloop',''),file.replace('endsolid','bad'),file+'\nvertex 0 0 0']){
     let failed=false;try{parse(value)}catch{failed=true}assert(failed);
   }
 });

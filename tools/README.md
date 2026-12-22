@@ -194,11 +194,18 @@ print(trial['effects'], trial['files'])
 ```
 
 - `part` is required, one-based. No stroke affects a neighboring component, even with a very large radius. Locked parts reject geometry and paint strokes. Masks remain editable. A failed request writes no job artifacts.
-- `brush`: `Standard` or `Clay` uses the editor’s Steady displacement curve along frozen normals. `Mask` adds protection; negative strength subtracts it. `Paint` requires three `rgb` integers from 0 to 255 and honors masks. Negative Paint strength erases; still supply `rgb`. Do not supply `rgb` to other brushes.
+- `brush`: `Pinch` pulls points toward a center; `Crease` adds a narrow cut. `Flatten` projects toward a plane through the dab center; `Polish` trims peaks against a weighted local plane (negative strength fills valleys). These four sample the changing positions with stroke-start normals and scan the target component on every dab, O(S × D) for S active points and D samples. Start at strength 0.15 and inspect before increasing it. Avoid repeating the same center unintentionally.
+- `Standard` or `Clay` uses the editor’s Steady displacement curve along frozen normals. `Mask` adds protection; negative strength subtracts it. `Paint` requires three `rgb` integers from 0 to 255 and honors masks. Negative Paint strength erases; still supply `rgb`. Do not supply `rgb` to other brushes.
 - `strength` ranges from −1 to 1. Radius is 0.00001–2. `path` is an ordered list of 1–128 XYZ dab centers. These are explicit samples, not an interpolated polyline. For a continuous ridge start with spacing around 10% of radius. The brush uses 3D distance, not front-facing or visibility tests. Symmetry is off. Up to 32 strokes and 512 total samples per job.
 - Every stroke sees the previous result. Mask first to protect a detail; use negative Mask to uncover it later. Geometry and mask edits propagate to higher levels. Paint reaches every level. Separate geometry strokes lift the brush and reset the buildup limit. An edit does not automatically reposition joint pivots.
 - `effects` lists the changed vertex count per stroke, not the number of dab hits. It counts active vertices for Mask and geometry, all levels for Paint. A zero is valid for a miss or a protected area. `strokeBytes` counts bytes copied for stroke before-images, not total allocation or output size.
-- The first component lookup builds or reuses the topology index. A paint stroke then copies four bytes per component point. Geometry copies the position channel, masks the weight channel. The runner reuses scratch arrays and may build a spatial grid for repeated small dabs; broad paths can still scan every point in the target for every sample.
+- The first component lookup builds or reuses the topology index. A paint stroke then copies four bytes per component point. At the finest level, geometry copies 12 bytes and masks copy four bytes per selected point. On coarser levels, geometry and masks still copy the whole edited channel so propagation can read the parent edges. The two-triangle regression checks 48 copied bytes total for a mask and Standard stroke on one triangle. The runner reuses scratch arrays and may build a spatial grid for repeated small dabs; broad paths can still scan every point in the target for every sample.
+
+**Practice request:** two coincident spheres, one polished. The second sphere is intentionally unchanged; open the output project and Solo part 1 to see the edit. Compare `effects` and `strokeBytes` against a second build using `Crease` instead.
+
+```json
+{"primitives":[{"shape":"Sphere","size":[1,1,1]},{"shape":"Sphere","size":[1,1,1]}],"strokes":[{"part":1,"brush":"Polish","strength":0.6,"radius":0.3,"path":[[0,0,0.5]]}]}
+```
 
 ### Review and iterate
 

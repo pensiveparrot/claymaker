@@ -146,6 +146,12 @@ function canvasKey(e){
       aim[1]=Math.max(0,Math.min(canvas.clientHeight-1,aim[1]+dir[1]*step));
       canvas.onpointermove(keyPointer(e,'pointermove'));
     }
+  }else if(!drag&&!preview&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&['PageUp','PageDown'].includes(e.key)){
+    const buttons=$('brushes').children,count=buttons.length;
+    const current=Array.from(buttons).findIndex(b=>b.textContent===brush);
+    const next=(current+count+(e.key==='PageDown'?1:-1))%count;
+    buttons[next].click();canvas.focus({preventScroll:true});
+    $('status').textContent=`${brush} · Brush ${next+1} of ${count}`;
   }else if(e.key==='Enter'){
     if(!e.repeat){
       if(drag)canvas.onpointerup(keyPointer(e,'pointerup'));

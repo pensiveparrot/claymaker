@@ -89,34 +89,35 @@ function applyStroke(model,{part,brush,strength,radius,path,rgb},scratch){
   const id=part-1,paint=brush==='Paint',mask=brush==='Mask';
   if(!mask&&model.levels[0].locks?.[id])throw Error(`Part ${part} is locked`);
   const patch=islandPatch(model,id),ids=paint?meshIslands(model).groups[id]:patch.vertices;
-  // Only the edited channel needs a before image. Keep global indices but
-  // copy just this island for paint; unlike geometry it has no edge propagation.
+  // Fine-level propagation reads parents outside the edited island. Otherwise
+  // only the selected vertices need a before image, even for geometry.
   const channel=paint?'paint':mask?'weights':'positions',src=model[channel];
   const old=scratch[channel]??=new src.constructor(src.length);
-  if(paint){
-    for(const v of ids)for(let j=v*4;j<v*4+4;j++)old[j]=src[j];
-    scratch.bytes+=ids.length*4;
+  const width=paint?4:mask?1:3,steady=brush==='Standard'||brush==='Clay';
+  if(paint||model.level===model.levels.length-1){
+    for(const v of ids)for(let j=v*width;j<(v+1)*width;j++)old[j]=src[j];
+    scratch.bytes+=ids.length*width*src.BYTES_PER_ELEMENT;
   }else{old.set(src);scratch.bytes+=src.byteLength}
   const before=atLevel({...model,[channel]:old},model.level),state={before};
-  if(!mask){
+  if(paint||steady){
     const coverage=scratch.coverage??=new Float32Array(model.weights.length);
     for(const v of ids)coverage[v]=0;
     if(paint)state.coverage=coverage;
-    else{
-      scratch.normal??=new Float32Array(model.p.length);
-      normals(model,scratch.normal,patch);
-      state.base=before.p;state.load=coverage;
-    }
+    else{state.base=before.p;state.load=coverage}
+  }
+  if(!mask&&!paint){
+    scratch.normal??=new Float32Array(model.p.length);
+    normals(model,scratch.normal,patch);
   }
   // Dab centers are explicit samples in the rest mesh, not screen pixels.
   const points=paint?model.positions:before.p,group=symmetryGroup();
-  const index=path.length>1&&gridWorthwhile(ids.length,radius,1)?strokeIndex(points,ids):()=>ids;
+  const index=(paint||mask||steady)&&path.length>1&&gridWorthwhile(ids.length,radius,1)?strokeIndex(points,ids):()=>ids;
   for(const center of path){
     if(paint)paintDab(model,rgb,strength,center,radius,group,1,null,index,state);
     else dab(model,scratch.normal,brush,center,radius,strength,group,null,1,null,null,index,state);
   }
   if(!paint)propagate(model,before);
-  const field=paint?'paint':mask?'mask':'p',width=paint?4:mask?1:3;
+  const field=paint?'paint':mask?'mask':'p';
   let changed=0;
   for(const v of ids)for(let j=v*width;j<(v+1)*width;j++){
     if(model[field][j]!==before[field][j]){changed++;break}

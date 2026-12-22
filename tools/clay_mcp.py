@@ -29,7 +29,7 @@ change = obj(dict(joint=integer(0, 127), part=integer(1, 65538), parent=integer(
                   name=dict(type='string', minLength=1, maxLength=48), axis=dict(enum=['X','Y','Z']),
                   pivot=dict(type='array', minItems=3, maxItems=3, items=dict(type='number', minimum=-10000, maximum=10000)),
                   keys=dict(type='array', maxItems=119, items=dict(type='array', minItems=2, maxItems=2, items=dict(type='number')))))
-stroke = obj(dict(part=integer(1,65538), brush=dict(enum=['Standard','Clay','Paint','Mask']),
+stroke = obj(dict(part=integer(1,65538), brush=dict(enum=['Standard','Clay','Pinch','Crease','Flatten','Polish','Paint','Mask']),
                   strength=dict(type='number',minimum=-1,maximum=1), radius=dict(type='number',minimum=0.00001,maximum=2),
                   path=dict(type='array',minItems=1,maxItems=128,items=change['properties']['pivot']),
                   rgb=dict(type='array',minItems=3,maxItems=3,items=integer(0,255))),

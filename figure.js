@@ -12,7 +12,9 @@ function inkDancer(){
     wand=joint('Brush staff',arm,173,247,-7),hand=joint('Glove',chest,249,119,-6),
     wind=joint('Ink trails',stand,201,251,4),
     leftDrop=joint('Left pendant',head,196,75,9),rightDrop=joint('Right pendant',head,256,75,-9);
-  const tuft=joint('Bristles',wand,111,331,0);
+  const tuft=joint('Bristles',wand,111,331,0),panel=joint('Brocade',body,218,172,0);
+  // The overlapping embroidered flap swings from the belt, not the skirt hem.
+  joints[panel].push([[16,-2],[33,-4],[57,1],[78,3],[96,2],[111,-1]]);
   // The tuft trails direction changes; its root stays seated in the ferrule.
   joints[tuft].push([[12,4],[35,1],[49,-3.5],[73,-4],[89,1],[108,3.5]]);
   // The head leads, then the ribbons and the brush follow at different times.
@@ -102,7 +104,7 @@ function inkDancer(){
   for(let j=0;j<3;j++)for(const side of [-1,1]){
     const x=231+j*4,y=208+j*14;
     line(gold,54,1,x,y+6,x+side*8,y-1,x+side*5,y-5,x,y);
-    oval(light,x,y,56,1.8,2.6,1,0,8);
+    oval(light,x+side*7,y-2,56,1.8,2.6,1,0,8);
   }
   // Twin embroidered vines follow the flared side panels of the robe.
   for(const s of [-1,1]){
@@ -132,7 +134,7 @@ function inkDancer(){
     oval(cream,x,69,34,7,6,3);oval(0x563672,x,69,37,5.1,6,2);
     oval(0xa27acc,x,71,39,4,3.5,1);oval(black,x,68,40,2.5,4,1);
     oval(0xffffff,x-1.6,66,42,1.6,1.7,.7);oval(0xffffff,x+2,71,42,1,1,.6);
-    line(black,40,1.2,x-6,66,x,63,x+6,65,x+s*8,63);
+    line(black,40,1.2,x-s*6,66,x,63,x+s*6,65,x+s*8,63);
     line(hair,34,.85,x-5,59,x,57,x+5,58);
     oval(0xf7a79d,x+s*5,77,31,4,1.6,1);
     oval(hair,226+s*32,55,8,8,32,15,-s*3);
@@ -214,14 +216,16 @@ function inkDancer(){
   }
   // Raised brocade tabard, side ties and boot straps. Append trim so existing
   // numbered selections on the staff and costume stay stable.
-  bone=body;
+  bone=panel;
   sweep(black,[[218,172,0],[221,185,10,3],[238,219,12,4],[249,252,13,4],[251,258,0]],57,20);
   for(const s of [-1,1]){
+    bone=panel;
     line(cream,61,1,221+s*9,185,238+s*12,219,249+s*12,252,251,257);
     for(let i=0;i<4;i++){
       const x=229+5*i,y=200+14*i;
       line(light,63,.85,x,y+5,x+s*6,y,x+s*5,y-4,x+s*2,y-2,x+s*4,y);
     }
+    bone=body;
     const x=275+s*5;
     line(black,44,2,275,229,x+s*5,224,x+s*7,230,275,229,x,242);
     oval(gold,x,242,45,1.3,2,1,0,8);
@@ -242,7 +246,7 @@ function inkDancer(){
   for(let i=0;i<3;i++)line(red,69,1,168-i*2,105+3*i,165-i*2,108+3*i);
   const result=singleLevel(new Float32Array(p),new Float32Array(p.length/3),new Uint32Array(faces));
   const hinges=joints.map(()=>[2,0]);
-  hinges[tuft]=[2,50/246];hinges[head]=[1,8/246];hinges[leg]=[0,10/246];hinges[hand]=[0,45/246];
+  hinges[panel]=[2,57/246];hinges[tuft]=[2,50/246];hinges[head]=[1,8/246];hinges[leg]=[0,10/246];hinges[hand]=[0,45/246];
   result.paint.set(colors);Object.assign(result.levels[0],{name:'Ink Dancer',rig:{joints,runs,hinges}});
   return result;
 }

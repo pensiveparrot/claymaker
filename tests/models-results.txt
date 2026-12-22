@@ -1,3 +1,9 @@
+3ede9058a04f/bilinear_cube_level0.obj: X hinge; 990 bytes; 26 vertices; 48 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 3.0698e-8
+0957630967f2/bilinear_cube_level1.obj: Y hinge; 4035 bytes; 98 vertices; 192 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 3.3547e-8
+7633882f4fe9/bilinear_cube_level2.obj: Z hinge; 17971 bytes; 386 vertices; 768 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 4.0197e-8
+45c6d5078abb/bilinear_cube_level3.obj: X hinge; 77412 bytes; 1538 vertices; 3072 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 4.0686e-8
+f45561538e2b/cube.stl: Y hinge; 684 bytes; 8 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+3aaff883712d/multiCollapse.stl: Z hinge; 2049 bytes; 11 vertices; 13 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073 / 9.7156e-7
 dcfcd1813511/cuboctahedron_with_hole.obj: X hinge; 1518 bytes; 12 vertices; 24 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 febeaac27caa/Box.glb: Y hinge; 1612 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16
 765342e57632/sphere.obj: Z hinge; 23287 bytes; 482 vertices; 960 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
@@ -168,11 +174,11 @@ c9946c4bb803/featuretype.STL: Z hinge; 173884 bytes; 2010 vertices; 3476 triangl
 196ea36c66e9/box.STL: Y hinge; 447784 bytes; 4455 vertices; 8954 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.0702e-7
 c007ebd11e54/armadillo.obj: Z hinge; 4036311 bytes; 43243 vertices; 86482 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 4.3961e-8
 0738b5e8608f/spot.obj: X hinge; 330624 bytes; 2930 vertices; 5856 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 7.5907e-8
-Downloaded models with new keyed root: 166 GLB returns; 533977 Three.js posed vertices; max normalized error 0.000006328983369344177
+Downloaded models with new keyed root: 172 GLB returns; 536044 Three.js posed vertices; max normalized error 0.000006328983369344177
 Additional generated Ink Dancer: 56276 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Animated GLB reopened with exact joint tree, keyframes, bindings and rest vertices.
-Bundled Ink Dancer matches all 2318444 bytes of the tested export.
-Three.js animated Ink Dancer: 14 tracks; 120 poses x 28694 vertices; max error 4.2095493979488197e-8
+Bundled Ink Dancer matches all 2320924 bytes of the tested export.
+Three.js animated Ink Dancer: 15 tracks; 120 poses x 28694 vertices; max error 4.2095493979488197e-8
 Additional generated Dragon Duel: 130464 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Assimp OFF cross-check: max AssJSON error 0.000522347 vs raw OFF coordinates
-166 models; 830 geometry comparisons; 3 expected rejections. PASS
+172 models; 860 geometry comparisons; 3 expected rejections. PASS

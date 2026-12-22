@@ -281,7 +281,7 @@ function off({p,faces,levels}){
   for(let i=0;i<faces.length;i+=3)lines.push(`3 ${faces[i]} ${faces[i+1]} ${faces[i+2]}`);
   return lines.join('\n')+'\n';
 }
-// Stream exactly one ASCII solid; never accept a partial last triangle.
+// Stream consecutive complete ASCII solids into one exact-coordinate weld.
 function* asciiFacets(bytes){
   const lines=new TextDecoder().decode(bytes).matchAll(/[^\r\n]+/g);
   function next(){
@@ -303,8 +303,10 @@ function* asciiFacets(bytes){
   while(true){
     const line=next();
     if(/^endsolid( |$)/.test(line)){
-      if(next())throw Error('Expected one ASCII STL solid.');
-      return;
+      const header=next();
+      if(!header)return;
+      if(!/^solid( |$)/.test(header))throw Error('Expected another STL solid.');
+      continue;
     }
     vector(line,'facet normal');
     if(next()!=='outer loop')throw Error('Missing STL outer loop.');

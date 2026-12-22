@@ -46,7 +46,11 @@ async function testFigure(){
   const jointCount=rig.joints.length;
   const tuft=rig.joints.findIndex(j=>j[0]==='Bristles');
   verify(tuft>0&&rig.joints[tuft][1]===8&&rig.joints[tuft][5].length>=4,'keyed bristles follow staff');
-  verify(jointCount>=14&&meshIslands(mesh).groups.length>=270,'detailed articulated assembly');
+  const tab=rig.joints.findIndex(j=>j[0]==='Brocade');
+  verify(tab===14&&rig.joints[tab][1]===1&&rig.joints[tab][5].length>=5,'independent embroidered panel');
+  const panel=meshIslands(mesh).groups.filter(g=>partJoint(rig,g[0])===tab);
+  verify(panel.length===11&&panel.every(g=>g.every(v=>partJoint(rig,v)===tab)),'tabard piping and embroidery move together');
+  verify(jointCount>=15&&meshIslands(mesh).groups.length>=270,'detailed articulated assembly');
   const run=rig.runs.findIndex(([,id])=>id===tuft),root=rig.runs[run-1][0]*3;
   const rotatePoint=(m,i)=>[0,4,8].map(r=>m[r]*rest[i]+m[r+1]*rest[i+1]+m[r+2]*rest[i+2]+m[r+3]);
   let flex=0;
@@ -204,10 +208,18 @@ async function testFigure(){
   verify(pigment.every((v,i)=>v===colorBytes[i])&&!drag,'sample facial pigment with keyboard');
   verify(encode(mesh)===text&&solo,'sampling preserves rig, geometry and isolation');
   choosePigment(priorColor);
+  let sharedNormals;
+  const untouched=3*meshIslands(mesh).groups.find(g=>!target.has(g[0]))[0];
   for(const button of $('brushes').children){
     button.click();const name=button.textContent,field=name==='Paint'?'paint':name==='Mask'?'weights':'positions';
     const width=field==='paint'?4:field==='weights'?1:3,before=mesh[field].slice();
     canvas.onpointerdown(at(-10,0));
+    if(['Standard','Clay','Layer'].includes(name)){
+      sharedNormals??=drag.baseNormals;
+      verify(drag.baseNormals===sharedNormals&&sharedNormals!==n,name+' reuses isolated normal scratch');
+      if(name!=='Standard')verify(sharedNormals[untouched]===123,name+' skips hidden normal copies');
+      sharedNormals[untouched]=123;
+    }
     for(let k=1;k<=8;k++)canvas.onpointermove(at(-10+4*k,k));
     canvas.onpointerup({...at(22,8),type:'pointerup'});
     verify(mesh[field].some((v,i)=>v!==before[i]),name+' solo edits');

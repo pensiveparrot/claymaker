@@ -693,6 +693,18 @@ function cursor(e){
 function showForce(e){
   $('ring').style.setProperty('--force',strokePressure(e)*Number($('power').value)/100);
 }
+// Only one drag can own this scratch buffer. For an isolated stroke every
+// lookup is constrained to partIds, so stale entries outside it are unused.
+let isolatedNormals;
+function freezeNormals(ids){
+  if(!ids||ids.length*3>=n.length*.75)return n.slice();
+  if(isolatedNormals?.length!==n.length)isolatedNormals=new Float32Array(n.length);
+  for(const v of ids){
+    const i=3*v;
+    isolatedNormals[i]=n[i];isolatedNormals[i+1]=n[i+1];isolatedNormals[i+2]=n[i+2];
+  }
+  return isolatedNormals;
+}
 function stamp(center,e,delta,pressure=strokePressure(e)){
   const power=pressure*Number($('power').value)/100;
   if(drag.tool==='Paint'||drag.tool==='Mask'||drag.base){
@@ -783,7 +795,7 @@ canvas.onpointerdown=e=>{
       drag.ids=moveSelection(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds);
       drag.patch=drag.partPatch||normalPatch(mesh,drag.ids);
     }
-    if(tool==='Layer'||drag.load){drag.base=drag.before.p;drag.baseNormals=n.slice()}
+    if(tool==='Layer'||drag.load){drag.base=drag.before.p;drag.baseNormals=freezeNormals(drag.partIds)}
     if(tool==='Layer'){
       drag.peak=new Float32Array(mesh.mask.length);drag.height=Number($('layerHeight').value)/100;
     }
@@ -825,6 +837,7 @@ function movePointer(e,force=strokePressure(e)){
     if(distance<=drag.leash){drag.pressure=force;return}
   }
   const dx=x-drag.x,dy=y-drag.y;
+  if(!dx&&!dy&&(drag.tool==='Orbit'||drag.tool==='Pan'))return;
   if(drag.tool==='Orbit'){yaw+=dx*.009;pitch+=dy*.009;camera()}
   else if(drag.tool==='Pan'){panX+=dx;panY+=dy;camera()}
   else if(drag.tool==='Move'){
@@ -881,7 +894,8 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
   // pressure, so interpolate that last segment at the last contact force.
   const anchored=drag.tool==='Move'||drag.imprint;
   const moved=!anchored||drag.lastX!==e.clientX||drag.lastY!==e.clientY;
-  if(e.type==='pointerup'&&drag.center&&moved&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){
+  const navigate=drag.tool==='Orbit'||drag.tool==='Pan';
+  if(e.type==='pointerup'&&(drag.center||navigate)&&moved&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){
     if(movePointer(e,drag.pressure))refresh(true,drag.partPatch);
   }
   const {before,tool,sign,imprint}=drag;drag=null;

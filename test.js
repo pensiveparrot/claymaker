@@ -348,13 +348,24 @@ try {
   check(+$('power').value===priorPower+1,'single percent strength');
   canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'<',shiftKey:true,bubbles:true}));
   check(+$('power').value===priorPower,'restore strength');
+  const toolsInOrder=Array.from($('brushes').children,b=>b.textContent),startTool=toolsInOrder.indexOf(brush);
+  for(let i=1;i<=toolsInOrder.length;i++){
+    keyPress('PageDown');check(brush===toolsInOrder[(startTool+i)%toolsInOrder.length]&&$('status').textContent.includes(brush)&&document.activeElement===canvas,'keyboard brush cycle '+i);
+  }
+  keyPress('PageUp');keyPress('PageDown');check(brush===toolsInOrder[startTool],'reverse brush navigation');
   keyPress('Enter');keyPress('ArrowRight');
   check(drag?.id===-1&&hit(x,y)[2]>1,'keyboard stroke');
   keyPress('Escape');check(!drag&&encode(mesh)===initial,'cancel keyboard stroke');
   keyPress('Enter');keyPress('ArrowLeft');keyPress('Enter');
   check(!drag&&past.length===1,'keyboard undo grouping');$('undo').click();
   const unpanned=hit(x,y);
-  $('navPan').click();canvas.onpointerdown(e);canvas.onpointermove({...e,clientX:e.clientX+12,clientY:e.clientY+41});canvas.onpointerup(e);
+  $('navPan').click();canvas.onpointerdown(e);canvas.onpointermove({...e,clientX:e.clientX+8,clientY:e.clientY+29});
+  canvas.onpointerup({...e,type:'pointerup',clientX:e.clientX+12,clientY:e.clientY+41});
+  check(panX===12&&panY===41,'pan includes final segment at release');
+  $('navOrbit').click();const startYaw=yaw;
+  canvas.onpointerdown(e);canvas.onpointerup({...e,type:'pointerup',clientX:e.clientX+20});
+  check(Math.abs(yaw-startYaw-.18)<1e-6,'quick orbit without move event');
+  canvas.onpointerdown(e);canvas.onpointerup({...e,type:'pointerup',clientX:e.clientX-20});
   check(panY===41&&hit(x+12,y+41)?.every((v,i)=>Math.abs(v-unpanned[i])<1e-6),'panned brush hits rendered surface');
   check(panX===12&&encode(mesh)===initial,'pan over mesh');$('navDraw').click();
   const atCenter=hit(x,y);$('zoomIn').click();
