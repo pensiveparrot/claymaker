@@ -126,9 +126,26 @@ aside nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #startLevel{grid-template-columns:repeat(3,1fr);gap:3px}
 #startLevel button{padding:7px 1px;font-size:12px}
 #builder p{font-size:12px;line-height:1.5;color:#b9bec9;margin:10px 0 0}
-#builderActions{position:sticky;bottom:0;display:grid;grid-template-columns:2fr 3fr;gap:6px;background:var(--panel);box-shadow:0 -1px var(--line)}
+#builderActions,#transformActions{position:sticky;bottom:0;display:grid;grid-template-columns:2fr 3fr;gap:6px;background:var(--panel);box-shadow:0 -1px var(--line)}
 #builderActions button{padding-inline:2px}
-#createMesh{background:var(--accent);color:#281a14;font-weight:600}
+#createMesh,#applyTransform{background:var(--accent);color:#281a14;font-weight:600}
+#transformPanel h2 button{padding:4px 7px;font-size:11px;letter-spacing:0;text-transform:none}
+#transformPanel p{color:#b9bec9;font-size:12px;line-height:1.5;margin-bottom:0}
+#pivot{margin-top:8px;padding:7px;font-size:12px}
+#transformActions{grid-template-columns:1fr 1fr}
+.axis0{--axis:#ff8585}.axis1{--axis:#80dba1}.axis2{--axis:#76baff}
+.axisRow{color:var(--axis);font-weight:600;min-height:32px;gap:8px}
+.axisRow input[type=range]{min-width:0;flex:1;margin:0;--accent:var(--axis)}
+.axisRow output{color:#d9dce3;text-align:right;min-width:40px}
+#axes{position:absolute;z-index:1;pointer-events:none}
+#axes i{position:absolute;inset:-6px;width:12px;height:12px;background:#fff;border:2px solid #292b30;border-radius:50%;z-index:1}
+#axes button{position:absolute;left:0;top:-13px;height:26px;transform-origin:0 50%;border:0;padding:0;pointer-events:auto;touch-action:none;background:none;cursor:grab;filter:drop-shadow(0 1px 2px #0009)}
+#axes button:active{cursor:grabbing}
+#axes button:before{content:'';position:absolute;left:0;right:8px;top:12px;height:3px;background:var(--axis)}
+#axes span{position:absolute;right:0;top:0;display:grid;place-items:center;width:26px;height:26px;color:#16181c;font-weight:700;border-radius:50%;background:var(--axis)}
+#axes button:hover span{outline:2px solid white}
+@media(max-width:940px){.viewportTools{flex-wrap:wrap;justify-content:flex-end;max-width:45%}.views{max-width:46%;flex-wrap:wrap}}
+@media(max-width:720px){#transformPanel h2{letter-spacing:0;flex-wrap:wrap}#transformPanel h2 button{padding:3px}#pivot{padding-inline:2px}.viewportTools{flex-direction:column}}
 @media(max-width:720px){#builderActions{grid-template-columns:1fr}#createMesh{grid-row:1}}
 #createMesh:hover{background:#ffbb98}
 @media(max-height:800px){#shapes svg{width:22px}#builder>div{padding:10px}#builder p{margin:8px 0}}

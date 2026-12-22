@@ -75,6 +75,7 @@ function draw(){
   queued=true;
   requestAnimationFrame(()=>{
     queued=false;
+    if(preview?.transform) positionAxes();
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     if(dirty){
@@ -212,7 +213,10 @@ $('pinForm').onsubmit=e=>{
 let preview=null;
 const dimensions=Array.from($('dimensions').querySelectorAll('input'));
 function builderVisible(on){
-  $('builder').hidden=!on;$('inspector').hidden=on;
+  const transforming=!!preview?.transform;
+  $('builder').hidden=!on||transforming;$('inspector').hidden=on;
+  $('transformPanel').hidden=$('axes').hidden=!transforming;
+  $('transform').hidden=on;
   document.body.classList.toggle('building',on);
   for(const node of [document.querySelector('header'),$('brushes'),$('quick'),$('focusMode')]) node.inert=on;
   $('ring').hidden=true;
@@ -252,7 +256,14 @@ function finishPreview(create){
   const result=mesh,saved=preview;
   preview=null;builderVisible(false);
   mesh=saved.original;
-  if(create){result.levels[0].name=saved.kind;checkpoint('New · '+saved.kind);install(result)}
+  if(create&&saved.transform){
+    if(result.positions.some(v=>!Number.isFinite(v)||Math.abs(v)>=10000)){
+      install(mesh);notify('Transform exceeds the project coordinate limit.',true);return;
+    }
+    if(result.positions.some((v,i)=>v!==mesh.positions[i])) checkpoint('Transform');
+    install(result);
+  }
+  else if(create){result.levels[0].name=saved.kind;checkpoint('New · '+saved.kind);install(result)}
   else {
     ({yaw,pitch,zoom,panX,panY,wire}=saved);
     $('wire').setAttribute('aria-pressed',wire);
@@ -544,6 +555,7 @@ window.onkeydown=e=>{
   if(document.querySelector('dialog[open]'))return;
   if(e.target===$('pinName')){if(key==='escape')e.target.blur();return}
   if(preview){
+    if(preview.transform&&key==='enter'&&!e.target.matches('button,select')){e.preventDefault();finishPreview(true)}
     if(key==='escape') finishPreview(false);
     if((e.ctrlKey||e.metaKey)&&['s','o','d'].includes(key)) e.preventDefault();
     return;
@@ -551,7 +563,7 @@ window.onkeydown=e=>{
   if(key===' '&&!e.ctrlKey&&!e.metaKey&&(pointer||popup.matches(':popover-open')||!e.target.matches('select,button:focus-visible'))){
     e.preventDefault();if(!e.repeat) showQuick(pointer);return;
   }
-  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({x:'sym',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
+  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({x:'sym',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   if(!drag&&(key==='['||key===']')){$('radius').value=radius()+(key==='['?-5:5);sliders()}
 };

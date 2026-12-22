@@ -40,10 +40,21 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 - **Space** opens the brush menu at your cursor. **[** and **]** resize the brush.
 - **Ctrl** paints a mask. **Ctrl+I** inverts it. **Alt** reverses supported brushes.
 - **X** toggles mirror symmetry. **W** shows wireframe. **F** frames the mesh.
+- **T** opens Transform. **Escape** cancels the preview.
 - **1 / 3 / 7** switch to front, right, and top views.
 - **Shift+D / D** step down or up a subdivision level. **Ctrl+D** adds a level at the top.
 - **Ctrl+Z / Ctrl+Shift+Z** undo and redo.
 - **H** hides the panels. **L** opens Studio. **J** opens History.
+
+## Move, rotate, or resize
+
+Press **T**. Drag a colored axis to move the mesh, or use the sliders for each axis. Orbit to reveal an axis pointing toward the camera. Switch **Linked** to **Independent** to change just one dimension. Double-click a slider to reset it.
+
+Mask areas you want to protect before opening Transform. A partial mask blends the change. Choose **Unmasked center** to rotate around the editable points, or **Local origin** to rotate around the workspace origin. Transforms use local coordinates, not brush symmetry.
+
+**Apply** updates every subdivision level in one undo step. **Cancel** restores the original mesh and view.
+
+![Transform workspace with axis handles and independent scaling](transform.png)
 
 ## Try a different direction
 

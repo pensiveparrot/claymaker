@@ -3,6 +3,24 @@ function check(condition,label){if(!condition)throw Error(label)}
 try {
   const x=canvas.clientWidth/2,y=canvas.clientHeight/2;
   const initial=encode(mesh);
+  $('transform').click();
+  moves[0].value=.25;turns[2].value=90;sizes[0].value=150;sizes[0].oninput();
+  check(sizes.every(i=>i.value==='150'),'linked scale');
+  check(Math.abs(mesh.p[0]-.25)<1e-5&&Math.abs(mesh.p[1]-1.5)<1e-5,'scale rotate translate order');
+  $('cancelTransform').click();check(encode(mesh)===initial&&!past.length,'cancel transform');
+  $('lower').click();$('transform').click();
+  handles[0].setPointerCapture=()=>{};
+  const pointerStart={pointerId:8,button:0,clientX:0,clientY:0,preventDefault(){}};
+  handles[0].onpointerdown(pointerStart);
+  handles[0].onpointermove({...pointerStart,clientX:scale/2});handles[0].onpointerup(pointerStart);
+  check(moves[0].value==='0.5','projected handle');
+  $('applyTransform').click();
+  check(mesh.positions.every((v,i)=>Math.abs(v-past[0].positions[i]-(i%3===0?.5:0))<1e-6),'all subdivision levels transformed');
+  $('undo').click();$('higher').click();check(encode(mesh)===initial,'transform undo');
+  const sample={positions:new Float32Array([1,0,0,1,0,0,1,0,0]),weights:[0,.5,1]};
+  const out=sample.positions.slice();
+  transformPoints(sample,out,[0,0,0],[0,0,0],[0,0,180],[1,1,1]);
+  check(out[0]===-1&&out[4]===1&&out[6]===1,'mask weighted rotation');
   $('about').click();check($('author').open,'author note');$('author').close();
   $('studioMode').click();$('presets').lastElementChild.click();
   check($('lighting').offsetHeight>0&&finish[0]===.09,'studio preset');

@@ -22,13 +22,27 @@
     <div class="views" aria-label="Orthographic views">
       <button id="front" title="Front · 1">Front</button><button id="side" title="Right · 3">Right</button><button id="topView" title="Top · 7">Top</button>
     </div>
+    <div id="axes" hidden aria-hidden="true"><i></i></div>
     <div class="viewportTools">
+      <button id="transform" title="Transform mesh · T">Transform</button>
       <button id="frame" title="Frame mesh · F">⛶ &nbsp;Frame</button>
       <button id="focusMode" title="Toggle focus mode · H" aria-pressed="false">Focus</button>
     </div>
     <button id="quick" title="Brush menu · Space">Brush menu <kbd>Space</kbd></button>
     <div id="modelInfo"><strong id="modelName"></strong><span id="stats"></span></div><button id="wire" title="Toggle wireframe · W" aria-pressed="false">Wireframe</button>
   </section>
+  <aside id="transformPanel" hidden aria-label="Transform mesh">
+    <div>
+      <h2>Transform <button id="resetTransform">Reset</button></h2>
+      <label for="pivot">Pivot</label>
+      <select id="pivot"><option value="selection">Unmasked center</option><option value="origin">Local origin</option></select>
+      <p>Drag an axis to move. Orbit to reveal hidden axes. Masks protect the surface.</p>
+    </div>
+    <div id="translation"><h2>Move</h2></div>
+    <div id="rotationControls"><h2>Rotate</h2></div>
+    <div id="scaleControls"><h2>Scale <button id="linkScale" aria-pressed="true">Linked</button></h2></div>
+    <div id="transformActions"><button id="cancelTransform" title="Escape">Cancel</button><button id="applyTransform" title="Enter">Apply</button></div>
+  </aside>
   <aside id="builder" hidden aria-label="New sculpt">
     <div>
       <h2>New sculpt</h2>
@@ -137,7 +151,7 @@
 </dialog>
 <div id="popup" popover="auto" aria-label="Quick brushes"><nav id="picker"></nav></div>
 <footer><span id="status" role="status"></span><span>Drag background to orbit　 Right drag to pan　 Scroll to zoom</span><span><kbd>Shift</kbd> Smooth　 <kbd>Alt</kbd> Invert　 <kbd>Ctrl</kbd> Mask</span></footer>
-<script src="mesh.js"></script><script src="app.js"></script>
+<script src="mesh.js"></script><script src="app.js"></script><script src="transform.js"></script>
 <script>
 if(location.search==='?test') {
   const script=document.createElement('script');script.src='test.js';document.body.append(script);
