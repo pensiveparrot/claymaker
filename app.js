@@ -153,7 +153,10 @@ function resize(){
   $('resolution').value=`${canvas.width} × ${canvas.height} px`;
   camera();
 }
-function refresh(){normals(mesh,n);dirty=true;draw()}
+function refresh(keepProjection=false){
+  if(!keepProjection)view.matrix=null;
+  normals(mesh,n);dirty=true;draw();
+}
 function controls(){
   $('undo').disabled=!past.length;$('redo').disabled=!future.length;
   $('undo').title=past.length?`Undo ${currentEdit} · Ctrl+Z`:'Undo · Ctrl+Z';
@@ -174,6 +177,7 @@ function controls(){
   $('radialMode').setAttribute('aria-pressed',radial);
   Array.from($('symAxes').children).forEach((button,k)=>button.setAttribute('aria-pressed',radial?radialAxis===k:!!(mirrors&(1<<k))));
   $('currentBrush').textContent=brush;
+  for(const item of $('brushes').children)item.setAttribute('aria-pressed',item.textContent===brush);
   $('stampTools').hidden=brush!=='Stamp';
   $('paintTools').hidden=brush!=='Paint'&&!(brush==='Stamp'&&stampTarget==='Paint');
   $('maskTools').hidden=brush!=='Mask';
@@ -419,6 +423,7 @@ for(const [name,path] of Object.entries(brushIcons)){
   button.classList.toggle('active',name===brush);
   button.onclick=()=>{
     $('brushes').querySelector('.active').classList.remove('active');button.classList.add('active');brush=name;controls();
+    $('navDraw').click();
     if(brush==='Stamp'||brush==='Paint'||brush==='Mask')$('sculptMode').click();
   };
   $('brushes').append(button);
@@ -517,24 +522,28 @@ function cursor(e){
   pointer=[e.clientX,e.clientY];
   const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
   if(!guideQueued){guideQueued=true;requestAnimationFrame(showCopies)}
-  const ring=$('ring');ring.hidden=!!preview||(regionActive()&&!e.ctrlKey);ring.style.left=x+'px';ring.style.top=y+'px';
+  const ring=$('ring');ring.hidden=!!preview||navMode!=='Draw'||(regionActive()&&!e.ctrlKey&&e.pointerType!=='keyboard');ring.style.left=x+'px';ring.style.top=y+'px';
   ring.style.borderColor=e.ctrlKey?'#fff':e.shiftKey?'#7edbff':e.altKey?'#ff6767':brush==='Paint'?$('pigment').value:'#ffab80';
   return [x,y];
 }
-function stamp(center,e,delta){
-  const pressure=e.pointerType==='pen'?e.pressure:1;
+function stamp(center,e,delta,pressure=strokePressure(e)){
   const power=pressure*Number($('power').value)/100;
   if(drag.tool==='Paint') paintDab(mesh,pigment,power*drag.sign,center,radius()/scale,symmetry,falloff);
-  else dab(mesh,n,drag.tool,center,radius()/scale,power*drag.sign,symmetry,delta,falloff);
+  else dab(mesh,n,drag.tool,center,radius()/scale,power*drag.sign,symmetry,delta,falloff,null,view);
   dirty=true;draw();
 }
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerleave=()=>{$('ring').hidden=true;pointer=null};
 canvas.onpointerdown=e=>{
   if(drag||popup.matches(':popover-open')||$('cameraMenu').matches(':popover-open')) return;
-  $('pinName').blur();
-  e.preventDefault();canvas.setPointerCapture(e.pointerId);
+  if(e.pointerType!=='keyboard')canvas.focus({preventScroll:true});
+  e.preventDefault();
+  if(e.pointerType!=='keyboard')canvas.setPointerCapture(e.pointerId);
   const [x,y]=cursor(e);
+  if((navMode!=='Draw'||(e.pointerType==='touch'&&$('touchNav').checked))&&!e.button){
+    drag={id:e.pointerId,x,y,tool:navMode==='Pan'?'Pan':'Orbit'};
+    $('ring').hidden=true;return;
+  }
   if(regionActive()&&e.button===0&&!e.ctrlKey){
     if(e.shiftKey)drag={id:e.pointerId,x,y,tool:'Orbit'};
     else beginRegion(e,x,y);
@@ -545,13 +554,22 @@ canvas.onpointerdown=e=>{
   const tool=center?(e.ctrlKey?'Mask':e.shiftKey?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:e.altKey&&!['Smooth','Move'].includes(tool)?-1:1};
   if(center){
-    drag.before=snapshot(mesh);
+    drag.before=snapshot(mesh);drag.pressure=strokePressure(e);
     if(tool==='Stamp'){beginStamp(e);return}
-    if(tool!=='Move'){stamp(center,e);if(tool!=='Paint'&&tool!=='Mask')refresh()}
+    if(tool!=='Move'){stamp(center,e);if(tool!=='Paint'&&tool!=='Mask')refresh(true)}
   }
 };
 canvas.onpointermove=e=>{
-  if(drag&&drag.id!==e.pointerId) return;
+  if(drag&&drag.id!==e.pointerId)return;
+  const samples=drag?.center&&!drag.imprint&&drag.tool!=='Move'?e.getCoalescedEvents?.():null;
+  // Preserve the sampled path but only recompute normals once per event.
+  let changed=false;
+  if(samples?.length>1){
+    for(const point of samples)if(movePointer(point))changed=true;
+  }else changed=movePointer(e);
+  if(changed)refresh(true);
+};
+function movePointer(e){
   let [x,y]=cursor(e);if(!drag) return;
   if(drag.region){traceRegion(x,y);return}
   if(drag.imprint){previewStamp(e,x,y);return}
@@ -570,10 +588,11 @@ canvas.onpointermove=e=>{
   else if(drag.tool==='Pan'){panX+=dx;panY+=dy;camera()}
   else if(drag.tool==='Move'){
     // Apply total displacement to the original selection, not to a moving falloff.
-    mesh.p.set(drag.before.p);
+    view.matrix=null;mesh.p.set(drag.before.p);
     stamp(drag.center,e,unrotate(rotation,dx/scale,-dy/scale,0));refresh();return;
   } else {
-    const distance=Math.hypot(dx,dy),spacing=Math.max(2,radius()*.14);
+    const distance=Math.hypot(dx,dy),spacing=Math.max(2,radius()*Number($('spacing').value)/100);
+    const pressure=strokePressure(e);
     const steps=Math.min(24,Math.floor(distance/spacing));
     if(!steps) return;
     // Carry the unstamped remainder into the next pointer event.
@@ -581,14 +600,16 @@ canvas.onpointermove=e=>{
     x=drag.x+dx*steps*stride;y=drag.y+dy*steps*stride;
     for(let i=1;i<=steps;i++){
       const point=hit(drag.x+dx*i*stride,drag.y+dy*i*stride);
-      if(point) stamp(point,e);
+      if(point) stamp(point,e,null,drag.pressure+(pressure-drag.pressure)*i*stride);
     }
-    if(drag.tool!=='Mask'&&drag.tool!=='Paint') refresh();
+    drag.pressure+=(pressure-drag.pressure)*steps*stride;
+    drag.x=x;drag.y=y;
+    return drag.tool!=='Mask'&&drag.tool!=='Paint';
   }
   drag.x=x;drag.y=y;
-};
+}
 canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
-  if(drag?.id!==e.pointerId) return;
+  if(!drag||drag.id!==e.pointerId) return;
   if(drag.region){finishRegion(e);return}
   const {before,tool,sign,imprint}=drag;drag=null;
   if(imprint)sliders();
@@ -604,7 +625,8 @@ canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
 };
 canvas.onwheel=e=>{
   e.preventDefault();if(drag)return;
-  const ratio=Math.min(25,Math.max(.08,zoom*Math.exp(-e.deltaY*.001)))/zoom;
+  const units=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;
+  const ratio=Math.min(25,Math.max(.08,zoom*Math.exp(-e.deltaY*units*.001)))/zoom;
   const x=e.offsetX-canvas.clientWidth/2,y=e.offsetY-canvas.clientHeight/2;
   panX=x-(x-panX)*ratio;panY=y-(y-panY)*ratio;
   zoom*=ratio;camera();
@@ -683,7 +705,10 @@ window.ondrop=e=>{
 };
 window.onkeydown=e=>{
   const key=e.key.toLowerCase();
-  if(document.querySelector('dialog[open]'))return;
+  if(document.querySelector('dialog[open]')||e.defaultPrevented)return;
+  if(e.target===canvas&&(!preview||!['Escape','Enter'].includes(e.key))&&canvasKey(e))return;
+  if(e.target.matches('input,select')&&key!=='escape'&&!e.ctrlKey&&!e.metaKey)return;
+  if(!e.ctrlKey&&!e.metaKey&&!$('hotkeys').checked&&key.length===1)return;
   if(e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!drag&&e.target!==$('pinName')){
     const reverse={Digit1:'backView',Digit3:'leftView',Digit7:'bottomView'}[e.code];
     if(reverse){e.preventDefault();$(reverse).click();return}
@@ -704,7 +729,7 @@ window.onkeydown=e=>{
     if((e.ctrlKey||e.metaKey)&&['s','o','d'].includes(key)) e.preventDefault();
     return;
   }
-  if(key===' '&&!e.ctrlKey&&!e.metaKey&&(pointer||popup.matches(':popover-open')||!e.target.matches('select,button:focus-visible'))){
+  if(key===' '&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('select,button:focus-visible')){
     e.preventDefault();if(!e.repeat) showQuick(pointer);return;
   }
   const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];

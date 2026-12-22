@@ -340,29 +340,53 @@ function normals({p,faces},n) {
     }
   }
   for(let i=0;i<n.length;i+=3) {
-    const len=Math.hypot(n[i],n[i+1],n[i+2])||1;
+    const len=Math.sqrt(n[i]*n[i]+n[i+1]*n[i+1]+n[i+2]*n[i+2])||1;
     n[i]/=len;n[i+1]/=len;n[i+2]/=len;
   }
 }
 // Column-major view rotation. Inverse is its transpose.
 function unrotate(m,x,y,z){return [0,3,6].map(i=>m[i]*x+m[i+1]*y+m[i+2]*z)}
-function pick({p,faces},m,x,y,view) {
-  for(let i=0;i<p.length;i+=3) {
-    for(let k=0;k<3;k++) view[i+k]=m[k]*p[i]+m[k+3]*p[i+1]+m[k+6]*p[i+2];
+// Nearby triangles usually share a subdivision parent. Cull groups of 64
+// before doing exact intersections, without reordering the artist's mesh.
+const pickBlock=64*3;
+function projectPoint(p,m,view,i){
+  for(let k=0;k<3;k++)view[i+k]=m[k]*p[i]+m[k+3]*p[i+1]+m[k+6]*p[i+2];
+}
+function indexView({p,faces},m,view){
+  for(let i=0;i<p.length;i+=3)projectPoint(p,m,view,i);
+  const bounds=view.bounds??=new Float32Array(4*Math.ceil(faces.length/pickBlock));
+  for(let start=0,j=0;start<faces.length;start+=pickBlock,j+=4){
+    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+    const end=Math.min(start+pickBlock,faces.length);
+    for(let i=start;i<end;i++){
+      const v=3*faces[i],x=view[v],y=view[v+1];
+      x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
+    }
+    bounds[j]=x0;bounds[j+1]=x1;bounds[j+2]=y0;bounds[j+3]=y1;
   }
+  view.matrix=m;view.padding=0;
+}
+function pick(mesh,m,x,y,view) {
+  const {faces}=mesh;
+  if(view.matrix!==m||view.padding>.12)indexView(mesh,m,view);
+  const bounds=view.bounds,pad=view.padding;
   let depth=-Infinity;
-  for(let i=0;i<faces.length;i+=3) {
-    const a=faces[i]*3,b=faces[i+1]*3,c=faces[i+2]*3;
-    const dx=x-view[a],dy=y-view[a+1],u=view[b]-view[a],v=view[b+1]-view[a+1],s=view[c]-view[a],t=view[c+1]-view[a+1];
-    const det=u*t-v*s;
-    if(det<=0) continue;
-    const r=(dx*t-dy*s)/det,q=(dy*u-dx*v)/det;
-    if(r>=0&&q>=0&&r+q<=1) depth=Math.max(depth,(1-r-q)*view[a+2]+r*view[b+2]+q*view[c+2]);
+  for(let start=0,j=0;start<faces.length;start+=pickBlock,j+=4){
+    if(x<bounds[j]-pad||x>bounds[j+1]+pad||y<bounds[j+2]-pad||y>bounds[j+3]+pad)continue;
+    const end=Math.min(start+pickBlock,faces.length);
+    for(let i=start;i<end;i+=3) {
+      const a=faces[i]*3,b=faces[i+1]*3,c=faces[i+2]*3;
+      const dx=x-view[a],dy=y-view[a+1],u=view[b]-view[a],v=view[b+1]-view[a+1],s=view[c]-view[a],t=view[c+1]-view[a+1];
+      const det=u*t-v*s;
+      if(det<=0) continue;
+      const r=(dx*t-dy*s)/det,q=(dy*u-dx*v)/det;
+      if(r>=0&&q>=0&&r+q<=1) depth=Math.max(depth,(1-r-q)*view[a+2]+r*view[b+2]+q*view[c+2]);
+    }
   }
   return Number.isFinite(depth)?unrotate(m,x,y,depth):null;
 }
-function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,alpha=null) {
-  let sum,count,plane;
+function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,alpha=null,projection=null) {
+  let sum,count,plane,maxChange=0;
   if(tool==='Flatten'||tool==='Clay') {
     plane=[0,0,0];
     for(let i=0;i<p.length;i+=3){
@@ -411,5 +435,12 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
       }
       p[i+k]+=shift*amount;
     }
+    if(projection?.matrix){
+      const oldX=projection[i],oldY=projection[i+1];
+      projectPoint(p,projection.matrix,projection,i);
+      maxChange=Math.max(maxChange,Math.abs(oldX-projection[i]),Math.abs(oldY-projection[i+1]));
+    }
   }
+  // Conservatively expand the old bounds until a rebuild is worthwhile.
+  if(projection?.matrix)projection.padding+=maxChange;
 }

@@ -197,6 +197,29 @@ try {
   canvas.onpointermove({...e,clientX:e.clientX+75});
   check(mesh.p.some((v,i)=>v!==firstDab[i]),'stabilized stroke');
   canvas.onpointerup(e);$('undo').click();$('stabilize').value=0;
+  for(const [mode,expected] of [['soft',.5],['firm',.0625],['off',1],['linear',.25]]){
+    $('pressureMode').value=mode;
+    check(strokePressure({pointerType:'pen',pressure:.25})===expected,'pressure '+mode);
+  }
+  const keyPress=key=>canvas.dispatchEvent(new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true}));
+  canvas.focus();aim=null;keyPress('Enter');keyPress('ArrowRight');
+  check(drag?.id===-1&&hit(x,y)[2]>1,'keyboard stroke');
+  keyPress('Escape');check(!drag&&encode(mesh)===initial,'cancel keyboard stroke');
+  keyPress('Enter');keyPress('ArrowLeft');keyPress('Enter');
+  check(!drag&&past.length===1,'keyboard undo grouping');$('undo').click();
+  $('navPan').click();canvas.onpointerdown(e);canvas.onpointermove({...e,clientX:e.clientX+12});canvas.onpointerup(e);
+  check(panX===12&&encode(mesh)===initial,'pan over mesh');$('navDraw').click();frame();
+  const finger=(type,pointerId,offsetX)=>canvas.dispatchEvent(new PointerEvent(type,{pointerId,pointerType:'touch',clientX:rect.left+offsetX,clientY:rect.top+y}));
+  finger('pointerdown',4,x);finger('pointerdown',5,x+40);finger('pointermove',5,x+60);
+  finger('pointerup',4,x);finger('pointerup',5,x+60);
+  check(!drag&&zoom>1&&encode(mesh)===initial&&!past.length,'pinch rolls back first finger');frame();
+  canvas.onpointerdown(e);
+  for(let i=1;i<9;i++){
+    canvas.onpointermove({...e,clientX:e.clientX+i*12});
+    const cached=hit(x+i*12,y),fresh=pick(mesh,rotation,i*12/scale,0,new Float32Array(mesh.p.length));
+    check(Math.abs(cached[2]-fresh[2])<1e-6,'incremental pick matches rebuild');
+  }
+  canvas.onpointercancel({...e,type:'pointercancel'});
   const coverageByCurve=Array.from($('falloff').children,button=>{
     button.click();stroke(0,{ctrlKey:true});
     const amount=mesh.mask.reduce((a,b)=>a+b,0);$('undo').click();return amount;

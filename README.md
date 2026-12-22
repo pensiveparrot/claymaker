@@ -1,6 +1,6 @@
 # ClayMaker
 
-A digital sculpting prototype that runs locally in your browser. Start with a shape or import an OBJ, sculpt with a mouse or pen, and take the mesh into another 3D app.
+A digital sculpting prototype that runs locally in your browser. Start with a shape or import an OBJ, sculpt with a mouse, pen, touch, or keyboard, and take the mesh into another 3D app.
 
 ## Why I made ClayMaker
 
@@ -16,6 +16,17 @@ ClayMaker is designed with interoperability in mind. ClayMaker clayfiles should 
 4. Press **Ctrl+S** to download your project. ClayMaker also keeps local recovery drafts when browser storage is available.
 
 ![ClayMaker workspace with brush tools and a terracotta sphere](preview.png)
+
+## Set up your input
+
+Open **Input & access** in the top bar. Settings are saved locally when browser storage is available. Try larger controls, high contrast, or a left-handed layout. You can also turn off single-key shortcuts.
+
+- **Mouse or trackpad:** choose **Orbit** or **Pan** to drag anywhere, even over the model. Use **− / +** to zoom and **Draw** to return to the brush.
+- **Pen:** try **Light touch** for more strength at low pressure, **Firm** for a gentler stroke, or **Constant** to ignore pressure. Lower stroke spacing for denser marks. Closely spaced marks build up faster.
+- **Touch:** pinch to zoom and drag with two fingers to pan. Adding a second finger cancels the first finger’s unfinished stroke. Enable **Finger input navigates only** to reserve sculpting for a pen or mouse.
+- **Keyboard:** press **Tab** then **Enter** on the skip link to focus the canvas. Move with arrows (hold **Alt** for single pixels). Press **Enter** to start a stroke, move, then **Enter** to finish. **Escape** or leaving the canvas cancels an unfinished keyboard stroke. **Shift + arrows** orbit when idle; **+ / −** zoom.
+
+![Input settings with larger controls, high contrast and a left-handed layout](access.png)
 
 ## Recover a sculpt
 

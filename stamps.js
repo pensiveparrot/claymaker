@@ -81,7 +81,7 @@ function previewStamp(e,x,y){
   const dx=x-drag.x,dy=y-drag.y,length=Math.hypot(dx,dy);
   const pixels=length<4?radius():Math.min(Number($('radius').max),Math.max(8,length)),size=pixels/scale;
   const alpha=alphaSampler(imprint.pixels,length<4?0:Math.atan2(dy,dx),size,rotation,symmetry);
-  const strength=sign*Number($('power').value)/100*(e.pointerType==='pen'?e.pressure:1);
+  const strength=sign*Number($('power').value)/100*strokePressure(e);
   const ring=$('ring');ring.style.left=drag.x+'px';ring.style.top=drag.y+'px';
   ring.style.width=ring.style.height=2*pixels+'px';
   // Every preview starts from the same snapshot, regardless of event frequency.
@@ -91,7 +91,7 @@ function previewStamp(e,x,y){
   }else{
     mesh.p.set(before.p);mesh.mask.set(before.mask);
     dab(mesh,drag.baseNormals||n,tool,center,size,strength,symmetry,null,1,alpha);
-    if(tool==='Relief')normals(mesh,n);
+    if(tool==='Relief'){view.matrix=null;normals(mesh,n)}
   }
   dirty=true;draw();
 }

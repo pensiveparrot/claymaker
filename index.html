@@ -7,11 +7,13 @@
 <link rel="stylesheet" href="workspace.css">
 </head>
 <body>
+<a class="skipLink" href="#viewport">Skip to sculpting canvas</a>
 <header>
   <button id="about" aria-label="About ClayMaker" title="About ClayMaker"><b><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 1 30 9 23 13 16 9 9 13v7l7 4 14-8v8l-14 8L2 24V9z"/></svg>ClayMaker <small>ⓘ</small></b></button>
   <button id="newMesh" title="Choose a base mesh">＋ New</button><button id="openFile" title="Open ClayMaker project or import OBJ · Ctrl+O">Open / Import</button>
   <input hidden type="file" id="file" accept=".clay,.obj">
   <div class="history"><button id="undo" title="Undo · Ctrl+Z">↶ Undo</button><button id="redo" title="Redo · Ctrl+Y">↷ Redo</button></div>
+  <button id="preferences" title="Input & accessibility" aria-haspopup="dialog">Input &amp; access</button>
   <button id="drafts" title="Local drafts and recovery"><span id="draftDot"></span>Drafts <span id="draftState"></span></button>
   <button id="exportObj" title="Export geometry at the current subdivision level">Export OBJ</button>
   <button id="save" title="Save editable .clay.obj with full-resolution geometry · Ctrl+S">Save project</button>
@@ -19,7 +21,7 @@
 <main>
   <nav id="brushes" aria-label="Sculpting brushes"></nav>
   <section>
-    <canvas aria-label="Sculpting viewport"></canvas><canvas id="outline" hidden aria-hidden="true"></canvas><div hidden id="ring"></div><div id="echoes" aria-hidden="true"></div><div hidden id="guide"></div>
+    <canvas id="viewport" tabindex="0" aria-label="Sculpting viewport" aria-describedby="keyboardHelp"></canvas><canvas id="outline" hidden aria-hidden="true"></canvas><div hidden id="ring"></div><div id="echoes" aria-hidden="true"></div><div hidden id="guide"></div>
     <div class="views" aria-label="Orthographic views">
       <button id="front" title="Front · 1">Front</button><button id="side" title="Right · 3">Right</button><button id="topView" title="Top · 7">Top</button>
       <button id="moreViews" popovertarget="cameraMenu" title="More camera angles" aria-label="More camera angles">▾</button>
@@ -34,7 +36,11 @@
       <button id="frame" title="Frame mesh · F">⛶ &nbsp;Frame</button>
       <button id="focusMode" title="Toggle focus mode · H" aria-pressed="false">Focus</button>
     </div>
-    <button id="quick" title="Brush menu · Space">Brush menu <kbd>Space</kbd></button>
+    <div id="navBar" role="group" aria-label="Viewport navigation">
+      <button id="navDraw" aria-pressed="true">Draw</button><button id="navOrbit" aria-pressed="false">Orbit</button><button id="navPan" aria-pressed="false">Pan</button>
+      <button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button>
+      <button id="quick" title="Brush menu · Space">Brushes <kbd>Space</kbd></button>
+    </div>
     <div id="modelInfo"><strong id="modelName"></strong><span id="stats"></span></div><button id="wire" title="Toggle wireframe · W" aria-pressed="false">Wireframe</button>
   </section>
   <aside id="transformPanel" hidden aria-label="Transform mesh">
@@ -189,6 +195,22 @@
     </div>
   </aside>
 </main>
+<dialog id="accessDialog" aria-labelledby="accessTitle">
+  <h2>Workspace <button id="closeAccess" aria-label="Close input settings">×</button></h2>
+  <h1 id="accessTitle">Input &amp; accessibility</h1>
+  <label for="pressureMode">Pen pressure<select id="pressureMode"><option value="soft">Light touch</option><option value="linear" selected>Linear</option><option value="firm">Firm</option><option value="off">Constant</option></select></label>
+  <label for="spacing">Stroke spacing <output id="spacingText"></output></label>
+  <input id="spacing" type="range" min="5" max="60" value="14">
+  <label>Finger input navigates only<input type="checkbox" id="touchNav"></label>
+  <label>Left-handed layout<input type="checkbox" id="leftHand"></label>
+  <label>Larger controls<input type="checkbox" id="largeUI"></label>
+  <label>High contrast<input type="checkbox" id="contrastUI"></label>
+  <label>Single-key shortcuts<input type="checkbox" id="hotkeys" checked></label>
+  <h2>Keyboard &amp; touch</h2>
+  <p id="keyboardHelp">Focus the canvas. Arrows move the cursor. Enter starts or finishes a stroke. Escape cancels. Shift + arrows orbit. Plus and minus zoom.</p>
+  <p>Drag with two fingers to pan, pinch to zoom. Choose Orbit or Pan to navigate with one pointer. Use Draw to resume sculpting.</p>
+  <form method="dialog"><button type="button" id="resetAccess">Reset settings</button><button id="doneAccess">Done</button></form>
+</dialog>
 <dialog id="sheetDialog" aria-labelledby="sheetTitle">
   <div id="sheetLayout">
     <canvas id="sheetPreview" width="1" height="1" aria-label="Four camera angles"></canvas>
@@ -236,7 +258,7 @@
 </dialog>
 <div id="popup" popover="auto" aria-label="Quick brushes"><nav id="picker"></nav></div>
 <footer><span id="status" role="status"></span><span>Drag background to orbit　 Right drag to pan　 Scroll to zoom</span><span><kbd>Shift</kbd> Smooth　 <kbd>Alt</kbd> Invert　 <kbd>Ctrl</kbd> Mask</span></footer>
-<script src="mesh.js"></script><script src="app.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script>
+<script src="mesh.js"></script><script src="app.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script>
 <script>
 if(location.search==='?test') {
   const script=document.createElement('script');script.src='test.js';document.body.append(script);

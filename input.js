@@ -1,0 +1,135 @@
+'use strict';
+const inputOptions=['pressureMode','spacing','touchNav','leftHand','largeUI','contrastUI','hotkeys'];
+const settingsKey='ClayMaker:input:'+location.pathname;
+function applyInputOptions(save){
+  for(const id of ['leftHand','largeUI','contrastUI'])document.body.classList.toggle(id,$(id).checked);
+  $('spacingText').value=$('spacing').value+'% of radius';
+  $('spacing').style.setProperty('--progress',($('spacing').value-5)/55*100+'%');
+  if(!save||location.search==='?test')return;
+  const prefs={};
+  for(const id of inputOptions)prefs[id]=$(id).type==='checkbox'?$(id).checked:$(id).value;
+  try{localStorage.setItem(settingsKey,JSON.stringify(prefs))}catch{notify('Settings apply to this tab only.')}
+}
+try{
+  const prefs=location.search==='?test'?{}:JSON.parse(localStorage.getItem(settingsKey)||'{}');
+  for(const id of inputOptions){
+    const input=$(id);
+    if(input.type==='checkbox'&&typeof prefs[id]==='boolean')input.checked=prefs[id];
+    else if(typeof prefs[id]==='string')input.value=prefs[id];
+  }
+}catch{/* Use defaults when local storage is unavailable. */}
+applyInputOptions(false);
+$('preferences').onclick=()=>$('accessDialog').showModal();
+$('closeAccess').onclick=()=>$('accessDialog').close();
+$('accessDialog').oninput=()=>applyInputOptions(true);
+$('resetAccess').onclick=()=>{
+  for(const id of inputOptions){
+    const input=$(id);
+    if(input.type==='checkbox')input.checked=input.defaultChecked;
+    else if(input.type==='range')input.value=input.defaultValue;
+    else input.value='linear';
+  }
+  applyInputOptions(true);
+};
+function strokePressure(e){
+  if(e.pointerType!=='pen')return 1;
+  const p=Math.min(1,Math.max(0,e.pressure??1));
+  switch($('pressureMode').value){
+    case 'soft':return Math.sqrt(p);
+    case 'firm':return p*p;
+    case 'off':return 1;
+    default:return p;
+  }
+}
+let navMode='Draw';
+for(const mode of ['Draw','Orbit','Pan']){
+  $('nav'+mode).onclick=()=>{
+    $('nav'+navMode).setAttribute('aria-pressed',false);
+    navMode=mode;$('nav'+mode).setAttribute('aria-pressed',true);
+    canvas.style.cursor=mode==='Draw'?'':'grab';$('ring').hidden=true;
+  };
+}
+function zoomStep(inward){
+  if(drag)return;
+  zoom=Math.max(.08,Math.min(25,zoom*(inward?1.2:1/1.2)));camera();
+}
+$('zoomIn').onclick=()=>zoomStep(true);
+$('zoomOut').onclick=()=>zoomStep(false);
+
+// A second contact turns a tentative finger stroke into pure navigation.
+// While a pen is drawing, ignore touch contacts instead of stealing its stroke.
+const contacts=new Map();
+let gesture=null;
+function pair(){
+  const [a,b]=contacts.values();
+  return {x:(a.x+b.x-canvas.clientWidth)/2,y:(a.y+b.y-canvas.clientHeight)/2,
+    distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+}
+function touchInput(e){
+  if(e.pointerType!=='touch')return;
+  const id=e.pointerId;
+  if(e.type==='pointerdown'){
+    if((drag&&!contacts.size)||contacts.size>=2){e.stopImmediatePropagation();return}
+    canvas.setPointerCapture(id);
+    contacts.set(id,{x:e.offsetX,y:e.offsetY});
+    if(contacts.size===1)return;
+    if(drag)canvas.onpointercancel({type:'pointercancel',pointerId:drag.id});
+    gesture=pair();drag={tool:'Gesture'};$('ring').hidden=true;
+  }else if(!contacts.has(id))return;
+  else if(e.type==='pointermove'){
+    contacts.set(id,{x:e.offsetX,y:e.offsetY});
+    if(!gesture)return;
+    if(contacts.size===2){
+      const next=pair(),target=Math.max(.08,Math.min(25,zoom*next.distance/gesture.distance));
+      panX=next.x-(gesture.x-panX)*target/zoom;
+      panY=next.y-(gesture.y-panY)*target/zoom;
+      gesture=next;zoom=target;camera();
+    }
+  }else{
+    contacts.delete(id);
+    if(!gesture)return;
+    if(!contacts.size){gesture=null;drag=null;draw()}
+  }
+  e.stopImmediatePropagation();
+}
+for(const type of ['pointerdown','pointermove','pointerup','pointercancel','lostpointercapture']){
+  canvas.addEventListener(type,touchInput,true);
+}
+
+// Keyboard strokes share the pointer pipeline, including masks, undo and stamps.
+let aim=null;
+function keyPointer(e,type){
+  const rect=canvas.getBoundingClientRect();
+  aim??=[rect.width/2,rect.height/2];
+  return {clientX:rect.left+aim[0],clientY:rect.top+aim[1],button:0,pointerType:'keyboard',
+    pointerId:-1,type,shiftKey:e.shiftKey,altKey:e.altKey,ctrlKey:e.ctrlKey,preventDefault(){}};
+}
+canvas.onfocus=()=>{aim=null;cursor(keyPointer({},'pointermove'))};
+canvas.onblur=()=>{
+  if(drag?.id===-1){canvas.onpointercancel(keyPointer({},'pointercancel'));controls()}
+  $('ring').hidden=true;aim=null;
+};
+function canvasKey(e){
+  if(drag&&drag.id!==-1)return false;
+  const step=e.altKey?1:10;
+  const dir={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}[e.key];
+  if(dir){
+    aim??=[canvas.clientWidth/2,canvas.clientHeight/2];
+    if(e.shiftKey&&!drag){yaw+=dir[0]*.12;pitch+=dir[1]*.12;camera()}
+    else {
+      aim[0]=Math.max(0,Math.min(canvas.clientWidth-1,aim[0]+dir[0]*step));
+      aim[1]=Math.max(0,Math.min(canvas.clientHeight-1,aim[1]+dir[1]*step));
+      canvas.onpointermove(keyPointer(e,'pointermove'));
+    }
+  }else if(e.key==='Enter'){
+    if(!e.repeat){
+      if(drag)canvas.onpointerup(keyPointer(e,'pointerup'));
+      else canvas.onpointerdown(keyPointer(e,'pointerdown'));
+      if(drag)$('status').textContent=`${drag.tool||drag.region} started. Enter to finish, Escape to cancel.`;
+      else controls();
+    }
+  }else if(e.key==='Escape'&&drag){canvas.onpointercancel(keyPointer(e,'pointercancel'));controls()}
+  else if(['+','=','-'].includes(e.key)&&!e.ctrlKey&&!e.metaKey)zoomStep(e.key!=='-');
+  else return false;
+  e.preventDefault();return true;
+}
