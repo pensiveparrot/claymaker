@@ -291,6 +291,13 @@ test('OBJ projected fans and invalid turns',()=>{
     let failed=false;try{importOBJ(poly+face)}catch{failed=true}assert(failed);
   }
 });
+test('soft hinge reopens after nonintegral source placement',()=>{
+  const part=importOBJ('v 12.34567 8 0\nv 13.418031 8 0\nv 12.89 9.2 0\nf 1 2 3');
+  const rig={joints:[['Base',-1,0,0,0],['Arm',0,.25,-.125,20]],hinges:[[2,0],[2,0,2]],runs:[[3,1]]};
+  const back=importGLB(animatedGLB(part,[1,1,1],rig));
+  assert(back.p.every((v,i)=>v===part.p[i])&&back.levels[0].rig.hinges[1][2]===2);
+  assert(JSON.stringify(part.levels[0].source)===JSON.stringify(back.levels[0].source));
+});
 test('tiny off-origin animated GLB preserves rest geometry and source transform',()=>{
   const part=importOBJ('v .29761991 .02 0\nv .29771991 .02 0\nv .29761991 .02012 0\nf 1 2 3');
   const clip=animatedGLB(part,[1,1,1],{joints:[['Arm',-1,.25,-.125,20]],runs:[[3,0]]});

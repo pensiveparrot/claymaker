@@ -9,7 +9,12 @@ async function testFigure(){
   poseRig(probe,30,new Float32Array([0,1,1]),probeP,new Float32Array([0,1,0]),probeN);
   verify(Math.abs(probeP[0]-.75)<1e-6&&Math.abs(probeP[2]-1.5*Math.cos(Math.PI/6))<1e-6,'nested depth pivot');
   verify(Math.abs(probeN[0]-.25)<1e-6&&Math.abs(probeN[2]-Math.sqrt(3)/4)<1e-6,'normal rotation excludes translation');
-  for(const hinges of [[[1,0]],[[3,0],[0,1]],[[1,NaN],[0,0]]]){
+  const soft={joints:[['Base',-1,0,0,0],['Tip',0,0,0,30]],hinges:[[2,0],[2,0,2]],runs:[[3,1]]};
+  const rodRest=new Float32Array([0,0,0,1,0,0,2,0,0]),rodPose=rodRest.slice(),empty=new Float32Array();
+  poseRig(soft,30,rodRest,rodPose,empty,empty);
+  verify(rodPose[4]===.25&&Math.abs(rodPose[3]-(.5+Math.sqrt(3)/4))<1e-6,'halfway point blends parent and hinge');
+  verify(rodPose[7]===1&&rodPose[0]===0,'blend endpoints');
+  for(const hinges of [[[1,0]],[[3,0],[0,1]],[[1,NaN],[0,0]],[[1,0],[0,0,-1]],[[1,0],[0,0,Infinity]],[[1,0],[0,0,21]]]){
     let refused=false;try{validateRig({...probe,hinges},1)}catch{refused=true}
     verify(refused,'bad hinge rejected');
   }
@@ -46,6 +51,16 @@ async function testFigure(){
   }
   $('stampModes').firstElementChild.click();$('brushes').firstElementChild.click();
   const jointCount=rig.joints.length;
+  verify(rig.hinges[4][2]===.3&&rig.hinges[5][2]===.3,'feathered twin tails');
+  $('animate').click();$('joint').selectedIndex=0;$('joint').onchange();verify($('blendRadius').disabled,'roots cannot blend');
+  $('joint').selectedIndex=4;$('joint').onchange();$('timeline').value=39;$('timeline').oninput();
+  verify(!$('followLabel').getClientRects().length,'no orphan follow label outside close-up');
+  const feathered=mesh.p.slice();verify(+$('blendRadius').value===.3&&!$('blendRadius').disabled,'read blend radius');
+  $('blendRadius').value=-1;$('blendRadius').onchange();verify(+$('blendRadius').value===.3&&mesh.p.every((v,i)=>v===feathered[i]),'invalid radius restored without posing');
+  $('blendRadius').value=0;$('blendRadius').onchange();
+  verify(mesh.p.some((v,i)=>Math.abs(v-feathered[i])>.001),'rigid comparison changes current pose');
+  $('saveMotion').click();verify(decode(encode(mesh)).levels[0].rig.hinges[4].length===2,'disable blending restores legacy hinge');
+  $('undo').click();verify(encode(mesh)===text,'undo feather change');
   verify(!!$('copyMotion'),'track transfer controls');
   $('animate').click();$('joint').selectedIndex=5;$('joint').onchange();$('timeline').value=39;$('timeline').oninput();
   $('motionSource').value=4;$('invertMotion').checked=true;$('copyMotion').click();
@@ -119,7 +134,7 @@ async function testFigure(){
   verify(tipIds.some(v=>mesh.paint[4*v]<90&&rest[3*v+1]<-.72),'bristles shade toward dark ink at the tip');
   const rotatePoint=(m,i)=>[0,4,8].map(r=>m[r]*rest[i]+m[r+1]*rest[i+1]+m[r+2]*rest[i+2]+m[r+3]);
   let flex=0;
-  const matrixRig={...rig,runs:[]},empty=new Float32Array();
+  const matrixRig={...rig,runs:[]};
   verify(rig.joints.filter(j=>j[0].includes('pendant')&&rig.joints[j[1]][0]==='Head'&&j[5]?.length).length===2,'pendant follow-through');
   verify(mesh.mask.length<=65538&&mesh.faces.length<=393216&&text.length<16000000,'project capacity');
   verify(encode(decode(text))===text,'editable rig round trip');

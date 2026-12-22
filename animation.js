@@ -1,7 +1,17 @@
 'use strict';
 // Parent-first rigid transforms. Each row stores three rotation terms and
 // one translation. A local hinge mixes only two columns of its parent.
-function poseRig(rig,frame,rest,out,restNormals,normalsOut){
+// Cache by immutable binding runs. Radius and pivot edits need no new patch
+// unless the set of softened joints changes.
+const blendPatches=new WeakMap();
+function blendPatch(rig,faces,p){
+  const selected=rig.hinges.map(h=>Number(!!h[2])),key=selected.join('');
+  const old=blendPatches.get(rig.runs);
+  if(old?.faces===faces&&old.key===key)return old.patch;
+  const patch=normalPatch({faces,p},jointVertices(rig.runs,p.length/3,selected));
+  blendPatches.set(rig.runs,{faces,key,patch});return patch;
+}
+function poseRig(rig,frame,rest,out,restNormals,normalsOut,faces){
   const world=[],identity=[1,0,0,0,0,1,0,0,0,0,1,0];
   let moving=false;
   for(const joint of rig.joints){
@@ -19,8 +29,23 @@ function poseRig(rig,frame,rest,out,restNormals,normalsOut){
     world.push(m);
   }
   if(!moving){out.set(rest);normalsOut.set(restNormals);return world}
-  let i=0;
+  let i=0,soft=false;
   for(const [end,id] of rig.runs){
+    const hinge=rig.hinges?.[id],joint=rig.joints[id];
+    if(hinge?.[2]){
+      soft=true;
+      const parent=world[joint[1]],child=world[id];
+      for(;i<end*3;i+=3){
+        const w=hingeWeight(rest,i,joint,hinge),x=rest[i],y=rest[i+1],z=rest[i+2];
+        for(let row=0;row<3;row++){
+          const r=row*4;
+          const a=parent[r]*x+parent[r+1]*y+parent[r+2]*z+parent[r+3];
+          const b=child[r]*x+child[r+1]*y+child[r+2]*z+child[r+3];
+          out[i+row]=a+(b-a)*w;
+        }
+      }
+      continue;
+    }
     const [a,b,c,tx,d,e,f,ty,g,h,k,tz]=world[id];
     for(;i<end*3;i+=3){
       const x=rest[i],y=rest[i+1],z=rest[i+2];
@@ -30,6 +55,10 @@ function poseRig(rig,frame,rest,out,restNormals,normalsOut){
         normalsOut[i]=a*u+b*v+c*w;normalsOut[i+1]=d*u+e*v+f*w;normalsOut[i+2]=g*u+h*v+k*w;
       }
     }
+  }
+  if(soft&&restNormals.length){
+    const p=out.subarray(0,restNormals.length);
+    normals({p,faces},normalsOut,blendPatch(rig,faces,p));
   }
   return world;
 }
@@ -97,6 +126,7 @@ function reviseJoint(rig,id,{name,parent}){
   if(!j)throw Error('Choose an existing joint.');
   if(parent!==undefined&&(!Number.isInteger(parent)||parent< -1||parent>=id))throw Error('Choose an earlier joint or no parent.');
   if(name!==undefined&&(!name.trim()||name.length>48||/[\x00-\x1f]/.test(name)))throw Error('Enter a joint name of 1–48 characters.');
+  if(parent===-1&&rig.hinges?.[id][2])setBlend(rig,id,0);
   if(parent!==undefined)j[1]=parent;
   if(name!==undefined)j[0]=name.trim();
 }
@@ -220,7 +250,7 @@ function bindIsland(model,rig,id,parent,name){
     keyControls(frame);
     time.style.setProperty('--progress',frame/1.2+'%');
     $('frameValue').value=frame+' / 120';time.setAttribute('aria-valuetext',frame+' of 120');
-    matrices=poseRig(rig,frame,preview.original.positions,mesh.positions,restNormals,n);
+    matrices=poseRig(rig,frame,preview.original.positions,mesh.positions,restNormals,n,mesh.faces);
     if(preview.tracking)track();
     updateOverlay();
     dirty|=GEOMETRY;pendingRanges=null;view.matrix=null;draw();
@@ -405,6 +435,8 @@ function bindIsland(model,rig,id,parent,name){
     $('pickHint').textContent='Tap a surface to pause and select its joint.';
     previewScope();
     rebuildKeys();updateCurve();updatePivotFields();const parent=current()[1];
+    $('blendRadius').disabled=parent<0;
+    $('blendRadius').value=rig.hinges?.[joint.selectedIndex][2]??0;
     $('parentJoint').disabled=parent<0;
     $('parentJoint').textContent=parent<0?'Root joint':'Go to parent · '+rig.joints[parent][0];
     if($('editJoint').open)editFields();
@@ -495,6 +527,12 @@ function bindIsland(model,rig,id,parent,name){
     // Zero local rotation inherits the parent matrix regardless of pivot or axis.
     if(jointAngle(current(),Number(time.value))===0)updateOverlay();else show();
   }
+  $('blendRadius').onchange=()=>{
+    pause();const field=$('blendRadius'),id=joint.selectedIndex;
+    if(!field.value||!field.validity.valid){field.value=rig.hinges?.[id][2]??0;$('pickHint').textContent='Enter a radius from 0 to 20.';return}
+    setBlend(rig,id,field.valueAsNumber);refreshHinge();
+    $('pickHint').textContent=field.valueAsNumber?'Blending with parent near the pivot.':'Rigid joint restored.';
+  };
   $('hingeAxis').onchange=()=>{
     pause();hinge()[0]=Number($('hingeAxis').value);refreshHinge();
   };

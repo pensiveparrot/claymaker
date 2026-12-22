@@ -474,14 +474,29 @@ function activeRuns(runs,count){
   for(const [end,id] of runs){active.push([Math.min(end,count),id]);if(end>=count)break}
   return active;
 }
+// Distance in rest space. The parent owns the pivot, the child the outer rim.
+function hingeWeight(p,i,joint,hinge){
+  const x=p[i]-joint[2],y=p[i+1]-joint[3],z=p[i+2]-hinge[1],r=hinge[2];
+  const d=x*x+y*y+z*z;
+  if(d>=r*r)return 1;
+  const t=Math.sqrt(d)/r;
+  return t*t*(3-2*t);
+}
+function setBlend(rig,id,radius){
+  if(radius&&rig.joints[id][1]<0)throw Error('Blending requires a parent joint.');
+  if(!radius&&!rig.hinges)return;
+  rig.hinges??=rig.joints.map(()=>[2,0]);
+  if(radius)rig.hinges[id][2]=radius;else rig.hinges[id].length=2;
+}
 function validateRig(rig,count){
   const fail=()=>{throw Error('Invalid animation rig')};
   if(!rig||!Array.isArray(rig.joints)||!Array.isArray(rig.runs)||!rig.joints.length||rig.joints.length>128||rig.runs.length>count)fail();
   if(rig.hinges!==undefined){
     if(!Array.isArray(rig.hinges)||rig.hinges.length!==rig.joints.length)fail();
-    for(const h of rig.hinges)if(!Array.isArray(h)||h.length!==2||![0,1,2].includes(h[0])||!Number.isFinite(h[1])||Math.abs(h[1])>10000)fail();
+    for(const h of rig.hinges)if(!Array.isArray(h)||!(h.length===2||h.length===3&&Number.isFinite(h[2])&&h[2]>0&&h[2]<=20)||![0,1,2].includes(h[0])||!Number.isFinite(h[1])||Math.abs(h[1])>10000)fail();
   }
   rig.joints.forEach((joint,i)=>{
+    if(rig.hinges?.[i][2]&&joint?.[1]===-1)fail();
     if(!Array.isArray(joint)||![5,6,7].includes(joint.length))fail();
     if(joint.length===7&&!['Linear','Hold'].includes(joint[6]))fail();
     if(joint.length>=6){

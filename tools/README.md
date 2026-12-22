@@ -1,6 +1,6 @@
 # ClayMaker automation · MCP and CLI
 
-Use this when a script or an AI client needs to inspect a mesh, set up a rigid character rig, adjust keyframes, compare poses or generate a deliverable. It is a **file workflow**, not remote control of an open tab. For manual work see the [artist guide](../guide.html).
+Use this when a script or an AI client needs to inspect a mesh, set up a character rig with rigid or parent-blended joints, adjust keyframes, compare poses or generate a deliverable. It is a **file workflow**, not remote control of an open tab. For manual work see the [artist guide](../guide.html).
 
 ## Requirements
 
@@ -170,6 +170,16 @@ For example, after inspecting a robot with an unrigged, disconnected part 2:
 - `keys` **replaces** the selected joint's track. Omit to preserve it. An empty list restores the original Swing. Use strictly increasing integer frames 1–119 with angles from −45 to +45 degrees. Frames 0 and 120 are rest. A clip is four seconds at 30 fps. No more than 128 joints total.
 - `view`: `Front` (default), `Right`, `Left`, `Back`, `Top`, `Bottom` or `Isometric`. `frame` defaults to 0 and renders a single 768 × 768 image. Instead, `frames` takes 2–8 frame numbers in the requested order, inclusive range 0–120. Sheets use 384 × 384 tiles, up to four per row, left to right then down. By default one camera fit covers all requested poses; `follow:true` pans between them at constant scale. Separate jobs refit independently, so exported pixels are not a fixed-camera numerical comparison between jobs.
 - The PNG uses the active subdivision level. The GLB uses that level and the full animation if present. The project keeps editable rest geometry, levels and motion. The frame request never bakes a pose. MCP returns a JSON text content block and one PNG image block. CLI returns only the JSON report; the PNG is on disk either way.
+
+### Soften a joint attachment
+
+```json
+{"changes":[{"joint":4,"blendRadius":0.42}],"focusJoint":4,"frames":[0,39,71,96]}
+```
+
+Try a second build with `blendRadius: 0` and compare the ends against the attachment. The radius is a rest-space distance in working units, not a percentage. A positive value up to 20 requires a parent. It applies after any parent and pivot changes, including on a newly bound part. `clay_inspect` reports `joints[id].blendRadius`. Omitting the field preserves the current radius unless you detach the joint, which clears blending.
+
+Near the pivot, the parent has more influence. The child weight is `t*t*(3-2*t)` where `t = min(1, distance / radius)`. Beyond the radius, or with radius zero, the child owns the whole motion. GLB exports the resulting weights. Editing rest geometry changes them. Part reports and `clay_pick` still identify the primary joint. Follow tracks that joint’s rigid transform, not the deformed surface. Use `rest` from a fresh pick before sculpting. This does not import arbitrary third-party skins.
 
 ### Transfer a motion track
 

@@ -320,6 +320,8 @@ function inkDancer(){
   }
   const result=singleLevel(new Float32Array(p),new Float32Array(p.length/3),new Uint32Array(faces));
   const hinges=joints.map(()=>[2,0]);
+  // Keep the twin tails close to the hair ornaments as the ends swing.
+  hinges[left]=[2,-10/246,.3];hinges[right]=[2,-10/246,.3];
   hinges[middle]=[0,-57/246];hinges[lower]=[2,-57/246];
   hinges[panel]=[2,57/246];hinges[tuft]=[2,50/246];hinges[head]=[1,8/246];hinges[leg]=[0,10/246];hinges[hand]=[0,45/246];
   result.paint.set(colors);Object.assign(result.levels[0],{name:'Ink Dancer',rig:{joints,runs,hinges}});

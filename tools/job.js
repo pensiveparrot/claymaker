@@ -72,6 +72,7 @@ function changeRig(model,changes){
       if(edit.axis)rig.hinges[id][0]='XYZ'.indexOf(edit.axis);
       if(edit.pivot)[j[2],j[3],rig.hinges[id][1]]=edit.pivot;
     }
+    if(edit.blendRadius!==undefined)setBlend(rig,id,edit.blendRadius);
     if(edit.copyFrom!==undefined){
       if(edit.keys!==undefined)throw Error('Choose copyFrom or keys, not both');
       transferTrack(rig,id,edit.copyFrom,edit.invert);
@@ -188,7 +189,7 @@ function runJob(){
   const rig=base.rig,{groups}=meshIslands(model),first=(job.firstPart??1)-1;
   const joints=(rig?.joints||[]).map(([name,parent,x,y,swing,keys,curve],id)=>{
     const [axis,z]=rig.hinges?.[id]||[2,0];
-    return {id,name,parent,axis:'XYZ'[axis],pivot:[x,y,z],swing,keys:keys||[],curve:keys?(curve||'Smooth'):null};
+    return {id,name,parent,blendRadius:rig.hinges?.[id][2]??0,axis:'XYZ'[axis],pivot:[x,y,z],swing,keys:keys||[],curve:keys?(curve||'Smooth'):null};
   });
   let run=0;
   const components=groups.slice(first,first+100).map((points,i)=>{
@@ -218,7 +219,7 @@ function renderJob(model,rig,report){
   const normalsIn=job.build?n:new Float32Array();
   const poses=frames.map(frame=>{
     const p=model.p.slice(),norm=normalsIn.slice();
-    const world=active&&poseRig(active,frame,model.p,p,normalsIn,norm);
+    const world=active&&poseRig(active,frame,model.p,p,normalsIn,norm,model.faces);
     if(sphere){
       const [x,y]=trackedCenter(sphere,world[job.focusJoint],matrix),fit=1.8/sphere.span;
       return {p,norm,viewport:new Float32Array([fit,fit,-fit*x,-fit*y])};

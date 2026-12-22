@@ -68,6 +68,12 @@ with tempfile.TemporaryDirectory() as folder:
             curves,_=call('clay_build',source=linked['files']['project'],changes=[dict(joint=1,curve='Hold'),dict(joint=2,curve='Linear')])
             via_glb,_=call('clay_inspect',source=curves['files']['glb'])
             assert [j['curve'] for j in via_glb['joints']]==[None,'Hold','Linear',None]
+            soft,_=call('clay_build',source=curves['files']['project'],changes=[dict(joint=1,blendRadius=.42)])
+            assert soft['joints'][1]['blendRadius']==.42
+            for key in ['glb','project']:
+                again,_=call('clay_inspect',source=soft['files'][key]);assert again['joints']==soft['joints']
+            for edit in [dict(joint=0,blendRadius=.5),dict(joint=1,blendRadius=-1),dict(joint=1,blendRadius=21)]:
+                call('clay_build',fail=True,changes=[edit])
             mirrored,_=call('clay_build',source=curves['files']['project'],changes=[dict(joint=3,copyFrom=1,invert=True)])
             assert mirrored['joints'][3]==dict(curves['joints'][3],curve='Hold',keys=[[30,-25]])
             for edit in [dict(joint=1,copyFrom=1),dict(joint=1,invert=True),dict(joint=1,copyFrom=2,keys=[])]:
@@ -200,6 +206,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 29 invalid jobs, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 32 invalid jobs, parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

@@ -189,7 +189,8 @@ async function runModels(){
   const skinned=asset.scene.getObjectByProperty('isSkinnedMesh',true),clip=asset.animations[0];
   if(!skinned||clip.duration!==4||clip.tracks.length!==rig.joints.length)throw Error('Missing rig or clip');
   const mixer=new THREE.AnimationMixer(asset.scene);mixer.clipAction(clip).play();
-  let maxPoseError=0;
+  let maxPoseError=0,blended=0;
+  if(rig.hinges[4][2]!==.3)throw Error('Expected soft ribbon attachment');
   const actual=new THREE.Vector3();
   for(let frame=0;frame<120;frame++){
     mixer.setTime(frame/30);asset.scene.updateMatrixWorld(true);
@@ -207,13 +208,21 @@ async function runModels(){
           degrees=start+(end-start)*(3*t*t-2*t*t*t);
         }
         const [axis,pz]=rig.hinges[i],a=degrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+        const ox=x,oy=y,oz=z;
         if(axis===0)[y,z]=[py+c*(y-py)-s*(z-pz),pz+s*(y-py)+c*(z-pz)];
         else if(axis===1)[z,x]=[pz+c*(z-pz)-s*(x-px),px+s*(z-pz)+c*(x-px)];
         else [x,y]=[px+c*(x-px)-s*(y-py),py+s*(x-px)+c*(y-py)];
+        if(i===id&&rig.hinges[i][2]){
+          const t=Math.min(1,Math.hypot(ox-px,oy-py,oz-pz)/rig.hinges[i][2]),w=3*t*t-2*t*t*t;
+          if(!frame&&w>0&&w<1)blended++;
+          x=ox+w*(x-ox);y=oy+w*(y-oy);z=oz+w*(z-oz);
+        }
       }
       maxPoseError=Math.max(maxPoseError,Math.abs(x-actual.x),Math.abs(y-actual.y),Math.abs(z-actual.z));
     }
   }
+  if(!blended)throw Error('No blended vertices');
+  lines.push(`Two-weight ribbon vertices: ${blended}`);
   if(!(maxPoseError<1e-6))throw Error('GLB animated pose error '+maxPoseError);
   lines.push(`Three.js animated Ink Dancer: ${clip.tracks.length} tracks; 120 poses x ${figure.mask.length} vertices; max error ${maxPoseError}`);
   // Independent subframe sampling: the two sparse tracks must not inherit

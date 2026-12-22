@@ -22,7 +22,9 @@ function binaryGLB(mesh,baseColor,rig=null){
   // Keep small details near the local origin when world-space Float32
   // rounding would dominate the animation. Restore placement on the rig.
   const source=levels[0].source;
-  const local=!!(rig&&source&&source.center.some(v=>Math.abs(v)>64*source.scale));
+  // Blended weights are regenerated from the rest positions on import.
+  // Even a one-ULP world-space round trip can change the verified weight bytes.
+  const local=!!(rig&&source&&(rig.hinges?.some(h=>h[2])||source.center.some(v=>Math.abs(v)>64*source.scale)));
   const coord=sourceCoordinates(p,local?null:levels),normal=new Float32Array(p.length);
   normals(mesh,normal);
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
@@ -59,7 +61,7 @@ function packGLB(doc,buffer){
 function animatedGLB(model,color,rig){
   return binaryGLB(model,color,validateRig(rig,model.weights.length));
 }
-// One rigid weight per vertex. Bind matrices use the same coordinate space
+// One primary joint with optional parent influence. Bind matrices use the same coordinate space
 // as POSITION. The mesh node is separate from the joint tree.
 function riggedClip(doc,geometry,model,{joints,runs,hinges},local=false){
   let size=geometry.byteLength;
@@ -72,7 +74,11 @@ function riggedClip(doc,geometry,model,{joints,runs,hinges},local=false){
   const ids=new Uint8Array(4*count),weights=new Float32Array(4*count);
   const active=activeRuns(runs,count);
   let v=0;
-  for(const [end,id] of active)for(;v<end;v++){ids[4*v]=id;weights[4*v]=1}
+  for(const [end,id] of active)for(;v<end;v++){
+    const w=hinges?.[id][2]?hingeWeight(model.p,3*v,joints[id],hinges[id]):1;
+    ids[4*v]=id;weights[4*v]=w;
+    if(w<1){ids[4*v+1]=joints[id][1];weights[4*v+1]=1-w}
+  }
   const attr=doc.meshes[0].primitives[0].attributes;
   attr.JOINTS_0=append(ids,'VEC4',4);attr.WEIGHTS_0=append(weights,'VEC4',4);
   const source=model.levels[0].source,space=local?null:source;
