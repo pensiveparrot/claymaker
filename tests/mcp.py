@@ -46,6 +46,21 @@ with tempfile.TemporaryDirectory() as folder:
                            for i,s in enumerate(['Sphere','Torus','Cylinder','Capsule'])]
             atelier,_=call('clay_build',atelier=True,frames=[0,30,45,65])
             assert len(atelier['joints'])==24 and atelier['parts']==307
+            pin=dict(brush='Move',part=87,path=[atelier['components'][86]['front']],strength=.5,radius=.012,delta=[0,.005,0])
+            touch,_=call('clay_build',atelier=True,strokes=[pin])
+            assert 0<touch['effects'][0]<20 and touch['strokeBytes']==12*touch['effects'][0],(touch['effects'],touch['strokeBytes'])
+            print('Atelier face Move: %d points, %d copied bytes vs %d for the whole part' % (touch['effects'][0],touch['strokeBytes'],12*atelier['components'][86]['points']))
+            assert atelier['layers'][0]['points']==229
+            soft,_=call('clay_build',atelier=True,strokes=[dict(pin,strength=1,pressure=[.5])])
+            assert (root/soft['files']['project']).read_bytes()==(root/touch['files']['project']).read_bytes()
+            for bad in [[],[1,0],[-.1],[1.1],[True]]:
+                call('clay_build',atelier=True,strokes=[dict(pin,pressure=bad)],fail=True)
+            for brush in ['Paint','Layer','Crease']:
+                sample=dict(brush=brush,part=1,path=[[0,0,.25]],radius=.32,strength=.4)
+                if brush=='Paint':sample['rgb']=[10,185,155]
+                uniform,_=call('clay_build',primitives=[seed],strokes=[sample])
+                varied,_=call('clay_build',primitives=[seed],strokes=[dict(sample,path=[[.5,0,.25],[0,0,.25],[0,0,.25]],strength=.8,pressure=[0,.5,0])])
+                assert uniform['effects'][0] and (root/uniform['files']['project']).read_bytes()==(root/varied['files']['project']).read_bytes(),brush
             assert sum(j['boundPoints'] for j in atelier['joints'])==atelier['vertices']
             page,_=call('clay_inspect',source=atelier['files']['project'],firstPart=201)
             assert page['joints']==atelier['joints'] and page['joints'][13]['boundPoints']==4350
@@ -200,6 +215,9 @@ with tempfile.TemporaryDirectory() as folder:
             call('clay_build',fail=True,source='pair.obj',strokes=[dict(part=1,brush='Smooth',strength=-1,radius=.1,path=[[0,0,0]])])
             for parent in [2,3]:
                 call('clay_build',source=grouped['files']['project'],fail=True,changes=[dict(joint=2,parent=parent)])
+            pressure_study=json.loads(subprocess.check_output([sys.executable,server.with_name('pressure.py')]))
+            relief,_=call('clay_build',**pressure_study)
+            assert relief['effects']==[432,437,388,429] and relief['layers'][0]['points']==866
             recipe=json.loads(subprocess.check_output([sys.executable,server.with_name('copperwing.py')]))
             moth,_=call('clay_build',**recipe)
             assert (moth['vertices'],moth['triangles'],moth['parts'])==(43444,86720,43)
@@ -295,6 +313,7 @@ with tempfile.TemporaryDirectory() as folder:
             fold=dict(pull,part=1,path=[[-1,-.1,.04]],radius=.3)
             both,_=call('clay_build',source='fold.obj',strokes=[fold]);near,_=call('clay_build',source='fold.obj',strokes=[dict(fold,connected=True)])
             assert both['effects']==[6] and near['effects']==[3],(both['effects'],near['effects'])
+            assert near['strokeBytes']==36 and both['strokeBytes']==72
             wide=dict(fold,connected=True,radius=2,path=[[-.8,-.1,.04]])
             radial,_=call('clay_build',source='fold.obj',strokes=[wide]);along,_=call('clay_build',source='fold.obj',strokes=[dict(wide,edgeDistance=True)])
             assert radial['effects'][0]>along['effects'][0] and along['effects']==[5],(radial['effects'],along['effects'])
@@ -400,6 +419,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 84 invalid jobs, directional skin gradient, Atelier bristles, brocade, knee and elbow weight recovery and byte match, pinned Move, Tide brush flex byte match, live Crease normals, pinned Smooth and Relax borders, Kingfisher byte match, Porcelain project and GLB byte match, local part subdivision, Rose paint and animated GLB byte match, eleven connected freehand brushes, four-track Breeze byte match, edge-distance Move, three-layer Glance cheek animation, connected Move on a folded sheet, Move core, multi-key and overlapping layer morphs, facial rig and pick, compound rotation, layer visibility and resumption, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 89 invalid jobs, per-center brush pressure, directional skin gradient, Atelier bristles, brocade, knee and elbow weight recovery and byte match, pinned Move, Tide brush flex byte match, live Crease normals, pinned Smooth and Relax borders, Kingfisher byte match, Porcelain project and GLB byte match, local part subdivision, Rose paint and animated GLB byte match, eleven connected freehand brushes, four-track Breeze byte match, edge-distance Move, three-layer Glance cheek animation, connected Move on a folded sheet, Move core, multi-key and overlapping layer morphs, facial rig and pick, compound rotation, layer visibility and resumption, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

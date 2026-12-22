@@ -762,7 +762,7 @@ function sliders(changed=null){
   if((!changed||changed.id==='radius')&&!drag?.imprint&&!drag?.fixedRadius)$('ring').style.width=$('ring').style.height=radius()*2+'px';
 }
 $('settings').oninput=e=>{
-  if(e.target.closest('#strokeSettings .fineControl'))$('strokePreset').value='custom';
+  if(e.target.closest('.fineControl'))editStrokeField(e.target.id);
   if(e.target.matches('input[type=range]'))sliders(e.target);
 };
 function hit(x,y,selection,reference=null,viewport=canvas){
@@ -1170,7 +1170,7 @@ canvas.onwheel=e=>{
     slider.value=Number(old)+steps;
     if(slider.value===slider.min||slider.value===slider.max)wheelRemainder=0;
     if(slider.value===old)return;
-    if(!detail)$('strokePreset').value='custom';
+    editStrokeField(field);
     sliders(slider);
     if(field==='power'&&$('ring').style.getPropertyValue('--force'))showForce({pointerType:'keyboard'});
     announceBrushField(slider);
@@ -1331,7 +1331,7 @@ window.onkeydown=e=>{
     const slider=$(detail||(bracket?'radius':'power'));
     const step=e.shiftKey?1:5;
     slider.value=Number(slider.value)+('[{,<'.includes(key)?-step:step);
-    if(!detail)$('strokePreset').value='custom';
+    editStrokeField(slider.id);
     sliders(slider);
     if(detail&&drag?.tool==='Move')drag.core=Number(slider.value)/100;
     if(anchoredKey&&!deferred)canvas.onpointermove(keyPointer(e,'pointermove'));

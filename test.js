@@ -486,10 +486,16 @@ try {
   }
   $('brushes').firstElementChild.click();$('spacing').value=14;$('power').value=45;
   const chooseStroke=value=>{$('strokePreset').value=value;$('strokePreset').dispatchEvent(new Event('change'))};
+  $('moveCore').value=47;$('layerHeight').value=24;
   $('rememberStroke').click();chooseStroke('detail');
+  $('moveCore').value=0;$('layerHeight').value=15;
   check(radius()===18&&falloff===.5&&$('stabilize').value==='12','detail setup');
   $('radiusPlus').click();check($('strokePreset').value==='custom','edited setup');
   chooseStroke('saved');check(radius()===64&&falloff===1&&$('stabilize').value==='0','restore stroke');
+  check($('moveCore').getAttribute('aria-valuetext')==='47% of radius'&&+$('layerHeight').value===24,'My setup restores brush shaping');
+  $('layerHeightPlus').click();check($('strokePreset').value==='custom','edited height leaves My setup');
+  check(validStrokeSetup([64,45,0,1])&&!validStrokeSetup([64,45,0,1,91,25])&&!validStrokeSetup([64,45,0,1,30]),'legacy and malformed saved brush settings');
+  $('moveCore').value=0;$('layerHeight').value=15;$('rememberStroke').click();sliders();
   for(const id of ['radius','power','stabilize']){
     const slider=$(id),start=Number(slider.value);
     $(id+'Plus').click();check(Number(slider.value)===start+1&&slider.hasAttribute('aria-valuetext'),'fine increase '+id);

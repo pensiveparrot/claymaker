@@ -42,6 +42,8 @@ stroke = obj(dict(part=integer(1,65538), delta=dict(type='array',minItems=3,maxI
                   connected=dict(type='boolean',description='Follow in-radius edges from the eligible vertex nearest each dab center.'),
                   core=dict(type='number',minimum=0,maximum=.9,description='Move only: full-travel fraction of radius. Default 0.'),
                   height=dict(type='number',minimum=.01,maximum=.5,description='Layer only: height as a fraction of radius, default .15.'),
+                  pressure=dict(type='array',minItems=1,maxItems=128,items=dict(type='number',minimum=0,maximum=1),
+                                description='One pressure multiplier per path point. Zero skips that dab; default is full pressure.'),
                   strength=dict(type='number',minimum=-1,maximum=1), radius=dict(type='number',minimum=0.00001,maximum=2),
                   path=dict(type='array',minItems=1,maxItems=128,items=change['properties']['pivot']),
                   rgb=dict(type='array',minItems=3,maxItems=3,items=integer(0,255))),
@@ -167,6 +169,8 @@ def execute(config, tool, args):
     if sum(len(s['path']) for s in strokes) > 512:
         raise ValueError('Up to 512 dab centers per build')
     for s in strokes:
+        if 'pressure' in s and len(s['pressure']) != len(s['path']):
+            raise ValueError('Supply one pressure value per path point')
         if 'pinBorder' in s and s['brush'] not in ('Move','Smooth','Relax'):
             raise ValueError('Pin borders applies to Move, Smooth and Relax only')
         if 'edgeDistance' in s and (not s.get('connected') or s['brush']!='Move'):

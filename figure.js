@@ -216,7 +216,7 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   oval(hair,226,57,-6,36,42,32,2,32);
   // Broad temples, full cheeks and a shorter tapered chin. Separate depth
   // samples keep the profile rounded behind the inset eyes.
-  const faceStart=p.length/3,blink=[];
+  const faceStart=p.length/3,blink=[],smile=[];
   flowing(skin,[[227,35,0,0,8],[227,41,22,18,9],[226,56,29,25,10],
     [226,69,29,26,10],[226,78,26,24,10],[226,87,18,19,11],
     [225,94,8,10,12],[225,96,0,0,13]],10,64);
@@ -229,7 +229,16 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     const tip=Math.exp(-((x/3.1)**2+((y-77)/3.6)**2));
     p[3*v+2]+=(1.65*bridge+2.6*tip)/246;
     const tint=Math.exp(-(((x-16)/7)**2+((y-76)/4.5)**2))+.25*tip;
-    colors[4*v+1]-=Math.round(64*tint);colors[4*v+2]-=Math.round(34*tint);
+    colors[4*v+1]-=Math.round((atelier?43:64)*tint);colors[4*v+2]-=Math.round((atelier?24:34)*tint);
+    if(atelier){
+      // Pull the cheek pads out and up toward the eyes. Fade out before
+      // the center line and eyelids so Smile and Blink remain independent.
+      const d=((x-13)/12)**2+((y-80)/6)**2;
+      if(d<1){
+        const w=(1-d)**2/246;
+        smile.push(v,Math.sign(p[3*v]-X(226))*.42*w,1.12*w,.94*w);
+      }
+    }
   }
   for(const s of [-1,1]){
     const x=226+s*12;
@@ -246,9 +255,20 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     }
     oval(0x291838,x,68,40,2.6,3.9,1);
     oval(0xffffff,x-1.6,66,42,1.6,1.7,.7);oval(0xffffff,x+2,71,42,1,1,.6);
+    if(atelier){
+      // A shallower eye opening and a soft upper-lid shadow, including
+      // the moving iris. Keep the pivot and highlight placement coherent.
+      for(let v=eyeStart;v<p.length/3;v++){
+        const h=p[3*v+1]-Y(69);
+        p[3*v+1]=Y(69)+h*.86;
+        const shade=1-.26*Math.max(0,Math.min(1,h*246/5));
+        for(let k=0;k<3;k++)colors[4*v+k]=Math.round(colors[4*v+k]*shade);
+      }
+    }
     bone=head;
     const lashStart=p.length/3;
     flowing(black,[[x-s*7,68,0],[x-s*4,63,1],[x+s,62,1.35],[x+s*6,64,1.2],[x+s*9,62,0]],40,10);
+    if(atelier)for(let v=lashStart;v<p.length/3;v++)p[3*v+1]-=.85/246;
     if(expressive){
       // Compress the eye pieces under a dark curved lash, without welding them.
       for(let v=eyeStart;v<p.length/3;v++){
@@ -294,7 +314,6 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   }
   const lipStart=p.length/3;
   flowing(0xb75d6b,[[222,83,0],[225,84.3,.6],[228,83.6,.55],[229,83,0]],34,8);
-  const smile=[];
   if(expressive)for(let v=lipStart;v<p.length/3;v++){
     const x=(p[3*v]*246+197-225.5)/3.5;
     smile.push(v,1.6*x/246,2.1*x*x/246,-.25*x*x/246);

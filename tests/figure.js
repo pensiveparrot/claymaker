@@ -112,6 +112,15 @@ async function testFigure(){
   }
   verify(Number.isFinite(kneeGap)&&kneeGap>1,'raised knee overlaps standing leg in projection: '+kneeGap);
   verify(clearance>6,'sleeve crosses staff: '+clearance);
+  const grin=mesh.levels[0].layers[0],faceSet=new Set(meshIslands(mesh).groups[86]);
+  const lifts=[0,0];
+  for(let i=0;i<grin.delta.length;i+=4){
+    const v=grin.delta[i];if(!faceSet.has(v))continue;
+    const [,dx,dy,dz]=grin.delta.slice(i,i+4);
+    verify(dy>0&&dz>0&&Math.hypot(dx,dy,dz)<.007,'bounded outward cheek lift');
+    lifts[Number(studyRest[3*v]>.12)]++;
+  }
+  verify(Math.min(...lifts)>40,'Smile engages both cheek surfaces: '+lifts);
   verify(study.joints[21][0]==='Crown curl'&&study.joints[21][1]===3,'independent crown curl');
   for(const [j,x,y] of [[17,216,68],[18,238,70],[13,111,331],[1,244,449]]){
     const [, ,u,v]=study.joints[j];verify(Math.hypot(197+246*u-x,250-246*v-y)<.5,'front landmark '+j);
@@ -121,6 +130,8 @@ async function testFigure(){
     const ids=jointVertices(study.runs,mesh.mask.length,{[j]:true});
     const mid=k=>{const q=Array.from(ids,v=>mesh.p[3*v+k]);return (Math.min(...q)+Math.max(...q))/2};
     verify(Math.hypot(197+246*mid(0)-x,250-246*mid(1)-y)<.5,'painted iris bounds '+j);
+    const rows=Array.from(ids,v=>246*mesh.p[3*v+1]);
+    verify(Math.abs(Math.max(...rows)-Math.min(...rows)-10.5)<.3,'shallower Atelier gaze '+j);
   }
   const inkIDs=jointVertices(study.runs,mesh.mask.length,{16:true});
   verify(Math.min(...Array.from(inkIDs,v=>197+mesh.p[3*v]*246))>265,'ankle trail loops beside boot');

@@ -529,6 +529,26 @@ One component, 3,782 points. The ordinary pull changed 1,217 points; connected c
 
 ![One strip with and without Follow surface](../connected-move.png)
 
+### Pressure study
+
+Run from the checkout with a writable `jobs` workspace:
+
+```sh
+python tools/pressure.py | python tools/clay_mcp.py --workspace jobs --run clay_build
+```
+
+![Paint and Layer on the same slab at constant and tapered pressure](../pressure-study.png)
+
+The [generator](pressure.py) emits ordinary JSON. Use it as the arguments to `clay_build` or modify the samples in your client. On a detail-3 slab the first two strokes paint and raise the top row with constant pressure. The bottom pair uses a squared sine envelope. All four paths have 81 points and the same radius and strength. Inspect `effects` for `[432,437,388,429]`, then open `files.project` and vary the Relief layer from zero to full. It stores 866 displacements. The paint is separate. Use the project, not a static GLB, to keep this editable control.
+
+For a shorter test, build this dab sequence. Compare against a single center at `[0,0,0.25]` with `strength:0.4` and no pressure array. The project bytes should match.
+
+```json
+{"primitives":[{"shape":"Box","size":[2,1,0.5],"name":"Base","rgb":[80,45,180]}],"strokes":[{"part":1,"brush":"Layer","strength":0.8,"radius":0.32,"path":[[0.5,0,0.25],[0,0,0.25],[0,0,0.25]],"pressure":[0,0.5,0]}]}
+```
+
+`pressure` is optional on every programmable brush. Supply exactly one number from 0 to 1 per path center. Zero skips a sample, one uses the full signed strength. Pressure scales strength, not radius or Move core. Move uses one anchor, so give it a one-element array. Zero samples count toward the job limits. For sampled tablet input, resample positions and pressure together before submission: these are working-space dabs, not screen events or a live pen connection.
+
 ### Connected freehand brushes
 
 Use `fold.obj` from the generator above. Run `clay_build` with `connected` false and true, each with `view` set to `Front` and `Back`. Use the same original input each time, not the previously painted output.
@@ -645,7 +665,7 @@ print(trial['effects'], trial['files'])
 - `strength` ranges from −1 to 1. Radius is 0.00001–2. `path` is an ordered list of 1–128 XYZ dab centers. These are explicit samples, not an interpolated polyline. For a continuous ridge start with spacing around 10% of radius. The brush uses 3D distance, not front-facing or visibility tests. Symmetry is off. Up to 32 strokes and 512 total samples per job.
 - Every stroke sees the previous result. Mask first to protect a detail; use negative Mask to uncover it later. Geometry and mask edits propagate to higher levels. Paint reaches every level. Separate geometry strokes lift the brush and reset the buildup limit. An edit does not automatically reposition joint pivots.
 - `effects` lists the changed vertex count per stroke, not the number of dab hits. It counts active vertices for Mask and geometry, all levels for Paint. A zero is valid for a miss or a protected area. `strokeBytes` counts bytes copied for stroke before-images, not total allocation or output size.
-- The first component lookup builds or reuses the topology index. A paint stroke then copies four bytes per component point. At the finest level, geometry copies 12 bytes and masks copy four bytes per selected point. On coarser levels, geometry and masks still copy the whole edited channel so propagation can read the parent edges. The two-triangle regression checks 48 copied bytes total for a mask and Standard stroke on one triangle. The runner reuses scratch arrays and may build a spatial grid for repeated small dabs; broad paths can still scan every point in the target for every sample.
+- The first component lookup builds or reuses the topology index. A paint stroke then copies four bytes per component point. At the finest level, Move copies 12 bytes per selected point, not the entire component. That includes selected points that turn out to be protected. Other geometry copies 12 bytes and masks copy four bytes per component point. On coarser levels, geometry and masks still copy the whole edited channel so propagation can read the parent edges. The two-triangle regression checks 48 copied bytes total for a mask and Standard stroke on one triangle. The runner reuses scratch arrays and may build a spatial grid for repeated small dabs; broad paths can still scan every point in the target for every sample.
 
 **Practice request:** two coincident spheres, one polished. The second sphere is intentionally unchanged; open the output project and Solo part 1 to see the edit. Compare `effects` and `strokeBytes` against a second build using `Crease` instead.
 

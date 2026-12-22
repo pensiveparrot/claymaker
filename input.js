@@ -34,16 +34,25 @@ $('resetAccess').onclick=()=>{
 // Stroke setups deliberately exclude the active tool, pigment and symmetry.
 const strokeFields=['radius','power','stabilize'];
 const strokeSetups={balanced:[64,45,0,1],detail:[18,30,12,.5],broad:[120,28,0,2]};
-const setupKey=settingsKey+':stroke';
+const setupKey=settingsKey+':stroke',shapeFields=['moveCore','layerHeight'];
+function validStrokeSetup(values){
+  const fits=(id,i)=>Number.isInteger(values[i])&&values[i]>=+$(id).min&&values[i]<=+$(id).max;
+  return Array.isArray(values)&&[.5,1,2].includes(values[3])&&strokeFields.every(fits)&&
+    (values.length===4||values.length===6&&shapeFields.every((id,i)=>fits(id,i+4)));
+}
+function editStrokeField(id){
+  const preset=$('strokePreset');
+  if(!shapeFields.includes(id)||strokeSetups[preset.value]?.length===6)preset.value='custom';
+}
 try{
   const saved=location.search==='?test'?null:JSON.parse(localStorage.getItem(setupKey));
-  if(Array.isArray(saved)&&saved.length===4&&[.5,1,2].includes(saved[3])&&
-    strokeFields.every((id,i)=>Number.isInteger(saved[i])&&saved[i]>=+$(id).min&&saved[i]<=+$(id).max)){
+  if(validStrokeSetup(saved)){
     strokeSetups.saved=saved;$('savedStroke').disabled=false;
   }
 }catch{/* Local storage is optional. */}
 $('rememberStroke').onclick=()=>{
-  const saved=[...strokeFields.map(id=>Number($(id).value)),falloff];
+  const value=id=>Number($(id).value);
+  const saved=[...strokeFields.map(value),falloff,...shapeFields.map(value)];
   strokeSetups.saved=saved;$('savedStroke').disabled=false;$('strokePreset').value='saved';
   try{
     if(location.search!=='?test')localStorage.setItem(setupKey,JSON.stringify(saved));
@@ -55,7 +64,10 @@ $('strokePreset').onchange=e=>{
   if(!values)return;
   strokeFields.forEach((id,i)=>$(id).value=values[i]);
   $('falloff').querySelector(`[data-curve="${values[3]}"]`).click();
-  e.target.value=name;sliders();
+  if(values.length===6)shapeFields.forEach((id,i)=>$(id).value=values[4+i]);
+  e.target.value=name;sliders();controls();
+  $('status').textContent=`${e.target.selectedOptions[0].textContent} · ${radius()} px · Strength ${$('power').value}%`+
+    (values.length===6?` · Move core ${values[4]}% · Layer height ${values[5]}%`:'');
 };
 let keyForce=10;
 function strokePressure(e){

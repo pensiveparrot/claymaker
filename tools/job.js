@@ -97,21 +97,26 @@ function packBytes(data){
   for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
   return btoa(s);
 }
-function applyStroke(model,{part,brush,strength,radius,path,rgb,delta,core=0,connected=false,edgeDistance=false,height=.15,pinBorder=false,falloff='Classic'},scratch){
+function applyStroke(model,{part,brush,strength,radius,path,pressure,rgb,delta,core=0,connected=false,edgeDistance=false,height=.15,pinBorder=false,falloff='Classic'},scratch){
   const curve={Soft:2,Classic:1,Firm:.5}[falloff];
   const id=part-1,paint=brush==='Paint',mask=brush==='Mask';
   if(!mask&&model.levels[0].locks?.[id])throw Error(`Part ${part} is locked`);
   const patch=islandPatch(model,id),ids=paint?meshIslands(model).groups[id]:patch.vertices;
-  // Fine-level propagation reads parents outside the edited island. Otherwise
-  // only the selected vertices need a before image, even for geometry.
+  // Move selection reads the unmodified mesh. At the finest level only
+  // those vertices need copying, and only they can contribute to effects.
+  const group=symmetryGroup(),state={core,edgeDistance,pinBorder};
+  if(brush==='Move')state.ids=connected?
+    connectedMove(model.p,path[0],radius,group,ids,state,model.faces):
+    moveSelection(model.p,path[0],radius,group,ids,state);
+  const affected=state.ids??ids;
   const channel=paint?'paint':mask?'weights':'positions',src=model[channel];
   const old=scratch[channel]??=new src.constructor(src.length);
   const width=paint?4:mask?1:3,steady=brush==='Standard'||brush==='Clay';
   if(paint||model.level===model.levels.length-1){
-    for(const v of ids)for(let j=v*width;j<(v+1)*width;j++)old[j]=src[j];
-    scratch.bytes+=ids.length*width*src.BYTES_PER_ELEMENT;
+    for(const v of affected)for(let j=v*width;j<(v+1)*width;j++)old[j]=src[j];
+    scratch.bytes+=affected.length*width*src.BYTES_PER_ELEMENT;
   }else{old.set(src);scratch.bytes+=src.byteLength}
-  const before=atLevel({...model,[channel]:old},model.level),state={before,core,edgeDistance,pinBorder};
+  const before=state.before=atLevel({...model,[channel]:old},model.level);
   const frozen=steady||brush==='Layer';
   if(paint||frozen){
     const coverage=scratch.coverage??=new Float32Array(model.weights.length);
@@ -126,24 +131,25 @@ function applyStroke(model,{part,brush,strength,radius,path,rgb,delta,core=0,con
   const needsNormals=!mask&&!paint&&!['Smooth','Move','Pinch'].includes(brush);
   if(needsNormals)scratch.normal??=new Float32Array(model.p.length);
   // Dab centers are explicit samples in the rest mesh, not screen pixels.
-  const points=paint?model.positions:before.p,group=symmetryGroup();
-  if(brush==='Move')state.ids=connected?
-    connectedMove(before.p,path[0],radius,group,ids,state,model.faces):
-    moveSelection(before.p,path[0],radius,group,ids,state);
+  const points=paint?model.positions:before.p;
   const index=connected&&brush!=='Move'?
     surfaceDabs(paint?model.positions:frozen?before.p:model.p,paint?model.levels.at(-1).faces:model.faces,ids,null,null,paint||frozen||brush==='Mask'):
     (paint||mask||frozen)&&path.length>1&&gridWorthwhile(ids.length,radius,1)?strokeIndex(points,ids):()=>ids;
+  let first=true;
   for(const [i,center] of path.entries()){
+    const force=strength*(pressure?.[i]??1);
+    if(!force)continue;
     // Only Layer and Steady use stroke-start normals. Crease, Relax and
     // plane brushes must see deformation from the preceding center.
-    if(needsNormals&&(!i||!frozen))normals(model,scratch.normal,patch);
-    if(paint)paintDab(model,rgb,strength,center,radius,group,curve,null,index,state);
-    else dab(model,scratch.normal,brush,center,radius,strength,group,delta,curve,null,null,index,state);
+    if(needsNormals&&(first||!frozen))normals(model,scratch.normal,patch);
+    first=false;
+    if(paint)paintDab(model,rgb,force,center,radius,group,curve,null,index,state);
+    else dab(model,scratch.normal,brush,center,radius,force,group,delta,curve,null,null,index,state);
   }
   if(!paint)propagate(model,before);
   const field=paint?'paint':mask?'mask':'p';
   let changed=0;
-  for(const v of ids)for(let j=v*width;j<(v+1)*width;j++){
+  for(const v of affected)for(let j=v*width;j<(v+1)*width;j++){
     if(model[field][j]!==before[field][j]){changed++;break}
   }
   return changed;

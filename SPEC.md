@@ -31,6 +31,12 @@ Between strokes Shift + wheel controls radius and Alt + wheel controls strength 
 
 ### Atelier figurine
 
+My setup stores [radius, power, stabilize, falloff, moveCore, layerHeight]. Accept validated four-value legacy saves without changing brush-specific values. Reject partial or out-of-range records. Mark edited stored controls Custom across keyboard, fine buttons and wheel. Built-in setups only own the first four controls.
+
+Automation strokes may supply one pressure per path center in [0,1]. Multiply signed strength before each dab. Skip zero force; compute frozen normals at the first contributing sample. Select Move on unmodified coordinates and copy only selected positions at the finest level. Compare effects on the same selection. Keep full backups below the finest level for propagation. Scratch allocation remains proportional to channel length.
+
+Atelier Smile adds 115 cheek points to 114 lip points using a compact squared elliptical falloff, transformed as vectors with the head. Blink stays independent; retain the gaze pivots, vertex order and two GLB targets. Test cheek lift direction and magnitude, eye height and all posed positions.
+
 Alt + brackets on the focused canvas change Move core or Layer height by five percentage points (Shift: one). Re-evaluate keyboard Move from the original selection, even at stationary pressure and position. Layer retains its initial height until release. For unprojected anchored Move, freeze three permitted coordinate bits per point from rest positions and the initial symmetry group. Use one byte per selected vertex; repeat deformation remains O(S + M). Validate against exhaustive evaluation with masks, radial and mirror symmetry, and zero force.
 
 Atelier Bristles (13) has a 30-ring core and fourteen raised sweeps sharing endpoint landmarks. Apply blendAlong from design (101,344) to (62,395.5) in the XY plane. Test the 1,717 mixed points and 120 posed core ring directions. Old projects retain their stored topology. Report boundPoints by summing clipped run lengths for all joints regardless of part pagination, including zero for unbound controllers. O(joints + runs + painted vertices), no second full point scan.

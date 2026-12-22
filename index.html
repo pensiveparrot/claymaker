@@ -251,12 +251,12 @@
       </div>
       <div id="strokeSettings">
       <div id="strokeSetup">
-        <select id="strokePreset" aria-label="Stroke setup" title="Radius, strength, stabilizer and falloff">
+        <select id="strokePreset" aria-label="Stroke setup" title="Radius, strength, stabilizer and falloff. My setup also recalls Move core and Layer height.">
           <option value="custom" disabled>Custom</option><option value="balanced" selected>Balanced</option>
           <option value="detail">Detail</option><option value="broad">Broad</option>
           <option value="saved" id="savedStroke" disabled>My setup</option>
         </select>
-        <button id="rememberStroke" aria-label="Store current stroke settings as My setup" title="Replace My setup with current brush settings">Store</button>
+        <button id="rememberStroke" aria-label="Store stroke settings, Move core and Layer height as My setup" title="Store radius, strength, stabilizer, falloff, Move core and Layer height">Store</button>
       </div>
       <label for="radius">Radius <output id="sizeValue"></output></label><input type="range" id="radius" title="Shift + wheel over canvas · [ / ]: 5 px · Shift + [ / ]: 1 px" aria-keyshortcuts="[ ] Shift+[ Shift+]" min="8" max="240" value="64">
       <label for="power">Strength <output id="strengthValue"></output></label><input type="range" id="power" title="Alt + wheel over canvas · Comma / period: 5% · Hold Shift: 1%" aria-keyshortcuts=", . Shift+, Shift+." min="1" max="100" value="45">
