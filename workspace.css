@@ -309,9 +309,10 @@ body:has(#motion[open]) :is(.viewportTools,#navBar,#inspector>*,#wire,#notice,fo
 #motion #retime button{padding:3px;min-height:32px;font-size:12px}
 #motion #removeKey{margin-top:0}
 #jointFocus summary{cursor:pointer;color:var(--accent);padding:7px 0}
-#jointFocus label{display:flex;align-items:center;justify-content:flex-start;gap:6px;font-size:12px}
+#motion #branchLabel{display:flex;align-items:center;justify-content:flex-start;gap:6px;font-size:12px}
 #motion #includeChildren{width:18px;height:18px;min-height:18px;accent-color:var(--accent)}
-#jointFocus output{color:#adddd6;font-size:12px}
+#jointCount{display:block;color:#adddd6;font-size:12px;margin:3px 0 6px}
+#motion #spotlight[aria-pressed=true]{color:#75ffe4;border-color:#75ffe4;background:#153a37}
 #sculptJoint{width:100%;margin-bottom:8px}
 #rigTools{margin:6px 0;border-block:1px solid var(--line);padding-block:6px}
 #rigTools summary{cursor:pointer;color:var(--accent);padding:6px 0}

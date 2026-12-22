@@ -89,7 +89,7 @@ function renderModel(matrix,viewport,overlays){
   gl.viewport(0,0,canvas.width,canvas.height);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   if(dirty){
-    [mesh.p,n,mesh.mask,mesh.paint.subarray(0,mesh.mask.length*4)].forEach((data,i)=>{
+    [mesh.p,n,preview?.highlight??mesh.mask,mesh.paint.subarray(0,mesh.mask.length*4)].forEach((data,i)=>{
       if(!(dirty&(1<<i)))return;
       gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);
       if(i<2&&pendingRanges){
@@ -99,7 +99,7 @@ function renderModel(matrix,viewport,overlays){
   }
   gl.uniform4fv(uniform('viewport'),viewport);
   gl.uniformMatrix3fv(uniform('rotation'),false,matrix);
-  gl.uniform1i(uniform('showMask'),overlays&&maskVisible);
+  gl.uniform1i(uniform('showMask'),overlays&&(maskVisible||!!preview?.highlight));
   gl.uniform1i(uniform('showPaint'),1);
   gl.uniform3fv(uniform('clay'),clay);
   gl.uniform3fv(uniform('light'),light);

@@ -262,6 +262,15 @@ test('ASCII STL welds corners and rejects incomplete or non-finite facets',()=>{
     let failed=false;try{parse(value)}catch{failed=true}assert(failed);
   }
 });
+test('Flatten ignores protected normals and respects soft mask weight',()=>{
+  function tilt(mask){
+    const m={p:new Float32Array([0,0,.2,.2,0,0]),mask:new Float32Array([0,mask])};
+    dab(m,new Float32Array([0,0,1,1,0,0]),'Flatten',[0,0,0],1,.5,symmetryGroup());return m.p;
+  }
+  const locked=tilt(1),soft=tilt(.5),open=tilt(0);
+  assert(locked[0]===0&&locked[2]<.2&&locked[3]===Math.fround(.2),'masked side must not tilt the plane');
+  assert(Math.abs(soft[0])>0&&Math.abs(soft[0])<Math.abs(open[0]),'partial mask scales influence');
+});
 test('Polish levels peaks or fills valleys without moving the other side',()=>{
   const p=new Float32Array([0,0,.2,0,0,-.2,0,0,.5]),n=new Float32Array([0,0,1,0,0,1,0,0,1]);
   const run=power=>{

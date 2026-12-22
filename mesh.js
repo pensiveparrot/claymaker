@@ -1034,7 +1034,8 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
       const i=3*(subset?subset[point]:point);
       const dist=(p[i]-center[0])**2+(p[i+1]-center[1])**2+(p[i+2]-center[2])**2;
       if(dist>=radius*radius)continue;
-      const weight=(1-dist/(radius*radius))*(polish?1-mask[i/3]:1);
+      // A protected neighbor must not steer the shared brush plane.
+      const weight=(1-dist/(radius*radius))*(1-mask[i/3]);
       for(let k=0;k<3;k++)plane[k]+=n[i+k]*weight;
       if(polish){sum+=weight;x+=p[i]*weight;y+=p[i+1]*weight;z+=p[i+2]*weight}
     }

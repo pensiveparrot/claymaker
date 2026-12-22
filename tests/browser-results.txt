@@ -1,7 +1,7 @@
 index.html?test#figure 1280,820 PASS
-432 checks / 27472 vertices / 53948 triangles / 249 parts / 13 joints / max normal delta 0.000092086
+476 checks / 27472 vertices / 53948 triangles / 249 parts / 13 joints / max normal delta 0.000092086
 index.html?test#figure 660,760 PASS
-432 checks / 27472 vertices / 53948 triangles / 249 parts / 13 joints / max normal delta 0.000092086
+476 checks / 27472 vertices / 53948 triangles / 249 parts / 13 joints / max normal delta 0.000092086
 tests/exchange.html 1280,820 PASS
 index.html?test 1280,820 PASS
 Move bytes (partial/full): 29040/393264

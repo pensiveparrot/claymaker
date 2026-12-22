@@ -52,7 +52,17 @@ async function testFigure(){
     $('animate').click();$('joint').selectedIndex=3;$('joint').onchange();
     verify(!!$('sculptJoint'),'sculpt joint action');
     $('jointFocus').open=true;$('includeChildren').checked=children;$('includeChildren').onchange();
-    $('timeline').value=40;$('timeline').oninput();$('sculptJoint').click();
+    verify($('spotlight')?.getAttribute('aria-pressed')==='false','joint spotlight starts off');
+    $('spotlight').click();
+    const light=preview.highlight;
+    verify(light?.length===mesh.mask.length&&encode(mesh)===text,'highlight is separate from author masks');
+    $('timeline').value=40;$('timeline').oninput();
+    verify(preview.highlight===light&&$('spotlight').getAttribute('aria-pressed')==='true','pose reuses spotlight');
+    renderModel(rotation,[1,1,0,0],true);gl.bindBuffer(gl.ARRAY_BUFFER,buffers[2]);
+    const lit=new Float32Array(mesh.mask.length);gl.getBufferSubData(gl.ARRAY_BUFFER,0,lit);
+    $('timeline').value=41;$('timeline').oninput();verify(!(dirty&MASK),'spotlight not uploaded on each frame');
+    $('sculptJoint').click();
+    verify(lit.every((v,i)=>v===mesh.mask[i]),'GPU preview exactly predicts joint mask');
     verify(!preview&&mesh.p.every((v,i)=>v===rest[i])&&document.activeElement===canvas,'joint focus returns to editable rest');
     let begin=0,free=0;
     for(const [end,id] of rig.runs){
@@ -68,6 +78,13 @@ async function testFigure(){
     verify(mesh.p.some((v,i)=>v!==rest[i])&&mesh.p.every((v,i)=>!mesh.mask[Math.floor(i/3)]||v===rest[i]),'focused brush respects joint mask');
     $('undo').click();$('undo').click();frame();verify(encode(mesh)===text,'joint selection and stroke undo');
   }
+  $('invertMask').click();const maskedText=encode(mesh);
+  $('animate').click();$('spotlight').click();$('spotlight').click();
+  renderModel(rotation,[1,1,0,0],true);gl.bindBuffer(gl.ARRAY_BUFFER,buffers[2]);
+  const restoredMasks=new Float32Array(mesh.mask.length);gl.getBufferSubData(gl.ARRAY_BUFFER,0,restoredMasks);
+  verify(restoredMasks.every(v=>v===1),'switching off spotlight restores original GPU mask');
+  $('motionClose').click();verify(encode(mesh)===maskedText,'closing spotlight preserves existing protection');
+  $('undo').click();verify(encode(mesh)===text,'mask undo after spotlight');
   const invalid=structuredClone(rig);invalid.joints[1][1]=1;
   let rejected=false;try{validateRig(invalid,mesh.mask.length)}catch{rejected=true}
   verify(rejected,'cyclic parent refused');
@@ -91,6 +108,24 @@ async function testFigure(){
   choices.value=staffPart;choices.onchange();
   verify(Number($('partNumber').value)===staffPart+1&&encode(mesh)===text,'search picks without changing mask');
   $('framePart').click();verify(zoom>1&&encode(mesh)===text,'frame without editing');frame();
+  verify($('inspectJoint')?.textContent.includes('Brush staff'),'named joint shortcut');
+  $('inspectJoint').click();
+  verify($('motion').open&&$('joint').selectedIndex===8&&preview.highlight&&$('showRig').getAttribute('aria-pressed')==='true','part opens bound joint and overlay');
+  for(let id=0;id<rig.joints.length;id++){
+    $('joint').selectedIndex=id;$('joint').onchange();
+    for(const branch of [false,true]){
+      $('includeChildren').checked=branch;$('includeChildren').onchange();
+      let first=0;
+      for(const [end,owner] of rig.runs){
+        let ancestor=owner;
+        while(branch&&ancestor>=0&&ancestor!==id)ancestor=rig.joints[ancestor][1];
+        for(;first<end;first++)if(preview.highlight[first]!==Number(ancestor!==id))throw Error('spotlight leaked joint '+id);
+      }
+      verify(first===mesh.mask.length,'all spotlight assignments verified '+id+' '+branch);
+    }
+  }
+  $('spotlight').click();verify(!preview.highlight,'disable spotlight restores mask channel');
+  $('motionClose').click();verify(document.activeElement===$('inspectJoint')&&encode(mesh)===text,'joint shortcut returns focus without edit');
   verify(!!$('soloPart'),'solo staff action');$('soloPart').click();
   const expectedIndices=islandPatch(mesh,staffPart).offsets.flatMap(i=>Array.from(mesh.faces.subarray(i,i+3)));
   verify($('stats').textContent.startsWith('Solo · '+solo.vertices.length.toLocaleString()+' points'),'solo statistics report visible geometry');
@@ -256,7 +291,8 @@ async function testFigure(){
   $('animate').click();$('swing').value=13;$('swing').dispatchEvent(new Event('input'));$('saveMotion').click();
   verify(encode(mesh)!==text&&mesh.p.every((v,i)=>v===rest[i]),'save motion without pose');
   $('undo').click();verify(encode(mesh)===text,'undo motion');
-  $('animate').click();seek(30);$('bakeMotion').click();
+  $('animate').click();seek(30);$('spotlight').click();$('bakeMotion').click();
+  verify(!mesh.weights.some(Boolean),'bake excludes joint spotlight');
   verify(!mesh.levels[0].rig&&mesh.p.every((v,i)=>v===posed[i]),'baked pose');
   $('undo').click();verify(encode(mesh)===text,'undo bake');
   $('animate').click();seek(60);$('setKey').click();

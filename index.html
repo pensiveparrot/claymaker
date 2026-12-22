@@ -187,6 +187,7 @@
             <input id="partName" maxlength="48" placeholder="Automatic">
             <button id="renamePart">Rename</button>
             <button id="framePart">Frame selected</button>
+            <button id="inspectJoint" hidden>Inspect joint</button>
           </details>
           <label for="partNumber">Part <output id="partCount"></output></label>
           <div class="partStepper"><button id="prevPart" aria-label="Previous part">−</button><input id="partNumber" type="number" min="1" value="1" step="1"><button id="nextPart" aria-label="Next part">+</button></div>
@@ -369,6 +370,9 @@
   <button id="showRig" aria-pressed="false" aria-controls="bones">Show skeleton</button>
   <p id="pivotHelp" hidden>Select a dot to pause. Drag or use arrows to move its pivot. Shift moves 10 px. Escape cancels a drag.</p>
   <label for="joint">Joint</label><select id="joint"></select>
+  <button id="spotlight" aria-pressed="false" aria-describedby="jointCount" title="Dim geometry outside the selected joint during playback">Spotlight joint</button>
+  <label id="branchLabel" for="includeChildren"><input type="checkbox" id="includeChildren">Include child joints</label>
+  <output id="jointCount" for="joint includeChildren" aria-live="polite"></output>
   <p id="parentJoint"></p>
   <label for="hingeAxis">Rotation axis</label>
   <select id="hingeAxis"><option value="0">X · Tilt</option><option value="1">Y · Turn</option><option value="2">Z · Roll</option></select>
@@ -394,8 +398,7 @@
   </details>
   <details id="jointFocus">
     <summary>Sculpt by joint</summary>
-    <label for="includeChildren"><input type="checkbox" id="includeChildren">Include child joints</label>
-    <output id="jointCount" for="joint includeChildren"></output>
+    <p>Use Spotlight joint to preview the selection. Include child joints above to sculpt the whole branch.</p>
     <p id="jointHint">Saves motion, replaces the mask and frames the selected rest geometry. Undo restores both edits.</p>
     <button id="sculptJoint" aria-describedby="jointHint jointCount">Save &amp; sculpt joint</button>
   </details>

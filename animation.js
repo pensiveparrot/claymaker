@@ -238,9 +238,28 @@ function bindIsland(model,rig,id,parent,name){
     $('sculptJoint').disabled=!count;
     return selected;
   }
-  $('includeChildren').onchange=jointScope;
+  function previewScope(){
+    const selected=jointScope();
+    if($('spotlight').getAttribute('aria-pressed')==='true'){
+      // Borrow only the GPU mask channel, never the editable weights.
+      const light=preview.highlight??=new Float32Array(mesh.mask.length);
+      let start=0;
+      for(const [end,id] of rig.runs){
+        light.fill(selected[id]?0:1,start,end);
+        if(end>=light.length)break;
+        start=end;
+      }
+    }else if(preview.highlight)delete preview.highlight;
+    else return;
+    dirty|=MASK;draw();
+  }
+  $('spotlight').onclick=()=>{
+    const button=$('spotlight');
+    button.setAttribute('aria-pressed',button.getAttribute('aria-pressed')!=='true');previewScope();
+  };
+  $('includeChildren').onchange=previewScope;
   function updateJoint(){
-    jointScope();
+    previewScope();
     rebuildKeys();updatePivotFields();const parent=current()[1];
     $('parentJoint').textContent=parent<0?'Root joint':'Parent · '+rig.joints[parent][0];
   }
@@ -297,19 +316,27 @@ function bindIsland(model,rig,id,parent,name){
     [yaw,pitch]=id==='angle'?[-Math.PI/6,Math.PI/24]:views[id];
     camera();updateOverlay();
   };
-  $('animate').onclick=()=>{
+  $('animate').onclick=()=>openMotion();
+  $('inspectJoint').onclick=()=>{
+    if(!$('inspectJoint').hidden)openMotion(Number($('inspectJoint').dataset.joint));
+  };
+  function openMotion(bound=null){
     if(preview||drag||loading)return;
-    preview={original:mesh,kind:'Animate',yaw,pitch,panX,panY,zoom};
+    const inspecting=bound!==null;
+    preview={original:mesh,kind:'Animate',yaw,pitch,panX,panY,zoom,opener:inspecting?'inspectJoint':'animate'};
     rig=structuredClone(mesh.levels[0].rig||{joints:[['Whole sculpt',-1,0,0,12]],runs:[[mesh.weights.length,0]]});
     restNormals=n.slice();install(snapshot(mesh));
     $('jointFocus').open=false;$('includeChildren').checked=false;
+    $('spotlight').setAttribute('aria-pressed',inspecting);
+    toggle.setAttribute('aria-pressed',inspecting);
     $('rigTools').open=false;$('bindPart').removeAttribute('max');
     $('bindPart').value=$('partNumber').value||1;$('jointName').value=$('bindStatus').textContent='';
-    listJoints(Math.min(1,rig.joints.length-1));
+    listJoints(bound??Math.min(1,rig.joints.length-1));
     time.value=0;$('motionView').value='front';dialog.showModal();dialog.scrollTop=0;frame();
     const overlap=Math.max(0,canvas.getBoundingClientRect().right-dialog.getBoundingClientRect().left);
     panX=-overlap/2;zoom*=1.15*Math.max(.2,1-overlap/canvas.clientWidth);camera();show();
-  };
+    if(inspecting)joint.focus({preventScroll:true});
+  }
   function finish(mode){
     pause();const saved=preview,bake=mode==='bake',focus=mode==='focus';
     const result=bake?mesh:focus?snapshot(saved.original):saved.original;
@@ -322,7 +349,8 @@ function bindIsland(model,rig,id,parent,name){
       const levels=result.levels.slice();levels[0]={...levels[0],rig:bake?undefined:rig};
       install({...result,levels});
     }else install(result);
-    ({yaw,pitch,zoom,panX,panY}=saved);camera();$('animate').focus();
+    ({yaw,pitch,zoom,panX,panY}=saved);camera();
+    const opener=$(saved.opener);(opener.hidden?$('animate'):opener).focus();
   }
   $('sculptJoint').onclick=()=>{
     const selected=jointScope(),name=current()[0];

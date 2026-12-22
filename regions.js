@@ -108,6 +108,12 @@ function updatePartControls(){
   $('partCount').value='of '+groups.length.toLocaleString();
   showPartSize();
 }
+// Binding runs use exclusive vertex ends. Match the catalog's first vertex.
+function partJoint(rig,vertex){
+  let lo=0,hi=rig.runs.length;
+  while(lo<hi){const mid=(lo+hi)>>1;if(rig.runs[mid][0]<=vertex)lo=mid+1;else hi=mid}
+  return rig.runs[lo][1];
+}
 function showPartSize(){
   const id=partNumber.valueAsNumber-1,group=meshIslands(mesh).groups[id];
   if(solo&&id!==solo.id)leaveSolo();
@@ -115,6 +121,12 @@ function showPartSize(){
   $('soloPart').setAttribute('aria-pressed',!!solo);
   $('soloPart').textContent=solo?'Exit Solo':group?`Solo part ${id+1}`:'Solo selected';
   listParts();
+  const rig=mesh.levels[0].rig,inspect=$('inspectJoint');
+  inspect.hidden=!rig||!group;
+  if(!inspect.hidden){
+    const bone=partJoint(rig,group[0]);
+    inspect.dataset.joint=bone;inspect.textContent='Inspect · '+rig.joints[bone][0];
+  }
   partName.value=mesh.levels[0].partNames?.[id]||'';
   partName.disabled=$('renamePart').disabled=$('framePart').disabled=!group;
   $('partSize').value=group?group.length.toLocaleString()+' points · all levels':'Choose a valid part';
