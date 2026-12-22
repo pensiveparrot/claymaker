@@ -61,6 +61,17 @@ function bindingBatch(model,rig){
   }
   return {add,commit};
 }
+// Skip unrelated binding runs without scanning their vertices. Active cages
+// are a prefix of the rest mesh; a run can straddle that boundary.
+function jointVertices(runs,count,selected){
+  const vertices=[];let start=0;
+  for(const [end,id] of runs){
+    if(selected[id])for(let v=start;v<Math.min(end,count);v++)vertices.push(v);
+    if(end>=count)break;
+    start=end;
+  }
+  return vertices;
+}
 function bindIsland(model,rig,id,parent,name){
   const batch=bindingBatch(model,rig);
   if(!batch.add(Array.isArray(id)?id:[id],parent,name))return false;
@@ -288,7 +299,7 @@ function bindIsland(model,rig,id,parent,name){
       }
     });
     $('jointCount').value=count?count.toLocaleString()+' active points':'No points at this level';
-    $('lockJoint').disabled=$('sculptJoint').disabled=!count;
+    $('frameJoint').disabled=$('lockJoint').disabled=$('sculptJoint').disabled=!count;
     return selected;
   }
   function previewScope(){
@@ -310,7 +321,29 @@ function bindIsland(model,rig,id,parent,name){
     const button=$('spotlight');
     button.setAttribute('aria-pressed',button.getAttribute('aria-pressed')!=='true');previewScope();
   };
-  $('includeChildren').onchange=previewScope;
+  const closeUp=$('frameJoint');
+  function refit(){
+    if(!preview?.wide)return;
+    if(closeUp.disabled||closeUp.getAttribute('aria-pressed')!=='true'){
+      closeUp.setAttribute('aria-pressed','false');
+      ({zoom,panX,panY}=preview.wide);delete preview.wide;
+    }else{
+      const vertices=jointVertices(rig.runs,mesh.mask.length,jointScope());
+      const {span,x,y}=sheetBounds(mesh.p,rotation,vertices);
+      const w=canvas.clientWidth,h=canvas.clientHeight;
+      const available=Math.max(1,Math.min(w,dialog.getBoundingClientRect().left-canvas.getBoundingClientRect().left));
+      const unit=Math.min(w,h)*.36;
+      zoom=Math.min(25,.82*Math.min(available,h)/(unit*Math.max(.00001,span)));
+      panX=(available-w)/2-unit*zoom*x;panY=unit*zoom*y;
+    }
+    camera();updateOverlay();
+  }
+  closeUp.onclick=()=>{
+    pause();const on=!preview.wide;
+    if(on)preview.wide={zoom,panX,panY};
+    closeUp.setAttribute('aria-pressed',on);refit();
+  };
+  $('includeChildren').onchange=()=>{previewScope();refit()};
   function updateJoint(){
     $('pickHint').textContent='Tap a surface to pause and select its joint.';
     previewScope();
@@ -321,7 +354,7 @@ function bindIsland(model,rig,id,parent,name){
   $('parentJoint').onclick=()=>{
     joint.selectedIndex=current()[1];joint.onchange();joint.focus();
   };
-  joint.onchange=()=>{updateJoint();keyControls(Number(time.value));updateOverlay()};
+  joint.onchange=()=>{updateJoint();keyControls(Number(time.value));if(preview.wide)refit();else updateOverlay()};
   swing.oninput=()=>{
     const j=current(),frame=Number(time.value);
     if(j[5]){
@@ -357,7 +390,7 @@ function bindIsland(model,rig,id,parent,name){
     }
     extra.removeAttribute('aria-invalid');extra.value='';
     overlay.replaceChildren();toggle.setAttribute('aria-pressed','true');
-    time.value=0;listJoints(rig.joints.length-1);show();
+    time.value=0;listJoints(rig.joints.length-1);show();refit();
     status.textContent=`${ids.length===1?'Part '+part.value:ids.length+' parts'} bound to ${current()[0]}. Adjust the pivot below, then set Swing or add keys.`;
     $('jointName').value='';
   };
@@ -381,7 +414,7 @@ function bindIsland(model,rig,id,parent,name){
   $('motionView').onchange=()=>{
     const id=$('motionView').value;
     [yaw,pitch]=id==='angle'?[-Math.PI/6,Math.PI/24]:views[id];
-    camera();updateOverlay();
+    if(preview.wide){rotation=viewMatrix(yaw,pitch);refit()}else{camera();updateOverlay()}
   };
   $('animate').onclick=()=>openMotion();
   $('inspectJoint').onclick=()=>{
@@ -395,6 +428,7 @@ function bindIsland(model,rig,id,parent,name){
     rig=structuredClone(mesh.levels[0].rig||{joints:[['Whole sculpt',-1,0,0,12]],runs:[[mesh.weights.length,0]]});
     restNormals=n.slice();install(snapshot(mesh));
     $('jointFocus').open=false;$('includeChildren').checked=false;
+    closeUp.setAttribute('aria-pressed','false');
     $('spotlight').setAttribute('aria-pressed',inspecting);
     toggle.setAttribute('aria-pressed',inspecting);
     $('rigTools').open=false;$('bindPart').removeAttribute('max');

@@ -153,7 +153,12 @@ with tempfile.TemporaryDirectory() as folder:
             print('Bristles: %d changed points, %d before-image bytes vs %d for full snapshots' % (sum(ink['effects']), ink['strokeBytes'], 20*dancer['vertices']*len(strokes)))
             restored,_=call('clay_inspect',source=revised['files']['glb'])
             assert restored['joints']==dancer['joints']
-            assert dancer['parts']==278 and len(dancer['joints'])==15 and len(preview[0]['data'])>10000
+            close,portrait=call('clay_build',focusJoint=3,frames=[0,24])
+            assert close['parts']==290 and (root/close['files']['glb']).read_bytes()==(root/dancer['files']['glb']).read_bytes()
+            face,_=call('clay_pick',focusJoint=3,frames=[0,24],pixels=[[192,192],[576,192]])
+            assert [hit['joint'] for hit in face['hits']]==[3,3]
+            call('clay_pick',fail=True,focusJoint=99,pixels=[[384,384]])
+            assert dancer['parts']==290 and len(dancer['joints'])==15 and len(preview[0]['data'])>10000
             assert (root/dancer['files']['glb']).read_bytes()==(server.parents[1]/'ink-dancer.glb').read_bytes()
             updated,_ = call('clay_build',source=dancer['files']['project'],changes=[{'joint':13,'keys':[[20,10]]}],frame=20,view='Isometric')
             assert updated['joints'][13]['keys']==[[20,10]]
@@ -163,6 +168,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 16 invalid jobs, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, eight scoped brushes, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 17 invalid jobs, joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, eight scoped brushes, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

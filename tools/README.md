@@ -79,6 +79,24 @@ Omit `source` to use the built-in Ink Dancer. Allowed inputs are a single worksp
 
 Returns active-level `vertices`, `triangles`, total `parts`, `components` and `joints`. Part numbers start at **1**, as in the editor. Joint IDs start at **0**; a root's parent is **−1**. Component counts cover the finest topology; `joint` reports the first point's assignment, or null for an unrigged source. Page through groups 100 at a time with `firstPart: 101`, `201`, etc. A reread is a new browser job. Inspect does not write workspace output.
 
+### Fit a joint for inspection
+
+`clay_build` and `clay_pick` accept optional `focusJoint` (zero-based, 0–127). Use `clay_inspect` to resolve the name first. A missing rig, unknown ID or joint without active points is an error. Omit this field for a full-scene fit.
+
+```json
+{"focusJoint":3,"frames":[0,24,84],"view":"Front"}
+```
+
+![Head close-ups on a common scale](../portrait.png)
+
+To sample the first two tile centers of that sheet, reuse the same **three** frames, view, focus joint and returned project path. Do not drop frame 84: it contributes to the shared fit.
+
+```json
+{"focusJoint":3,"frames":[0,24,84],"view":"Front","pixels":[[192,192],[576,192]]}
+```
+
+The fit uses directly bound vertices only, not descendants. Other objects can still cover them. Check the returned hit joint before applying an edit. The index list is built once per request from binding runs, O(R + S) for R runs and S selected vertices. Bounds then cost O(S) per pose; posing, rendering and picking still use the whole visible assembly. The stdio test compares a two-frame focused export byte for byte with the full-scene GLB and checks both tile centers against Head.
+
 ### `clay_pick`
 
 This read-only tool maps pixels in a ClayMaker render to the **rest** mesh, even on an animated multi-frame sheet. It recomputes the geometry from the same source and camera, not from PNG bytes. Give it the returned `files.project` after edits, not the original input. For the built-in, unedited Ink Dancer:

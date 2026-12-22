@@ -625,9 +625,9 @@ $('settings').oninput=e=>{
   if(e.target.closest('#strokeSettings .fineControl'))$('strokePreset').value='custom';
   sliders();
 };
-function hit(x,y,selection,reference=null){
+function hit(x,y,selection,reference=null,viewport=canvas){
   const model=reference?.before||mesh;
-  return pick(solo?{p:model.p,faces:solo.faces,vertices:solo.vertices}:model,rotation,(x-canvas.clientWidth/2-panX)/scale,(canvas.clientHeight/2+panY-y)/scale,reference?.frozenView||view,selection);
+  return pick(solo?{p:model.p,faces:solo.faces,vertices:solo.vertices}:model,rotation,(x-viewport.clientWidth/2-panX)/scale,(viewport.clientHeight/2+panY-y)/scale,reference?.frozenView||view,selection);
 }
 // Project secondary brush centers once per frame instead of per pen sample.
 let guideQueued=false;
@@ -682,9 +682,9 @@ function reversed(e,tool){
   const latched=!e.ctrlKey&&!reverseStroke.hidden&&reverseStroke.getAttribute('aria-pressed')==='true';
   return tool!=='Move'&&tool!=='Smooth'&&tool!=='Relax'&&!!e.altKey!==latched;
 }
-function cursor(e){
+function cursor(e,rect=canvas.getBoundingClientRect()){
   pointer=[e.clientX,e.clientY];
-  const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
+  const x=e.clientX-rect.left,y=e.clientY-rect.top;
   if(!guideQueued){guideQueued=true;requestAnimationFrame(showCopies)}
   const ring=$('ring');ring.hidden=!!preview||navMode!=='Draw'||(regionActive()&&!e.ctrlKey&&e.pointerType!=='keyboard');ring.style.left=x+'px';ring.style.top=y+'px';
   ring.style.borderColor=e.ctrlKey?'#fff':e.shiftKey?'#7edbff':reversed(e,brush)?'#ff6767':brush==='Paint'?$('pigment').value:'#ffab80';
@@ -809,12 +809,15 @@ canvas.onpointermove=e=>{
   // Preserve the sampled path but only recompute normals once per event.
   let changed=false;
   if(samples?.length>1){
-    for(const point of samples)if(movePointer(point))changed=true;
+    // Read layout once before cursor style writes; keep each pressure sample.
+    const {left,top}=canvas.getBoundingClientRect();
+    const viewport={left,top,clientWidth:canvas.clientWidth,clientHeight:canvas.clientHeight};
+    for(const point of samples)if(movePointer(point,strokePressure(point),viewport))changed=true;
   }else changed=movePointer(e);
   if(changed)refresh(true,drag.partPatch);
 };
-function movePointer(e,force=strokePressure(e)){
-  let [x,y]=cursor(e);if(!drag) return;
+function movePointer(e,force=strokePressure(e),viewport){
+  let [x,y]=cursor(e,viewport);if(!drag) return;
   if(drag.tool==='Clear mask'){
     if(Math.hypot(x-drag.x,y-drag.y)>6)drag.moved=true;
     return;
@@ -861,7 +864,7 @@ function movePointer(e,force=strokePressure(e)){
     let changed=false;
     for(let i=1;i<=count;i++){
       const t=steps>count?i/count:(i*spacing-carry)/distance;
-      const point=hit(drag.x+dx*t,drag.y+dy*t,surface,drag.load?drag:null);
+      const point=hit(drag.x+dx*t,drag.y+dy*t,surface,drag.load?drag:null,viewport);
       if(!point)continue;
       if(surface){
         const id=surface.labels[surface.vertex];

@@ -21,6 +21,8 @@ async function testFigure(){
   $('newMesh').click();$('figureExample').click();
   const text=encode(mesh),rig=mesh.levels[0].rig,rest=mesh.p.slice();
   verify(partLock&&symmetry.matrices.length===1,'asymmetric figure starts with isolated brush');
+  const cheeks=meshIslands(mesh).groups.find(g=>g.length>900&&partJoint(rig,g[0])===3&&mesh.paint[4*g[0]]===255);
+  verify(cheeks&&new Set(cheeks.map(v=>mesh.paint[4*v+1])).size>=12,'continuous cheek pigment on the face itself');
   const rect=canvas.getBoundingClientRect(),tap={pointerId:-1,button:0,pointerType:'keyboard',preventDefault(){},
     clientX:rect.left+rect.width/2+scale*(226-197)/246,clientY:rect.top+rect.height/2-scale*(250-76)/246};
   canvas.onpointerdown(tap);
@@ -50,7 +52,20 @@ async function testFigure(){
   verify(tab===14&&rig.joints[tab][1]===1&&rig.joints[tab][5].length>=5,'independent embroidered panel');
   const panel=meshIslands(mesh).groups.filter(g=>partJoint(rig,g[0])===tab);
   verify(panel.length===11&&panel.every(g=>g.every(v=>partJoint(rig,v)===tab)),'tabard piping and embroidery move together');
-  verify(jointCount>=15&&meshIslands(mesh).groups.length>=270,'detailed articulated assembly');
+  verify(!!$('frameJoint'),'accessible joint close-up');
+  $('animate').click();$('joint').selectedIndex=3;$('joint').onchange();$('timeline').value=24;$('timeline').oninput();
+  const wideZoom=zoom,posedHead=mesh.p.slice(),headIds=mesh.mask.map((_,v)=>partJoint(rig,v));
+  $('frameJoint').click();
+  verify(zoom>wideZoom*2&&$('frameJoint').getAttribute('aria-pressed')==='true','frame the posed head');
+  for(const view of ['front','side']){
+    $('motionView').value=view;$('motionView').onchange();
+    const bounds=sheetBounds(mesh.p,rotation,Array.from(headIds.keys()).filter(v=>headIds[v]===3));
+    verify(Math.abs(bounds.y*scale-panY)<1&&Math.abs(bounds.x*scale+panX)<canvas.clientWidth/3,'close-up centers '+view);
+  }
+  $('includeChildren').checked=true;$('includeChildren').onchange();
+  verify(mesh.p.every((v,i)=>v===posedHead[i])&&+$('timeline').value===24,'frame branch without posing');
+  $('frameJoint').click();verify(zoom===wideZoom,'restore wide shot');$('motionClose').click();
+  verify(jointCount>=15&&meshIslands(mesh).groups.length===290,'detailed articulated assembly with trailing locks and facial detail');
   const run=rig.runs.findIndex(([,id])=>id===tuft),root=rig.runs[run-1][0]*3;
   const rotatePoint=(m,i)=>[0,4,8].map(r=>m[r]*rest[i]+m[r+1]*rest[i+1]+m[r+2]*rest[i+2]+m[r+3]);
   let flex=0;

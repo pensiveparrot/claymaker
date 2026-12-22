@@ -127,16 +127,29 @@ function inkDancer(){
   oval(gold,225,113,38,4,5,2);oval(jade,225,113,40,2,3,1);
   // Porcelain face, swept fringe, violet eyes with paired catchlights.
   bone=head;
-  oval(hair,226,57,-6,36,42,32,2,32);oval(skin,226,66,10,29,31,26,-2,32);
+  oval(hair,226,57,-6,36,42,32,2,32);
+  // Broad temples, full cheeks and a shorter tapered chin. Separate depth
+  // samples keep the profile rounded behind the inset eyes.
+  const faceStart=p.length/3;
+  flowing(skin,[[227,35,0,0,8],[227,41,22,18,9],[226,56,29,25,10],
+    [226,69,29,26,10],[226,78,26,24,10],[226,87,18,19,11],
+    [225,94,8,10,12],[225,96,0,0,13]],10,64);
+  // Soft blush is paint on the cheek rather than floating geometry.
+  for(let v=faceStart;v<p.length/3;v++){
+    if(p[3*v+2]<.06)continue;
+    const x=Math.abs(p[3*v]*246+197-226),y=250-p[3*v+1]*246;
+    const tint=Math.exp(-(((x-16)/7)**2+((y-76)/4.5)**2));
+    colors[4*v+1]-=Math.round(64*tint);colors[4*v+2]-=Math.round(34*tint);
+  }
   for(const s of [-1,1]){
     const x=226+s*12;
     oval(skin,226+s*28,72,8,5,8,5);
-    oval(cream,x,69,34,7,6,3);oval(0x563672,x,69,37,5.1,6,2);
-    oval(0xa27acc,x,71,39,4,3.5,1);oval(black,x,68,40,2.5,4,1);
+    oval(0xfff7f5,x,69,34,7.2,6.1,3,-s,24);oval(0x4b2a6c,x,69,37,5.6,6.1,2,0,24);
+    oval(0xaa7eee,x,70.6,39,4.6,3.9,1,0,24);oval(0x291838,x,68,40,2.6,3.9,1);
     oval(0xffffff,x-1.6,66,42,1.6,1.7,.7);oval(0xffffff,x+2,71,42,1,1,.6);
-    line(black,40,1.2,x-s*6,66,x,63,x+s*6,65,x+s*8,63);
-    line(hair,34,.85,x-5,59,x,57,x+5,58);
-    oval(0xf7a79d,x+s*5,77,31,4,1.6,1);
+    flowing(black,[[x-s*7,68,0],[x-s*4,63,1],[x+s,62,1.35],[x+s*6,64,1.2],[x+s*9,62,0]],40,10);
+    flowing(hair,[[x-s*6,60,0],[x,57,.85],[x+s*4,58,.8],[x+s*6,59,0]],34,8);
+    flowing(0x825268,[[x+s*3,74,0],[x+s*6,73,.42],[x+s*7,70,0]],36,8);
     oval(hair,226+s*32,55,8,8,32,15,-s*3);
     const ear=226+s*30;
     bone=s<0?leftDrop:rightDrop;
@@ -158,7 +171,8 @@ function inkDancer(){
     for(let k=0;k<3;k++)oval(k===2?jade:light,b+s*(12-k),55+9*k,19,1.5,2.8,1.5,0,8);
     line(gold,16,1.4,b+s*9,40,b+s*7,60,b+s*4,82);oval(light,b+s*4,84,16,2,7,2);
   }
-  line(0xaa515b,36,.75,222,84,225,85,229,83);oval(skin,225,76,35,1.6,2,2);
+  flowing(0xb75d6b,[[222,83,0],[225,84.3,.6],[228,83.6,.55],[229,83,0]],34,8);
+  oval(skin,225,76,34,1.35,2,1.75);
   for(let i=-3;i<=3;i++){
     const x=226+i*5,b=226+i*9;
     flowing(i%2?hair:black,[[226,17,0],[x,25,7],[x+i*2,39,9],[b,50,6],[b+i*2,Math.abs(i)===3?77:62-Math.abs(i)*3,0]],27-Math.abs(i)*2,16);
@@ -244,6 +258,20 @@ function inkDancer(){
   bone=hand;
   line(cream,70,2.4,175,111,174,104,169,100);
   for(let i=0;i<3;i++)line(red,69,1,168-i*2,105+3*i,165-i*2,108+3*i);
+  // Extra strands stay separate so the original brush and costume part
+  // numbers survive. Each lining follows its own ribbon, not the head.
+  for(const s of [-1,1]){
+    bone=head;
+    const x=226+s*12;
+    flowing(0xffcef4,[[x-3,72,0],[x,73,.75],[x+2.4,72,0]],40.4,8);
+    flowing(black,[[x+s*5,65,0],[x+s*7,65,.8],[x+s*9,64,0]],40,8);
+    flowing(hair,[[226+s*4,20,0],[226+s*6,38,6],[226+s*12,49,4],[226+s*21,55,2],[226+s*24,65,0]],34,14);
+    flowing(shine,[[226+s*5,25,0],[226+s*7,39,.85],[226+s*14,50,.6],[226+s*20,54,0]],40,8);
+    bone=s<0?left:right;
+    const a=s<0?84:340,y=s<0?155:205,b=226+s*36;
+    flowing(0x805465,[[b,52,0],[b+s*10,91,2.2],[a-s*29,y-35,2.6],[a-s*4,y-12,2],[a-s*2,y+7,1.4],[a-s*16,y+22,0]],-7,10);
+    flowing(hair,[[b,55,0],[b+s*19,103,3],[a-s*25,y-34,3],[a+s*4,y-15,2.5],[a+s*7,y+8,2],[a-s*20,y+32,1.2],[a-s*49,y+33,0]],-18,10);
+  }
   const result=singleLevel(new Float32Array(p),new Float32Array(p.length/3),new Uint32Array(faces));
   const hinges=joints.map(()=>[2,0]);
   hinges[panel]=[2,57/246];hinges[tuft]=[2,50/246];hinges[head]=[1,8/246];hinges[leg]=[0,10/246];hinges[hand]=[0,45/246];

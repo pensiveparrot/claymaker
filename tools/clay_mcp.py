@@ -44,7 +44,7 @@ piece = obj(dict(shape=dict(enum=['Sphere','Box','Cylinder','Capsule','Torus']),
 transform = obj(dict(part=integer(1,65538), move=triple(-20,20), rotate=triple(-360,360),
                      scale=triple(.001,20), pivot=change['properties']['pivot']), ['part'])
 source = dict(type='string', description='Workspace-relative model or previous project. Defaults to Ink Dancer unless primitives supplied.')
-camera = dict(source=source, frame=integer(0,120), view=dict(enum=['Front','Right','Left','Back','Top','Bottom','Isometric']),
+camera = dict(source=source, focusJoint=dict(**integer(0,127), description='Fit only this joint’s directly bound points. Match this setting for pixel picking.'), frame=integer(0,120), view=dict(enum=['Front','Right','Left','Back','Top','Bottom','Isometric']),
               frames=dict(type='array', minItems=2, maxItems=8, items=integer(0,120)))
 schemas = {
     'clay_inspect': obj(dict(source=source, firstPart=integer(1,65538))),

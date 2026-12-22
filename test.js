@@ -391,7 +391,12 @@ try {
     const path=Array.from({length:16},(_,i)=>({...pen,clientX:e.clientX+[36,72,36,0][i%4]}));
     function replay(batch){
       canvas.onpointerdown(pen);
-      if(batch)canvas.onpointermove({...pen,getCoalescedEvents:()=>path});
+      if(batch){
+        const measure=canvas.getBoundingClientRect;let reads=0;
+        canvas.getBoundingClientRect=()=>{reads++;return measure.call(canvas)};
+        try{canvas.onpointermove({...pen,getCoalescedEvents:()=>path})}finally{delete canvas.getBoundingClientRect}
+        check(reads===1,'one viewport measurement per coalesced brush event');
+      }
       else path.forEach(sample=>canvas.onpointermove(sample));
       const result=mesh.p.slice();canvas.onpointercancel({...pen,type:'pointercancel'});
       return result;

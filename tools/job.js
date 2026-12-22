@@ -197,11 +197,17 @@ function renderJob(model,rig,report){
   // Fit one camera to every pose. Cache only active-level samples, not full projects.
   let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity;
   const active=rig&&{...rig,runs:activeRuns(rig.runs,model.mask.length)};
+  let focus=null;
+  if(job.focusJoint!==undefined){
+    if(!active?.joints[job.focusJoint])throw Error('Select an existing focus joint');
+    focus=jointVertices(active.runs,model.mask.length,{[job.focusJoint]:true});
+    if(!focus.length)throw Error('Focus joint has no active vertices');
+  }
   const normalsIn=job.build?n:new Float32Array();
   const poses=frames.map(frame=>{
     const p=model.p.slice(),norm=normalsIn.slice();
     if(active)poseRig(active,frame,model.p,p,normalsIn,norm);
-    const {span,x,y}=sheetBounds(p,matrix);
+    const {span,x,y}=sheetBounds(p,matrix,focus);
     left=Math.min(left,x-span/2);right=Math.max(right,x+span/2);
     bottom=Math.min(bottom,y-span/2);top=Math.max(top,y+span/2);
     return {p,norm};
