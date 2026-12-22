@@ -304,6 +304,8 @@ try {
     const previewFn=previewStamp;let repeats=0;
     try{previewStamp=(...args)=>{repeats++;previewFn(...args)};canvas.onpointermove(endStamp)}finally{previewStamp=previewFn}
     check(!repeats,'unchanged Stamp avoids redundant preview');
+    const imprintWidth=$('ring').style.width;sliders();canvas.onpointermove(endStamp);
+    check($('ring').style.width===imprintWidth,'cached Stamp preserves actual footprint after slider refresh');
     if(drag.tool==='Paint'){
       const previous=$('pigment').value;choosePigment('#217acd');canvas.onpointermove(endStamp);
       check(encode(mesh)!==imprint,'stationary Stamp updates changed pigment');

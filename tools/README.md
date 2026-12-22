@@ -193,6 +193,24 @@ Use `recordLayer` in `clay_build` to capture the net position change from the en
 
 Open the returned project or pass its path as `source`. Inspect `layers`, then set `layerEdit` to `{"index":0,"amount":0}` to remove just the ridge. The new layer starts at 1. Its name must be nonblank and fit 48 UTF-16 units. Earlier transforms and shape mixing are outside the recording. Mask and Paint edits remain separate even when interleaved. Empty batches, no net displacement and layer-limit violations fail without writing output. The extra whole-position copy costs 12 bytes per finest vertex, included in `strokeBytes`; omit `recordLayer` when not needed.
 
+### Compare or resume a stored layer
+
+Hide a layer for an alternative render without erasing its offsets:
+
+```json
+{"source":"layered.clay.obj","layerVisibility":{"index":0,"visible":false}}
+```
+
+The hidden layer reports `amount: 0` and `restoreAmount` with its saved strength. Use the **returned project** and `visible: true` to restore it. Repeating the same visibility request does nothing. A GLB carries the evaluated surface, not the slider. Show a hidden layer before editing it.
+
+Continue the Brow recipe above using its original full-strength project as `layered.clay.obj`:
+
+```json
+{"source":"layered.clay.obj","resumeLayer":0,"strokes":[{"part":1,"brush":"Clay","strength":0.35,"radius":0.14,"path":[[0,0.06,0.5]]}]}
+```
+
+`resumeLayer` uses a zero-based index and requires a visible, unlocked layer at 1. It merges the batch into that layer, not the end of the list. Do not combine it with `recordLayer` or baking. A batch without geometric displacement fails. If the new strokes exactly cancel an existing layer, its empty slider disappears; inspect indices again. Both recording modes include the full position copy in `strokeBytes`.
+
 ### Create and adjust persisted sculpt layers
 
 ```json
@@ -288,7 +306,7 @@ Use `clay_inspect` to look up zero-based joint IDs on the intended source. This 
 
 ### Construct and position pieces
 
-With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → optional maskFromJoint → optional layerEdit → optional shapeMix → optional subdivisions → transforms → strokes (optional recordLayer) → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
+With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → optional maskFromJoint → optional layerVisibility → optional layerEdit → optional shapeMix → optional subdivisions → transforms → strokes (optional recordLayer or resumeLayer) → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
 
 ```json
 {

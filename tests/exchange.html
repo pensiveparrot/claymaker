@@ -291,6 +291,16 @@ test('OBJ projected fans and invalid turns',()=>{
     let failed=false;try{importOBJ(poly+face)}catch{failed=true}assert(failed);
   }
 });
+test('resume earlier slider without reordering and reject malformed visibility',()=>{
+  const m=sphere(1),p=m.positions,base=p.slice();p[0]+=1;
+  const one=recordLayer(m,base,'First'),after=p.slice();p[3]+=1;
+  const two=recordLayer(m,after,'Second'),last=p.slice();p[6]+=1;
+  recordLayer(m,last,'First',null,one);
+  assert(m.levels[0].layers[1]===two&&m.levels[0].layers[0].delta.length===8);
+  for(const restoreAmount of [-1,1.5,null,.5]){
+    let bad=false;try{validateLayers([{...one,restoreAmount}],m.weights.length)}catch{bad=true}assert(bad);
+  }
+});
 test('ordered recording merge drops cancelling entries without mutating prior strokes',()=>{
   const m=sphere(1),p=m.positions,base=p.slice();p[0]+=1;p[6]+=1;
   const layer=recordLayer(m,base,'Study'),prior=p.slice();p[0]-=1;p[3]+=1;

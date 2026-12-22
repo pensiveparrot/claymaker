@@ -199,7 +199,9 @@ dialog form{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 #mixDialog button{min-height:36px}
 #layerName{width:100%;padding:7px;margin:4px 0 10px;background:#131519;color:inherit;border:1px solid #626673;border-radius:5px;font:inherit}
 #recordSeries[aria-pressed=true],#recordStroke[aria-pressed=true]{color:var(--accent);outline:1px solid currentColor}
-#recordSeries,#recordStroke,#bakeLayer,#keepLayer,#sculptLayers button,#flattenLayers{width:100%;min-height:34px;margin-bottom:5px;overflow-wrap:anywhere;white-space:normal}
+#sculptLayers:not(:empty){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:4px}
+#sculptLayers .layerVisibility{padding:4px 7px;min-width:46px;color:var(--accent)}
+#resumeLayer,#recordSeries,#recordStroke,#bakeLayer,#keepLayer,#sculptLayers button,#flattenLayers{width:100%;min-height:34px;margin-bottom:5px;overflow-wrap:anywhere;white-space:normal}
 #sculptLayers:empty::before{content:'Record a sculpt stroke or mix a pin.';font-size:12px;color:#bcbfc8}
 #mixCount{color:var(--accent)}
 #pinForm,#pins>div{display:flex;gap:5px;margin-top:6px}

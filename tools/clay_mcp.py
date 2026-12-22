@@ -60,6 +60,8 @@ schemas = {
                            layerEdit=obj(dict(index=integer(0,7),name=change['properties']['name'],bake=dict(type='boolean',description='Apply amount and remove only this layer'),amount=dict(type='number',minimum=0,maximum=1)),['index','amount']),
                            shapeMix=obj(dict(source=source,layer=dict(type='string',maxLength=48,description='Store as an editable project layer with this name'),amount=dict(type='number',minimum=0,maximum=1,description='Blend toward matching indexed shape before transforms. Respects current masks and locks.')),['source','amount']),
                            transforms=dict(type='array',minItems=1,maxItems=64,items=transform),
+                           layerVisibility=obj(dict(index=integer(0,7),visible=dict(type='boolean')),['index','visible']),
+                           resumeLayer=dict(**integer(0,7),description='Append stroke displacement to an existing visible 100% layer instead of creating a new one.'),
                            recordLayer=dict(**change['properties']['name'],description='Save net geometry displacement of the stroke batch as a named layer at full strength.'),
                            strokes=dict(type='array',maxItems=32,items=stroke),
                            changes=dict(type='array', maxItems=128, items=change)))

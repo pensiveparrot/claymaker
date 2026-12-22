@@ -241,7 +241,12 @@ function inkDancer(){
     const dx=(u-x)*.04,dy=(v-y)*.04;
     sweep(color,[[x,y,0],[x+dx,y+dy,r],[u-dx,v-dy,r],[u,v,0]],z,16);
   }
+  const lacquer=p.length/3;
   rod(114,319,311,92,5,red,55);
+  for(let v=lacquer;v<p.length/3;v++){
+    const t=Math.min(1,Math.max(0,(p[3*v+2]*246-50)/10));
+    colors[4*v]=Math.round(87+151*t);colors[4*v+1]=Math.round(8+38*t*t);colors[4*v+2]=Math.round(26+34*t);
+  }
   const capStart=p.length/3;
   rod(283,126,312,91,8,gold,55);rod(301,101,314,90,9,light,55);
   rod(101,339,173,255,11,gold,55);rod(128,307,169,259,6,light,64);

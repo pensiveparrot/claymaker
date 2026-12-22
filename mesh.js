@@ -225,7 +225,8 @@ function validateLayers(layers,count){
   let entries=0;
   for(const layer of layers){
     if(!layer||typeof layer.name!=='string'||!layer.name.trim()||layer.name.length>48||/[\x00-\x1f]/.test(layer.name))bad();
-    const {amount,delta}=layer;
+    const {amount,delta,restoreAmount}=layer;
+    if(restoreAmount!==undefined&&(amount!==0||!Number.isFinite(restoreAmount)||restoreAmount<0||restoreAmount>1))bad();
     if(!Number.isFinite(amount)||amount<0||amount>1||!Array.isArray(delta)||!delta.length||delta.length%4)bad();
     entries+=delta.length/4;
     if(entries>32000)throw Error('Layers exceed 32,000 point edits. Flatten or mix a smaller area.');
@@ -287,9 +288,10 @@ function recordLayer(model,prior,name,ids=null,append=null){
   }
   if(!delta.length)throw Error('No geometry changes to record.');
   const next=layers.slice();
+  const index=append?next.indexOf(append):next.length;
   let points=delta;
   if(append){
-    if(next.pop()!==append||append.amount!==1)throw Error('Recording layer changed.');
+    if(index<0||append.amount!==1)throw Error('Recording layer changed.');
     // Merge ordered sparse displacements without mutating earlier undo states.
     const a=append.delta,b=delta;points=[];
     let i=0,j=0;
@@ -302,7 +304,7 @@ function recordLayer(model,prior,name,ids=null,append=null){
     }
   }
   const layer=points.length?{name,amount:1,delta:points}:null;
-  if(layer)next.push(layer);
+  if(layer)next[index]=layer;else next.splice(index,1);
   if(next.length)validateLayers(next,model.weights.length);
   storeLayers(model,next.length?next:undefined);
   return layer;
@@ -315,9 +317,10 @@ function keepLayer(model,mix,name,amount){
   validateLayers(next,model.weights.length);
   const changed=mix.apply(model,amount);storeLayers(model,next);return changed;
 }
-function layerMixer(model,index){
+function layerMixer(model,index,allowHidden=false){
   const {layers,locks}=model.levels[0],layer=layers?.[index];
   if(!layer)throw Error('Choose an existing sculpt layer.');
+  if(!allowHidden&&layer.restoreAmount!==undefined)throw Error('Show this layer before editing it.');
   const {delta,amount,name}=layer,ids=[],labels=locks&&meshIslands(model).labels;
   for(let i=0;i<delta.length;i+=4){
     if(locks?.[labels[delta[i]]])throw Error('Unlock the affected parts before adjusting this layer.');
@@ -341,6 +344,18 @@ function layerMixer(model,index){
   },save(out,value,label=name){
     const next=layers.slice();next[index]={...layer,amount:value,name:label};storeLayers(out,next);
   }};
+}
+function setLayerVisible(model,index,visible){
+  const layers=model.levels[0].layers,layer=layers?.[index];
+  if(!layer)throw Error('Choose an existing sculpt layer.');
+  if(visible===(layer.restoreAmount===undefined))return;
+  const mix=layerMixer(model,index,true),amount=visible?layer.restoreAmount:0;
+  mix.apply(model,amount);
+  const next=layers.slice();
+  next[index]={name:layer.name,amount,delta:layer.delta};
+  if(!visible)next[index].restoreAmount=layer.amount;
+  storeLayers(model,next);
+  return mix.ids;
 }
 function layerLabel(value){
   const label=value.trim();

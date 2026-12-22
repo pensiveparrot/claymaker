@@ -295,10 +295,25 @@ function renderLayers(){
   $('flattenLayers').hidden=!layers.length;
   $('recordStroke').disabled=recording==='series'||(!recording&&layers.length>=8);
   $('recordSeries').disabled=recording==='once'||(!recording&&layers.length>=8);
-  $('sculptLayers').replaceChildren(...layers.map(({name,amount},index)=>{
-    const button=document.createElement('button');button.textContent=`${name} · ${Math.round(100*amount)}%`;
-    button.setAttribute('aria-label',`Adjust ${name}, ${Math.round(100*amount)}%, ${layers[index].delta.length/4} layer points`);
-    button.onclick=()=>mixPin(name,null,button,index);return button;
+  const list=$('sculptLayers');
+  list.replaceChildren(...layers.flatMap(({name,amount,restoreAmount,delta},index)=>{
+    const button=document.createElement('button'),toggle=document.createElement('button');
+    const hidden=restoreAmount!==undefined,percent=Number(((restoreAmount??amount)*100).toFixed(6));
+    button.disabled=hidden;button.textContent=`${name} · ${percent}%`;
+    button.setAttribute('aria-label',`${hidden?'Hidden':'Adjust'} ${name}, ${percent}%, ${delta.length/4} layer points`);
+    button.onclick=()=>mixPin(name,null,button,index);
+    toggle.className='layerVisibility';toggle.textContent=hidden?'Show':'Hide';
+    toggle.setAttribute('aria-label',`${toggle.textContent} layer ${name}`);
+    toggle.onclick=()=>{
+      if(drag||preview)return;
+      const before=snapshot(mesh);
+      let ids;
+      try{ids=setLayerVisible(mesh,index,hidden)}catch(error){notify(error.message,true);return}
+      armRecording(false);checkpoint(`${toggle.textContent} · ${name}`,before);
+      refresh(false,normalPatch(mesh,ids.filter(v=>v<mesh.mask.length)));controls();
+      list.children[2*index+1].focus({preventScroll:true});notify(`${name} · ${hidden?'Shown':'Hidden'}`);
+    };
+    return [button,toggle];
   }));
 }
 $('flattenLayers').onclick=()=>{
@@ -360,12 +375,14 @@ function mixPin(name,target,opener,index=null){
   $('keepLayer').hidden=editing;$('bakeLayer').hidden=!editing;
   $('mixHelp').textContent=editing?'0% removes this offset. 100% applies it fully. Masks were captured when the layer was made.':'0% keeps this shape. 100% uses the pin where masks and locks allow. Keep as layer saves an adjustable offset.';
   $('applyMix').textContent=editing?'Apply':'Apply mix';
-  const label=$('layerName');
+  const label=$('layerName'),resume=$('resumeLayer');
+  resume.hidden=!editing||mix.amount!==1;
   $('layerNaming').hidden=!editing;label.value=name;label.removeAttribute('aria-invalid');
   $('mixName').hidden=editing;$('mixName').textContent=name;slider.value=editing?Math.round(mix.amount*100):50;
   let amount=editing?mix.amount:.5,count=0;
   function checkLabel(){
     let changed=false;
+    resume.disabled=amount!==1||label.value!==name;
     if(editing){
       try{changed=layerLabel(label.value)!==name;label.removeAttribute('aria-invalid')}
       catch(error){label.setAttribute('aria-invalid','true');$('mixCount').textContent=error.message;$('applyMix').disabled=true;return}
@@ -390,9 +407,13 @@ function mixPin(name,target,opener,index=null){
     else if(editing&&apply){name=layerLabel(label.value);mix.save(mesh,amount,name)}
     dialog.close();preview=null;
     if(apply)checkpoint((bake?'Bake layer · ':keep?'Keep layer · ':editing?'Layer strength · ':'Mix · ')+name,original);else{mesh=original;refresh(false,patch)}
-    label.oninput=slider.oninput=dialog.oncancel=$('cancelMix').onclick=$('applyMix').onclick=$('keepLayer').onclick=$('bakeLayer').onclick=null;
-    controls();(editing?$('sculptLayers').children[index]||$('sculptLayers').lastElementChild||$('pinName'):opener).focus({preventScroll:true});
+    resume.onclick=label.oninput=slider.oninput=dialog.oncancel=$('cancelMix').onclick=$('applyMix').onclick=$('keepLayer').onclick=$('bakeLayer').onclick=null;
+    controls();(editing?$('sculptLayers').children[2*index]||$('sculptLayers').lastElementChild||$('pinName'):opener).focus({preventScroll:true});
   }
+  resume.onclick=()=>{
+    finish(false);armRecording('series');seriesLayer=mesh.levels[0].layers[index];
+    controls();canvas.focus({preventScroll:true});notify(`Recording into ${name} · Escape stops`);
+  };
   dialog.oncancel=e=>{e.preventDefault();finish(false)};
   $('keepLayer').onclick=()=>finish(true,true);
   $('bakeLayer').onclick=()=>finish(true,false,true);
@@ -716,7 +737,7 @@ function sliders(){
     if(value)input.setAttribute('aria-valuetext',value.value);
     input.style.setProperty('--progress',100*(input.value-input.min)/(input.max-input.min)+'%');
   }
-  $('ring').style.width=$('ring').style.height=radius()*2+'px';
+  if(!drag?.imprint)$('ring').style.width=$('ring').style.height=radius()*2+'px';
 }
 $('settings').oninput=e=>{
   if(e.target.closest('#strokeSettings .fineControl'))$('strokePreset').value='custom';

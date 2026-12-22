@@ -194,6 +194,7 @@ function pixelHits(model,poses,frames,matrix,size,cols){
 function runJob(){
   let model=loadModel();
   if(job.maskFromJoint!==undefined)maskFromJoint(model,model.levels[0].rig,job.maskFromJoint);
+  if(job.layerVisibility)setLayerVisible(model,job.layerVisibility.index,job.layerVisibility.visible);
   if(job.layerEdit){
     const {index,amount,bake,name}=job.layerEdit;
     if(bake&&name!==undefined)throw Error('Choose rename or bake, not both.');
@@ -215,10 +216,17 @@ function runJob(){
     }
   }
   for(const transform of job.transforms||[])transformPartJob(model,transform);
-  const prior=job.recordLayer?model.positions.slice():null;
+  let append=null;
+  if(job.resumeLayer!==undefined){
+    if(job.recordLayer||job.layerEdit?.bake)throw Error('Resume without creating or baking another layer.');
+    append=model.levels[0].layers?.[job.resumeLayer];
+    if(append?.amount!==1)throw Error('Resume requires a visible layer at full strength.');
+    layerMixer(model,job.resumeLayer); // Check component locks before recording.
+  }
+  const prior=job.recordLayer||append?model.positions.slice():null;
   const scratch={bytes:prior?.byteLength||0};
   const effects=(job.strokes||[]).map(stroke=>applyStroke(model,stroke,scratch));
-  if(prior)recordLayer(model,prior,job.recordLayer);
+  if(prior)recordLayer(model,prior,append?.name??job.recordLayer,null,append);
   if(job.changes?.length)changeRig(model,job.changes);
   // Layer and topology edits replace base metadata; read it only after binding.
   const base=model.levels[0];
@@ -234,7 +242,7 @@ function runJob(){
     while(rig&&points[0]>=rig.runs[run][0])run++;
     return {...describePart(model,points),locked:!!base.locks?.[first+i],part:first+i+1,name:base.partNames?.[first+i]||'',points:points.length,joint:rig?.runs[run][1]??null};
   });
-  const layers=(model.levels[0].layers||[]).map(({name,amount,delta})=>({name,amount,points:delta.length/4}));
+  const layers=(model.levels[0].layers||[]).map(({name,amount,delta,restoreAmount})=>({name,amount,points:delta.length/4,restoreAmount}));
   const report={layers,effects,mixedPoints,strokeBytes:scratch.bytes,vertices:model.mask.length,triangles:model.faces.length/3,parts:groups.length,components,joints};
   if(!job.build)return report;
   report.project=packBytes(encode(model));
