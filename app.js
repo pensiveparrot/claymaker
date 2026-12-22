@@ -332,7 +332,10 @@ function finishPreview(create){
     if(result.positions.some(v=>!Number.isFinite(v)||Math.abs(v)>=10000)){
       install(mesh);notify('Transform exceeds the project coordinate limit.',true);return;
     }
-    if(result.positions.some((v,i)=>v!==mesh.positions[i])) checkpoint(saved.deformed?'Deform':'Transform');
+    if(result.positions.some((v,i)=>v!==mesh.positions[i])){
+      const action=saved.deformed?'Deform':'Transform';
+      checkpoint(saved.scope?`${action} part ${saved.part+1}`:action,saved.original);
+    }
     install(result);
   }
   else if(create){result.levels[0].name=saved.kind;checkpoint('New · '+saved.kind);install(result)}
@@ -341,6 +344,7 @@ function finishPreview(create){
     $('wire').setAttribute('aria-pressed',wire);
     install(mesh);camera();
   }
+  if(saved.scope)$('transformPart').focus();
 }
 $('createMesh').onclick=()=>finishPreview(true);
 $('cancelMesh').onclick=()=>finishPreview(false);

@@ -269,6 +269,13 @@ aside nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #builderActions,#transformActions{position:sticky;bottom:0;display:grid;grid-template-columns:2fr 3fr;gap:6px;background:var(--panel);box-shadow:0 -1px var(--line)}
 #builderActions button{padding-inline:2px}
 #createMesh,#applyTransform{background:var(--accent);color:#281a14;font-weight:600}
+#transformPart{width:100%;margin-top:8px;min-height:38px;padding:5px;color:var(--accent);border-color:#96583d}
+#poseScope{display:block;color:var(--accent);font-weight:600;margin-bottom:9px}
+#nudgeControls{margin-top:10px}
+#nudgeAxis{width:100%;margin-top:5px;min-height:32px;padding:4px}
+#nudgeValue{align-self:center;text-align:center;font-variant-numeric:tabular-nums;color:var(--accent)}
+#nudgeControls .partStepper{grid-template-columns:38px 1fr 38px}
+#nudgeControls button{touch-action:manipulation}
 #transformPanel h2 button{padding:4px 7px;font-size:11px;letter-spacing:0;text-transform:none}
 #transformPanel p{color:#b9bec9;font-size:12px;line-height:1.5;margin-bottom:0}
 #pivot,#bendDirection{margin-top:8px;padding:7px;font-size:12px}

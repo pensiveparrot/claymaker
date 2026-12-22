@@ -69,14 +69,22 @@ async function run(){
   for(let i=1;i<shifted.length;i+=3)shifted[i]+=1.1/pair.levels[0].source.scale;
   const half=pair.faces.length/2,left=pair.faces.slice(0,half),right=pair.faces.slice(half);
   const copyFaces=left.map(i=>i+pair.weights.length);
-  for(const [id,data] of [extractPart(atLevel(pair,0),0),extractPart(atLevel(pair,0),1),duplicated,removed].entries()){
+  const posed=snapshot(atLevel(pair,0));posed.weights.fill(0);posed.weights[4]=.5;
+  const pose=partPose(posed,1);
+  transformPoints(pose.source,pose.working.positions,[0,0,0],[0,0,.25],[0,0,0],[1,1,1]);
+  pose.write(posed.positions);
+  // Compute the reference from original face IDs, independently of the part selector.
+  const reference=pair.p.slice();
+  for(const v of new Set(right))reference[3*v+2]+=v===4?.125:.25;
+  for(const [id,data] of [extractPart(atLevel(pair,0),0),extractPart(atLevel(pair,0),1),duplicated,removed,posed].entries()){
     const file=encode(data),back=decode(file);
-    const expected=id<2?{...pair,faces:id?right:left}:{...pair,p:new Float32Array([...pair.p,...shifted]),
+    const expected=id===4?{...pair,p:reference}:id<2?{...pair,faces:id?right:left}:{...pair,p:new Float32Array([...pair.p,...shifted]),
       faces:new Uint32Array([...(id===2?pair.faces:left),...copyFaces])};
     check(back.level===0&&back.levels.length===3&&encode(back)===file,'edited project data');
     if(id<2)check(back.weights.every(v=>v===1-id),'extracted mask');
     else check(meshIslands(back).groups.length===(id===2?3:2),'assembly count');
     if(id===1)check(back.paint[0]===101&&back.paint[3]===128,'part paint');
+    if(id===4)check(back.weights[4]===.5&&back.paint[16]===101&&back.paint[19]===128,'posed mask and paint');
     verifyAssimp(api,`part-${id+1}.clay.obj`,file,expected);
     const objPart=new THREE.OBJLoader().parse(file);
     verify('Three extracted',expected,objPart.children[0].geometry.attributes.position.array);
@@ -183,7 +191,7 @@ async function run(){
     verify('Three STL',mesh,stl.attributes.position.array);comparisons++;
     log(`${name}: ${fine.p.length/3} points, ${fine.faces.length/3} project triangles, ${mesh.faces.length/3} export triangles, ${project.length} project bytes`);
   }
-  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} GLB returns; ${Object.keys(cases).length+4} editable round trips. PASS`);
+  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} GLB returns; ${Object.keys(cases).length+5} editable round trips. PASS`);
 }
 run().catch(e=>log('FAIL: '+e.stack)).finally(()=>fetch('/report',{
   method:'POST',body:document.getElementById('report').textContent

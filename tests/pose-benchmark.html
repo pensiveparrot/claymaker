@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Part pose benchmark</title><pre id="result"></pre>
+<script src="../mesh.js"></script><script src="../pose.js"></script><script>
+'use strict';
+const model=woodland(),part=partPose(model,2),pivot=selectionCenter(part.source);
+const masked=snapshot(model);masked.weights.fill(1);
+for(const i of part.patch.vertices)masked.weights[i]=0;
+const samples=[[],[]];
+function run(local){
+  const m=snapshot(local?model:masked),n=new Float32Array(m.p.length);normals(m,n);
+  const target=local?part.working:m,source=local?part.source:masked;
+  const start=performance.now();
+  for(let i=0;i<80;i++){
+    target.positions.set(source.positions);
+    transformPoints(target,target.positions,pivot,[.01*i,0,0],[i,-i,i],[1,.8,1]);
+    if(local)part.write(m.positions);
+    normals(m,n,local?part.patch:null);
+  }
+  return {ms:performance.now()-start,p:m.p,n};
+}
+for(let i=0;i<8;i++){
+  const first=i%2,a=run(first),b=run(1-first);
+  for(const key of ['p','n'])if(!a[key].every((x,j)=>Object.is(x,b[key][j])))throw Error(key+' mismatch');
+  if(!a.p.some((x,j)=>x!==model.p[j]))throw Error('No movement');
+  if(i){samples[first].push(a.ms);samples[1-first].push(b.ms)}
+}
+result.textContent=`PASS · 80 poses and normals · ${part.source.weights.length}/${model.weights.length} points · full vs part: ${samples.map(t=>t.sort((a,b)=>a-b)[3].toFixed(2)).join(' vs ')} ms`;
+</script>

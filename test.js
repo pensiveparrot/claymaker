@@ -29,9 +29,11 @@ try {
   $('lower').click();$('transform').click();
   handles[0].setPointerCapture=()=>{};
   const pointerStart={pointerId:8,button:0,clientX:0,clientY:0,preventDefault(){}};
+  $('nudgeAxis').value='4';$('nudgeAxis').onchange();
   handles[0].onpointerdown(pointerStart);
   handles[0].onpointermove({...pointerStart,clientX:scale/2});handles[0].onpointerup(pointerStart);
   check(moves[0].value==='0.5','projected handle');
+  check($('nudgeAxis').value==='0'&&$('nudgeValue').value==='0.5','fine steps follow last axis handle');
   $('applyTransform').click();
   check(mesh.positions.every((v,i)=>Math.abs(v-past[0].positions[i]-(i%3===0?.5:0))<1e-6),'all subdivision levels transformed');
   $('undo').click();$('higher').click();check(encode(mesh)===initial,'transform undo');
@@ -170,6 +172,21 @@ try {
   $('partAction').value='select';$('partAction').onchange();const beforeSelect=past.length;
   selectRegion([[0,0]]);
   check($('partNumber').value==='2'&&$('applyPart').hidden&&!mesh.weights.some(Boolean)&&past.length===beforeSelect,'select without masking');
+  const poseStart=encode(mesh),basePose=mesh.positions.slice();
+  $('transformPart').click();check(preview?.part===1&&$('poseScope').textContent.includes('2'),'explicit part scope');
+  $('nudgePlus').click();check(moves[0].value==='0.01','one precise step');
+  $('nudgeMinus').click();check(mesh.positions.every((v,i)=>v===basePose[i]),'nudge reverses exactly');
+  turns[2].value='179';turns[2].oninput();$('nudgePlus').click();
+  check($('nudgePlus').disabled&&$('nudgeValue').value==='180°','angle readout and upper stop');
+  $('nudgeAxis').value='6';$('nudgeAxis').onchange();$('nudgePlus').click();
+  check(sizes.every(input=>input.value==='101'),'linked nudge');
+  $('resetTransform').click();$('deformTab').click();$('deformPresets').firstElementChild.click();
+  check(mesh.positions.some((v,i)=>v!==basePose[i])&&mesh.positions.every((v,i)=>meshIslands(mesh).labels[Math.floor(i/3)]===1||v===basePose[i]),'deform only chosen part');
+  $('cancelTransform').click();check(encode(mesh)===poseStart&&past.length===beforeSelect&&document.activeElement===$('transformPart'),'cancel part transform and restore focus');
+  $('transformPart').click();moves[0].value=.25;updateTransform();$('applyTransform').click();
+  const posedLabels=meshIslands(mesh).labels;
+  check(mesh.positions.every((v,i)=>v===basePose[i]+(i%3===0&&posedLabels[i/3]===1?.25:0))&&past.length===beforeSelect+1,'translate only selected part on every level');
+  check(encode(decode(encode(mesh)))===encode(mesh),'posed project round trip');$('undo').click();check(encode(mesh)===poseStart,'undo part pose');
   $('partNumber').value='';$('partNumber').oninput();
   check($('duplicatePart').disabled&&$('removePart').disabled&&$('exportPart').disabled,'no part actions without valid number');
   $('partNumber').value='1';$('partAction').value='add';$('partAction').onchange();
@@ -178,6 +195,7 @@ try {
   keyPress('Enter');check(!drag&&mesh.weights[3]===1,'single-enter island mask');$('undo').click();
   selectRegion([[0,0]]);
   check(mesh.weights.join()==='0,0,0,1,1,1,0,0,0,1,1,1'&&$('partNumber').value==='2','front island only, through subdivision');
+  $('transformPart').click();check(!preview,'fully protected part rejected');
   const islandStep=past.length;selectRegion([[0,0]]);check(past.length===islandStep,'skip redundant part mask');
   const saveDownload=download,assembly=encode(mesh);let separate;
   try{download=(name,data)=>separate={name,data};$('exportPart').click()}finally{download=saveDownload}

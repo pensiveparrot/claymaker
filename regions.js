@@ -40,6 +40,8 @@ function showPartSize(){
   $('copyHint').textContent=group&&!fits?'Copy exceeds the mesh limit.':'Copies keep paint and masks. Undo restores removed parts.';
   $('applyPart').hidden=$('partAction').value==='select';
   $('applyPart').disabled=!group;
+  $('transformPart').disabled=!group;
+  $('transformPart').textContent=group?`Transform part ${id+1}`:'Transform part';
   $('exportPart').disabled=!group;
   $('exportPart').textContent=group?`Save part ${id+1}`:'Save part';
   $('prevPart').disabled=!group||id===0;

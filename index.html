@@ -46,10 +46,16 @@
   <aside id="transformPanel" hidden aria-label="Transform mesh">
     <div>
       <h2>Transform <button id="resetTransform" title="Reset both tabs">Reset all</button></h2>
+      <output id="poseScope"></output>
       <nav id="transformTabs" aria-label="Transform tools"><button id="poseTab" aria-pressed="true">Position</button><button id="deformTab" aria-pressed="false" title="Deform · G">Deform</button></nav>
       <label for="pivot">Pivot</label>
       <select id="pivot"><option value="selection">Unmasked center</option><option value="origin">Local origin</option></select>
-      <p id="poseHint">Drag an axis to move. Orbit to reveal hidden axes. Masks protect the surface.</p>
+      <p id="poseHint">Drag an axis or use fine steps. Masks protect the surface.</p>
+      <div id="nudgeControls">
+        <label for="nudgeAxis">Fine steps</label>
+        <select id="nudgeAxis"></select>
+        <div class="partStepper"><button id="nudgeMinus">−</button><output id="nudgeValue" for="nudgeAxis"></output><button id="nudgePlus">+</button></div>
+      </div>
     </div>
     <div id="translation"><h2>Move</h2></div>
     <div id="rotationControls"><h2>Rotate</h2></div>
@@ -167,6 +173,7 @@
           <div class="partStepper"><button id="prevPart" aria-label="Previous part">−</button><input id="partNumber" type="number" min="1" value="1" step="1"><button id="nextPart" aria-label="Next part">+</button></div>
           <output id="partSize" for="partNumber"></output>
           <button id="applyPart" aria-describedby="islandHelp">Apply to part</button>
+          <button id="transformPart" title="Move, rotate, scale or deform this part without masking other parts">Transform part</button>
           <div id="partEdit">
             <label for="copyDirection">Copy direction</label>
             <select id="copyDirection" aria-describedby="copyHint">
@@ -323,7 +330,7 @@
 </dialog>
 <div id="popup" popover="auto" aria-label="Quick brushes"><nav id="picker"></nav></div>
 <footer><span id="status" role="status"></span><span>Drag background to orbit　 Right drag to pan　 Scroll to zoom</span><span><kbd>Shift</kbd> Smooth　 <kbd>Alt</kbd> Invert　 <kbd>Ctrl</kbd> Mask</span></footer>
-<script src="mesh.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script>
+<script src="mesh.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script>
 <script>
 if(location.search==='?test') {
   const script=document.createElement('script');script.src='test.js';document.body.append(script);

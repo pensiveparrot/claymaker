@@ -1,36 +1,4 @@
 'use strict';
-// Keep a fixed pivot and source while previewing, so moving a slider back to
-// its starting value does not accumulate rounding errors across the sculpt.
-function selectionCenter({positions,weights}){
-  const center=[0,0,0];let total=0;
-  for(let i=0;i<weights.length;i++){
-    const influence=1-weights[i];
-    total+=influence;
-    for(let k=0;k<3;k++) center[k]+=positions[3*i+k]*influence;
-  }
-  return total?center.map(x=>x/total):null;
-}
-function transformPoints(source,out,origin,move,angles,factors){
-  const {positions,weights}=source;
-  const radians=angles.map(a=>a*Math.PI/180);
-  const trig=w=>radians.flatMap(a=>[Math.cos(a*w),Math.sin(a*w)]);
-  const full=trig(1);
-  for(let v=0;v<weights.length;v++){
-    const i=3*v,w=1-weights[v];
-    if(!w)continue;
-    // Interpolate the rotation itself, rather than collapsing partially masked
-    // points toward the axis when the requested angle approaches 180 degrees.
-    const [cx,sx,cy,sy,cz,sz]=w===1?full:trig(w);
-    const x=(positions[i]-origin[0])*(1+(factors[0]-1)*w);
-    const y=(positions[i+1]-origin[1])*(1+(factors[1]-1)*w);
-    const z=(positions[i+2]-origin[2])*(1+(factors[2]-1)*w);
-    const y1=y*cx-z*sx,z1=y*sx+z*cx;
-    const x2=x*cy+z1*sy,z2=z1*cy-x*sy;
-    out[i]=x2*cz-y1*sz+origin[0]+move[0]*w;
-    out[i+1]=x2*sz+y1*cz+origin[1]+move[1]*w;
-    out[i+2]=z2+origin[2]+move[2]*w;
-  }
-}
 const axisNames=['X','Y','Z'];
 function axisSliders(group,min,max,step,initial,unit){
   const title=$(group).querySelector('h2').firstChild.textContent.trim();
@@ -42,6 +10,7 @@ function axisSliders(group,min,max,step,initial,unit){
     input.dataset.unit=unit;
     label.append(axis,input,readout);$(group).append(label);
     input.oninput=()=>{
+      nudgeAxis.selectedIndex=transformSliders.indexOf(input);
       if(group==='scaleControls'&&linkedScale()) for(const slider of sizes) slider.value=input.value;
       updateTransform();
     };
@@ -53,6 +22,23 @@ const moves=axisSliders('translation',-2,2,.01,0,'');
 const turns=axisSliders('rotationControls',-180,180,1,0,'°');
 const sizes=axisSliders('scaleControls',10,300,1,100,'%');
 const transformSliders=[...moves,...turns,...sizes];
+const nudgeAxis=$('nudgeAxis');
+transformSliders.forEach((input,i)=>nudgeAxis.add(new Option(input.getAttribute('aria-label'),i)));
+function updateNudge(){
+  const input=transformSliders[nudgeAxis.selectedIndex],unit=input.dataset.unit;
+  $('nudgeValue').value=input.value+unit;
+  for(const [id,direction] of [['nudgeMinus',-1],['nudgePlus',1]]){
+    const label=(direction>0?'Increase ':'Decrease ')+input.getAttribute('aria-label')+' by '+input.step+unit;
+    $(id).setAttribute('aria-label',label);$(id).title=label;
+    $(id).disabled=input.value===(direction>0?input.max:input.min);
+  }
+}
+nudgeAxis.onchange=updateNudge;
+for(const id of ['nudgeMinus','nudgePlus'])$(id).onclick=()=>{
+  const input=transformSliders[nudgeAxis.selectedIndex];
+  if(id==='nudgePlus')input.stepUp();else input.stepDown();
+  input.oninput();
+};
 const linkedScale=()=>$('linkScale').getAttribute('aria-pressed')==='true';
 const deformInputs=['twist','taper','bulge','bend'].map($);
 const shapes={Twist:[150,0,0,0],Vase:[0,48,42,0],Arch:[0,0,-15,110],Waist:[0,0,-55,0]};
@@ -78,7 +64,7 @@ $('bendDirection').onchange=updateTransform;
 function transformTab(deform){
   $('deformTab').setAttribute('aria-pressed',deform);
   $('poseTab').setAttribute('aria-pressed',!deform);
-  for(const id of ['translation','rotationControls','scaleControls','poseHint'])$(id).hidden=deform;
+  for(const id of ['translation','rotationControls','scaleControls','poseHint','nudgeControls'])$(id).hidden=deform;
   $('deformTools').hidden=!deform;
   preview.kind=deform?'Deform':'Transform';controls();
   $('axes').hidden=deform;
@@ -124,6 +110,8 @@ function updateTransform(){
     input.nextElementSibling.value=input.value+input.dataset.unit;
     input.style.setProperty('--progress',100*(input.value-input.min)/(input.max-input.min)+'%');
   }
+  updateNudge();
+  const scope=preview.scope,source=scope?.source??preview.original,target=scope?.working??mesh;
   const origin=$('pivot').value==='selection'?preview.center:[0,0,0];
   const move=moves.map(input=>Number(input.value));
   preview.pivot=origin.map((x,i)=>x+move[i]);
@@ -136,14 +124,15 @@ function updateTransform(){
     button.setAttribute('aria-pressed',shapes[button.textContent].every((v,i)=>v===values[i]));
   }
   preview.deformed=values.some(Boolean);
-  const warning=preview.deformed?deformPoints(preview.original,mesh.positions,origin,deformAxis,Number($('bendDirection').value),values):'';
+  const warning=preview.deformed?deformPoints(source,target.positions,origin,deformAxis,Number($('bendDirection').value),values):'';
   $('deformHint').textContent=warning||'Masks protect the surface. Double-click a slider to reset it.';
   $('deformHint').classList.toggle('warning',!!warning);
-  if(!preview.deformed)mesh.positions.set(preview.original.positions);
+  if(!preview.deformed)target.positions.set(source.positions);
   if(transformSliders.some(input=>input.value!==input.defaultValue)){
-    transformPoints(mesh,mesh.positions,origin,move,turns.map(i=>Number(i.value)),sizes.map(i=>i.value/100));
+    transformPoints(target,target.positions,origin,move,turns.map(i=>Number(i.value)),sizes.map(i=>i.value/100));
   }
-  refresh();
+  scope?.write(mesh.positions);
+  refresh(false,scope?.patch);
 }
 $('linkScale').onclick=()=>{
   const link=!linkedScale();
@@ -155,15 +144,21 @@ $('resetTransform').onclick=()=>{
   for(const input of [...transformSliders,...deformInputs])input.value=input.defaultValue;
   updateTransform();
 };
-$('transform').onclick=()=>{
+function beginTransform(part=null){
   if(preview||drag)return;
-  const center=selectionCenter(mesh);
-  if(!center){notify('Clear part of the mask before transforming.',true);return}
+  const scope=part===null?null:partPose(mesh,part);
+  const center=selectionCenter(scope?.source??mesh);
+  if(!center){notify(scope?'This part is fully masked. Choose Remove mask first.':'Clear part of the mask before transforming.',true);return}
   if(document.body.classList.contains('focus'))$('focusMode').click();
-  preview={transform:true,kind:'Transform',original:mesh,center,yaw,pitch,panX,panY,zoom,wire};
+  preview={transform:true,kind:'Transform',original:mesh,center,yaw,pitch,panX,panY,zoom,wire,part,scope};
+  $('poseScope').textContent=scope?`Part ${part+1} only`:'Whole mesh';
+  nudgeAxis.selectedIndex=0;
   builderVisible(true);transformTab(false);
   install(snapshot(preview.original));$('resetTransform').click();
-};
+  if(scope)$('poseTab').focus();
+}
+$('transform').onclick=()=>beginTransform();
+$('transformPart').onclick=()=>beginTransform($('partNumber').valueAsNumber-1);
 $('applyTransform').onclick=()=>finishPreview(true);
 $('cancelTransform').onclick=()=>finishPreview(false);
 
@@ -184,7 +179,7 @@ const handles=axisNames.map((axis,k)=>{
     if(drag?.handle!==handle||drag.id!==e.pointerId)return;
     const dx=rotation[3*k],dy=-rotation[3*k+1];
     const distance=((e.clientX-drag.x)*dx+(e.clientY-drag.y)*dy)/(dx*dx+dy*dy);
-    moves[k].value=drag.start+distance/scale;updateTransform();
+    moves[k].value=drag.start+distance/scale;moves[k].oninput();
   };
   handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=e=>{
     if(drag?.handle!==handle||drag.id!==e.pointerId)return;
