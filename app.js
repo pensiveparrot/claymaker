@@ -290,7 +290,7 @@ function finishPreview(create){
     if(result.positions.some(v=>!Number.isFinite(v)||Math.abs(v)>=10000)){
       install(mesh);notify('Transform exceeds the project coordinate limit.',true);return;
     }
-    if(result.positions.some((v,i)=>v!==mesh.positions[i])) checkpoint('Transform');
+    if(result.positions.some((v,i)=>v!==mesh.positions[i])) checkpoint(saved.deformed?'Deform':'Transform');
     install(result);
   }
   else if(create){result.levels[0].name=saved.kind;checkpoint('New · '+saved.kind);install(result)}
@@ -665,6 +665,11 @@ window.onkeydown=e=>{
   if(document.querySelector('dialog[open]'))return;
   if(e.target===$('pinName')){if(key==='escape')e.target.blur();return}
   if(key==='escape'&&drag?.region){finishRegion(null);return}
+  if(key==='g'&&!e.ctrlKey&&!e.metaKey&&!drag&&!e.repeat){
+    if(!preview)$('transform').click();
+    if(preview?.transform)$('deformTab').click();
+    return;
+  }
   if(preview){
     if(preview.transform&&key==='enter'&&!e.target.matches('button,select')){e.preventDefault();finishPreview(true)}
     if(key==='escape') finishPreview(false);

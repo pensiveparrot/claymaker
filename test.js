@@ -35,6 +35,27 @@ try {
   $('applyTransform').click();
   check(mesh.positions.every((v,i)=>Math.abs(v-past[0].positions[i]-(i%3===0?.5:0))<1e-6),'all subdivision levels transformed');
   $('undo').click();$('higher').click();check(encode(mesh)===initial,'transform undo');
+  $('transform').click();$('deformTab').click();
+  check($('axes').hidden&&!$('deformTools').hidden,'deform workspace');
+  for(const axis of $('deformAxes').children){
+    axis.click();
+    for(const preset of $('deformPresets').children){
+      preset.click();check(mesh.positions.every(Number.isFinite)&&mesh.positions.some((v,i)=>v!==preview.original.positions[i]),'finite '+axis.textContent+' '+preset.textContent);
+    }
+  }
+  $('deformAxes').children[1].click();$('deformPresets').children[1].click();
+  const vase=mesh.positions.slice();
+  $('poseTab').click();moves[0].value=.2;updateTransform();
+  check(mesh.positions.every((v,i)=>Math.abs(v-vase[i]-(i%3===0?.2:0))<1e-6),'deform then translate');
+  $('resetTransform').click();check(encode(mesh)===initial,'reset from source');
+  $('deformTab').click();$('deformPresets').children[1].click();$('applyTransform').click();
+  check(currentEdit==='Deform'&&mesh.positions.every((v,i)=>v===vase[i]),'apply deformer');
+  $('undo').click();check(encode(mesh)===initial,'deform undo');
+  const tube={positions:new Float32Array([1,-1,0, 1,0,0, 1,1,0, 1,0,0]),weights:[0,.5,0,1]};
+  const bent=tube.positions.slice();
+  deformPoints(tube,bent,[0,0,0],1,0,[180,0,60,0]);
+  check(Math.abs(bent[2]-1)<1e-6&&Math.abs(bent[8]+1)<1e-6&&Math.abs(bent[3]-1.3)<1e-6&&bent[9]===1,'masked deformation');
+  check(deformPoints(tube,bent,[0,0,0],1,0,[0,0,0,180]).includes('fold'),'bend warning');
   const sample={positions:new Float32Array([1,0,0,1,0,0,1,0,0]),weights:[0,.5,1]};
   const out=sample.positions.slice();
   transformPoints(sample,out,[0,0,0],[0,0,0],[0,0,180],[1,1,1]);
@@ -72,6 +93,13 @@ try {
       if(!edges.delete(b+':'+a)) edges.add(a+':'+b);
     }
     check(!edges.size,shape.textContent+' closed winding');
+    if(shape.textContent==='Box'){
+      check(mesh.mask.length===6*48*48+2,'welded box grid');
+      for(let i=0;i<mesh.faces.length;i+=3){
+        const a=3*mesh.faces[i],b=3*mesh.faces[i+1],c=3*mesh.faces[i+2];
+        check([0,1,2].some(k=>Math.abs(mesh.p[a+k])>.779&&mesh.p[a+k]===mesh.p[b+k]&&mesh.p[a+k]===mesh.p[c+k]),'box face stays on one plane');
+      }
+    }
     check(n.every(Number.isFinite)&&n.some(v=>v>0),'surface normals');
   }
   $('widthScale').value=150;previewScale();

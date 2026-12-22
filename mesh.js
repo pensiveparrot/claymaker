@@ -85,7 +85,34 @@ function torus(){
   for(let i=0;i<data.p.length;i++) if(Math.abs(data.p[i])<1e-7) data.p[i]=0;
   return data;
 }
+// Fit triangles to each planar face. Weld the six grids by integer coordinate
+// so every subdivision retains straight edges, including after deformation.
+function boxMesh(){
+  const p=[],faces=[],vertices=new Map(),steps=12;
+  for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){
+    function vertex(u,v){
+      const xyz=[0,0,0];
+      xyz[axis]=sign*steps;
+      xyz[(axis+1)%3]=sign*(2*u-steps);
+      xyz[(axis+2)%3]=2*v-steps;
+      const key=xyz.join(',');
+      if(!vertices.has(key)){
+        vertices.set(key,p.length/3);
+        for(const x of xyz)p.push(.78*x/steps);
+      }
+      return vertices.get(key);
+    }
+    for(let u=0;u<steps;u++)for(let v=0;v<steps;v++){
+      const a=vertex(u,v),b=vertex(u+1,v),c=vertex(u+1,v+1),d=vertex(u,v+1);
+      if((u+v)%2)faces.push(a,b,d,b,c,d);
+      else faces.push(a,b,c,a,c,d);
+    }
+  }
+  const base=singleLevel(new Float32Array(p),new Float32Array(vertices.size),new Uint32Array(faces));
+  return subdivide(subdivide(base));
+}
 function primitive(kind){
+  if(kind==='Box') return boxMesh();
   if(kind==='Torus') return torus();
   const data=sphere(),p=data.p;
   if(kind==='Sphere') return data;
@@ -93,8 +120,7 @@ function primitive(kind){
   for(let i=0;i<p.length;i+=3){
     const x=p[i],y=Math.abs(p[i+1]),z=p[i+2],r=Math.hypot(x,z);
     let distance;
-    if(kind==='Box') distance=.78/Math.max(Math.abs(x),y,Math.abs(z));
-    else if(kind==='Cylinder') distance=Math.min(.72/r,.9/y);
+    if(kind==='Cylinder') distance=Math.min(.72/r,.9/y);
     else if(kind==='Capsule'){
       const half=.52,radius=.48;
       distance=radius*y<=half*r ? radius/r : half*y+Math.sqrt(radius**2-(half*r)**2);

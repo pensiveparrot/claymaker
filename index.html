@@ -34,14 +34,31 @@
   </section>
   <aside id="transformPanel" hidden aria-label="Transform mesh">
     <div>
-      <h2>Transform <button id="resetTransform">Reset</button></h2>
+      <h2>Transform <button id="resetTransform" title="Reset both tabs">Reset all</button></h2>
+      <nav id="transformTabs" aria-label="Transform tools"><button id="poseTab" aria-pressed="true">Position</button><button id="deformTab" aria-pressed="false" title="Deform · G">Deform</button></nav>
       <label for="pivot">Pivot</label>
       <select id="pivot"><option value="selection">Unmasked center</option><option value="origin">Local origin</option></select>
-      <p>Drag an axis to move. Orbit to reveal hidden axes. Masks protect the surface.</p>
+      <p id="poseHint">Drag an axis to move. Orbit to reveal hidden axes. Masks protect the surface.</p>
     </div>
     <div id="translation"><h2>Move</h2></div>
     <div id="rotationControls"><h2>Rotate</h2></div>
     <div id="scaleControls"><h2>Scale <button id="linkScale" aria-pressed="true">Linked</button></h2></div>
+    <div id="deformTools" hidden>
+      <h2>Deform axis</h2>
+      <nav id="deformAxes" aria-label="Deformation axis"><button>X</button><button aria-pressed="true">Y</button><button>Z</button></nav>
+      <nav id="deformPresets" aria-label="Shape presets">
+        <button><svg viewBox="0 0 32 32"><path d="M6 4h20C26 14 6 18 6 28h20C26 18 6 14 6 4zM7 8q12 2 18 15M7 24Q19 22 25 9"/></svg>Twist</button>
+        <button><svg viewBox="0 0 32 32"><path d="M10 4h12c-7 10 10 14 2 24H8C0 18 17 14 10 4zM8 24h16"/></svg>Vase</button>
+        <button><svg viewBox="0 0 32 32"><path d="M3 26v-8a13 13 0 1 1 26 0v8h-7v-8a6 6 0 1 0-12 0v8z"/></svg>Arch</button>
+        <button><svg viewBox="0 0 32 32"><path d="M5 4h22q-14 12 0 24H5Q19 16 5 4zM9 8h14M9 24h14"/></svg>Waist</button>
+      </nav>
+      <label for="twist">Twist <output></output></label><input id="twist" type="range" min="-360" max="360" value="0">
+      <label for="taper">Taper <output></output></label><input id="taper" type="range" min="-90" max="90" value="0">
+      <label for="bulge">Bulge <output></output></label><input id="bulge" type="range" min="-90" max="120" value="0">
+      <label for="bend">Bend <output></output></label><input id="bend" type="range" min="-180" max="180" value="0">
+      <label for="bendDirection">Bend toward</label><select id="bendDirection"></select>
+      <p id="deformHint">Masks protect the surface. Double-click a slider to reset it.</p>
+    </div>
     <div id="transformActions"><button id="cancelTransform" title="Escape">Cancel</button><button id="applyTransform" title="Enter">Apply</button></div>
   </aside>
   <aside id="builder" hidden aria-label="New sculpt">

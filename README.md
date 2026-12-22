@@ -51,7 +51,7 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 - **Space** opens the brush menu at your cursor. **[** and **]** resize the brush.
 - **M** opens Mask tools. **Ctrl** paints a mask. **Ctrl+I** inverts it. **V** hides or shows mask shading.
 - **X / Y / Z** select symmetry axes. **W** shows wireframe. **F** frames the mesh.
-- **T** opens Transform. **Escape** cancels the preview.
+- **T** opens Transform. **G** opens Deform. **Escape** cancels the preview.
 - **1 / 3 / 7** switch to front, right, and top views.
 - **Shift+D / D** step down or up a subdivision level. **Ctrl+D** adds a level at the top.
 - **Ctrl+Z / Ctrl+Shift+Z** undo and redo.
@@ -94,6 +94,14 @@ Mask areas you want to protect before opening Transform. A partial mask blends t
 **Apply** updates every subdivision level in one undo step. **Cancel** restores the original mesh and view.
 
 ![Transform workspace with axis handles and independent scaling](transform.png)
+
+## Twist, taper, bulge, or bend
+
+Press **G**, choose an axis, then try **Twist**, **Vase**, **Arch**, or **Waist**. Each preset sets four sliders you can adjust individually. For a twisted column, start with a tall box, choose Y, then set Twist to 150°, Bulge to −23%, and Bend to 35°.
+
+Deform runs before Position. Switch between the tabs to combine the two, then **Apply** once. Both respect masks and update all subdivision levels. A tight bend can fold the inside of the mesh; reduce Bend or Bulge if you see a warning.
+
+![Deform controls and a twisted box](deform.png)
 
 ## Try a different direction
 
