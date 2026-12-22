@@ -342,6 +342,11 @@ try {
   dial(20,{altKey:true});check(+$('power').value===dialPower,'reverse trackpad strength');
   dial(-19,{altKey:true,timeStamp:1000});dial(-1,{altKey:true,timeStamp:2100});
   check(+$('power').value===dialPower,'trackpad residual expires between gestures');
+  const tap={...startStamp,pointerType:'pen',pressure:.65};
+  dial(-19,{altKey:true,timeStamp:2600});
+  canvas.onpointerdown(tap);canvas.onpointercancel({...tap,type:'pointercancel'});
+  dial(-1,{altKey:true,timeStamp:2670});
+  check(+$('power').value===dialPower,'pen contact separates two tiny trackpad gestures');
   $('power').value=100;sliders();dial(-19,{altKey:true,timeStamp:3000});dial(20,{altKey:true,timeStamp:3010});
   check(+$('power').value===99,'reverse immediately at brush strength limit');
   $('power').value=dialPower;sliders();
@@ -734,6 +739,15 @@ try {
   const beforeDetail=mesh.p.slice(),beforeRadius=radius();detailKey(']');
   check(drag.core===.05&&radius()===beforeRadius&&mesh.p.some((v,i)=>v!==beforeDetail[i]),'keyboard core reshapes anchored pull');
   detailKey('[');check(mesh.p.every((v,i)=>v===beforeDetail[i]),'keyboard core restores exact anchored shape');
+  $('hotkeys').checked=false;keyPress('r');keyPress('q');$('hotkeys').checked=true;
+  check(moveMode==='moveDepth'&&!fineMove,'disabled Move shortcuts respect preference');
+  keyPress('r');check(moveMode==='moveHorizontal'&&mesh.p.every((v,i)=>v===depthBase[i]),'switch to horizontal during vertical keyboard travel');
+  keyPress('r');check(moveMode==='moveVertical'&&mesh.p.some((v,i)=>v!==depthBase[i]),'reproject original pull onto vertical');
+  keyPress('r');check(moveMode==='moveNormal'&&drag.normal&&$('moveNormal').getAttribute('aria-pressed')==='true','switch to frozen surface normal');
+  keyPress('r');check(!drag.normal&&drag.mode==='moveFree','release normal constraint');
+  keyPress('r');check(mesh.p.every((v,i)=>v===beforeDetail[i]),'full constraint cycle returns exact keyboard pull');
+  canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'R',shiftKey:true,bubbles:true}));
+  check(moveMode==='moveFree','reverse Move constraint order');keyPress('r');
   keyPress('q');check(fineMove&&Math.abs(mesh.p[14]-depthBase[14]-keyPush*.25)<1e-6&&$('movePrecision').getAttribute('aria-pressed')==='true','live keyboard precision from original anchor');
   keyPress('q');check(!fineMove&&mesh.p[14]-depthBase[14]===keyPush,'precision toggles without creep');
   keyPress(',');check(Number($('power').value)===startPower-5&&Math.abs(mesh.p[14]-depthBase[14]-keyPush*(startPower-5)/startPower)<1e-6,'adjust strength during keyboard Move');

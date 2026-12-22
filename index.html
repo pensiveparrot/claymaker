@@ -84,6 +84,7 @@
     <div>
       <h2>New sculpt</h2>
       <button id="atelierExample" aria-describedby="figureHint">Atelier · posed figurine</button>
+      <button id="bowExample" aria-describedby="figureHint">Atelier · Bow animation</button>
       <button id="figureExample" aria-describedby="figureHint">Open Ink Dancer</button>
       <button id="expressionExample" aria-describedby="figureHint">Glance · facial animation</button>
       <button id="kingfisherExample" aria-describedby="figureHint">Kingfisher · animated hairpins</button>
@@ -155,7 +156,7 @@
       </div>
       <div id="moveOptions" hidden>
         <h2 id="moveLabel">Drag direction</h2>
-        <div id="moveModes" role="group" aria-labelledby="moveLabel" aria-describedby="moveHelp">
+        <div id="moveModes" aria-keyshortcuts="R Shift+R" role="group" aria-labelledby="moveLabel" aria-describedby="moveHelp">
           <button id="moveFree" aria-pressed="true">Free</button>
           <button id="moveDepth" aria-pressed="false">Depth</button>
           <button id="moveHorizontal" aria-pressed="false">Horizontal</button>
@@ -164,7 +165,7 @@
         </div>
         <p id="moveHelp">Drag in any direction.</p>
         <button id="movePrecision" aria-keyshortcuts="Q" aria-pressed="false" aria-describedby="precisionHelp">Precision · ¼ speed</button>
-        <p id="precisionHelp">Drag farther for finer adjustments. With canvas focus, press Q to switch speeds, even during a keyboard pull.</p>
+        <p id="precisionHelp">Drag farther for finer adjustments. With canvas focus, Q changes speed. R cycles directions, Shift + R reverses. Try both during a keyboard pull.</p>
         <button id="connectedMove" aria-pressed="false" aria-describedby="connectedHelp">Follow surface</button>
         <p id="connectedHelp">Only pull points linked inside the radius. Useful for folds and thin shells.</p>
         <button id="edgeDistance" disabled aria-pressed="false" aria-describedby="edgeHelp">Edge distance</button>
@@ -339,7 +340,7 @@
   <label>High contrast<input type="checkbox" id="contrastUI"></label>
   <label>Single-key shortcuts<input type="checkbox" id="hotkeys" checked></label>
   <h2>Keyboard &amp; touch</h2>
-  <p id="keyboardHelp">Focus the canvas. Page Up and Page Down cycle brushes. Home lowers keyboard pressure and End raises it by 10 percentage points. Arrows move the cursor. Enter starts or finishes a stroke. Escape cancels. Q switches Move between full and quarter speed. Shift + arrows orbit. Plus and minus zoom. Over the canvas, Shift + wheel adjusts radius and Alt + wheel adjusts strength between strokes. Shift + Alt + wheel or Alt + brackets adjusts Move core or Layer height. Add Shift to the bracket shortcut for 1% steps. Alt + comma or period changes the stabilizer by 5 pixels for the next freehand stroke. Add Shift for 1 pixel.</p>
+  <p id="keyboardHelp">Focus the canvas. Page Up and Page Down cycle brushes. Home lowers keyboard pressure and End raises it by 10 percentage points. Arrows move the cursor. Enter starts or finishes a stroke. Escape cancels. Q switches Move between full and quarter speed. R and Shift + R cycle Move directions. Shift + arrows orbit. Plus and minus zoom. Over the canvas, Shift + wheel adjusts radius and Alt + wheel adjusts strength between strokes. Shift + Alt + wheel or Alt + brackets adjusts Move core or Layer height. Add Shift to the bracket shortcut for 1% steps. Alt + comma or period changes the stabilizer by 5 pixels for the next freehand stroke. Add Shift for 1 pixel.</p>
   <p>Drag with two fingers to pan, pinch to zoom. Choose Orbit or Pan to navigate with one pointer. Use Draw to resume sculpting.</p>
   <form method="dialog"><button type="button" id="resetAccess">Reset settings</button><button id="doneAccess">Done</button></form>
 </dialog>

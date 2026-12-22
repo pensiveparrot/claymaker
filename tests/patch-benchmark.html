@@ -1,0 +1,40 @@
+<!doctype html><meta charset="utf-8"><title>Fixed normal patches</title>
+<pre id="report"></pre><script src="../mesh.js"></script><script>
+// Compare the original full topology scan with the current fixed-patch builder.
+function scan({p,faces},ids){
+  const flags=new Uint8Array(p.length/3),vertices=[],offsets=[];
+  for(const id of ids)flags[id]=2;
+  for(let i=0;i<faces.length;i+=3){
+    if(flags[faces[i]]!==2&&flags[faces[i+1]]!==2&&flags[faces[i+2]]!==2)continue;
+    for(let j=i;j<i+3;j++)if(!flags[faces[j]])flags[faces[j]]=1;
+  }
+  for(let i=0;i<flags.length;i++)if(flags[i])vertices.push(i);
+  for(let i=0;i<faces.length;i+=3)if(flags[faces[i]]||flags[faces[i+1]]||flags[faces[i+2]])offsets.push(i);
+  return {vertices,offsets,flags,ranges:uploadRanges(vertices,p.length)};
+}
+const model=subdivide(sphere()),p=model.p,group=symmetryGroup(0);
+const pulls=Array.from({length:100},(_,i)=>{
+  const a=i*Math.PI/50;return moveSelection(p,[Math.cos(a),Math.sin(a),0],.08,group);
+});
+const n=new Float32Array(p.length);normals(model,n);
+const cold=performance.now();normalPatch(model,pulls[0]);const setup=performance.now()-cold;
+let points=0;
+for(const ids of pulls){
+  const a=scan(model,ids),b=normalPatch(model,ids);points+=ids.length;
+  if(JSON.stringify(a.ranges)!==JSON.stringify(b.ranges)||a.vertices.join()!==b.vertices.slice().sort((x,y)=>x-y).join())throw Error('footprint mismatch');
+  const expected=n.slice(),actual=n.slice();
+  for(const v of ids)p[3*v+1]+=.01;
+  normals(model,expected);normals(model,actual,b);
+  if(!actual.every((x,i)=>x===expected[i]))throw Error('normal mismatch');
+  n.set(expected);
+}
+function run(build){
+  let count=0;const start=performance.now();
+  for(const ids of pulls)count+=build(model,ids).vertices.length;
+  if(!count)throw Error('empty patches');return performance.now()-start;
+}
+const baseline=[],cached=[];
+for(let i=0;i<7;i++){baseline.push(run(scan));cached.push(run(normalPatch))}
+const median=a=>a.sort((x,y)=>x-y)[3].toFixed(2);
+document.getElementById('report').textContent=`PASS: ${p.length/3} points, 100 builds, ${points} selected; cold first ${setup.toFixed(2)} ms, median of seven scan ${median(baseline)} ms, current ${median(cached)} ms. Identical vertex sets, ranges and normals.`;
+</script>

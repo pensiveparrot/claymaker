@@ -207,7 +207,14 @@ async function testFigure(){
   const bowReturn=importGLB(animatedGLB(mesh,clay,bowRig));
   poseRig(bowReturn.levels[0].rig,45,bowReturn.p,bent,emptyN,emptyN,null,activePulses(bowReturn,bowReturn.mask.length));
   verify(bowed.every((v,i)=>Math.abs(v-bent[i])<1e-6)&&bowReturn.levels[0].layers.length===4,'Bow GLB restores blink, nod and flutter');
+  const bowBytes=new Uint8Array(animatedGLB(mesh,clay,bowRig));
   $('undo').click();verify(encode(mesh)===atelierRest,'undo Bow restores exact Atelier project');
+  $('newMesh').click();verify(!!$('bowExample'),'Bow preset in New');$('bowExample').click();
+  const quickBow=new Uint8Array(animatedGLB(mesh,clay,mesh.levels[0].rig));
+  verify(quickBow.length===bowBytes.length&&quickBow.every((v,i)=>v===bowBytes[i]),'one-click Bow matches hand-authored GLB');
+  $('animate').click();$('timeline').value=45;$('timeline').oninput();
+  verify(bowed.every((v,i)=>v===mesh.p[i]),'Bow preset exact posed preview');$('cancelMotion').click();
+  $('undo').click();verify(encode(mesh)===atelierRest,'undo preset restores Atelier');
   $('undo').click();verify(start===encode(mesh),'undo Atelier');
   $('newMesh').click();verify(!!$('kingfisherExample'),'Kingfisher example');$('kingfisherExample').click();
   const ornament=mesh.levels[0].rig,wingRest=mesh.p.slice();

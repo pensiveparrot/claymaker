@@ -551,6 +551,7 @@ function openExample(make){
   notify(name+' · '+(scene.levels[0].rig?'Choose Animate to pose the figure.':'Undo to return to your sculpt.'));
 }
 $('atelierExample').onclick=()=>openExample(()=>inkDancer(true,false,true));
+$('bowExample').onclick=()=>openExample(atelierBow);
 $('figureExample').onclick=()=>openExample(inkDancer);
 $('expressionExample').onclick=()=>openExample(()=>inkDancer(true));
 $('kingfisherExample').onclick=()=>openExample(()=>inkDancer(true,true));
@@ -661,14 +662,17 @@ function toggleMovePrecision(){
   controls();notify(fineMove?'Move precision · quarter speed':'Move precision off · full speed');
 }
 $('movePrecision').onclick=toggleMovePrecision;
-for(const button of $('moveModes').children){
-  button.onclick=()=>{
-    $(moveMode).setAttribute('aria-pressed',false);
-    moveMode=button.id;button.setAttribute('aria-pressed',true);
-    $('moveHelp').textContent=moveMode==='moveNormal'?'Up pulls along the starting surface normal. Down pushes inward.':moveMode==='moveDepth'?'Up pulls toward you. Down pushes away. Sideways motion is ignored.':moveMode==='moveFree'?'Drag in any direction.':`${button.textContent} only in the current view. Select Free to unlock.`;
-    controls();
-  };
+function selectMoveMode(button){
+  $(moveMode).setAttribute('aria-pressed',false);
+  moveMode=button.id;button.setAttribute('aria-pressed',true);
+  $('moveHelp').textContent=moveMode==='moveNormal'?'Up pulls along the starting surface normal. Down pushes inward.':moveMode==='moveDepth'?'Up pulls toward you. Down pushes away. Sideways motion is ignored.':moveMode==='moveFree'?'Drag in any direction.':`${button.textContent} only in the current view. Select Free to unlock.`;
+  if(drag?.id===-1&&drag.tool==='Move'){
+    drag.mode=moveMode;drag.normal=moveMode==='moveNormal'?drag.contactNormal:null;
+    drag.power=null;canvas.onpointermove(keyPointer({},'pointermove'));
+  }
+  controls();
 }
+for(const button of $('moveModes').children)button.onclick=()=>selectMoveMode(button);
 const brushIcons={
   Standard:'M4 20l5-1L21 7l-4-4L5 15z M5 15l4 4 M14 6l4 4',
   Move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',
@@ -939,6 +943,9 @@ canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerleave=()=>{$('ring').hidden=true;pointer=null};
 canvas.onpointerdown=e=>{
   if(drag||popup.matches(':popover-open')||$('cameraMenu').matches(':popover-open')) return;
+  // A new contact ends fine wheel accumulation even if no wheel event
+  // arrives during the stroke and contact lasts less than 400 ms.
+  wheelRemainder=0;
   if(e.pointerType!=='keyboard')canvas.focus({preventScroll:true});
   e.preventDefault();
   if(e.pointerType!=='keyboard')canvas.setPointerCapture(e.pointerId);
@@ -957,7 +964,8 @@ canvas.onpointerdown=e=>{
     else beginRegion(e,x,y);
     return;
   }
-  const normalMove=brush==='Move'&&moveMode==='moveNormal';
+  // A keyboard pull may switch to Surface normal after the mesh has moved.
+  const normalMove=brush==='Move'&&(moveMode==='moveNormal'||e.pointerType==='keyboard');
   const linked=!$('surfaceStroke').hidden&&$('surfaceStroke').getAttribute('aria-pressed')==='true';
   const locks=mesh.levels[0].locks,selection=linked||normalMove||(brush==='Move'&&followSurface)?{sample:true}:partLock||solo||locks?{}:null;
   const center=!preview&&primary?hit(x,y,selection):null;
@@ -1011,7 +1019,8 @@ canvas.onpointerdown=e=>{
       drag.mode=moveMode;drag.gain=fineMove ? .25 : 1;drag.core=Number($('moveCore').value)/100;
       if(normalMove){
         const axis=[0,1,2].map(k=>sampleTriangle(selection,n,3,k)),length=Math.hypot(...axis);
-        drag.normal=length>1e-8?axis.map(x=>x/length):unrotate(rotation,0,0,1);
+        drag.contactNormal=length>1e-8?axis.map(x=>x/length):unrotate(rotation,0,0,1);
+        if(moveMode==='moveNormal')drag.normal=drag.contactNormal;
       }
       drag.edgeDistance=edgeMode;
       drag.ids=followSurface?
@@ -1405,9 +1414,15 @@ window.onkeydown=e=>{
   }
   const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',b:'layerBrush',i:'islandShape',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
-  if(key==='q'&&e.target===canvas&&brush==='Move'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey){
+  if((key==='r'||key==='q'&&!e.shiftKey)&&e.target===canvas&&brush==='Move'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
     e.preventDefault();
-    if(!e.repeat&&(!drag||drag.id===-1&&drag.tool==='Move'))toggleMovePrecision();
+    if(e.repeat||drag&&(drag.id!==-1||drag.tool!=='Move'))return;
+    if(key==='q')toggleMovePrecision();
+    else{
+      const buttons=$('moveModes').children,i=Array.prototype.indexOf.call(buttons,$(moveMode));
+      selectMoveMode(buttons[(i+buttons.length+(e.shiftKey?-1:1))%buttons.length]);
+      notify('Move · '+$(moveMode).textContent+' · '+$('moveHelp').textContent);
+    }
     return;
   }
   const anchoredKey=drag?.id===-1&&(drag.tool==='Move'||drag.imprint);

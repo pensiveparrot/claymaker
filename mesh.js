@@ -1122,8 +1122,7 @@ function obj({p,faces,levels,paint},baseColor=null) {
 // This lets a changing brush footprint rebuild exactly the same Float32 sums
 // as normals(), without scanning all triangles or sorting dirty indices.
 const incidenceCache=new WeakMap();
-function normalEdits(model){
-  const {p,faces}=model,size=p.length/3;
+function faceIncidence(faces,size){
   let incidence=incidenceCache.get(faces);
   if(!incidence){
     const starts=new Uint32Array(size+1),triangles=new Uint32Array(faces.length);
@@ -1133,6 +1132,21 @@ function normalEdits(model){
     for(let i=0;i<faces.length;i++)triangles[cursor[faces[i]]++]=i-i%3;
     incidence={starts,triangles};incidenceCache.set(faces,incidence);
   }
+  return incidence;
+}
+function incidentNormal(p,faces,n,v,{starts,triangles}){
+  let nx=0,ny=0,nz=0;
+  for(let t=starts[v];t<starts[v+1];t++){
+    const i=triangles[t],a=3*faces[i],b=3*faces[i+1],c=3*faces[i+2];
+    const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
+    const u=p[c]-p[a],r=p[c+1]-p[a+1],w=p[c+2]-p[a+2];
+    nx=Math.fround(nx+(y*w-z*r));ny=Math.fround(ny+(z*u-x*w));nz=Math.fround(nz+(x*r-y*u));
+  }
+  const len=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
+  n[3*v]=nx/len;n[3*v+1]=ny/len;n[3*v+2]=nz/len;
+}
+function normalEdits(model){
+  const {p,faces}=model,size=p.length/3,incidence=faceIncidence(faces,size);
   const {starts,triangles}=incidence,marked=new Uint8Array(size),ids=[];
   const block=Math.ceil(size/32),low=new Uint32Array(32),high=new Uint32Array(32),ranges=[];
   function add(v){if(!marked[v]){marked[v]=1;ids.push(v)}}
@@ -1152,15 +1166,7 @@ function normalEdits(model){
       marked[v]=0;
       const slot=Math.floor(v/block);
       low[slot]=Math.min(low[slot],v);high[slot]=Math.max(high[slot],v+1);
-      let nx=0,ny=0,nz=0;
-      for(let t=starts[v];t<starts[v+1];t++){
-        const i=triangles[t],a=3*faces[i],b=3*faces[i+1],c=3*faces[i+2];
-        const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
-        const u=p[c]-p[a],r=p[c+1]-p[a+1],w=p[c+2]-p[a+2];
-        nx=Math.fround(nx+(y*w-z*r));ny=Math.fround(ny+(z*u-x*w));nz=Math.fround(nz+(x*r-y*u));
-      }
-      const len=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
-      n[3*v]=nx/len;n[3*v+1]=ny/len;n[3*v+2]=nz/len;
+      incidentNormal(p,faces,n,v,incidence);
     }
     ids.length=0;ranges.length=0;
     let covered=0;
@@ -1175,6 +1181,21 @@ function normalEdits(model){
 // from faces outside the brush. Collect those faces once in original order.
 function normalPatch({p,faces},ids){
   if(ids.length>p.length/6)return null;
+  // Small fixed footprints need only one ring. Avoid two full triangle scans
+  // and a full vertex bitmap; never expand neighbors of neighbors here.
+  const size=p.length/3;
+  if(size>=4096&&ids.length<size/24){
+    const incidence=faceIncidence(faces,size),{starts,triangles}=incidence;
+    const touched=new Set(ids);
+    for(const v of ids)for(let t=starts[v];t<starts[v+1];t++){
+      const i=triangles[t];touched.add(faces[i]);touched.add(faces[i+1]);touched.add(faces[i+2]);
+    }
+    const uploads=attributeEdits(size);
+    for(const v of touched)uploads.add(v);
+    const ranges=uploads.ranges();
+    if(ranges)for(const span of ranges){span.start*=3;span.length*=3}
+    return {vertices:Array.from(touched),incidence,ranges};
+  }
   const flags=new Uint8Array(p.length/3),vertices=[],offsets=[];
   for(const id of ids)flags[id]=2;
   for(let i=0;i<faces.length;i+=3){
@@ -1223,6 +1244,10 @@ function uploadRanges(vertices,positionCount){
   return covered<positionCount*.75?spans:null;
 }
 function normals({p,faces},n,patch=null) {
+  if(patch?.incidence){
+    for(const v of patch.vertices)incidentNormal(p,faces,n,v,patch.incidence);
+    return;
+  }
   if(patch){
     for(const id of patch.vertices)n[3*id]=n[3*id+1]=n[3*id+2]=0;
   }else n.fill(0);

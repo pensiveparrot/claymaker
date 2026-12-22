@@ -141,7 +141,10 @@ test('freehand normals follow two rings in face order, reuse incidence and fall 
 test('Move normal patch matches complete rebuild across repeated edits',()=>{
   const model=sphere(),actual=new Float32Array(model.p.length),full=actual.slice();
   normals(model,actual);
-  const patch=normalPatch(model,[0,4,16]);
+  const patch=normalPatch(model,[16,4,0,16]);
+  assert(patch.incidence&&patch.incidence===normalEdits(model).incidence,'fixed patches share topology with freehand');
+  assert(!patch.flags&&patch.vertices.length===new Set(patch.vertices).size);
+  assert(patch.vertices.every(v=>patch.ranges.some(r=>r.start<=v*3&&r.start+r.length>=v*3+3)));
   assert(patch.vertices.length<model.mask.length/2);
   for(const amount of [.2,-.3,.1]){
     model.p[2]+=amount;model.p[12]-=amount;model.p[49]+=amount;

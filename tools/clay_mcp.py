@@ -60,17 +60,18 @@ transform = obj(dict(part=integer(1,65538), move=triple(-20,20), rotate=triple(-
                      scale=triple(.001,20), pivot=change['properties']['pivot']), ['part'])
 source = dict(type='string', description='Workspace-relative model or previous project. Defaults to Ink Dancer unless primitives supplied.')
 expressive = dict(type='boolean',description='Use the 21-joint Glance demo with animated gaze and brows. Not valid with source or primitives.')
-atelier = dict(type='boolean',description='Use the Atelier posed figurine with 22 joints instead of any other model.')
+atelier = dict(type='boolean',description='Use the Atelier posed figurine with 24 joints instead of any other model.')
+bow = dict(type='boolean',description='Use Atelier Bow with 25 joints. Outer X tilt 3, Head 4. Choose no other model.')
 kingfisher = dict(type='boolean',description='Use the 23-joint facial demo with keyed hairpins instead of expressive, source or primitives.')
 camera = dict(includeChildren=dict(type='boolean',description='With focusJoint, fit all descendant joints too. Match for picking. Allows framing unbound parent controllers.'),
               focusPart=dict(**integer(1,65538), description='Fit one numbered component across all requested poses. Other parts remain visible. Match for pixel picking. Not with focusJoint or follow.'),
-              source=source, expressive=expressive, kingfisher=kingfisher, atelier=atelier, follow=dict(type='boolean',description='Track focusJoint through movement at fixed magnification. Match for picking.'), focusJoint=dict(**integer(0,127), description='Fit directly bound points by default. Match this setting for pixel picking.'), frame=integer(0,120), view=dict(enum=['Front','Right','Left','Back','Top','Bottom','Isometric']),
+              source=source, expressive=expressive, kingfisher=kingfisher, atelier=atelier, bow=bow, follow=dict(type='boolean',description='Track focusJoint through movement at fixed magnification. Match for picking.'), focusJoint=dict(**integer(0,127), description='Fit directly bound points by default. Match this setting for pixel picking.'), frame=integer(0,120), view=dict(enum=['Front','Right','Left','Back','Top','Bottom','Isometric']),
               frames=dict(type='array', minItems=2, maxItems=8, items=integer(0,120)))
 morph_keys = dict(type='array',minItems=1,maxItems=118,description='Sorted [integer frame 1–119, fraction 0–1] pairs, distinct from start, peak and end.',
                   items=dict(type='array',minItems=2,maxItems=2,items=dict(type='number')))
 pulse = obj(dict(index=integer(0,7),keys=morph_keys,start=integer(0,118),frame=integer(1,119),end=integer(2,120),amount=dict(type='number',minimum=0,maximum=1)),['index','frame','amount'])
 schemas = {
-    'clay_inspect': obj(dict(source=source, expressive=expressive, kingfisher=kingfisher, atelier=atelier, firstPart=integer(1,65538))),
+    'clay_inspect': obj(dict(source=source, expressive=expressive, kingfisher=kingfisher, atelier=atelier, bow=bow, firstPart=integer(1,65538))),
     'clay_pick': obj(dict(**camera, pixels=dict(type='array', minItems=1, maxItems=128,
                           items=dict(type='array',minItems=2,maxItems=2,items=integer(0,1535)))), ['pixels']),
     'clay_build': obj(dict(**camera, insertAxis=obj(dict(joint=integer(0,127),axis=change['properties']['axis']),['joint','axis']),
@@ -158,6 +159,8 @@ def execute(config, tool, args):
     if tool not in schemas:
         raise ValueError('Unknown tool')
     validate(args, schemas[tool])
+    if args.get('bow') and (args.get('atelier') or args.get('expressive') or args.get('kingfisher') or 'source' in args or 'primitives' in args):
+        raise ValueError('Choose Bow without another model')
     if args.get('atelier') and (args.get('expressive') or args.get('kingfisher') or 'source' in args or 'primitives' in args):
         raise ValueError('Choose Atelier without another model')
     if args.get('kingfisher') and (args.get('expressive') or 'source' in args or 'primitives' in args):

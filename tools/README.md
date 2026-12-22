@@ -213,6 +213,14 @@ Use the returned project for Mask strokes, then `changes` with `joint:22` and `b
 
 ### Bow: frame a joint branch
 
+Pass `bow:true` to `clay_inspect`, `clay_build` or `clay_pick` instead of other model selectors. This is the same 25-joint scene as New → Atelier · Bow animation. The new tilt is 3, Head is 4, and all later Atelier IDs shift up by one. This `clay_build` request follows the inner Head for a tight portrait:
+
+```json
+{"bow":true,"focusJoint":4,"follow":true,"frames":[0,30,39,45,51,59,65,95]}
+```
+
+[Portrait sheet](../bow-portrait.png). The GLB was byte-identical to the manual rig recipe below. Do not insert another X axis into joint 3 on the finished preset. Use `atelier:true` when starting from the original 24-joint rig.
+
 `includeChildren:true` requires `focusJoint` and matches Animate → Include child joints. This lets `clay_build` and `clay_pick` use controllers that have no direct bindings. Run `clay_build`:
 
 ```json

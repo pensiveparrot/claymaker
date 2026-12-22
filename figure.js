@@ -1,4 +1,12 @@
 'use strict';
+// Use the same parent insertion as the Animate workshop, not a second rig.
+function atelierBow(){
+  const scene=inkDancer(true,false,true),base=scene.levels[0];
+  base.name='Atelier · Bow';
+  insertAxis(base.rig,3,0);
+  base.rig.joints[3][5]=[[30,-8],[45,14],[65,-6],[95,3]];
+  return scene;
+}
 // Ink Dancer. Curves are laid out in the reference's 400 x 500 image plane;
 // each cross-section also has a depth radius and a position along Z.
 function inkDancer(expressive=false,kingfisher=false,atelier=false){

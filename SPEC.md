@@ -39,11 +39,19 @@ Between strokes Shift + wheel controls radius and Alt + wheel controls strength 
 
 MCP `includeChildren:true` requires `focusJoint` and uses the Animate branch selector. Visit joints in parent-first order, then intersect selected runs with active vertices, O(J + R + S) for joints, runs and selected points. Camera choice affects preview and picking only. Follow tracks the root of the chosen branch, not each child independently.
 
+### Direction and gesture boundaries
+
+With canvas focus, Move uses R and Shift + R for forward and backward constraint cycling. Respect the single-key preference and ignore repeat events. During keyboard pulls sample the face normal at contact, change direction without moving the anchor, and recompute even at unchanged aim and pressure. Pointer contact clears partial wheel travel independently of the 400 ms timeout.
+
+For fixed normal patches on V ≥ 4,096 with S < V/24, reuse freehand incidence. Deduplicate the edited vertices and their one-ring neighbors, bound unsorted upload ranges in 32 blocks and reconstruct each affected normal in face order. Retain the scan and full-rebuild paths for broad selections.
+
 ### Layer key navigation
 
 Previous and Next layer key pause playback and visit the selected active track’s interior anchors and extra keys, never 0 or 120. Resolve strictly earlier and later neighbors via one binary search plus constant-time anchor comparisons. Do not mutate timing. Disable missing directions and return focus to the timeline if the activated button becomes disabled. Announce layer, frame and effect fraction on manual jumps only.
 
 ### Atelier figurine
+
+New → Atelier · Bow animation and the exclusive MCP selector `bow:true` build the original Atelier, insert a neutral X parent at Head (3), then key it at (30,−8°), (45,14°), (65,−6°), (95,3°). Original joints 3 and above shift by one. Keep the original Atelier unchanged. Require identical GLB bytes to the manual Animate workflow and the MCP insertion recipe, exact frame-45 preview and undo back to the original.
 
 Freehand Mask and Paint retain separate dirty intervals in 32 blocks per channel. Mark changed values after quantization, excluding hidden fine-level paint from active uploads. Merge pending edits until draw. Full writes take precedence and installation discards stale intervals. Use full transfer at ≥75% coverage. Swatches expose name and hex, distinguish focus from selection, support arrows and Home/End without applying pigment, and retain native button activation.
 
