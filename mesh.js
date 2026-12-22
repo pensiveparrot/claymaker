@@ -560,12 +560,13 @@ function readProject({version,p,faces,mask,baseCount,depth,level,source,colors})
   if(data.weights.length!==mask.length) throw Error('Invalid point count');
   return atLevel({positions,weights,paint,levels:data.levels},level);
 }
-function filterMask(mesh,action){
-  const {weights,levels,level}=mesh;
-  if(action==='clear'){weights.fill(0);return}
-  if(action==='invert'||action==='sharp'){
-    for(let i=0;i<weights.length;i++){
-      weights[i]=action==='invert'?1-weights[i]:Math.min(1,Math.max(0,2*weights[i]-.5));
+function filterMask(mesh,action,subset=null){
+  const {weights,levels,level}=mesh,count=subset?.length??weights.length;
+  if(action==='clear'&&!subset){weights.fill(0);return}
+  if(action==='clear'||action==='invert'||action==='sharp'){
+    for(let j=0;j<count;j++){
+      const i=subset?subset[j]:j;
+      weights[i]=action==='clear'?0:action==='invert'?1-weights[i]:Math.min(1,Math.max(0,2*weights[i]-.5));
     }
     return;
   }
@@ -576,7 +577,8 @@ function filterMask(mesh,action){
   const scratch=links.maskScratch??=new Float32Array(weights.length);
   let src=weights,dest=scratch;
   for(let pass=0;pass<passes;pass++){
-    for(let a=0;a<weights.length;a++){
+    for(let i=0;i<count;i++){
+      const a=subset?subset[i]:i;
       const start=offsets[a],end=offsets[a+1];
       let value=src[a];
       if(blur){
@@ -592,7 +594,10 @@ function filterMask(mesh,action){
     }
     const swap=src;src=dest;dest=swap;
   }
-  if(src!==weights)weights.set(src);
+  if(src!==weights){
+    if(subset){for(const i of subset)weights[i]=src[i]}
+    else weights.set(src);
+  }
 }
 // Object-space transforms shared by brushes, region masks and cursor guides.
 // Each row maps a point (or displacement) to one symmetry copy.
@@ -658,7 +663,7 @@ function strokeIndex(positions,part=null){
 // Premultiplied RGBA lets erasing reveal the current viewport material.
 function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,group=symmetryGroup(),falloff=1,alpha=null,indexForStroke=null,stroke=null){
   const stamps=center&&group.matrices.map(m=>mapped(m,center));
-  const subset=stamps&&indexForStroke?.(stamps,radius);
+  const subset=indexForStroke?.(stamps,radius);
   const count=subset?subset.length:weights.length;
   const source=stroke?stroke.before.paint:paint;
   const coverage=stroke?(stroke.coverage??=new Float32Array(weights.length)):null;
@@ -797,8 +802,9 @@ const pickBlock=64*3,clusterSize=16;
 function projectPoint(p,m,view,i){
   for(let k=0;k<3;k++)view[i+k]=m[k]*p[i]+m[k+3]*p[i+1]+m[k+6]*p[i+2];
 }
-function indexView({p,faces},m,view){
-  for(let i=0;i<p.length;i+=3)projectPoint(p,m,view,i);
+function indexView({p,faces,vertices},m,view){
+  if(vertices){for(const v of vertices)projectPoint(p,m,view,3*v)}
+  else for(let i=0;i<p.length;i+=3)projectPoint(p,m,view,i);
   const bounds=view.bounds??=new Float32Array(4*Math.ceil(faces.length/pickBlock));
   for(let start=0,j=0;start<faces.length;start+=pickBlock,j+=4){
     let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;

@@ -37,6 +37,7 @@
       <button id="frame" title="Frame mesh · F">⛶ &nbsp;Frame</button>
       <button id="focusMode" title="Toggle focus mode · H" aria-pressed="false">Focus</button>
     </div>
+    <button id="exitSolo" hidden title="Return to the full assembly · Escape">Exit Solo</button>
     <div id="navBar" role="group" aria-label="Viewport navigation">
       <button id="navDraw" aria-pressed="true">Draw</button><button id="navOrbit" aria-pressed="false">Orbit</button><button id="navPan" aria-pressed="false">Pan</button>
       <button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button>
@@ -191,6 +192,8 @@
           <div class="partStepper"><button id="prevPart" aria-label="Previous part">−</button><input id="partNumber" type="number" min="1" value="1" step="1"><button id="nextPart" aria-label="Next part">+</button></div>
           <output id="partSize" for="partNumber"></output>
           <button id="applyPart" aria-describedby="islandHelp">Apply to part</button>
+          <button id="soloPart" aria-pressed="false" aria-describedby="soloHint">Solo selected</button>
+          <p id="soloHint">Hide other parts while brushing. Project and model exports keep all parts.</p>
           <button id="transformPart" title="Move, rotate, scale or deform this part without masking other parts">Transform part</button>
           <div id="partEdit">
             <label for="copyDirection">Copy direction</label>

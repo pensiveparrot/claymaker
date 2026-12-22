@@ -91,12 +91,49 @@ async function testFigure(){
   choices.value=staffPart;choices.onchange();
   verify(Number($('partNumber').value)===staffPart+1&&encode(mesh)===text,'search picks without changing mask');
   $('framePart').click();verify(zoom>1&&encode(mesh)===text,'frame without editing');frame();
-  $('partName').value='Nib 🖌';$('renamePart').click();
+  verify(!!$('soloPart'),'solo staff action');$('soloPart').click();
+  const expectedIndices=islandPatch(mesh,staffPart).offsets.flatMap(i=>Array.from(mesh.faces.subarray(i,i+3)));
+  verify($('stats').textContent.startsWith('Solo · '+solo.vertices.length.toLocaleString()+' points'),'solo statistics report visible geometry');
+  verify(brush==='Standard'&&document.activeElement===canvas,'solo starts sculpting at keyboard focus');
+  const centered=()=>{const b=sheetBounds(mesh.p,rotation,solo.vertices);return Math.hypot(panX+b.x*scale,panY-b.y*scale)<.01};
+  verify(centered(),'solo starts centered');
+  const originalHeight=canvas.style.height;canvas.style.height='250px';resize();
+  verify(centered(),'resizing preserves isolated center');canvas.style.height=originalHeight;resize();
+  $('side').click();verify(centered(),'solo orbits about the selected piece');$('front').click();
+  const gpuIndices=new Uint32Array(expectedIndices.length);
+  gl.getBufferSubData(gl.ELEMENT_ARRAY_BUFFER,0,gpuIndices);
+  verify(gl.getBufferParameter(gl.ELEMENT_ARRAY_BUFFER,gl.BUFFER_SIZE)===gpuIndices.byteLength&&gpuIndices.every((v,i)=>v===expectedIndices[i]),'GPU shows only staff piece');
+  verify(encode(mesh)===text&&decode(encode(mesh)).faces.length===mesh.faces.length,'solo saves full assembly');
+  $('wire').click();renderModel(rotation,[1,1,0,0],true);$('wire').click();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,edges);
+  verify(gl.getBufferParameter(gl.ELEMENT_ARRAY_BUFFER,gl.BUFFER_SIZE)===gpuIndices.byteLength*2,'solo wireframe only');
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
+  verify(sheetBounds(mesh.p,rotation,solo.vertices).span===sheetBounds(staffOnly.p,rotation).span,'solo sheet bounds match extracted part');
+  $('exitSolo').click();verify(gl.getBufferParameter(gl.ELEMENT_ARRAY_BUFFER,gl.BUFFER_SIZE)===mesh.faces.byteLength,'full triangle buffer restored');
+  $('islandShape').click();$('partName').value='Nib 🖌';$('renamePart').click();
   verify(decode(new TextDecoder().decode(new TextEncoder().encode(encode(mesh)))).levels[0].partNames[staffPart]==='Nib 🖌','UTF-8 part name');
   search('nib');verify(choices.options.length===1&&Number(choices.value)===staffPart,'custom label filter');
   search('missing');verify(!choices.options.length&&choices.disabled,'empty search');
   search('');$('undo').click();verify(encode(mesh)===text,'rename undo restores rig');
-  $('partBrowser').open=false;$('maskShapes').firstElementChild.click();$('brushes').firstElementChild.click();
+  $('partBrowser').open=false;
+  // Work on the same facial piece as the opening tap, now without help
+  // from Stay on part. Each brush must change it and no hidden neighbor.
+  $('partNumber').value=meshIslands(mesh).labels[target.values().next().value]+1;
+  $('partNumber').oninput();$('soloPart').click();$('maskShapes').firstElementChild.click();
+  setPartLock(false);
+  const at=(dx,dy)=>({...tap,clientX:rect.left+rect.width/2+dx,clientY:rect.top+rect.height/2+dy});
+  for(const button of $('brushes').children){
+    button.click();const name=button.textContent,field=name==='Paint'?'paint':name==='Mask'?'weights':'positions';
+    const width=field==='paint'?4:field==='weights'?1:3,before=mesh[field].slice();
+    canvas.onpointerdown(at(-10,0));
+    for(let k=1;k<=8;k++)canvas.onpointermove(at(-10+4*k,k));
+    canvas.onpointerup({...at(22,8),type:'pointerup'});
+    verify(mesh[field].some((v,i)=>v!==before[i]),name+' solo edits');
+    verify(mesh[field].every((v,i)=>v===before[i]||target.has(Math.floor(i/width))),name+' protects hidden pieces');
+    $('undo').click();verify(solo&&mesh[field].every((v,i)=>v===before[i]),name+' solo undo');
+  }
+  $('exitSolo').click();setPartLock(true);$('brushes').firstElementChild.click();
+  verify(encode(mesh)===text,'solo brush suite restores editable rig');
   const staffRig=staffOnly.levels[0].rig;
   verify(staffRig?.runs.length===1&&staffRig.runs[0][1]===8,'extracted staff preserves binding');
   const refined=subdivide(staffOnly);

@@ -31,9 +31,11 @@ $('saveSheet').onclick=()=>{
     download(name,blob);sheetDialog.close();notify('Download requested · '+name);
   },'image/png');
 };
-function sheetBounds(p,m){
+function sheetBounds(p,m,vertices=null){
   let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity;
-  for(let i=0;i<p.length;i+=3){
+  const count=vertices?.length??p.length/3;
+  for(let j=0;j<count;j++){
+    const i=3*(vertices?vertices[j]:j);
     const x=m[0]*p[i]+m[3]*p[i+1]+m[6]*p[i+2];
     const y=m[1]*p[i]+m[4]*p[i+1]+m[7]*p[i+2];
     left=Math.min(left,x);right=Math.max(right,x);
@@ -47,7 +49,7 @@ function drawSheet(){
     button.setAttribute('aria-pressed',sheetSets[button.textContent].every((name,i)=>name===names[i]));
   }
   for(const button of $('sheetBackground').children)button.setAttribute('aria-pressed',button.textContent===sheetTone);
-  const tiles=names.map(name=>sheetBounds(mesh.p,name==='Current'?rotation:viewMatrix(...sheetAngles[name])));
+  const tiles=names.map(name=>sheetBounds(mesh.p,name==='Current'?rotation:viewMatrix(...sheetAngles[name]),solo?.vertices));
   const fit=1.64/Math.max(.000001,...tiles.map(tile=>tile.span));
   const ctx=sheet.getContext('2d'),size=1024,labels=$('sheetLabels').checked;
   sheet.width=sheet.height=size*2;

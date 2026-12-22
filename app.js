@@ -56,21 +56,21 @@ const buffers=[3,3,1,4].map((size,i)=>{
   gl.vertexAttribPointer(i,size,i===3?gl.UNSIGNED_BYTE:gl.FLOAT,i===3,0,0);return b;
 });
 const triangles=gl.createBuffer(),edges=gl.createBuffer();
-let wire=false,edgeSource=null;
-function drawWire(){
+let wire=false,edgeSource=null,solo=null;
+function drawWire(faces){
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,edges);
-  if(edgeSource!==mesh.faces){
-    const indices=new Uint32Array(mesh.faces.length*2);
-    for(let i=0;i<mesh.faces.length;i++){
-      indices[2*i]=mesh.faces[i];
-      indices[2*i+1]=mesh.faces[i%3===2?i-2:i+1];
+  if(edgeSource!==faces){
+    const indices=new Uint32Array(faces.length*2);
+    for(let i=0;i<faces.length;i++){
+      indices[2*i]=faces[i];
+      indices[2*i+1]=faces[i%3===2?i-2:i+1];
     }
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
-    edgeSource=mesh.faces;
+    edgeSource=faces;
   }
   gl.uniform1i(uniform('showPaint'),0);
   gl.uniform3f(uniform('clay'),.1,.09,.08);
-  gl.drawElements(gl.LINES,mesh.faces.length*2,gl.UNSIGNED_INT,0);
+  gl.drawElements(gl.LINES,faces.length*2,gl.UNSIGNED_INT,0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
 }
 gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
@@ -105,8 +105,9 @@ function renderModel(matrix,viewport,overlays){
   gl.uniform3fv(uniform('light'),light);
   gl.uniform2fv(uniform('finish'),finish);
   if(overlays&&wire){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1)}
-  gl.drawElements(gl.TRIANGLES,mesh.faces.length,gl.UNSIGNED_INT,0);
-  if(overlays&&wire){gl.disable(gl.POLYGON_OFFSET_FILL);drawWire()}
+  const faces=solo?.faces||mesh.faces;
+  gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_INT,0);
+  if(overlays&&wire){gl.disable(gl.POLYGON_OFFSET_FILL);drawWire(faces)}
 }
 function draw(){
   if(queued) return;
@@ -144,7 +145,15 @@ function viewMatrix(yaw,pitch){
 }
 function camera(){
   for(const [id,[y,p]] of Object.entries(views)) $(id).classList.toggle('selected',yaw===y&&pitch===p);
-  rotation=viewMatrix(yaw,pitch);
+  const next=viewMatrix(yaw,pitch);
+  if(solo?.pivot){
+    // Keep the part's rest-space pivot stationary during orbit, including
+    // when the user has deliberately panned it away from the center.
+    const [x,y,z]=solo.pivot;
+    const delta=i=>(rotation[i]-next[i])*x+(rotation[i+3]-next[i+3])*y+(rotation[i+6]-next[i+6])*z;
+    panX+=scale*delta(0);panY-=scale*delta(1);
+  }
+  rotation=next;
   scale=Math.min(canvas.clientWidth,canvas.clientHeight)*.36*zoom;
   draw();
 }
@@ -155,6 +164,12 @@ function frame(){
   zoom=1/extent;camera();
 }
 function resize(){
+  // Pan is measured in CSS pixels. Preserve its model-space equivalent.
+  const ratio=Math.min(canvas.clientWidth,canvas.clientHeight)*.36*zoom/scale;
+  if(Number.isFinite(ratio)&&ratio>0&&!preview){
+    panX*=ratio;panY*=ratio;
+    if(solo){solo.camera.panX*=ratio;solo.camera.panY*=ratio}
+  }
   canvas.width=canvas.clientWidth*devicePixelRatio;canvas.height=canvas.clientHeight*devicePixelRatio;
   $('resolution').value=`${canvas.width} × ${canvas.height} px`;
   camera();
@@ -208,21 +223,31 @@ function controls(){
   $('maskVisibility').setAttribute('aria-pressed',maskVisible);
   for(const button of $('picker').children) button.setAttribute('aria-pressed',button.textContent===brush);
   $('modelName').textContent=preview?preview.kind:mesh.levels[0].name||'Sculpt';
-  $('stats').textContent=`${mesh.mask.length.toLocaleString()} points  ·  ${(mesh.faces.length/3).toLocaleString()} triangles`;
+  $('stats').textContent=(solo?'Solo · ':'')+`${(solo?.vertices.length??mesh.mask.length).toLocaleString()} points  ·  ${((solo?.faces||mesh.faces).length/3).toLocaleString()} triangles`;
   $('stlCount').textContent=(mesh.faces.length/3).toLocaleString()+' triangles';
   let mode=brush+(reversed({},brush)?' · Reverse':'');
   if(brush==='Polish')mode=reversed({},brush)?'Polish · Fill valleys':'Polish · Trim peaks';
   if(regionActive())mode=`${maskShape} · ${subtractMask?'Subtract':'Add'}`;
   if(island)mode='Island · '+$('partAction').selectedOptions[0].textContent;
   if(brush==='Move')mode='Move · '+$(moveMode).textContent+(fineMove?' · ¼ speed':'');
-  if(!regionActive()&&partLock)mode+=' · One part';
+  if(solo)mode+=' · Solo '+(solo.id+1);
+  else if(!regionActive()&&partLock)mode+=' · One part';
   if(!regionActive()&&frontOnly)mode+=' · Front';
   $('status').textContent=preview?'Preview  /  '+preview.kind:mode+(count>1&&!island?'  /  '+symLabel:'')+(maskVisible?'':'  /  Mask hidden');
 }
+function uploadFaces(){
+  // Face lists of different sizes cannot share projected bounds.
+  if(view?.length!==mesh.p.length)view=new Float32Array(mesh.p.length);
+  else view.matrix=view.bounds=view.clusters=null;
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,solo?.faces||mesh.faces,gl.STATIC_DRAW);
+  $('exitSolo').hidden=!solo;
+}
 function install(data){
-  mesh=data;n=new Float32Array(mesh.p.length);view=new Float32Array(mesh.p.length);
+  if(solo&&(preview||data.faces!==solo.source))solo=null;
+  mesh=data;n=new Float32Array(mesh.p.length);
   dirty=MASK|PAINT;
-  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,mesh.faces,gl.STATIC_DRAW);refresh();controls();
+  uploadFaces();refresh();controls();
 }
 function checkpoint(label,before=snapshot(mesh)){
   past.push({...before,edit:currentEdit});
@@ -364,7 +389,7 @@ function openExample(make){
 $('figureExample').onclick=()=>openExample(inkDancer);
 $('createMesh').onclick=()=>finishPreview(true);
 $('cancelMesh').onclick=()=>finishPreview(false);
-$('frame').onclick=frame;
+$('frame').onclick=()=>solo?$('framePart').click():frame();
 $('wire').onclick=()=>{wire=!wire;$('wire').setAttribute('aria-pressed',wire);draw()};
 const palette={Terracotta:[.85,.49,.35],Porcelain:[.8,.8,.79],Slate:[.42,.55,.66],Bronze:[.65,.49,.33],Graphite:[.35,.38,.43]};
 let clay=palette.Terracotta;
@@ -428,8 +453,8 @@ Array.from($('symAxes').children).forEach((button,k)=>{
 });
 for(const action of ['clear','invert','grow','shrink','blur','sharp']){
   $(action+'Mask').onclick=()=>{
-    if(action!=='invert'&&!mesh.weights.some(Boolean)) return;
-    checkpoint($(action+'Mask').textContent+' mask');filterMask(mesh,action);controls();dirty|=MASK;draw();
+    if(action!=='invert'&&!(solo?solo.all.some(v=>mesh.weights[v]):mesh.weights.some(Boolean)))return;
+    checkpoint($(action+'Mask').textContent+' mask');filterMask(mesh,action,solo?.all);controls();dirty|=MASK;draw();
   };
 }
 function changeLevel(step){
@@ -511,7 +536,7 @@ $('pigment').oninput=e=>choosePigment(e.target.value);
 choosePigment($('pigment').value);
 function fillPaint(erase){
   const before=snapshot(mesh);
-  paintDab(mesh,pigment,erase?-1:1);
+  paintDab(mesh,pigment,erase?-1:1,null,1,undefined,1,null,solo?()=>solo.all:null);
   if(mesh.paint.every((v,i)=>v===before.paint[i])) return;
   checkpoint(erase?'Clear paint':'Fill paint',before);dirty|=PAINT;draw();controls();
 }
@@ -584,7 +609,8 @@ $('settings').oninput=e=>{
   sliders();
 };
 function hit(x,y,selection,reference=null){
-  return pick(reference?.before||mesh,rotation,(x-canvas.clientWidth/2-panX)/scale,(canvas.clientHeight/2+panY-y)/scale,reference?.frozenView||view,selection);
+  const model=reference?.before||mesh;
+  return pick(solo?{p:model.p,faces:solo.faces,vertices:solo.vertices}:model,rotation,(x-canvas.clientWidth/2-panX)/scale,(canvas.clientHeight/2+panY-y)/scale,reference?.frozenView||view,selection);
 }
 // Project secondary brush centers once per frame instead of per pen sample.
 let guideQueued=false;
@@ -681,7 +707,7 @@ canvas.onpointerdown=e=>{
     else beginRegion(e,x,y);
     return;
   }
-  const selection=partLock?{}:null;
+  const selection=partLock||solo?{}:null;
   const center=!preview&&e.button===0?hit(x,y,selection):null;
   if(!preview&&!center&&e.ctrlKey){$('clearMask').click();return}
   const tool=center?(e.ctrlKey?'Mask':e.shiftKey?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
@@ -942,8 +968,9 @@ window.onkeydown=e=>{
     if(reverse){e.preventDefault();$(reverse).click();return}
   }
   if(e.target===$('pinName')){if(key==='escape')e.target.blur();return}
+  if(key==='escape'&&!drag&&solo){$('exitSolo').click();return}
   if(key==='escape'&&drag?.region){finishRegion(null);return}
-  if(key==='escape'&&drag?.imprint){
+  if(key==='escape'&&drag?.center){
     canvas.onpointercancel({pointerId:drag.id,type:'pointercancel'});$('ring').hidden=true;return;
   }
   if(key==='g'&&!e.ctrlKey&&!e.metaKey&&!drag&&!e.repeat){

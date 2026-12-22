@@ -1,3 +1,15 @@
+f3dcb334ed25/rustacean-3d.obj: X hinge; 14467 bytes; 160 vertices; 274 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 8.9586e-8
+a8c1cc8cc537/cube.obj: Y hinge; 75949 bytes; 515 vertices; 980 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 8.6268e-8
+6324006182a6/spherewithholes.stl: Z hinge; 57384 bytes; 593 vertices; 1146 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8
+d30d5c2ee863/suzanne.stl: X hinge; 200684 bytes; 2012 vertices; 4012 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 3.9756e-8
+220497a0b136/space-shuttle-orbiter.obj: Y hinge; 1016596 bytes; 6107 vertices; 11542 triangles; max errors project/GLB/PLY/STL/OFF: 0.000030518 / 0.000030518 / 0.000030518 / 0.000030518 / 0.000021411
+62337f06b4aa/cow.obj: Z hinge; 330659 bytes; 2930 vertices; 5856 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 7.5907e-8
+2f833c87e691/teapot.obj: X hinge; 152595 bytes; 1292 vertices; 2464 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 7.7454e-8
+97c0febfbd3b/cow.glb: Y hinge; 180048 bytes; 3225 vertices; 5856 triangles; max errors project/GLB/PLY/STL/OFF: 2.9802e-8 / 2.9802e-8 / 2.9802e-8 / 2.9802e-8 / 2.5597e-8
+7913c534a215/prism.obj: Z hinge; 784 bytes; 6 vertices; 8 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+46054ec105b6/cube.obj: X hinge; 2584 bytes; 26 vertices; 48 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+438f027b6477/camera.obj: Y hinge; 30545 bytes; 431 vertices; 590 triangles; max errors project/GLB/PLY/STL/OFF: 2.3842e-7 / 2.3842e-7 / 2.3842e-7 / 2.3842e-7 / 1.4976e-7
+8d224cdc307a/rounded_cube.obj: Z hinge; 90595 bytes; 602 vertices; 1200 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 ae48564d89bc/cube_binary.ply: X hinge; 447 bytes; 8 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 f16bdf736cb9/cube_uv.ply: Y hinge; 2189 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 4.6326e-8 / 4.6326e-8 / 4.6326e-8 / 4.6326e-8 / 2.3163e-8
 d180897405e3/cube.ply: Z hinge; 329 bytes; 8 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
@@ -91,11 +103,11 @@ c9946c4bb803/featuretype.STL: Y hinge; 173884 bytes; 2010 vertices; 3476 triangl
 196ea36c66e9/box.STL: X hinge; 447784 bytes; 4455 vertices; 8954 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.0702e-7
 c007ebd11e54/armadillo.obj: Y hinge; 4036311 bytes; 43243 vertices; 86482 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 4.3961e-8
 0738b5e8608f/spot.obj: Z hinge; 330624 bytes; 2930 vertices; 5856 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 7.5907e-8
-Downloaded models with new keyed root: 90 GLB returns; 424392 Three.js posed vertices; max normalized error 0.0000059526334396098335
+Downloaded models with new keyed root: 102 GLB returns; 442291 Three.js posed vertices; max normalized error 0.0000059526334396098335
 Additional generated Ink Dancer: 53948 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Animated GLB reopened with exact joint tree, keyframes, bindings and rest vertices.
 Bundled Ink Dancer matches all 2219548 bytes of the tested export.
 Three.js animated Ink Dancer: 13 tracks; 120 poses x 27472 vertices; max error 4.2095493979488197e-8
 Additional generated Dragon Duel: 130464 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Assimp OFF cross-check: max AssJSON error 0.000522347 vs raw OFF coordinates
-90 models; 450 geometry comparisons; 2 expected rejections. PASS
+102 models; 510 geometry comparisons; 2 expected rejections. PASS

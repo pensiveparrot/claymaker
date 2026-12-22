@@ -62,7 +62,8 @@ Point counts are cached when opening or rebinding the rig. Selecting a branch ta
 
 ### Reproduce the animation tests
 
-- **In the workspace:** open `index.html?test#figure` locally. [381 checks passed on each layout](tests/browser-results.txt), including a brush stroke on one facial component, a project round trip, invalid parenting, all 120 poses plus the closing frame, stationary pedestal, frame stepping, the clock with a controlled timestamp, playback cancellation, motion edits, bake and undo. At every frame the test compares rotated normals with a full triangle-based rebuild. It also checks nested rotations around an off-center depth pivot and verifies that changing the camera moves the skeleton overlay but leaves the sculpt unchanged.
+- **In the workspace:** open `index.html?test#figure` locally. [432 checks passed on each layout](tests/browser-results.txt), including a brush stroke on one facial component, a project round trip, invalid parenting, all 120 poses plus the closing frame, stationary pedestal, frame stepping, the clock with a controlled timestamp, playback cancellation, motion edits, bake and undo. At every frame the test compares rotated normals with a full triangle-based rebuild. It also checks nested rotations around an off-center depth pivot and verifies that changing the camera moves the skeleton overlay but leaves the sculpt unchanged.
+- **Solo stress test:** isolate a staff fitting, read the actual WebGL triangle indices back and compare every index with its source component. Verify the wireframe buffer size, sheet bounds, centering after resize and orbit, and that a saved project still contains all 53,948 triangles. Then turn Stay on part **off**, isolate a facial component and exercise all 13 brushes through canvas events. Each must change its target, leave every hidden component unchanged and undo without exiting Solo. The final project must match the starting text exactly.
 - **Find the staff:** search all 249 pieces for `BRUSH staff`, select a matching component without touching its mask, frame it, rename it `Nib 🖌`, reopen the UTF-8 project, search by the new label, test an empty result and undo back to the original serialized project.
 - **Animate to sculpt:** select Head at frame 40 with and without child joints. Check every mask weight, the displayed point count, keyboard focus, rest coordinates and brush hit. Make a facial stroke, verify protected points are unchanged, then undo both changes and compare the original project text. Isolated Relief, Paint and Mask stamps must reproduce the exact project after a size change and retrace, without full-buffer restores.
 - **Rig editing stress test:** extract a staff component, subdivide it, duplicate that component in the full figure, and separately remove the original. Reopen all four cases as editable projects and animated GLBs. Removing the duplicate must reproduce the original project text exactly. A second, two-surface fixture checks every vertex binding across subdivision levels after adding detail, copying and removing. A controlled clock tests quarter speed, a live speed change and double-speed wraparound.
@@ -192,10 +193,22 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 ### Downloaded models: what really came back?
 
-**92 files from 24 public repositories.** Ninety imported, reopened as editable projects and passed **450/450 geometry comparisons**. One unsupported animation and one repeatedly wound OBJ face were rejected, not counted as successful imports. This suite is separate from the generated fixtures below. These are complete public sample files, not tests performed inside the original desktop software.
+**104 files from 28 public repositories.** 102 imported, reopened as editable projects and passed **510/510 geometry comparisons**. One unsupported animation and one repeatedly wound OBJ face were rejected, not counted as successful imports. This suite is separate from the generated fixtures below. These are complete public sample files, not tests performed inside the original desktop software.
 
 | Source and sample | Input | Triangles checked | Largest absolute coordinate difference¹ |
 |---|---|---:|---:|
+| [wgpu Rustacean](https://github.com/gfx-rs/wgpu/blob/33b2d00cee3e58fe2b210d24bb84b57aae3c8036/examples/features/src/skybox/models/rustacean-3d.obj) | OBJ | 274 | 1.1921e−7 |
+| [wgpu ray scene cube](https://github.com/gfx-rs/wgpu/blob/33b2d00cee3e58fe2b210d24bb84b57aae3c8036/examples/features/src/ray_scene/cube.obj) | OBJ | 980 | 1.1921e−7 |
+| [VTK.js sphere with holes](https://github.com/Kitware/vtk-js/blob/8cf9342e96a35aad74834361a3fd44d14bcf07a6/Data/stl/spherewithholes.stl) | STL | 1,146 | 1.4901e−8 |
+| [VTK.js Suzanne](https://github.com/Kitware/vtk-js/blob/8cf9342e96a35aad74834361a3fd44d14bcf07a6/Data/stl/suzanne.stl) | STL | 4,012 | 5.9605e−8 |
+| [VTK.js space shuttle](https://github.com/Kitware/vtk-js/blob/8cf9342e96a35aad74834361a3fd44d14bcf07a6/Data/obj/space-shuttle-orbiter/space-shuttle-orbiter.obj) | OBJ | 11,542 | 0.000030518 |
+| [PyTorch3D tutorial cow](https://github.com/facebookresearch/pytorch3d/blob/47f40e388a0273756371c9b70838f54061d59177/docs/tutorials/data/cow_mesh/cow.obj) | OBJ | 5,856 | 1.1921e−7 |
+| [PyTorch3D teapot](https://github.com/facebookresearch/pytorch3d/blob/47f40e388a0273756371c9b70838f54061d59177/docs/tutorials/data/teapot.obj) | OBJ | 2,464 | 1.1921e−7 |
+| [PyTorch3D test cow](https://github.com/facebookresearch/pytorch3d/blob/47f40e388a0273756371c9b70838f54061d59177/tests/data/cow.glb) | GLB | 5,856 | 2.9802e−8 |
+| [Google Filament prism](https://github.com/google/filament/blob/3cd45c525741b83078ae0559b2ec213b70f60462/assets/models/prism/prism.obj) | OBJ | 8 | 0 |
+| [Google Filament cube](https://github.com/google/filament/blob/3cd45c525741b83078ae0559b2ec213b70f60462/assets/models/cube/cube.obj) | OBJ | 48 | 0 |
+| [Google Filament camera](https://github.com/google/filament/blob/3cd45c525741b83078ae0559b2ec213b70f60462/assets/models/camera/camera.obj) | OBJ | 590 | 2.3842e−7 |
+| [Google Filament rounded cube](https://github.com/google/filament/blob/3cd45c525741b83078ae0559b2ec213b70f60462/assets/models/rounded_cube/rounded_cube.obj) | OBJ | 1,200 | 0 |
 | [Assimp binary cube](https://github.com/assimp/assimp/blob/master/test/models/PLY/cube_binary.ply) | PLY | 12 | 0 |
 | [Assimp UV cube](https://github.com/assimp/assimp/blob/master/test/models/PLY/cube_uv.ply) | ASCII PLY | 12 | 4.6326e−8 |
 | [Assimp cube](https://github.com/assimp/assimp/blob/master/test/models/PLY/cube.ply) | ASCII PLY | 12 | 0 |
@@ -294,7 +307,7 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 **Reproduce:** run `python tests/interop.py --models` from the repository root with Python 3, curl and Edge, or append a Chromium executable path. The runner downloads each model from `https://raw.githubusercontent.com/` plus its manifest path, verifies the exact bytes, and serves the temporary files only on localhost. If an upstream branch changes its sample, verification stops rather than silently testing a different file. Expected final line:
 
 ```text
-90 models; 450 geometry comparisons; 2 expected rejections. PASS
+102 models; 510 geometry comparisons; 2 expected rejections. PASS
 ```
 
 **Why did the ASCII PLY cubes disagree?** The initial maximum differences were 1 and 2 units. Three.js r128 divides each quad along diagonal 1–3; ClayMaker uses 0–2. For `cube.ply`, `cube_uv.ply` and `Wuson.ply`, [the verifier](tests/models.js) now reads the original face records independently, checks every Three.js corner against the source at Float32 precision using its diagonal, then generates the 0–2 reference from the raw source coordinates for all five output paths. No tolerance increase or triangle sorting. This is a geometry check, not UV retention or a claim that different diagonals are equivalent on nonplanar quads. Wuson also exposed a Blender 2.47 attribution without the `comment` prefix; the reader now accepts that specific header line.
@@ -303,9 +316,9 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 **How do we know both bunnies were tested?** PyVista and Trimesh both publish `bunny.ply`. Storing by filename would silently overwrite one. The runner verifies each full SHA-256 and separates downloads by hash prefix. Search the [raw output](tests/models-results.txt) for `442bdd8f35bf/bunny.ply` (69,451 triangles) and `8faa052bb08c/bunny.ply` (16,301 triangles). Both passed independently. Google Draco’s two samples are ordinary OBJ files, not compressed Draco streams.
 
-**Can those downloaded models carry new animation?** For each of the 90 accepted inputs, the [verifier](tests/models.js) adds a keyed root joint with an off-center pivot `(0.25, −0.125, 0.375)` and alternates X, Y and Z axes across the sample list. It exports animated GLB and checks that ClayMaker restores the controls. Three.js independently loads each GLB and evaluates the 20° pose at one second. All **424,392 posed vertices** were compared with a separate rotation calculation after undoing source placement. Maximum component error was **5.953 × 10⁻⁶** normalized units (limit `10⁻⁵`). These 90 returns are separate from the static table. The test authors new motion; it does not recover animation from the original sample.
+**Can those downloaded models carry new animation?** For each of the 102 accepted inputs, the [verifier](tests/models.js) adds a keyed root joint with an off-center pivot `(0.25, −0.125, 0.375)` and alternates X, Y and Z axes across the sample list. It exports animated GLB and checks that ClayMaker restores the controls. Three.js independently loads each GLB and evaluates the 20° pose at one second. All **442,291 posed vertices** were compared with a separate rotation calculation after undoing source placement. Maximum component error was **5.953 × 10⁻⁶** normalized units (limit `10⁻⁵`). These 102 returns are separate from the static table. The test authors new motion; it does not recover animation from the original sample.
 
-**What counts as passing?** Three.js r128 reads OBJ, GLB, PLY and STL, applying GLB world transforms. OFF uses a separate text reference and Assimp as described below. ClayMaker imports the same source bytes, saves a `.clay.obj`, reopens it and must reproduce identical project text. The test reads that project as OBJ plus fresh GLB, OFF, PLY and STL exports from the reopened project. Each of the five paths must match the reference corner count, order and XYZ positions. That covers **784,249 triangles per path (3,921,245 across the five outputs, excluding Ink Dancer and Dragon Duel)**. The maximum absolute error must not exceed `0.000001 × max(1, largest absolute source coordinate)` for that model. This measures geometry, not textures, animation, vertex identity, colors or third-party preservation of editing metadata.
+**What counts as passing?** Three.js r128 reads OBJ, GLB, PLY and STL, applying GLB world transforms. OFF uses a separate text reference and Assimp as described below. ClayMaker imports the same source bytes, saves a `.clay.obj`, reopens it and must reproduce identical project text. The test reads that project as OBJ plus fresh GLB, OFF, PLY and STL exports from the reopened project. Each of the five paths must match the reference corner count, order and XYZ positions. That covers **818,225 triangles per path (4,091,125 across the five outputs, excluding Ink Dancer and Dragon Duel)**. The maximum absolute error must not exceed `0.000001 × max(1, largest absolute source coordinate)` for that model. This measures geometry, not textures, animation, vertex identity, colors or third-party preservation of editing metadata.
 
 **Why check node order?** TextureSettingsTest initially failed with a 9.73-unit difference. The file declares children `10,9,8,7,6,5,4,3,2,1`; in one run Three.js attached the textured objects in order `5,10,9,8,7,6,4,3,1,2`. The reference reader now visits the loaded objects in declared sibling order, preserving each mesh’s index order and the original tolerance. All 72 triangles matched across all five paths within 0.000000239 units. These texture fixtures test geometry, not retention of their materials or UVs.
 
@@ -486,6 +499,17 @@ Try **Front → Radial → Z** with eight repeats. Draw one curved line with Cla
 
 ## Edit one connected part
 
+### Solo: sculpt a hidden piece without changing the mask
+
+Open **Ink Dancer → I → Part 217 → Solo part 217**. Press **W** to see the gold fitting’s 34 vertices and 64 triangles. Solo hides the other 248 components, frames the selection and puts keyboard focus on the canvas with Standard active. Orbit around the piece, or press **F** to reframe it. Press **Escape** during a stroke to cancel it. Press Escape again or **Exit Solo** to restore the assembly and previous camera.
+
+![Ink Dancer brush fitting isolated in Solo with wireframe and the exit control](solo.png)
+
+- **Scope:** Solo is a temporary view, not a mask or a project edit. Picking, brush symmetry, region masks, mask filters and paint fills use the selected component. Same-topology stroke undo stays in Solo. Changing the part, changing levels, opening Animate or starting a transform leaves Solo. Use Transform part for a component-specific pose.
+- **Saving:** project and ordinary geometry exports still include the entire assembly. Use **Save part** for an individual mesh. Viewport PNGs and four-view sheets show just the visible piece.
+- **Cost:** after component caching, the triangle index buffer and picking bounds use only selected faces. Rebuilding the projected pick index takes O(selected points + selected faces), with a worst-case linear scan of selected faces per query. Camera orbit uses a cached pivot. The shared full-size vertex arrays, undo snapshots and some GPU uploads still scale with the complete sculpt.
+- **Regression:** [two overlapping plates](test.js) test picking the hidden back surface, multi-level fill and mask filters. A separate thin shell checks mirrored box selection, paint and Steady deformation with Stay on part disabled. An initial resize test moved an off-center fitting partly offscreen; pan now scales with viewport size.
+
 ### Find, name and frame a part
 
 ![Ink Dancer with the parts browser filtered to brush components](browse-parts.png)
@@ -555,7 +579,7 @@ For finer details, subdivide first. Projects keep the stamped result, not the or
 
 ## Paint a sculpt
 
-Press **P**, pick a swatch or click the color bar for a custom color, then drag on the mesh. Hold **Alt** to erase. **Fill** and **Clear** affect all unmasked vertices. **Ctrl+Z** undoes a stroke or fill.
+Press **P**, pick a swatch or click the color bar for a custom color, then drag on the mesh. Hold **Alt** to erase. **Fill** and **Clear** affect all unmasked vertices, restricted to the visible component in Solo. **Ctrl+Z** undoes a stroke or fill.
 
 Paint lives on vertices, not a texture. No UVs are needed. Subdivide before painting small details. A stroke affects points across the subdivision stack, so step up to the highest level to inspect the result.
 

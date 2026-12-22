@@ -69,15 +69,35 @@ partName.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$(
 $('framePart').onclick=()=>{
   const id=partNumber.valueAsNumber-1;
   if(drag||preview||!meshIslands(mesh).groups[id])return;
-  let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity;
-  for(const v of islandPatch(mesh,id).vertices){
-    const i=3*v,x=mesh.p[i],y=mesh.p[i+1],z=mesh.p[i+2];
-    const u=rotation[0]*x+rotation[3]*y+rotation[6]*z,w=rotation[1]*x+rotation[4]*y+rotation[7]*z;
-    left=Math.min(left,u);right=Math.max(right,u);bottom=Math.min(bottom,w);top=Math.max(top,w);
-  }
-  zoom=Math.min(25,2/Math.max(.01,right-left,top-bottom));camera();
-  panX=-scale*(left+right)/2;panY=scale*(bottom+top)/2;draw();
+  const {x,y,span}=sheetBounds(mesh.p,rotation,islandPatch(mesh,id).vertices);
+  zoom=Math.min(25,2/Math.max(.01,span));camera();
+  panX=-scale*x;panY=scale*y;draw();
   notify(`Part ${id+1} framed · F for full sculpt`);
+};
+// Keep the editable assembly intact. Only the viewport and brush scope
+// switch to the selected component's original vertex indices.
+function leaveSolo(){
+  if(!solo||drag)return;
+  ({yaw,pitch,panX,panY,zoom}=solo.camera);
+  solo=null;uploadFaces();camera();
+}
+$('exitSolo').onclick=()=>{
+  leaveSolo();controls();canvas.focus({preventScroll:true});notify('All parts visible.');
+};
+$('soloPart').onclick=()=>{
+  if(drag||preview)return;
+  if(solo){$('exitSolo').click();return}
+  const id=partNumber.valueAsNumber-1,all=meshIslands(mesh).groups[id];
+  if(!all)return;
+  const {vertices,offsets}=islandPatch(mesh,id),faces=new Uint32Array(offsets.length*3);
+  let j=0;
+  for(const offset of offsets)for(let k=0;k<3;k++)faces[j++]=mesh.faces[offset+k];
+  const front=sheetBounds(mesh.p,viewMatrix(0,0),vertices);
+  const pivot=[front.x,front.y,sheetBounds(mesh.p,viewMatrix(Math.PI/2,0),vertices).x];
+  solo={id,source:mesh.faces,vertices,all,faces,pivot,camera:{yaw,pitch,panX,panY,zoom}};
+  $('exitSolo').textContent=`Exit Solo · Part ${id+1}`;
+  uploadFaces();$('framePart').click();$('brushes').firstElementChild.click();canvas.focus({preventScroll:true});
+  notify(`Solo · Part ${id+1}. Escape shows all parts.`);
 };
 function updatePartControls(){
   const {groups}=meshIslands(mesh);
@@ -90,6 +110,10 @@ function updatePartControls(){
 }
 function showPartSize(){
   const id=partNumber.valueAsNumber-1,group=meshIslands(mesh).groups[id];
+  if(solo&&id!==solo.id)leaveSolo();
+  $('soloPart').disabled=!group||Number(partNumber.max)<2;
+  $('soloPart').setAttribute('aria-pressed',!!solo);
+  $('soloPart').textContent=solo?'Exit Solo':group?`Solo part ${id+1}`:'Solo selected';
   listParts();
   partName.value=mesh.levels[0].partNames?.[id]||'';
   partName.disabled=$('renamePart').disabled=$('framePart').disabled=!group;
@@ -155,6 +179,7 @@ function applyIsland(id,action){
   if(action==='select'){
     showPartSize();notify(`Part ${id+1} selected · Mask unchanged.`);return;
   }
+  if(solo&&action==='only')leaveSolo();
   const value=action==='add'?1:0,only=action==='only';
   const {weights}=mesh;
   const changed=only?weights.some((v,i)=>v!==Number(labels[i]!==id)):group.some(i=>weights[i]!==value);
@@ -234,7 +259,9 @@ function finishRegion(e){
   }
   const value=selection.subtract?0:1;
   let before=null;
-  for(let i=0;i<weights.length;i++){
+  const count=solo?.all.length??weights.length;
+  for(let j=0;j<count;j++){
+    const i=solo?solo.all[j]:j;
     if(weights[i]===value||!views.some(m=>inside(i*3,m)))continue;
     if(!before)before=snapshot(mesh);
     weights[i]=value;
