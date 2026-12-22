@@ -62,9 +62,9 @@ function importGLB(bytes){
   let doc;
   try{doc=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(bytes,20,end-20)))}
   catch{throw Error('GLB: unreadable scene description.')}
-  const required=doc?.extensionsRequired??[];
+  const required=doc?.extensionsRequired??[],motion=doc?.extras?.clayMotion;
   requireGLB(doc?.asset?.version==='2.0'&&Array.isArray(required)&&required.every(x=>x==='KHR_texture_transform')&&
-    !doc.animations?.length&&!doc.skins?.length,'use an uncompressed static glTF 2.0 mesh.');
+    (motion?.version===1||(!doc.animations?.length&&!doc.skins?.length)),'use an uncompressed static glTF 2.0 mesh.');
   const buffer=doc.buffers?.[0];
   requireGLB(doc.buffers?.length===1&&buffer&&buffer.uri===undefined&&Number.isInteger(buffer.byteLength)&&buffer.byteLength>0&&u32(end)-buffer.byteLength>=0&&u32(end)-buffer.byteLength<=3,'expected one embedded buffer.');
   function accessor(id,kind){
@@ -88,6 +88,18 @@ function importGLB(bytes){
     }};
   }
   const target={p:[],faces:[],colors:[],lo:[Infinity,Infinity,Infinity],hi:[-Infinity,-Infinity,-Infinity],remap:new Uint32Array(65538)};
+  if(motion?.version===1){
+    // Reject edited or stale extras: reconstruct the complete expected clip
+    // and skin using the original geometry bytes, without re-quantizing RGB.
+    const {p,faces,colors,lo,hi}=target;
+    appendGLBPrimitive(doc.meshes?.[0]?.primitives?.[0],accessor,glbTransform({}),1,target,true);
+    const model=readProject({version:1,p,faces,colors,mask:new Array(p.length/3).fill(0),source:motion.source});
+    const rig=validateRig(motion.rig,model.weights.length),layout=glbLayout(model,lo,hi);
+    const geometry=bytes.slice(bin,bin+layout.buffers[0].byteLength);
+    const expected=new Uint8Array(riggedClip(layout,geometry,model,rig)),original=new Uint8Array(bytes);
+    requireGLB(expected.length===original.length&&expected.every((v,i)=>v===original[i]),'animation no longer matches ClayMaker controls. Open the original project.');
+    model.levels[0].rig=rig;model.instances=1;return model;
+  }
   let instances=0;
   for(const {primitives,m,det} of glbInstances(doc)){
     instances++;
@@ -100,7 +112,7 @@ function importGLB(bytes){
 }
 // Each primitive has its own accessor-local index space. Preserve seams and
 // reserve transparent paint for any primitives without a color attribute.
-function appendGLBPrimitive(prim,accessor,m,det,{p,faces,lo,hi,colors,remap}){
+function appendGLBPrimitive(prim,accessor,m,det,{p,faces,lo,hi,colors,remap},keepOrder=false){
   requireGLB(prim&&(prim.mode??4)===4&&!prim.targets?.length,'expected static triangle primitives.');
   const base=p.length/3,xyz=accessor(prim.attributes?.POSITION,'position');
   const rgb=prim.attributes.COLOR_0===undefined?null:accessor(prim.attributes.COLOR_0,'color');
@@ -119,7 +131,7 @@ function appendGLBPrimitive(prim,accessor,m,det,{p,faces,lo,hi,colors,remap}){
       const id=faces[j];if(!remap[id])remap[id]=used.push(id);
     }
   }
-  const size=indices?used.length:xyz.count,sparse=size!==xyz.count;
+  const size=indices&&!keepOrder?used.length:xyz.count,sparse=size!==xyz.count;
   requireGLB(base+size<=65538,'combined vertices exceed mesh limits.');
   for(let j=start;j<faces.length;j++)faces[j]=base+(sparse?remap[faces[j]]-1:faces[j]);
   for(const id of used)remap[id]=0;

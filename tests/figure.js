@@ -5,6 +5,8 @@ async function testFigure(){
   const start=encode(mesh);
   $('animate').click();verify($('joint').options.length===1,'root joint fallback');
   $('saveMotion').click();verify(decode(encode(mesh)).levels[0].rig.joints.length===1,'fallback rig saved');
+  const coarse=atLevel(mesh,0),coarseReturn=importGLB(animatedGLB(coarse,clay,mesh.levels[0].rig));
+  verify(coarseReturn.mask.length===coarse.mask.length&&coarseReturn.levels[0].rig.runs.at(-1)[0]===coarse.mask.length,'active-level rig excludes fine vertices');
   $('undo').click();verify(start===encode(mesh),'fallback undo');
   $('newMesh').click();$('figureExample').click();
   const text=encode(mesh),rig=mesh.levels[0].rig,rest=mesh.p.slice();
@@ -17,7 +19,9 @@ async function testFigure(){
   verify(mesh.p.some((v,i)=>v!==rest[i])&&mesh.p.every((v,i)=>v===rest[i]||target.has(Math.floor(i/3))),'brush isolates one facial part');
   verify(decode(encode(mesh)).levels[0].rig.joints.length===rig.joints.length,'sculpt retains rig');
   $('undo').click();verify(encode(mesh)===text,'sculpt undo');
-  verify(rig.joints.length>=8&&meshIslands(mesh).groups.length>=210,'detailed articulated assembly');
+  const jointCount=rig.joints.length;
+  verify(jointCount>=13&&meshIslands(mesh).groups.length>=245,'detailed articulated assembly');
+  verify(rig.joints.filter(j=>j[0].includes('pendant')&&rig.joints[j[1]][0]==='Head'&&j[5]?.length).length===2,'pendant follow-through');
   verify(mesh.mask.length<=65538&&mesh.faces.length<=393216&&text.length<16000000,'project capacity');
   verify(encode(decode(text))===text,'editable rig round trip');
   const invalid=structuredClone(rig);invalid.joints[1][1]=1;
@@ -62,6 +66,30 @@ async function testFigure(){
   try{download=(name,data)=>file=data;$('exportMotion').click()}finally{download=save}
   verify(file&&new DataView(file).getUint32(0,true)===0x46546c67,'animated GLB download');
   $('cancelMotion').click();verify(!dialog.open&&encode(mesh)===text,'cancel restores rest');
+  $('animate').click();$('rigTools').open=true;
+  $('bindPart').value=4;$('jointName').value='Gold detail';$('addJoint').click();
+  verify($('joint').options.length===jointCount+1&&$('joint').selectedIndex===jointCount,'custom child joint');
+  verify(Number($('swing').value)===0&&Number($('timeline').value)===0&&mesh.p.every((v,i)=>v===rest[i]),'binding starts at rest without tearing');
+  $('pivotX').value=.25;$('pivotX').dispatchEvent(new Event('change'));
+  $('saveMotion').click();const custom=decode(encode(mesh)).levels[0].rig;
+  verify(custom.joints[jointCount][0]==='Gold detail'&&custom.joints[jointCount][1]===1&&custom.joints[jointCount][2]===.25,'child name parent and pivot');
+  const ids=meshIslands(mesh).groups[3];
+  verify(ids.every(v=>custom.runs.find(([end])=>v<end)[1]===jointCount),'whole component rebound');
+  $('undo').click();verify(encode(mesh)===text,'bind undo');
+  const multi=subdivide(importOBJ('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nv 1 0 1\nv 0 1 1\nf 1 2 3\nf 4 5 6')),multiRig={joints:[['Base',-1,0,0,0]],runs:[[multi.weights.length,0]]};
+  verify(bindIsland(multi,multiRig,1,0,'Plate'),'multi-level part bound');
+  const labels=meshIslands(multi).labels;
+  verify(labels.every((id,v)=>multiRig.runs.find(([end])=>end>v)[1]===id),'coarse and fine bindings remain isolated');
+  const rebound=importGLB(animatedGLB(mesh,clay,custom));
+  verify(JSON.stringify(rebound.levels[0].rig)===JSON.stringify(custom),'custom bindings survive GLB');
+  const loaded=importGLB(file);
+  verify(JSON.stringify(loaded.levels[0].rig)===JSON.stringify(rig),'animated GLB restores controls');
+  verify(loaded.p.every((x,i)=>x===rest[i]),'animated rest positions');
+  const broken=file.slice(0);new Uint8Array(broken)[broken.byteLength-1]^=1;
+  let invalidClip=false;try{importGLB(broken)}catch{invalidClip=true}
+  verify(invalidClip,'stale animation data refused');
+  await openModel(new File([file],'dancer.glb'));verify(importDialog.open&&$('glbCount').textContent.includes(jointCount+' joints'),'animation review');
+  importDialog.querySelector('[value="import"]').click();verify(mesh.levels[0].rig?.joints.length===jointCount,'rig installed');$('undo').click();
   $('animate').click();$('swing').value=13;$('swing').dispatchEvent(new Event('input'));$('saveMotion').click();
   verify(encode(mesh)!==text&&mesh.p.every((v,i)=>v===rest[i]),'save motion without pose');
   $('undo').click();verify(encode(mesh)===text,'undo motion');

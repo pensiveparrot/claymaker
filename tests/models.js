@@ -68,7 +68,7 @@ async function exchange(model,reference){
 async function runModels(){
   assimp=await assimpjs({wasmBinary});
   const files=await (await fetch('files.json')).json(),lines=[];
-  let passed=0,rejected=0;
+  let passed=0,rejected=0,animatedPoints=0,maxRootError=0;
   for(const name of files){
     try{
       const bytes=await (await fetch(name)).arrayBuffer(),ext=name.split('.').pop().toLowerCase();
@@ -96,15 +96,38 @@ async function runModels(){
         reference=valid;
       }
       const errors=await exchange(model,reference);
+      // Exercise source-space inverse binds and an off-center keyed pivot on
+      // every accepted download. This is new motion, not the source's rig.
+      const root={joints:[['Probe',-1,.25,-.125,0,[[30,20],[90,-20]]]],runs:[[model.mask.length,0]]};
+      const data=animatedGLB(model,[.5,.5,.5],root),returned=importGLB(data);
+      if(JSON.stringify(returned.levels[0].rig)!==JSON.stringify(root)||returned.mask.length!==model.mask.length)throw Error('root rig changed');
+      const gltf=await new Promise((ok,fail)=>new THREE.GLTFLoader().parse(data,'',ok,fail));
+      const skin=gltf.scene.getObjectByProperty('isSkinnedMesh',true),player=new THREE.AnimationMixer(gltf.scene);
+      player.clipAction(gltf.animations[0]).play();player.setTime(1);gltf.scene.updateMatrixWorld(true);
+      const source=model.levels[0].source,point=new THREE.Vector3(),a=Math.PI/9;
+      let error=0;
+      for(let v=0;v<model.mask.length;v++){
+        const x=model.p[3*v]-.25,y=model.p[3*v+1]+.125;
+        skin.boneTransform(v,point);
+        error=Math.max(error,Math.abs((point.x-source.center[0])/source.scale-(.25+x*Math.cos(a)-y*Math.sin(a))),
+          Math.abs((point.y-source.center[1])/source.scale-(-.125+x*Math.sin(a)+y*Math.cos(a))),
+          Math.abs((point.z-source.center[2])/source.scale-model.p[3*v+2]));
+      }
+      if(!(error<1e-5))throw Error('keyed root mismatch '+error);
+      maxRootError=Math.max(maxRootError,error);animatedPoints+=model.mask.length;
       lines.push(`${name}: ${bytes.byteLength} bytes; ${model.weights.length} vertices; ${model.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${errors}`);
       passed++;
     }catch(e){lines.push(`${name}: FAIL ${e.message}`)}
   }
+  lines.push(`Downloaded models with new keyed root: ${passed} GLB returns; ${animatedPoints} Three.js posed vertices; max normalized error ${maxRootError}`);
   const figure=inkDancer(),corners3=new Float32Array(3*figure.faces.length);
   figure.faces.forEach((v,i)=>{for(let k=0;k<3;k++)corners3[3*i+k]=figure.p[3*v+k]});
   lines.push(`Additional generated Ink Dancer: ${figure.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${await exchange(figure,corners3)}`);
   const rig=figure.levels[0].rig,clipFile=animatedGLB(figure,[.5,.5,.5],rig);
   if(!rig.joints.some(j=>j[5]))throw Error('No keyframed motion exported');
+  const reopened=importGLB(clipFile);
+  if(JSON.stringify(reopened.levels[0].rig)!==JSON.stringify(rig)||!reopened.p.every((x,i)=>x===figure.p[i]))throw Error('Animated GLB controls or rest positions changed');
+  lines.push('Animated GLB reopened with exact joint tree, keyframes, bindings and rest vertices.');
   const bundled=new Uint8Array(await (await fetch('ink-dancer.glb')).arrayBuffer()),fresh=new Uint8Array(clipFile);
   if(bundled.length!==fresh.length||!fresh.every((value,i)=>value===bundled[i]))throw Error('Bundled GLB differs from current animation export');
   lines.push(`Bundled Ink Dancer matches all ${fresh.length} bytes of the tested export.`);

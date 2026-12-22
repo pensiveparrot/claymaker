@@ -10,13 +10,16 @@ function inkDancer(){
     left=joint('Left ribbon',head,193,45,8),right=joint('Right ribbon',head,263,45,-9),
     leg=joint('Lifted leg',body,217,222,-6),arm=joint('Brush arm',chest,201,117,3),
     wand=joint('Brush staff',arm,173,247,-7),hand=joint('Glove',chest,249,119,-6),
-    wind=joint('Ink trails',stand,201,251,4);
+    wind=joint('Ink trails',stand,201,251,4),
+    leftDrop=joint('Left pendant',head,196,75,9),rightDrop=joint('Right pendant',head,256,75,-9);
   // The head leads, then the ribbons and the brush follow at different times.
   joints[head].push([[24,6],[51,1],[84,-5],[108,-2]]);
   joints[left].push([[14,-3],[39,10],[71,-2],[96,-9]]);
   joints[right].push([[18,2],[43,-11],[69,1],[99,8]]);
   joints[wand].push([[20,-6],[38,-8],[59,2],[86,8],[104,3]]);
   joints[wind].push([[36,5],[72,-2],[96,-4]]);
+  joints[leftDrop].push([[12,-8],[31,-13],[48,6],[70,2],[94,12],[111,-4]]);
+  joints[rightDrop].push([[15,-4],[36,-10],[50,5],[75,1],[90,11],[106,-2]]);
   const black=0x201c2c,hair=0x292333,silk=0x383044,shine=0x504458,gold=0xe6ac51,light=0xffda83,
     skin=0xffd5bd,cream=0xfff5d9,red=0xb41934,teal=0x28b7b5,jade=0x72e5da,plum=0x563962;
   let bone=stand;
@@ -129,7 +132,14 @@ function inkDancer(){
     line(hair,34,.85,x-5,59,x,57,x+5,58);
     oval(0xf7a79d,x+s*5,77,31,4,1.6,1);
     oval(hair,226+s*32,55,8,8,32,15,-s*3);
-    oval(gold,226+s*30,86,18,1,9,1);oval(teal,226+s*30,94,18,2,4,2);
+    const ear=226+s*30;
+    bone=s<0?leftDrop:rightDrop;
+    oval(gold,ear,76,24,2,2,2);
+    line(light,24,.65,ear,76,ear,94);
+    for(let k=0;k<3;k++)oval(k===1?jade:gold,ear,80+k*4,24,1.4,1.8,1.5,0,10);
+    oval(gold,ear,94,24,3,5,2);oval(teal,ear,94,26,2,4,1);
+    flowing(gold,[[ear,97,0],[ear,98,1.4],[ear,103,1],[ear+s,108,0]],24,10);
+    bone=head;
     const b=226+s*36;
     oval(black,b,37,0,15,19,17,-s*6);oval(gold,b,37,13,13,14,6);
     oval(hair,b,37,18,10,12,5);oval(light,b,37,24,4,5,3);

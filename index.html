@@ -331,7 +331,7 @@
   <div id="summary"><span><output id="vertexCount"></output>Vertices</span><span><output id="triangleCount"></output>Triangles</span></div>
   <label id="colorOption" hidden><input type="checkbox" id="keepColors" checked> Import vertex colors</label>
   <p id="plyNotes" hidden>Triangles and quads become one sculpt. RGB is imported as opaque paint. Alpha, UVs and custom normals are not retained.</p>
-  <p id="glbNotes" hidden><strong id="glbCount"></strong> Imported as one sculpt in meters. Transforms are applied without welding pieces together. Scene hierarchy is not retained. Vertex RGB becomes opaque paint. Textures, materials, alpha and custom normals are not retained.</p>
+  <p id="glbNotes" hidden><strong id="glbCount"></strong> Imported as one sculpt in meters. Transforms are applied without welding pieces together. Only verified ClayMaker motion retains joint hierarchy. Vertex RGB becomes opaque paint. Textures, materials, alpha and custom normals are not retained.</p>
   <p id="repairNote" role="status" hidden></p>
   <p id="stlNotes" hidden>Matching corners are welded into shared vertices, even across touching shells. Normals are rebuilt. STL does not specify units or preserve paint.</p>
   <p id="offNotes" hidden>ASCII OFF geometry only. Convex quads become triangles. No vertex colors or masks.</p>
@@ -356,6 +356,16 @@
   <label for="swing"><span id="angleLabel">Swing</span> <output id="swingValue"></output></label>
   <input id="swing" type="range" min="-45" max="45" step="0.5">
   <button id="removeKey">Remove key</button>
+  <details id="rigTools">
+    <summary>Rig a part</summary>
+    <p>Bind a connected part to a new child of the selected joint. Use the part number from Island.</p>
+    <label for="bindPart">Part number</label><input id="bindPart" type="number" min="1" step="1" required>
+    <label for="jointName">New joint name</label><input id="jointName" maxlength="48" placeholder="Automatic">
+    <button id="addJoint">Bind child joint</button>
+    <p id="bindStatus" role="status"></p>
+    <label for="pivotX">Joint pivot X</label><input id="pivotX" type="number" step="0.01" min="-10000" max="10000">
+    <label for="pivotY">Joint pivot Y</label><input id="pivotY" type="number" step="0.01" min="-10000" max="10000">
+  </details>
   <button id="saveMotion">Save motion</button>
   <button id="exportMotion">Export animated GLB</button>
   <button id="bakeMotion" aria-describedby="bakeHint">Bake pose</button>

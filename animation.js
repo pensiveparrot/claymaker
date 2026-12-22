@@ -24,6 +24,22 @@ function poseRig(rig,frame,rest,out,restNormals,normalsOut){
   }
   return world;
 }
+// Rebind an entire island, including fine points interleaved by subdivision.
+// Keep runs sorted and compact without allocating a second vertex map.
+function bindIsland(model,rig,id,parent,name){
+  const {labels,groups}=meshIslands(model),points=groups[id];
+  if(!points||rig.joints.length>=128)return false;
+  let x=0,y=0;
+  for(const v of points){x+=model.positions[3*v];y+=model.positions[3*v+1]}
+  const next=rig.joints.length,runs=[];let v=0;
+  for(const [end,bone] of rig.runs)for(;v<end;v++){
+    const joint=labels[v]===id?next:bone;
+    if(runs.at(-1)?.[1]===joint)runs.at(-1)[0]=v+1;
+    else runs.push([v+1,joint]);
+  }
+  rig.joints.push([name||`Part ${id+1}`,parent,x/points.length,y/points.length,0]);
+  rig.runs=runs;return true;
+}
 (()=>{
   const dialog=$('motion'),time=$('timeline'),joint=$('joint'),swing=$('swing'),play=$('playMotion');
   let rig,restNormals,request=null;
@@ -112,6 +128,7 @@ function poseRig(rig,frame,rest,out,restNormals,normalsOut){
   };
   joint.onchange=()=>{
     rebuildKeys();const parent=current()[1];
+    $('pivotX').value=current()[2].toFixed(4);$('pivotY').value=current()[3].toFixed(4);
     $('parentJoint').textContent=parent<0?'Root joint':'Parent · '+rig.joints[parent][0];
     if(dialog.open)show();
   };
@@ -125,14 +142,37 @@ function poseRig(rig,frame,rest,out,restNormals,normalsOut){
     }
     show();
   };
+  function listJoints(index){
+    $('rigTitle').textContent=(mesh.levels[0].name||'Sculpt')+' · '+rig.joints.length+' joint'+(rig.joints.length===1?'':'s');
+    joint.replaceChildren(...rig.joints.map(([name])=>new Option(name)));
+    joint.selectedIndex=index;joint.onchange();
+  }
+  $('addJoint').onclick=()=>{
+    pause();const part=$('bindPart'),status=$('bindStatus');
+    part.max=meshIslands(mesh).groups.length;
+    if(!part.reportValidity())return;
+    if(!bindIsland(preview.original,rig,part.valueAsNumber-1,joint.selectedIndex,$('jointName').value.trim())){
+      status.textContent='Limit: 128 joints.';return;
+    }
+    overlay.replaceChildren();toggle.setAttribute('aria-pressed','true');
+    time.value=0;listJoints(rig.joints.length-1);
+    status.textContent=`Part ${part.value} bound to ${current()[0]}. Adjust the pivot below, then set Swing or add keys.`;
+    $('jointName').value='';
+  };
+  for(const [axis,id] of ['pivotX','pivotY'].entries())$(id).onchange=()=>{
+    pause();const field=$(id),value=field.valueAsNumber;
+    if(Number.isFinite(value)&&Math.abs(value)<=10000)current()[2+axis]=value;
+    else field.value=current()[2+axis];
+    toggle.setAttribute('aria-pressed','true');show();
+  };
   $('animate').onclick=()=>{
     if(preview||drag||loading)return;
     preview={original:mesh,kind:'Animate',yaw,pitch,panX,panY,zoom};
     rig=structuredClone(mesh.levels[0].rig||{joints:[['Whole sculpt',-1,0,0,12]],runs:[[mesh.weights.length,0]]});
     restNormals=n.slice();install(snapshot(mesh));
-    $('rigTitle').textContent=(mesh.levels[0].name||'Sculpt')+' · '+rig.joints.length+' joint'+(rig.joints.length===1?'':'s');
-    joint.replaceChildren(...rig.joints.map(([name])=>new Option(name)));
-    joint.selectedIndex=Math.min(1,rig.joints.length-1);joint.onchange();
+    $('rigTools').open=false;$('bindPart').removeAttribute('max');
+    $('bindPart').value=$('partNumber').value||1;$('jointName').value=$('bindStatus').textContent='';
+    listJoints(Math.min(1,rig.joints.length-1));
     time.value=0;dialog.showModal();frame();
     const overlap=Math.max(0,canvas.getBoundingClientRect().right-dialog.getBoundingClientRect().left);
     panX=-overlap/2;zoom*=1.15*Math.max(.2,1-overlap/canvas.clientWidth);camera();show();

@@ -370,6 +370,18 @@ try {
   stroke(0,{ctrlKey:true});check(uploadedBytes()===points*4,'mask upload only');$('undo').click();
   uploadedBytes();stroke(0);check(uploadedBytes()===points*24,'geometry upload only');$('undo').click();
   $('paintBrush').click();uploadedBytes();
+  for(const field of ['paint','mask']){
+    const start={...e,ctrlKey:field==='mask',pointerType:'pen',pressure:.6};
+    canvas.onpointerdown(start);const beforeTurn=mesh[field].slice();
+    canvas.onpointermove({...start,clientX:e.clientX+5});
+    canvas.onpointermove({...start,clientX:e.clientX+5,clientY:e.clientY+5});
+    check(mesh[field].some((v,i)=>v!==beforeTurn[i]),field+' follows a short right angle');
+    canvas.onpointercancel({...start,type:'pointercancel'});
+  }
+  const smallRadius=$('radius').value;$('radius').value=$('radius').max;
+  canvas.onpointerdown(e);canvas.onpointermove({...e,clientX:e.clientX+60});
+  check(!drag.grid,'broad paint avoids unused grid');canvas.onpointercancel({...e,type:'pointercancel'});
+  $('radius').value=smallRadius;uploadedBytes();
   canvas.onpointerdown(e);check(!drag.indexForStroke,'paint tap skips grid');
   canvas.onpointermove({...e,clientX:e.clientX+45});
   check(typeof drag.indexForStroke==='function','moving paint brush uses grid');

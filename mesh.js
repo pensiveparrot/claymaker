@@ -570,6 +570,9 @@ function nearestStamp(p,i,stamps,radius2){
 }
 // Positions are fixed during paint and mask strokes. Bucket the supplied points and
 // visit each overlapping bucket once, even where mirror copies coincide.
+function gridWorthwhile(count,radius,copies){
+  return (Math.ceil(radius*16)+1)**3*copies<=count/4;
+}
 function strokeIndex(positions,part=null){
   const cells=new Map(),candidates=new Uint32Array(part?part.length:positions.length/3),visited=new Set();
   const cell=x=>Math.floor(x*8);
@@ -581,7 +584,7 @@ function strokeIndex(positions,part=null){
   }
   return (stamps,radius)=>{
     // Avoid spending more time enumerating empty cells than scanning points.
-    if((Math.ceil(radius*16)+1)**3*stamps.length>candidates.length/4)return part;
+    if(!gridWorthwhile(candidates.length,radius,stamps.length))return part;
     visited.clear();let count=0;
     for(const [x,y,z] of stamps){
       for(let a=cell(x-radius);a<=cell(x+radius);a++)

@@ -651,7 +651,8 @@ function stamp(center,e,delta,pressure=strokePressure(e)){
   if(drag.tool==='Paint'||drag.tool==='Mask'||drag.base){
     // Paint affects all levels. Layer and Steady query the stroke-start surface.
     const points=drag.tool==='Paint'?mesh.positions:drag.base||mesh.p;
-    if(drag.hasDab&&!drag.grid&&(drag.partIds?.length??points.length/3)>=4096){
+    const count=drag.partIds?.length??points.length/3;
+    if(drag.hasDab&&!drag.grid&&count>=4096&&gridWorthwhile(count,drag.fixedRadius||radius()/scale,symmetry.matrices.length)){
       drag.grid=strokeIndex(points,drag.partIds);drag.indexForStroke=drag.grid;
     }
     drag.hasDab=true;
@@ -773,34 +774,22 @@ function movePointer(e){
   } else {
     const distance=Math.hypot(dx,dy),spacing=drag.spacing||Math.max(2,radius()*Number($('spacing').value)/100);
     const pressure=strokePressure(e);
-    if(drag.load){
-      // Integrate the length of the sampled polyline, not the chord from
-      // the last stamp. Short turns from arrows and pens still count.
-      const carry=drag.travel||0,total=carry+distance,steps=Math.floor(total/spacing);
-      const count=Math.min(steps,256),surface=drag.surface;
-      drag.flow=Math.min(1,spacing/(drag.fixedRadius*scale*.14));
-      for(let i=1;i<=count;i++){
-        const t=steps>count?i/count:(i*spacing-carry)/distance;
-        const point=hit(drag.x+dx*t,drag.y+dy*t,surface,drag);
-        if(point&&(!surface||surface.labels[surface.vertex]===surface.id))stamp(point,e,null,drag.pressure+(pressure-drag.pressure)*t);
+    // Sum the sampled path, not the chord from the last dab. Even a turn
+    // shorter than one spacing contributes to every freehand brush.
+    const carry=drag.travel||0,total=carry+distance,steps=Math.floor(total/spacing);
+    const count=Math.min(steps,drag.load?256:24),surface=drag.surface;
+    if(drag.load)drag.flow=Math.min(1,spacing/(drag.fixedRadius*scale*.14));
+    let changed=false;
+    for(let i=1;i<=count;i++){
+      const t=steps>count?i/count:(i*spacing-carry)/distance;
+      const point=hit(drag.x+dx*t,drag.y+dy*t,surface,drag.load?drag:null);
+      if(point&&(!surface||surface.labels[surface.vertex]===surface.id)){
+        stamp(point,e,null,drag.pressure+(pressure-drag.pressure)*t);changed=true;
       }
-      drag.travel=steps>count?0:total-steps*spacing;
-      drag.x=x;drag.y=y;drag.pressure=pressure;
-      return count>0;
     }
-    const limit=24,steps=Math.min(limit,Math.floor(distance/spacing));
-    if(!steps) return;
-    // Carry the unstamped remainder into the next pointer event.
-    const stride=steps===limit?1/steps:spacing/distance;
-    x=drag.x+dx*steps*stride;y=drag.y+dy*steps*stride;
-    for(let i=1;i<=steps;i++){
-      const surface=drag.surface;
-      const point=hit(drag.x+dx*i*stride,drag.y+dy*i*stride,surface);
-      if(point&&(!surface||surface.labels[surface.vertex]===surface.id))stamp(point,e,null,drag.pressure+(pressure-drag.pressure)*i*stride);
-    }
-    drag.pressure+=(pressure-drag.pressure)*steps*stride;
-    drag.x=x;drag.y=y;
-    return drag.tool!=='Mask'&&drag.tool!=='Paint';
+    drag.travel=steps>count?0:total-steps*spacing;
+    drag.x=x;drag.y=y;drag.pressure=pressure;
+    return changed&&drag.tool!=='Mask'&&drag.tool!=='Paint';
   }
   drag.x=x;drag.y=y;
 }
@@ -875,7 +864,8 @@ function reviewImport(data,format='obj'){
   $('repairNote').hidden=!data.skippedFaces;
   $('repairNote').textContent=data.skippedFaces?`Skipped ${data.skippedFaces.toLocaleString()} STL ${data.skippedFaces===1?'triangle':'triangles'} with repeated corners. Cancel to keep the original sculpt.`:'';
   $('importFormat').textContent=meshReaders[format].title;
-  $('glbCount').textContent=format==='glb'?`${data.instances} mesh instance${data.instances===1?'':'s'} in the default scene.`:'';
+  const rig=data.levels[0].rig;
+  $('glbCount').textContent=rig?`Editable animation · ${rig.joints.length} joints. Open Animate after import.`:format==='glb'?`${data.instances} mesh instance${data.instances===1?'':'s'} in the default scene.`:'';
   for(const id of Object.keys(meshReaders))$(id+'Notes').hidden=id!==format;
   $('colorOption').hidden=!data.paint.some(Boolean);
   $('keepColors').checked=true;

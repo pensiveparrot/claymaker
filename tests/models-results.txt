@@ -1,3 +1,6 @@
+BoomBox.glb: 10945640 bytes; 3575 vertices; 6036 triangles; max errors project/GLB/PLY/STL/OFF: 4.6566e-10 / 4.6566e-10 / 4.6566e-10 / 4.6566e-10 / 3.0029e-10
+BoxTextured.glb: 6540 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16
+BoxInterleaved.glb: 1632 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16
 BarramundiFish.glb: 12521196 bytes; 2188 vertices; 3864 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 9.5300e-9
 WaterBottle.glb: 8961340 bytes; 2549 vertices; 4510 triangles; max errors project/GLB/PLY/STL/OFF: 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 3.8536e-9
 DamagedHelmet.glb: 3773916 bytes; 14556 vertices; 15452 triangles; max errors project/GLB/PLY/STL/OFF: 8.1891e-8 / 8.1891e-8 / 8.1891e-8 / 8.1891e-8 / 2.9802e-8
@@ -44,9 +47,11 @@ bunny.ply: 658744 bytes; 8171 vertices; 16301 triangles; max errors project/GLB/
 box.STL: 447784 bytes; 4455 vertices; 8954 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.0702e-7
 armadillo.obj: 4036311 bytes; 43243 vertices; 86482 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 4.3961e-8
 spot.obj: 330624 bytes; 2930 vertices; 5856 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 7.5907e-8
-Additional generated Ink Dancer: 51668 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
-Bundled Ink Dancer matches all 2120860 bytes of the tested export.
-Three.js animated Ink Dancer: 11 tracks; 120 poses x 26308 vertices; max error 3.982169421989923e-8
+Downloaded models with new keyed root: 47 GLB returns; 252243 Three.js posed vertices; max normalized error 1.2017943298858746e-7
+Additional generated Ink Dancer: 53948 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+Animated GLB reopened with exact joint tree, keyframes, bindings and rest vertices.
+Bundled Ink Dancer matches all 2219268 bytes of the tested export.
+Three.js animated Ink Dancer: 13 tracks; 120 poses x 27472 vertices; max error 3.982169421989923e-8
 Additional generated Dragon Duel: 130464 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Assimp OFF cross-check: max AssJSON error 0.000522347 vs raw OFF coordinates
-44 models; 220 geometry comparisons; 1 expected rejection. PASS
+47 models; 235 geometry comparisons; 1 expected rejection. PASS

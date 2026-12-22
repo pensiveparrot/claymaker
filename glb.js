@@ -1,11 +1,8 @@
 'use strict';
 // Single-scene glTF 2.0 binary. All views use four-byte components, so only
 // the JSON chunk needs padding. Use the active cage, like plain OBJ export.
-function binaryGLB(mesh,baseColor,rig=null){
-  const {p,faces,levels,paint}=mesh,count=p.length/3;
-  const coord=sourceCoordinates(p,levels),normal=new Float32Array(p.length);
-  normals(mesh,normal);
-  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+function glbLayout({p,faces},min,max){
+  const count=p.length/3;
   const attributes=['POSITION','NORMAL','COLOR_0'];
   const size=p.length*4,indexBytes=faces.length*4,total=3*size+indexBytes;
   const bufferViews=attributes.map((_,i)=>({buffer:0,byteOffset:i*size,byteLength:size,target:34962}));
@@ -13,7 +10,19 @@ function binaryGLB(mesh,baseColor,rig=null){
   const accessors=attributes.map((_,i)=>({bufferView:i,componentType:5126,type:'VEC3',count}));
   accessors[0].min=min;accessors[0].max=max;
   accessors.push({bufferView:3,componentType:5125,type:'SCALAR',count:faces.length});
-  const bin=new DataView(new ArrayBuffer(total));
+  return {
+    asset:{version:'2.0',generator:'ClayMaker'},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],
+    meshes:[{primitives:[{attributes:{POSITION:0,NORMAL:1,COLOR_0:2},indices:3,material:0}]}],
+    materials:[{pbrMetallicRoughness:{metallicFactor:0,roughnessFactor:.8}}],
+    buffers:[{byteLength:total}],bufferViews,accessors
+  };
+}
+function binaryGLB(mesh,baseColor,rig=null){
+  const {p,faces,levels,paint}=mesh,count=p.length/3,size=p.length*4;
+  const coord=sourceCoordinates(p,levels),normal=new Float32Array(p.length);
+  normals(mesh,normal);
+  const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+  const doc=glbLayout(mesh,min,max),bin=new DataView(new ArrayBuffer(doc.buffers[0].byteLength));
   for(let v=0;v<count;v++){
     const missing=255-paint[4*v+3],i=3*v;
     const hasNormal=normal[i]||normal[i+1]||normal[i+2];
@@ -30,12 +39,6 @@ function binaryGLB(mesh,baseColor,rig=null){
     }
   }
   for(let i=0;i<faces.length;i++)bin.setUint32(3*size+4*i,faces[i],true);
-  const doc={
-    asset:{version:'2.0',generator:'ClayMaker'},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],
-    meshes:[{primitives:[{attributes:{POSITION:0,NORMAL:1,COLOR_0:2},indices:3,material:0}]}],
-    materials:[{pbrMetallicRoughness:{metallicFactor:0,roughnessFactor:.8}}],
-    buffers:[{byteLength:total}],bufferViews,accessors
-  };
   if(rig)return riggedClip(doc,bin.buffer,mesh,rig);
   return packGLB(doc,bin.buffer);
 }
@@ -68,6 +71,11 @@ function riggedClip(doc,geometry,model,{joints,runs}){
   const attr=doc.meshes[0].primitives[0].attributes;
   attr.JOINTS_0=append(ids,'VEC4',4);attr.WEIGHTS_0=append(weights,'VEC4',4);
   const source=model.levels[0].source,scale=source?.scale??1,origin=source?.center??[0,0,0];
+  // Preserve authoring controls alongside the standard sampled glTF clip.
+  // Active-level exports omit any higher-level vertex bindings.
+  const active=[];
+  for(const [end,id] of runs){active.push([Math.min(end,count),id]);if(end>=count)break}
+  doc.extras={clayMotion:{version:1,source,rig:{joints,runs:active}}};
   const bind=new Float32Array(joints.length*16),times=Float32Array.from({length:121},(_,i)=>i/30);
   const input=append(times,'SCALAR',1,{min:[0],max:[4]});
   const clip={name:'Sway',samplers:[],channels:[]};

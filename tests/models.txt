@@ -1,3 +1,6 @@
+84c32a396684d0b329bbe60428f5cb89c5f447356ccf359b0374856653eca331 KhronosGroup/glTF-Sample-Models/master/2.0/BoomBox/glTF-Binary/BoomBox.glb
+2d055d2d56a492d1b9302de6e733046b625cf51e5f2a3090bd3a8c11acc93c17 KhronosGroup/glTF-Sample-Models/master/2.0/BoxTextured/glTF-Binary/BoxTextured.glb
+b2ae631f118f1d13f829cdf9d9dc0fe7cb582de20b8c51d17f81f77a1cbf290c KhronosGroup/glTF-Sample-Models/master/2.0/BoxInterleaved/glTF-Binary/BoxInterleaved.glb
 2355533a51a7499366044b065133324b0300c73a24c4ebeda2e48fc75b4c8665 KhronosGroup/glTF-Sample-Models/master/2.0/BarramundiFish/glTF-Binary/BarramundiFish.glb
 074341e0c9b991244ea88fed77221754dfa33b53ee13523fa5f3c10a28a30160 KhronosGroup/glTF-Sample-Models/master/2.0/WaterBottle/glTF-Binary/WaterBottle.glb
 a1e3b04de97b11de564ce6e53b95f02954a297f0008183ac63a4f5974f6b32d8 KhronosGroup/glTF-Sample-Models/master/2.0/DamagedHelmet/glTF-Binary/DamagedHelmet.glb
