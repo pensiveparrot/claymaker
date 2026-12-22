@@ -104,4 +104,17 @@ detailed via Three PLYExporter LE: 1026 RGB triples, max coordinate error 5.9604
 detailed via Three PLYExporter BE: 1026 RGB triples, max coordinate error 5.960464477539063e-8
 detailed color OBJ: 6144 corner RGB triples verified
 detailed: 65538 points, 131072 project triangles, 2048 export triangles, 7285101 project bytes
-103 independent geometry imports; 8 STL returns; 16 color PLY returns; 8 GLB returns; 13 editable round trips. PASS
+Assimp local.clay.obj: 1 part, 68 triangles, max coordinate error 0
+local via Three STLExporter: 38 welded vertices, max coordinate error 0
+Assimp local.obj: 1 part, 68 triangles, max coordinate error 0
+Assimp local.glb: 1 part, 68 triangles, max coordinate error 0
+local GLB: 38 RGB triples and unit normals verified
+local via Three GLTFExporter: 38 RGB triples, max coordinate error 0
+local PLY: 38 RGB triples verified
+local via Three PLYExporter LE: 38 RGB triples, max coordinate error 0
+local via Three PLYExporter BE: 38 RGB triples, max coordinate error 0
+local color OBJ: 204 corner RGB triples verified
+local: 38 points, 68 project triangles, 68 export triangles, 2052 project bytes
+Assimp porcelain.clay.obj via GLB2: 76804 triangles, max coordinate error 3.308722450212111e-24
+Porcelain: 38,982 points, 76,804 triangles; Assimp, Babylon and Three direct project imports; exact editable return.
+117 independent geometry imports; 9 STL returns; 18 color PLY returns; 9 GLB returns; 15 editable round trips. PASS

@@ -80,6 +80,14 @@ async function testFigure(){
   verify(meshIslands(mesh).groups.filter(g=>partJoint(rig,g[0])===3&&mesh.paint[g[0]*4]>145&&mesh.paint[g[0]*4+2]<145&&new Set(g.map(v=>mesh.paint[4*v])).size>=6).length>=2,'graduated twin hair ornaments');
   verify(cheeks.some(v=>Math.abs(mesh.p[v*3]*246+197-226)<2&&Math.abs(250-mesh.p[v*3+1]*246-77)<2&&mesh.p[v*3+2]*246>35),'modeled nose bridge on face');
   verify(cheeks&&new Set(cheeks.map(v=>mesh.paint[4*v+1])).size>=12,'continuous cheek pigment on the face itself');
+  $('islandShape').click();$('partNumber').value=87;$('partNumber').oninput();
+  verify(!!$('refinePart')&&!$('refinePart').disabled,'refine one figure component');
+  const faceTriangles=islandPatch(mesh,86).offsets.length;
+  $('refinePart').click();
+  verify(mesh.level===1&&mesh.faces.length===65284*3+faceTriangles*9&&mesh.mask.length>33222,'local face resolution');
+  verify(meshIslands(mesh).groups.length===290&&mesh.levels[0].rig.joints.length===17&&mesh.p.slice(0,rest.length).every((v,i)=>v===rest[i]),'unchanged figure rest prefix and rig');
+  verify(encode(decode(encode(mesh)))===encode(mesh)&&document.activeElement===$('partNumber'),'refined project return and focus');
+  $('undo').click();verify(encode(mesh)===text,'undo local face subdivision');$('maskShapes').firstElementChild.click();$('brushes').firstElementChild.click();
   const rect=canvas.getBoundingClientRect(),tap={pointerId:-1,button:0,pointerType:'keyboard',preventDefault(){},
     clientX:rect.left+rect.width/2+scale*(226-197)/246,clientY:rect.top+rect.height/2-scale*(250-76)/246};
   $('historyMode').click();verify(!!$('recordStroke'),'direct stroke layer control');

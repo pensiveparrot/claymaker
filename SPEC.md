@@ -95,6 +95,14 @@ Test modifier order, pen lift, cancellation, and focus changes. Starting a navig
 - Native editable projects, reusable tools and brush presets, autosave, crash recovery, and versioned backups. Test OBJ, STL, and FBX interchange separately for scale, axes, groups, UVs, and color.
 - Include specialist workflows in the parity inventory: fiber generation and grooming, surface noise, array instancing, relief creation, print preparation, macros, scripting, and bundled utilities.
 
+### Component-local refinement
+
+Refine only an unlocked connected component at the finest level. Append one shared level. Replace selected triangles with four children per triangle and reuse one midpoint per undirected edge. Copy other triangles unchanged in stream order. Components share no indices, so this introduces no split boundary within a component. No welding, smoothing or adaptive remeshing. Commit only after geometry and layer limits pass. Exit Solo and restore part-number focus. Keyboard stroke release retains the pressure-adjusted cursor.
+
+Project `splits` is optional: one entry per transition, null for global or strictly increasing zero-based component IDs. Empty lists preserve unchanged levels after extraction/removal. Copy, extract and remove must remap IDs. Reconstruct parents before restoring attributes. Each finer split doubles mask filter passes only on affected components.
+
+Expected linear geometry work in input vertices and faces with hashed edges, plus existing rig and layer remaps. Still copies whole buffers. Additional edge map scales with selected edges; assembly-wide topology and undo storage remain. Regression: Porcelain 38,982 vertices / 76,804 triangles, 290 components, four morph tracks, two levels in project and one in GLB.
+
 ## Build order
 
 ### 1. Prove the sculpting feel

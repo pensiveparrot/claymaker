@@ -148,6 +148,12 @@ function showPartSize(){
   $('copyDirection').disabled=!fits;
   $('duplicatePart').textContent=group?`Duplicate part ${id+1}`:'Duplicate';
   const locks=mesh.levels[0].locks,locked=!!locks?.[id];
+  const added=group?3*islandPatch(mesh,id).offsets.length:0;
+  const reason=!group?'Select a part.':locked?'Unlock this part first.':mesh.levels.length>=4?'Four levels already in use.':
+    mesh.level!==mesh.levels.length-1?'Switch to the highest level first.':mesh.faces.length/3+added>131072?'Triangle limit exceeded.':'';
+  $('refinePart').disabled=!!reason;
+  $('refinePart').textContent=group?`Refine part ${id+1}`:'Refine selected part';
+  $('refineHint').textContent=reason||`Add ${added.toLocaleString()} triangles on one new level. Other parts stay unchanged.`;
   $('lockPart').disabled=!group;
   $('lockPart').setAttribute('aria-pressed',locked);
   $('lockPart').textContent=group?`${locked?'Unlock':'Lock'} part ${id+1}`:'Lock part';
@@ -182,6 +188,15 @@ function editPart(copy){
   partNumber.focus();
   notify(copy?`Part ${count+1} added · Stay on part enabled.`:`Part ${id+1} removed · Undo to restore.`);
 }
+$('refinePart').onclick=()=>{
+  if(drag||preview||$('refinePart').disabled)return;
+  const id=partNumber.valueAsNumber-1,oldCount=mesh.weights.length;
+  let next;
+  try{next=refinePart(mesh,id)}catch(error){notify(error.message,true);return}
+  leaveSolo();checkpoint(`Refine part ${id+1}`,mesh);install(next);
+  partNumber.focus({preventScroll:true});
+  notify(`Part ${id+1} · ${next.weights.length-oldCount} points added on level ${next.level+1}.`);
+};
 $('duplicatePart').onclick=()=>editPart(true);
 $('removePart').onclick=()=>editPart(false);
 $('islandExample').onclick=()=>{

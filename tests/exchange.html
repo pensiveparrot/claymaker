@@ -345,6 +345,23 @@ test('edge Move matches independent repeated relaxation for a mirrored curved ca
   }
   assert(j>100&&j===ids.length);
 });
+test('part subdivision persists across topology edits and does not multiply unrelated mask passes',()=>{
+  const m=importOBJ('v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nv 2 0 0\nv 3 0 0\nv 2 1 0\nf 1 2 3 4\nf 5 6 7');
+  m.weights[1]=1;m.paint.set([140,20,0,200],16);m.levels[0].locks=[true,false];
+  const original=encode(m),local=refinePart(m,1);
+  assert(local.weights.length===10&&local.faces.length===18&&local.paint[28]===70&&local.paint[31]===100);
+  assert(local.faces.slice(0,6).join()===m.faces.slice(0,6).join());
+  filterMask(atLevel(local,0),'grow');assert(local.weights[3]===0&&local.weights[2]===1);
+  const copy=duplicatePart(local,1,'+X');
+  for(const data of [copy,extractPart(local,0),extractPart(local,1),removePart(local,1),removePart(copy,0),subdivide(local)]){
+    const text=encode(data);assert(encode(decode(text))===text);
+  }
+  for(const id of [0,2,-1,.5]){let bad=false;try{refinePart(m,id)}catch{bad=true}assert(bad)}
+  assert(encode(m)===original);
+  for(const splits of [[[2]],[[1,1]],[[false]],[],[{}]]){
+    let bad=false;try{readProject({version:2,p:Array.from(local.p),mask:Array.from(local.mask),faces:Array.from(m.faces),level:1,depth:2,baseCount:7,splits})}catch{bad=true}assert(bad);
+  }
+});
 test('freehand surface dabs reseed on contact, preserve overlap ownership and read smoothing neighbors',()=>{
   const p=new Float32Array([0,0,0,.2,0,0,0,.2,0, 0,0,.04,.2,0,.04,0,.2,.04, 1,0,0,1,0,.04]);
   const faces=new Uint32Array([0,1,2,3,5,4,1,6,2,6,7,2,7,4,5]),contact={vertex:0,b:1,c:2};

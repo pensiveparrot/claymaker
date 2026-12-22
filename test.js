@@ -375,6 +375,9 @@ try {
   const duringPower=+$('power').value;keyPress('.');
   check(+$('power').value===duringPower+5&&Math.abs(+$('ring').style.getPropertyValue('--force')-.002*(duringPower+5))<1e-6&&mesh.p.every((v,i)=>v===lightKey[i]),'adjust freehand keyboard strength without extra dab');keyPress(',');
   keyPress('ArrowRight');check(drag.pressure===.2,'keyboard stroke follows force change');keyPress('Escape');
+  keyPress('Enter');keyPress('Enter');
+  check(Math.abs(parseFloat($('ring').style.getPropertyValue('--force'))-.002*duringPower)<1e-6,'keyboard pressure ring remains accurate between strokes');
+  $('undo').click();canvas.focus();
   for(let i=0;i<10;i++)keyPress('End');aim=null;keyPress('Enter');
   check(drag.pressure===1&&mesh.p[14]>lightKey[14],'full pressure deposits more than light contact');
   keyPress('Escape');check(encode(mesh)===initial,'keyboard pressure cancellation');

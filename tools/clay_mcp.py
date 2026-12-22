@@ -64,6 +64,7 @@ schemas = {
     'clay_build': obj(dict(**camera, insertAxis=obj(dict(joint=integer(0,127),axis=change['properties']['axis']),['joint','axis']),
                            maskFromJoint=dict(**integer(0,127),description='Load parent influence for this source joint into its sculpt mask before transforms and strokes. Other joints unchanged.'),
                            primitives=dict(type='array',minItems=1,maxItems=64,items=piece),
+                           refinePart=dict(**integer(1,65538),description='Only subdivide this one-based unlocked component. Requires subdivisions.'),
                            subdivisions=dict(**integer(1,3),description='Add linear subdivision levels after shape mixing, before transforms. Starts from finest cage.'),
                            layerEdit=obj(dict(index=integer(0,7),name=change['properties']['name'],bake=dict(type='boolean',description='Apply amount and remove only this layer'),amount=dict(type='number',minimum=0,maximum=1)),['index','amount']),
                            shapeMix=obj(dict(source=source,layer=dict(type='string',maxLength=48,description='Store as an editable project layer with this name'),amount=dict(type='number',minimum=0,maximum=1,description='Blend toward matching indexed shape before transforms. Respects current masks and locks.')),['source','amount']),
@@ -149,6 +150,8 @@ def execute(config, tool, args):
         raise ValueError('Choose Glance without a source or primitives')
     if 'source' in args and 'primitives' in args:
         raise ValueError('Choose an existing source or new primitives, not both')
+    if 'refinePart' in args and 'subdivisions' not in args:
+        raise ValueError('refinePart requires subdivisions')
     strokes = args.get('strokes', [])
     if sum(len(s['path']) for s in strokes) > 512:
         raise ValueError('Up to 512 dab centers per build')

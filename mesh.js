@@ -18,12 +18,30 @@ function rigRemap(rig){
   }};
 }
 // Subdivision shares edge midpoints, including at the symmetry plane.
-function subdivide({p, faces, mask, levels=[],paint}, spherical=false) {
+function refinePart(model,id){
+  const {levels,level}=model;
+  if(level!==levels.length-1||levels.length>=4)throw Error('Refine at the highest level, up to four levels.');
+  if(!Number.isInteger(id)||!meshIslands(model).groups[id])throw Error('Choose an existing part.');
+  if(levels[0].locks?.[id])throw Error('Unlock this part before refining.');
+  return subdivide(model,false,[id]);
+}
+// A split list refers to whole disconnected components. No edge can straddle
+// the selection. Preserve the face order so a project can replay each split.
+function subdivide(model,spherical=false,splitParts=null) {
+  const {p,faces,mask,levels=[],paint}=model;
+  let selected,labels;
+  if(splitParts!==null){
+    const islands=meshIslands(model);
+    if(!Array.isArray(splitParts)||splitParts.length>islands.groups.length||
+       splitParts.some((v,i)=>!Number.isInteger(v)||!islands.groups[v]||(i&&v<=splitParts[i-1])))throw Error('Invalid subdivision parts');
+    selected=new Set(splitParts);labels=islands.labels;
+  }
   const v=Array.from(p), weights=Array.from(mask), indices=[], edges=new Map(),parents=[];
   function midpoint(a,b) {
     const key=Math.min(a,b)*mask.length+Math.max(a,b);
     if(edges.has(key)) return edges.get(key);
     const i=weights.length;
+    if(i>=65538)throw Error('Subdivision exceeds point limit');
     edges.set(key,i);parents.push(a,b);
     weights.push((mask[a]+mask[b])/2);
     const xyz=[0,1,2].map(k=>(p[3*a+k]+p[3*b+k])/2);
@@ -33,10 +51,13 @@ function subdivide({p, faces, mask, levels=[],paint}, spherical=false) {
   }
   for(let i=0;i<faces.length;i+=3) {
     const a=faces[i],b=faces[i+1],c=faces[i+2];
+    if(selected&&!selected.has(labels[a])){indices.push(a,b,c);continue}
+    if(indices.length+faces.length-i+9>393216)throw Error('Subdivision exceeds triangle limit');
     const d=midpoint(a,b),e=midpoint(b,c),f=midpoint(c,a);
     indices.push(a,d,f,d,b,e,f,e,c,d,e,f);
   }
   const next={count:weights.length,faces:new Uint32Array(indices),parents:new Uint32Array(parents)};
+  if(selected)next.splitParts=splitParts;
   const colors=new Uint8Array(weights.length*4);
   if(paint){
     colors.set(paint);
@@ -809,6 +830,7 @@ function encode({positions,weights,paint,levels,level}) {
   // OBJ readers see the full sculpt. Keep project-only data in short comment
   // lines so importers with fixed-size line buffers can skip it safely.
   const metadata=JSON.stringify({version:2,level,depth:levels.length,baseCount:base.count,
+    splits:levels.some(l=>l.splitParts)?levels.slice(1).map(l=>l.splitParts??null):undefined,
     colors:paint.some(Boolean)?Array.from(paint):undefined,
     source:base.source,rig:base.rig,layers:base.layers,partNames:base.partNames,locks:base.locks,mask:Array.from(weights),faces:Array.from(base.faces)})
     // Keep UTF-16 surrogate pairs out of the fixed-width chunk boundaries.
@@ -854,7 +876,7 @@ function decode(text) {
   }
   return data;
 }
-function readProject({version,p,faces,mask,baseCount,depth,level,source,colors},local=false) {
+function readProject({version,p,faces,mask,baseCount,depth,level,source,colors,splits},local=false) {
   if(![p,faces,mask].every(Array.isArray)) throw Error('Invalid project');
   if(source!==undefined){
     const {center,scale}=source;
@@ -877,11 +899,12 @@ function readProject({version,p,faces,mask,baseCount,depth,level,source,colors},
     return data;
   }
   if(!Number.isInteger(depth)||depth<1||depth>4||!Number.isInteger(level)||level<0||level>=depth||
-     !Number.isInteger(baseCount)||baseCount<1||baseCount>mask.length||faces.length*4**(depth-1)>393216||
+     !Number.isInteger(baseCount)||baseCount<1||baseCount>mask.length||
+     (splits!==undefined&&(!Array.isArray(splits)||splits.length!==depth-1))||
      indices.some(i=>i>=baseCount)) throw Error('Invalid subdivision data');
   let data=singleLevel(positions.subarray(0,3*baseCount),weights.subarray(0,baseCount),indices);
   data.levels[0].source=source;
-  for(let i=1;i<depth;i++) data=subdivide(data);
+  for(let i=1;i<depth;i++)data=subdivide(data,false,splits?.[i-1]??null);
   if(data.weights.length!==mask.length) throw Error('Invalid point count');
   return atLevel({positions,weights,paint,levels:data.levels},level);
 }
@@ -895,15 +918,24 @@ function filterMask(mesh,action,subset=null){
     }
     return;
   }
-  // Filter on the finest graph. A coarse edge spans twice as many hops per level.
-  const {faces}=levels.at(-1);
-  const passes=2**(levels.length-1-level),blur=action==='blur';
+  // Only actual splits double the filter radius on each component.
+  const {faces}=levels.at(-1),blur=action==='blur';
+  let passes=2**(levels.length-1-level),limits,labels;
+  if(levels.some((l,i)=>i>level&&l.splitParts)){
+    const islands=meshIslands(mesh);labels=islands.labels;
+    limits=new Uint8Array(islands.groups.length).fill(1);passes=1;
+    for(let l=level+1;l<levels.length;l++){
+      const ids=levels[l].splitParts??limits.keys();
+      for(const id of ids)passes=Math.max(passes,limits[id]*=2);
+    }
+  }
   const links=smoothLinks(faces,weights.length),{offsets,neighbors}=links;
   const scratch=links.maskScratch??=new Float32Array(weights.length);
   let src=weights,dest=scratch;
   for(let pass=0;pass<passes;pass++){
     for(let i=0;i<count;i++){
       const a=subset?subset[i]:i;
+      if(limits&&pass>=limits[labels[a]]){dest[a]=src[a];continue}
       const start=offsets[a],end=offsets[a+1];
       let value=src[a];
       if(blur){
@@ -1295,6 +1327,7 @@ function extractPart(mesh,id){
         parents.push(remap.get(original.parents[i]),remap.get(original.parents[i+1]));
       }
       level.parents=new Uint32Array(parents);
+      if(original.splitParts)level.splitParts=original.splitParts.includes(id)?[0]:[];
     }
     return level;
   });
@@ -1351,7 +1384,16 @@ function rebuildParts(mesh,id,axis=-1,shift=0){
     for(let i=0;i<level.faces.length;i+=3)if(copy||labels[level.faces[i]]!==id)triangle(i,original);
     if(copy)for(const i of part.offsets)triangle(i,duplicate);
     previous=level.count;
-    if(l)return {faces,count,parents:new Uint32Array(parents)};
+    if(l){
+      const next={faces,count,parents:new Uint32Array(parents)};
+      if(level.splitParts){
+        if(copy){
+          next.splitParts=level.splitParts.slice();
+          if(next.splitParts.includes(id))next.splitParts.push(meshIslands(mesh).groups.length);
+        }else next.splitParts=level.splitParts.filter(v=>v!==id).map(v=>v>id?v-1:v);
+      }
+      return next;
+    }
     const partNames=level.partNames?.slice();
     if(copy)partNames?.push(partNames[id]);else partNames?.splice(id,1);
     const locks=level.locks?.slice();

@@ -214,9 +214,7 @@ function runJob(){
     if(model.levels.length+job.subdivisions>4)throw Error('At most four subdivision levels');
     model=atLevel(model,model.levels.length-1);
     for(let i=0;i<job.subdivisions;i++){
-      if(model.faces.length>98304)throw Error('Subdivision exceeds triangle limit');
-      model=subdivide(model);
-      if(model.weights.length>65538)throw Error('Subdivision exceeds point limit');
+      model=job.refinePart?refinePart(model,job.refinePart-1):subdivide(model);
     }
   }
   for(const transform of job.transforms||[])transformPartJob(model,transform);

@@ -15,6 +15,30 @@ function verify(label,mesh,positions,indices,reverse=false){
     }
   }
 }
+async function verifyPortraitAssimp(api,text,mesh){
+  // AssJSON prints six significant digits, too coarse for the portrait.
+  // Read Assimp's binary positions instead and keep the 1e-6 threshold.
+  const files=new api.FileList();files.AddFile('porcelain.clay.obj',new TextEncoder().encode(text));
+  const result=api.ConvertFileList(files,'glb2');
+  try{
+    check(result.IsSuccess()&&result.FileCount()===1,'Assimp portrait binary conversion');
+    const bytes=new Uint8Array(result.GetFile(0).GetContent()).slice();
+    const gltf=await new Promise((resolve,reject)=>new THREE.GLTFLoader().parse(bytes.buffer,'',resolve,reject));
+    gltf.scene.updateMatrixWorld(true);
+    const point=new THREE.Vector3();let corner=0,error=0;
+    gltf.scene.traverse(node=>{
+      if(!node.isMesh)return;
+      const {attributes,index}=node.geometry;
+      for(let i=0;i<(index?.count??attributes.position.count);i++){
+        point.fromBufferAttribute(attributes.position,index?index.getX(i):i).applyMatrix4(node.matrixWorld);
+        for(let k=0;k<3;k++)error=Math.max(error,Math.abs(point.getComponent(k)-mesh.p[3*mesh.faces[corner]+k]));
+        corner++;
+      }
+    });
+    log(`Assimp porcelain.clay.obj via GLB2: ${corner/3} triangles, max coordinate error ${error}`);
+    check(corner===mesh.faces.length&&error<=1e-6,'Assimp portrait coordinates');
+  }finally{result.delete();files.delete()}
+}
 function verifyAssimp(api,name,text,mesh){
   const files=new api.FileList();
   files.AddFile(name,typeof text==='string'?new TextEncoder().encode(text):new Uint8Array(text));
@@ -78,6 +102,8 @@ async function run(){
   const layered=snapshot(islands),raisedRight=snapshot(islands);
   for(let v=4;v<8;v++)raisedRight.p[3*v+2]+=.25;
   keepLayer(layered,shapeMixer(layered,raisedRight),'Right lift',.5);
+  cases.local=refinePart(refinePart(layered,1),1);
+  check(cases.local.faces.length===68*3&&cases.local.mask.length===38,'local refinement counts');
   const pair=subdivide(subdivide(layered));
   const originalPair=subdivide(subdivide(islands));
   for(const v of meshIslands(originalPair).groups[1])check(Math.abs(pair.p[3*v+2]-originalPair.p[3*v+2]-.125)<1e-6,'refined right offset');
@@ -224,7 +250,19 @@ async function run(){
     verify('Three STL',mesh,stl.attributes.position.array);comparisons++;
     log(`${name}: ${fine.p.length/3} points, ${fine.faces.length/3} project triangles, ${mesh.faces.length/3} export triangles, ${project.length} project bytes`);
   }
-  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} GLB returns; ${Object.keys(cases).length+5} editable round trips. PASS`);
+  // The bundled artist project is an additional direct OBJ test, not a
+  // welded STL fixture (separate character parts can share coordinates).
+  const file=await (await fetch('porcelain.clay.obj')).text(),character=decode(file);
+  check(encode(character)===file&&character.levels.length===2&&character.mask.length===38982&&character.faces.length===76804*3,'Porcelain project return');
+  await verifyPortraitAssimp(api,file,character);
+  const loaded=await new BABYLON.OBJFileLoader().importMeshAsync(null,scene,file,''),part=loaded.meshes[0];
+  const portrait=new THREE.OBJLoader().parse(file);
+  check(loaded.meshes.length===1&&portrait.children.length===1,'Porcelain mesh count');
+  verify('Babylon Porcelain',character,part.getVerticesData('position'),part.getIndices(),true);
+  verify('Three Porcelain',character,portrait.children[0].geometry.attributes.position.array);
+  part.dispose();comparisons+=3;
+  log('Porcelain: 38,982 points, 76,804 triangles; Assimp, Babylon and Three direct project imports; exact editable return.');
+  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} GLB returns; ${Object.keys(cases).length+6} editable round trips. PASS`);
 }
 run().catch(e=>log('FAIL: '+e.stack)).finally(()=>fetch('/report',{
   method:'POST',body:document.getElementById('report').textContent

@@ -372,6 +372,16 @@ Use `clay_inspect` to look up zero-based joint IDs on the intended source. This 
 
 ### Construct and position pieces
 
+<a id="porcelain"></a>
+
+**Porcelain — selective subdivision.** Copy [Rose](../rose.glb) to the workspace. Run this `clay_build` job:
+
+```json
+{"source":"rose.glb","subdivisions":1,"refinePart":87,"strokes":[{"brush":"Move","part":87,"connected":true,"path":[[0.118,0.704,0.153]],"radius":0.018,"strength":0.7,"delta":[0,-0.002,0.006]},{"brush":"Paint","part":87,"connected":true,"path":[[0.118,0.705,0.157]],"radius":0.014,"strength":0.36,"rgb":[243,155,137]}],"frames":[0,32,45,65],"focusJoint":3}
+```
+
+Expect 38,982 vertices, 76,804 triangles and `effects:[26,13]`. Check Cheek lift has 349 entries. Keep `files.project` for later coarse edits; the GLB has no subdivision history. `refinePart` requires `subdivisions` and applies each split to the same one-based unlocked part before transforms and strokes. Omit it for global splits. Use `clay_inspect` for part IDs and re-pick after edits. A split consumes a shared level, even if only one part changes.
+
 With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → optional maskFromJoint → optional layerVisibility → optional layerEdit → optional shapeMix → optional subdivisions → transforms → strokes (optional recordLayer or resumeLayer) → optional layerPulse → optional insertAxis → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
 
 ```json

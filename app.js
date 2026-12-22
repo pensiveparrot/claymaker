@@ -1089,7 +1089,10 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
   if(imprint)sliders();
   else if(fixedRadius)$('ring').style.width=$('ring').style.height=radius()*2+'px';
   $('guide').hidden=true;
-  if(e.type==='pointerup') cursor(e);
+  if(e.type==='pointerup'){
+    cursor(e);
+    if(e.pointerType==='keyboard'&&before)showForce(e);
+  }
   if(!before){draw();return}
   if(e.type==='pointercancel'){install(before);return}
   const field=tool==='Paint'?'paint':tool==='Mask'?'mask':'p';

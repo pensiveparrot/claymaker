@@ -48,6 +48,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             sys.exit('Unexpected content: ' + url)
         return data
 
+    if not models:
+        (temp / 'porcelain.clay.obj').write_bytes((ROOT / 'porcelain.clay.obj').read_bytes())
     if models:
         for clip in ('ink-dancer.glb','glance.glb'):
             (temp / clip).write_bytes((ROOT / clip).read_bytes())
