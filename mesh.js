@@ -1,6 +1,6 @@
 'use strict';
 // Subdivision shares edge midpoints, including at the symmetry plane.
-function subdivide({p, faces, mask, levels=[]}, spherical=false) {
+function subdivide({p, faces, mask, levels=[],paint}, spherical=false) {
   const v=Array.from(p), weights=Array.from(mask), indices=[], edges=new Map(),parents=[];
   function midpoint(a,b) {
     const key=Math.min(a,b)*mask.length+Math.max(a,b);
@@ -19,12 +19,20 @@ function subdivide({p, faces, mask, levels=[]}, spherical=false) {
     indices.push(a,d,f,d,b,e,f,e,c,d,e,f);
   }
   const next={count:weights.length,faces:new Uint32Array(indices),parents:new Uint32Array(parents)};
-  return atLevel({positions:new Float32Array(v),weights:new Float32Array(weights),levels:[...levels,next]},levels.length);
+  const colors=new Uint8Array(weights.length*4);
+  if(paint){
+    colors.set(paint);
+    for(let i=mask.length,j=0;i<weights.length;i++){
+      const a=parents[j++],b=parents[j++];
+      for(let k=0;k<4;k++) colors[4*i+k]=Math.round((paint[4*a+k]+paint[4*b+k])/2);
+    }
+  }
+  return atLevel({positions:new Float32Array(v),weights:new Float32Array(weights),paint:colors,levels:[...levels,next]},levels.length);
 }
 // Subdivision appends vertices, so all coarse cages are views into the same arrays.
-function atLevel({positions,weights,levels},level){
+function atLevel({positions,weights,levels,paint=new Uint8Array(weights.length*4)},level){
   const {faces,count}=levels[level];
-  return {positions,weights,levels,level,faces,p:positions.subarray(0,3*count),mask:weights.subarray(0,count)};
+  return {positions,weights,paint,levels,level,faces,p:positions.subarray(0,3*count),mask:weights.subarray(0,count)};
 }
 function singleLevel(p,weights,faces){
   return atLevel({positions:p,weights,levels:[{faces,count:weights.length}]},0);
@@ -95,13 +103,13 @@ function primitive(kind){
   }
   return data;
 }
-function snapshot({positions,weights,levels,level}) {
-  return atLevel({positions:positions.slice(),weights:weights.slice(),levels},level);
+function snapshot({positions,weights,paint,levels,level}) {
+  return atLevel({positions:positions.slice(),weights:weights.slice(),paint:paint.slice(),levels},level);
 }
 // Ordinary OBJ geometry is edited in a unit-sized local frame. Keep its
 // source transform on the shared base level for undo and all subdivisions.
 function importOBJ(text){
-  const p=[],faces=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  const p=[],faces=[],colors=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
   let lineNumber=0;
   for(const raw of text.split(/\r\n?|\n/)){
     lineNumber++;
@@ -116,6 +124,10 @@ function importOBJ(text){
         if(!Number.isFinite(x)||Math.abs(x)>1e12) throw Error(`Invalid vertex on line ${lineNumber}.`);
         p.push(x);lo[k]=Math.min(lo[k],x);hi[k]=Math.max(hi[k],x);
       }
+      // Optional OBJ extension: v x y z r g b, with normalized color channels.
+      const rgb=values.slice(3).map(Number);
+      if(rgb.length===3&&rgb.every(c=>c>=0&&c<=1)) colors.push(...rgb.map(c=>Math.round(c*255)),255);
+      else colors.push(0,0,0,0);
     } else {
       if(values.length!==3&&values.length!==4) throw Error(`Triangulate the polygon on line ${lineNumber} first.`);
       const ids=values.map(token=>{
@@ -133,13 +145,14 @@ function importOBJ(text){
   if(!faces.length) throw Error('No polygon faces found. Choose an OBJ mesh or Claymaker project.');
   const center=lo.map((v,k)=>(v+hi[k])/2),scale=Math.max(...hi.map((v,k)=>v-lo[k]))/2;
   if(scale<1e-12) throw Error('Mesh has no usable extent.');
-  return readProject({version:1,p,faces,mask:new Array(p.length/3).fill(0),source:{center,scale}});
+  return readProject({version:1,p,faces,colors,mask:new Array(p.length/3).fill(0),source:{center,scale}});
 }
-function encode({positions,weights,levels,level}) {
+function encode({positions,weights,paint,levels,level}) {
   const base=levels[0];
   // OBJ readers see the full sculpt. Keep project-only data in short comment
   // lines so importers with fixed-size line buffers can skip it safely.
   const metadata=JSON.stringify({version:2,level,depth:levels.length,baseCount:base.count,
+    colors:paint.some(Boolean)?Array.from(paint):undefined,
     source:base.source,mask:Array.from(weights),faces:Array.from(base.faces)});
   const lines=['# Claymaker 3',obj({p:positions,faces:levels.at(-1).faces,levels})];
   for(let i=0;i<metadata.length;i+=96) lines.push('# clay '+metadata.slice(i,i+96));
@@ -168,7 +181,7 @@ function decode(text) {
   }
   return data;
 }
-function readProject({version,p,faces,mask,baseCount,depth,level,source}) {
+function readProject({version,p,faces,mask,baseCount,depth,level,source,colors}) {
   if(![p,faces,mask].every(Array.isArray)) throw Error('Invalid project');
   if(source!==undefined){
     const {center,scale}=source;
@@ -180,10 +193,14 @@ function readProject({version,p,faces,mask,baseCount,depth,level,source}) {
     p.length!==3*mask.length || !faces.length || faces.length%3 || faces.length>393216 ||
     !p.every(x=>Number.isFinite(x)&&Math.abs(x)<10000) || !mask.every(x=>Number.isFinite(x)&&x>=0&&x<=1) ||
     !faces.every(x=>Number.isInteger(x)&&x>=0&&x<mask.length)) throw Error('Invalid project');
+  if(colors!==undefined&&(!Array.isArray(colors)||colors.length!==4*mask.length||
+    !colors.every((v,i)=>Number.isInteger(v)&&v>=0&&v<=255&&v<=colors[i-i%4+3]))) throw Error('Invalid vertex colors');
+  const paint=new Uint8Array(colors??mask.length*4);
   const positions=new Float32Array(p),weights=new Float32Array(mask),indices=new Uint32Array(faces);
   if(version===1){
     const data=singleLevel(positions,weights,indices);
     data.levels[0].source=source;
+    data.paint=paint;
     return data;
   }
   if(!Number.isInteger(depth)||depth<1||depth>4||!Number.isInteger(level)||level<0||level>=depth||
@@ -193,7 +210,7 @@ function readProject({version,p,faces,mask,baseCount,depth,level,source}) {
   data.levels[0].source=source;
   for(let i=1;i<depth;i++) data=subdivide(data);
   if(data.weights.length!==mask.length) throw Error('Invalid point count');
-  return atLevel({positions,weights,levels:data.levels},level);
+  return atLevel({positions,weights,paint,levels:data.levels},level);
 }
 function filterMask(mesh,action){
   const {weights,levels,level}=mesh;
@@ -220,10 +237,35 @@ function filterMask(mesh,action){
     if(blur) for(let i=0;i<weights.length;i++) weights[i]=(weights[i]+source[i])/(2+counts[i]);
   }
 }
-function obj({p,faces,levels}) {
+// Premultiplied RGBA lets erasing reveal the current viewport material.
+function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,mirror=false,falloff=1){
+  for(let v=0;v<weights.length;v++){
+    const i=3*v,j=4*v;
+    let amount=Math.abs(strength)*(1-weights[v]);
+    if(!amount) continue;
+    if(center){
+      const x=positions[i],dx=mirror?Math.abs(x)-Math.abs(center[0]):x-center[0];
+      const d=(dx*dx+(positions[i+1]-center[1])**2+(positions[i+2]-center[2])**2)/(radius*radius);
+      if(d>=1)continue;
+      amount*=(1-d)**(2*falloff);
+    }
+    for(let k=0;k<4;k++){
+      const target=strength<0?0:k===3?255:rgb[k];
+      paint[j+k]=Math.round(paint[j+k]*(1-amount)+target*amount);
+    }
+  }
+}
+function obj({p,faces,levels,paint},baseColor=null) {
   const lines=[],source=levels?.[0].source;
   const coord=i=>source?p[i]*source.scale+source.center[i%3]:p[i];
-  for(let i=0;i<p.length;i+=3) lines.push(`v ${coord(i)} ${coord(i+1)} ${coord(i+2)}`);
+  for(let i=0;i<p.length;i+=3){
+    let line=`v ${coord(i)} ${coord(i+1)} ${coord(i+2)}`;
+    if(baseColor){
+      const j=i/3*4;
+      for(let k=0;k<3;k++)line+=' '+((paint[j+k]+baseColor[k]*(255-paint[j+3]))/255).toFixed(6);
+    }
+    lines.push(line);
+  }
   for(let i=0;i<faces.length;i+=3) lines.push(`f ${faces[i]+1} ${faces[i+1]+1} ${faces[i+2]+1}`);
   return lines.join('\n');
 }

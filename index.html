@@ -90,6 +90,13 @@
     <div id="dock">
      <div id="settings">
       <h2>Brush <span id="currentBrush"></span></h2>
+      <div id="paintTools" hidden>
+        <label for="pigment"><input id="pigment" type="color" value="#289d9b"><output id="hex"></output></label>
+        <div id="pigments" role="group" aria-label="Paint colors"></div>
+        <div id="paintActions"><button id="fillPaint" title="Fill unmasked vertices">Fill</button><button id="clearPaint" title="Erase paint on unmasked vertices">Clear</button></div>
+        <button id="colorOBJ" title="Export active level with nonstandard RGB vertex colors">Export color OBJ</button>
+        <p>Hold Alt to erase. Masks protect paint.</p>
+      </div>
       <label for="radius">Radius <output id="sizeValue"></output></label><input type="range" id="radius" min="8" max="240" value="64">
       <label for="power">Strength <output id="strengthValue"></output></label><input type="range" id="power" min="1" max="100" value="45">
       <label for="stabilize" title="Trail distance for drawing strokes. Does not affect Move.">Stabilizer <output id="stabilizeValue"></output></label><input type="range" id="stabilize" min="0" max="80" value="0">
@@ -145,7 +152,7 @@
   <h1 id="importTitle">Import mesh</h1>
   <strong id="importName"></strong>
   <div id="summary"><span><output id="vertexCount"></output>Vertices</span><span><output id="triangleCount"></output>Triangles</span></div>
-  <p>Import as one sculpt. Quads become triangles. UVs, materials, groups and custom normals are not retained.</p>
+  <p>Import as one sculpt. Quads become triangles. Normalized RGB vertex colors are supported. UVs, materials, groups and custom normals are not retained.</p>
   <p>Scale and placement are restored on export. Undo brings back your previous sculpt.</p>
   <form method="dialog"><button value="cancel">Cancel</button><button id="confirmImport" value="import">Import mesh</button></form>
 </dialog>

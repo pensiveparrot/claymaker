@@ -129,7 +129,21 @@ try {
   for(const b of $('brushes').children){
     b.click();const before=encode(mesh);stroke(30);check(before!==encode(mesh),b.textContent);
   }
+  $('clearMask').click();$('clearPaint').click();
+  const unpainted=encode(mesh);
+  $('paintBrush').click();stroke(30);
+  check(mesh.paint.some(Boolean)&&mesh.positions.every((x,i)=>x===past.at(-1).positions[i]),'paint without deformation');
+  const painted=encode(mesh);
+  check(encode(decode(painted))===painted,'paint project round trip');
+  $('undo').click();check(encode(mesh)===unpainted,'undo paint');
+  $('redo').click();stroke(30,{altKey:true});check(encode(mesh)!==painted,'erase paint');
+  $('undo').click();$('invertMask').click();$('clearPaint').click();
+  check(mesh.paint.some(Boolean),'full mask protects paint');
+  $('clearMask').click();$('fillPaint').click();
+  const colored=importOBJ(obj(mesh,clay));
+  check(colored.paint.every((v,i)=>v===(i%4===3?255:pigment[i%4])),'RGB OBJ round trip');
   $('divide').click();check(mesh.mask.length===65538,'subdivision');
+  check(mesh.paint.length===4*65538&&mesh.paint.at(-1)===255,'subdivision interpolates paint');
   const full=obj(mesh);
   check(full.split('\n').length===65538+131072,'OBJ');
   $('lower').click();

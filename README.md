@@ -19,8 +19,9 @@ ClayMaker is designed with interoperability in mind. ClayMaker clayfiles should 
 
 ## Which file should I use?
 
-- **Save project → `.clay.obj`** keeps all subdivision levels and masks for ClayMaker. Other OBJ readers see the highest-resolution mesh, even if you saved while working on a lower level.
+- **Save project → `.clay.obj`** keeps subdivision levels, masks, and vertex paint for ClayMaker. Other OBJ readers see the highest-resolution mesh, even if you saved while working on a lower level.
 - **Export OBJ → `.obj`** exports only the visible subdivision level. Use this for a lighter mesh or if another app rejects the project file.
+- **Paint → Export color OBJ** adds normalized RGB to each vertex of the active level. This is an optional OBJ extension. Use it only if your other app supports `v x y z r g b`.
 - **Studio → Download PNG** captures the current view on a transparent background. Visible masks and wireframe are included. The interface is not.
 
 Keep your original `.clay.obj`. ClayMaker stores editing data in OBJ comments that other apps may discard. To bring an edited mesh back, export it as a plain `.obj`. For older `.clay` projects, open and save again in ClayMaker instead of renaming the file.
@@ -45,6 +46,16 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 - **Shift+D / D** step down or up a subdivision level. **Ctrl+D** adds a level at the top.
 - **Ctrl+Z / Ctrl+Shift+Z** undo and redo.
 - **H** hides the panels. **L** opens Studio. **J** opens History.
+
+## Paint a sculpt
+
+Press **P**, pick a swatch or click the color bar for a custom color, then drag on the mesh. Hold **Alt** to erase. **Fill** and **Clear** affect all unmasked vertices. **Ctrl+Z** undoes a stroke or fill.
+
+Paint lives on vertices, not a texture. No UVs are needed. Subdivide before painting small details. A stroke affects points across the subdivision stack, so step up to the highest level to inspect the result.
+
+The project stores paint in OBJ comments. Regular OBJ readers see geometry only. **Export color OBJ** blends paint with the current base material and writes the resulting RGB without lighting or masks. ClayMaker can import those colors again, but they’ll be opaque.
+
+![Paint palette and a patterned sphere](paint.png)
 
 ## Move, rotate, or resize
 
@@ -85,6 +96,6 @@ Open **Studio** to try Classic, Side, Overhead, or Low key lighting. Adjust dire
 
 ## Development
 
-ClayMaker edits one mesh at a time. It does not yet support native ZBrush projects, remeshing, layers, or painting. See the [product specification](SPEC.md) for planned features and parity goals.
+ClayMaker edits one mesh at a time. It does not yet support native ZBrush projects, remeshing, layers, or UV texture painting. See the [product specification](SPEC.md) for planned features and parity goals.
 
 To run the smoke tests, open `index.html?test` in a separate tab. The tests modify the mesh in that tab. The title should change to `PASS`.

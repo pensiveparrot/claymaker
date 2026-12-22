@@ -2,7 +2,7 @@
 
 [Back to the user guide](README.md)
 
-The remaining sections describe targets, not current support. The prototype currently edits one mesh and does not yet include remeshing, layers, painting, or native ZBrush project support.
+The remaining sections describe targets, not current support. The prototype currently edits one mesh and supports vertex painting but does not yet include remeshing, layers, texture painting, or native ZBrush project support.
 
 ## What counts as parity?
 

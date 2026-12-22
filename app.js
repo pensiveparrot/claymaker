@@ -13,6 +13,8 @@ shader(gl.VERTEX_SHADER,`
 layout(location=0) in vec3 position;
 layout(location=1) in vec3 normal;
 layout(location=2) in float mask;
+layout(location=3) in vec4 paint;
+out vec4 pigment;
 uniform mat3 rotation;
 uniform vec4 viewport;
 out vec3 N;
@@ -22,11 +24,14 @@ void main(){
   gl_Position=vec4(p.xy*viewport.xy+viewport.zw,-p.z/100.0,1.0);
   N=rotation*normal;
   masked=mask;
+  pigment=paint;
 }`);
 shader(gl.FRAGMENT_SHADER,`
 precision highp float;
 in vec3 N;
 in float masked;
+in vec4 pigment;
+uniform bool showPaint;
 uniform vec3 clay;
 uniform vec3 light;
 uniform vec2 finish;
@@ -36,16 +41,18 @@ void main(){
   float diffuse=max(0.,dot(n,light)*.78+.22);
   float spec=pow(max(0.,dot(n,normalize(light+vec3(0,0,1)))),24.);
   float rim=pow(1.-clamp(n.z,0.,1.),3.);
-  vec3 lit=clay*(finish.x+.76*diffuse)+vec3(finish.y*spec)+vec3(.24,.28,.33)*rim;
+  vec3 base=showPaint?pigment.rgb+clay*(1.-pigment.a):clay;
+  vec3 lit=base*(finish.x+.76*diffuse)+vec3(finish.y*spec)+vec3(.24,.28,.33)*rim;
   color=vec4(lit*(1.-.73*masked),1.);
 }`);
 gl.linkProgram(program);
 if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
 gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);
 const uniform=name=>gl.getUniformLocation(program,name);
-const buffers=[3,3,1].map((size,i)=>{
+const buffers=[3,3,1,4].map((size,i)=>{
   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
-  gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,0,0);return b;
+  gl.enableVertexAttribArray(i);
+  gl.vertexAttribPointer(i,size,i===3?gl.UNSIGNED_BYTE:gl.FLOAT,i===3,0,0);return b;
 });
 const triangles=gl.createBuffer(),edges=gl.createBuffer();
 let wire=false,edgeSource=null;
@@ -60,6 +67,7 @@ function drawWire(){
     gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
     edgeSource=mesh.faces;
   }
+  gl.uniform1i(uniform('showPaint'),0);
   gl.uniform3f(uniform('clay'),.1,.09,.08);
   gl.drawElements(gl.LINES,mesh.faces.length*2,gl.UNSIGNED_INT,0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
@@ -79,13 +87,14 @@ function draw(){
     gl.viewport(0,0,canvas.width,canvas.height);
     gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     if(dirty){
-      [mesh.p,n,mesh.mask].forEach((data,i)=>{
+      [mesh.p,n,mesh.mask,mesh.paint.subarray(0,mesh.mask.length*4)].forEach((data,i)=>{
         gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
       });dirty=false;
     }
     const w=canvas.clientWidth,h=canvas.clientHeight;
     gl.uniform4f(uniform('viewport'),2*scale/w,2*scale/h,2*panX/w,-2*panY/h);
     gl.uniformMatrix3fv(uniform('rotation'),false,rotation);
+    gl.uniform1i(uniform('showPaint'),1);
     gl.uniform3fv(uniform('clay'),clay);
     gl.uniform3fv(uniform('light'),light);
     gl.uniform2fv(uniform('finish'),finish);
@@ -138,6 +147,7 @@ function controls(){
   $('sym').classList.toggle('active',symmetry);
   $('sym').setAttribute('aria-pressed',symmetry);
   $('currentBrush').textContent=brush;
+  $('paintTools').hidden=brush!=='Paint';
   for(const button of $('picker').children) button.setAttribute('aria-pressed',button.textContent===brush);
   $('modelName').textContent=preview?preview.kind:mesh.levels[0].name||'Sculpt';
   $('stats').textContent=`${mesh.mask.length.toLocaleString()} points  ·  ${(mesh.faces.length/3).toLocaleString()} triangles`;
@@ -341,20 +351,48 @@ const brushIcons={
   Smooth:'M2 8q5-5 10 0t10 0 M2 13q5-5 10 0t10 0 M2 18q5-5 10 0t10 0',
   Mask:'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 3v18 M5 7h7M3 11h9M4 15h8M7 19h5',
   Pinch:'M2 12h7l-4-4m4 4-4 4M22 12h-7l4-4m-4 4 4 4M12 4v16',
-  Flatten:'M3 18h18M5 14h14M12 3v8m-4-4 4 4 4-4'
+  Flatten:'M3 18h18M5 14h14M12 3v8m-4-4 4 4 4-4',
+  Paint:'M12 2C6 2 2 6 2 12s4 10 10 10c3 0 4-2 2-4s0-4 2-4h2c6 0 5-12-6-12z M7 11h1M10 7h1M15 7h1M18 10h1'
 };
 for(const [name,path] of Object.entries(brushIcons)){
   const button=document.createElement('button');
   button.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>${name}`;
+  if(name==='Paint'){button.id='paintBrush';button.title='Vertex paint · P'}
   button.classList.toggle('active',name===brush);
   button.onclick=()=>{
     $('brushes').querySelector('.active').classList.remove('active');button.classList.add('active');brush=name;controls();
+    if(brush==='Paint')$('sculptMode').click();
   };
   $('brushes').append(button);
-  const shortcut=button.cloneNode(true);
+  const shortcut=button.cloneNode(true);shortcut.removeAttribute('id');
   shortcut.onclick=()=>button.click();
   $('picker').append(shortcut);
 }
+let pigment;
+function choosePigment(hex){
+  $('pigment').value=hex;$('hex').value=hex.toUpperCase();
+  pigment=hex.slice(1).match(/../g).map(pair=>parseInt(pair,16));
+  for(const swatch of $('pigments').children) swatch.setAttribute('aria-pressed',swatch.title===hex);
+  $('paintBrush').style.setProperty('--pigment',hex);
+}
+for(const hex of ['#faf1db','#262535','#9b5443','#e45650','#f4ac43','#78ae63','#289d9b','#4273c1','#835baa','#cf6998']){
+  const button=document.createElement('button');button.title=hex;button.setAttribute('aria-label',hex);
+  button.style.background=hex;button.onclick=()=>choosePigment(hex);$('pigments').append(button);
+}
+$('pigment').oninput=e=>choosePigment(e.target.value);
+choosePigment($('pigment').value);
+function fillPaint(erase){
+  const before=snapshot(mesh);
+  paintDab(mesh,pigment,erase?-1:1);
+  if(mesh.paint.every((v,i)=>v===before.paint[i])) return;
+  checkpoint(erase?'Clear paint':'Fill paint',before);dirty=true;draw();controls();
+}
+$('fillPaint').onclick=()=>fillPaint(false);
+$('clearPaint').onclick=()=>fillPaint(true);
+$('colorOBJ').onclick=()=>{
+  const name=(mesh.levels[0].name||'Sculpt')+'-color.obj';
+  download(name,obj(mesh,clay));notify('Color OBJ · Requires vertex RGB support');
+};
 let falloff=1;
 for(const button of $('falloff').children){
   button.onclick=()=>{
@@ -392,7 +430,7 @@ const radius=() => Number($('radius').value);
 function sliders(){
   $('sizeValue').value=radius()+' px';$('strengthValue').value=$('power').value+'%';
   $('stabilizeValue').value=Number($('stabilize').value)?$('stabilize').value+' px':'Off';
-  for(const input of $('settings').querySelectorAll('input')){
+  for(const input of $('settings').querySelectorAll('input[type=range]')){
     input.style.setProperty('--progress',100*(input.value-input.min)/(input.max-input.min)+'%');
   }
   $('ring').style.width=$('ring').style.height=radius()*2+'px';
@@ -403,13 +441,14 @@ function cursor(e){
   pointer=[e.clientX,e.clientY];
   const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
   const ring=$('ring');ring.hidden=!!preview;ring.style.left=x+'px';ring.style.top=y+'px';
-  ring.style.borderColor=e.ctrlKey?'#fff':e.shiftKey?'#7edbff':e.altKey?'#ff6767':'#ffab80';
+  ring.style.borderColor=e.ctrlKey?'#fff':e.shiftKey?'#7edbff':e.altKey?'#ff6767':brush==='Paint'?$('pigment').value:'#ffab80';
   return [x,y];
 }
 function stamp(center,e,delta){
   const pressure=e.pointerType==='pen'?e.pressure:1;
   const power=pressure*Number($('power').value)/100;
-  dab(mesh,n,drag.tool,center,radius()/scale,power*drag.sign,symmetry,delta,falloff);
+  if(drag.tool==='Paint') paintDab(mesh,pigment,power*drag.sign,center,radius()/scale,symmetry,falloff);
+  else dab(mesh,n,drag.tool,center,radius()/scale,power*drag.sign,symmetry,delta,falloff);
   dirty=true;draw();
 }
 canvas.oncontextmenu=e=>e.preventDefault();
@@ -422,7 +461,10 @@ canvas.onpointerdown=e=>{
   if(!preview&&!center&&e.ctrlKey){$('clearMask').click();return}
   const tool=center?(e.ctrlKey?'Mask':e.shiftKey?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:e.altKey&&!['Smooth','Move'].includes(tool)?-1:1};
-  if(center){drag.before=snapshot(mesh);if(tool!=='Move'){stamp(center,e);refresh()}}
+  if(center){
+    drag.before=snapshot(mesh);
+    if(tool!=='Move'){stamp(center,e);if(tool!=='Paint'&&tool!=='Mask')refresh()}
+  }
 };
 canvas.onpointermove=e=>{
   if(drag&&drag.id!==e.pointerId) return;
@@ -455,7 +497,7 @@ canvas.onpointermove=e=>{
       const point=hit(drag.x+dx*i*stride,drag.y+dy*i*stride);
       if(point) stamp(point,e);
     }
-    if(drag.tool!=='Mask') refresh();
+    if(drag.tool!=='Mask'&&drag.tool!=='Paint') refresh();
   }
   drag.x=x;drag.y=y;
 };
@@ -466,9 +508,9 @@ canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
   if(e.type==='pointerup') cursor(e);
   if(!before) return;
   if(e.type==='pointercancel'){install(before);return}
-  const field=tool==='Mask'?'mask':'p';
+  const field=tool==='Paint'?'paint':tool==='Mask'?'mask':'p';
   if(mesh[field].every((v,i)=>v===before[field][i]))return;
-  propagate(mesh,before);
+  if(tool!=='Paint')propagate(mesh,before);
   checkpoint(`${sign<0?'− ':''}${tool} · Level ${mesh.level+1}`,before);controls();
 };
 canvas.onwheel=e=>{
@@ -563,7 +605,7 @@ window.onkeydown=e=>{
   if(key===' '&&!e.ctrlKey&&!e.metaKey&&(pointer||popup.matches(':popover-open')||!e.target.matches('select,button:focus-visible'))){
     e.preventDefault();if(!e.repeat) showQuick(pointer);return;
   }
-  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({x:'sym',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
+  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({p:'paintBrush',x:'sym',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   if(!drag&&(key==='['||key===']')){$('radius').value=radius()+(key==='['?-5:5);sliders()}
 };

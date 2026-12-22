@@ -40,6 +40,23 @@ canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crossha
 #popup{position:fixed;inset:auto;margin:0;width:min(272px,96vw);max-height:94dvh;overflow:auto;padding:14px;background:#202228;color:inherit;border:1px solid #484b54;border-radius:12px;box-shadow:0 12px 45px #0008}
 #picker{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid #393b44}
 #picker button{font-size:11px;padding:8px 0}
+#picker button:last-child{grid-column:1/-1;display:flex;gap:8px;justify-content:center;align-items:center;padding:4px}
+#picker button:last-child svg{margin:0;width:20px}
+#brushes #paintBrush svg{stroke:var(--pigment)}
+#paintTools{padding-bottom:10px;margin-bottom:12px;border-bottom:1px solid #43454d}
+#paintTools label{background:#16181c;border-radius:6px;padding:4px 10px 4px 4px;cursor:pointer}
+#pigment{appearance:none;width:54%;border:none;border-radius:4px;cursor:pointer;padding:0;background:none;height:25px;overflow:hidden}
+#pigment::-webkit-color-swatch-wrapper{padding:0}
+#pigment::-webkit-color-swatch{border:0}
+#hex{color:#dadde4}
+#pigments{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:12px 2px}
+#pigments button{padding:0;border-radius:5px;height:24px;border:1px solid #ffffff22}
+#pigments button[aria-pressed=true],#pigments button:hover{outline:1px solid white;outline-offset:2px}
+#paintActions{display:flex;gap:5px}
+#paintActions button,#colorOBJ{width:100%;font-size:12px;padding:7px 2px}
+#colorOBJ{margin-top:5px}
+#paintTools p{margin:8px 0 0;color:#b9bec9;font-size:12px}
+@media(max-height:740px){#brushes button{min-height:51px}}
 #picker svg,#falloff svg{display:block;height:20px;margin:0 auto 5px;stroke:currentColor;stroke-width:1.5;fill:none}
 #falloff{display:flex;gap:4px;margin:2px 0 10px}
 #falloff button{flex:1;padding:6px 0;font-size:11px}
