@@ -306,8 +306,37 @@ function renderPins(){
     };
     remove.textContent='×';remove.title='Unpin '+name;remove.setAttribute('aria-label',remove.title);
     remove.onclick=()=>{pins.splice(i,1);renderPins()};
-    row.append(load,remove);return row;
+    const mix=document.createElement('button');mix.className='mixPin';mix.textContent='Mix';
+    mix.setAttribute('aria-label','Mix shape from '+name);mix.onclick=()=>mixPin(name,data,mix);
+    row.append(load,mix,remove);return row;
   }));
+}
+function mixPin(name,target,opener){
+  if(preview||drag||loading)return;
+  let mix;
+  try{mix=shapeMixer(mesh,target)}catch(error){notify(error.message,true);return}
+  if(!mix.count){notify('No unprotected shape differences.');return}
+  leaveSolo();
+  const dialog=$('mixDialog'),slider=$('mixAmount'),original=mesh;
+  const active=mix.ids.filter(v=>v<mesh.mask.length),patch=normalPatch(mesh,active);
+  preview={kind:'Shape mix',original};mesh=snapshot(original);
+  $('mixName').textContent=name;slider.value=50;
+  slider.oninput=()=>{
+    const count=mix.apply(mesh,Number(slider.value)/100);
+    $('mixValue').value=slider.value+'%';slider.style.setProperty('--progress',slider.value+'%');
+    slider.setAttribute('aria-valuetext',slider.value+'% pinned shape');
+    $('mixCount').textContent=count.toLocaleString()+' points changed across all levels';
+    $('applyMix').disabled=!count;refresh(false,patch);
+  };
+  function finish(apply){
+    dialog.close();preview=null;
+    if(apply)checkpoint('Mix · '+name,original);else{mesh=original;refresh(false,patch)}
+    slider.oninput=dialog.oncancel=$('cancelMix').onclick=$('applyMix').onclick=null;
+    controls();opener.focus({preventScroll:true});
+  }
+  dialog.oncancel=e=>{e.preventDefault();finish(false)};
+  $('cancelMix').onclick=()=>finish(false);$('applyMix').onclick=()=>finish(true);
+  controls();slider.oninput();dialog.showModal();slider.focus();
 }
 $('pinForm').onsubmit=e=>{
   e.preventDefault();if(preview||drag||pins.length>=5)return;
@@ -483,7 +512,7 @@ for(const button of $('moveModes').children){
   button.onclick=()=>{
     $(moveMode).setAttribute('aria-pressed',false);
     moveMode=button.id;button.setAttribute('aria-pressed',true);
-    $('moveHelp').textContent=moveMode==='moveDepth'?'Up pulls toward you. Down pushes away. Sideways motion is ignored.':moveMode==='moveFree'?'Drag in any direction.':`${button.textContent} only in the current view. Select Free to unlock.`;
+    $('moveHelp').textContent=moveMode==='moveNormal'?'Up pulls along the starting surface normal. Down pushes inward.':moveMode==='moveDepth'?'Up pulls toward you. Down pushes away. Sideways motion is ignored.':moveMode==='moveFree'?'Drag in any direction.':`${button.textContent} only in the current view. Select Free to unlock.`;
     controls();
   };
 }
@@ -750,7 +779,8 @@ canvas.onpointerdown=e=>{
     else beginRegion(e,x,y);
     return;
   }
-  const locks=mesh.levels[0].locks,selection=partLock||solo||locks?{}:null;
+  const normalMove=brush==='Move'&&moveMode==='moveNormal';
+  const locks=mesh.levels[0].locks,selection=normalMove?{sample:true}:partLock||solo||locks?{}:null;
   const center=!preview&&primary?hit(x,y,selection):null;
   if(erase&&!center)return;
   if(!preview&&primary&&!center&&e.ctrlKey){
@@ -761,7 +791,7 @@ canvas.onpointerdown=e=>{
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:reversed(e,tool)?-1:1};
   if(center){
     const target=tool==='Stamp'?stampTarget:tool,allLevels=target==='Paint';
-    if(selection){
+    if(partLock||solo||locks){
       const {groups,labels}=meshIslands(mesh),id=labels[selection.vertex];
       if(target!=='Mask'&&locks?.[id]){
         drag=null;notify(`Part ${id+1} is locked. Unlock it in Island.`,true);return;
@@ -797,6 +827,10 @@ canvas.onpointerdown=e=>{
     if(tool==='Move'||tool==='Layer'||drag.load)drag.fixedRadius=radius()/scale;
     if(tool==='Move'){
       drag.mode=moveMode;drag.gain=fineMove ? .25 : 1;
+      if(normalMove){
+        const axis=[0,1,2].map(k=>sampleTriangle(selection,n,3,k)),length=Math.hypot(...axis);
+        drag.normal=length>1e-8?axis.map(x=>x/length):unrotate(rotation,0,0,1);
+      }
       drag.ids=moveSelection(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds,drag);
       drag.patch=drag.partPatch||normalPatch(mesh,drag.ids);
     }
@@ -810,14 +844,20 @@ canvas.onpointerdown=e=>{
 canvas.onpointermove=e=>{
   if(drag&&drag.id!==e.pointerId)return;
   if(drag?.center)showForce(e);
-  const samples=drag?.center&&!drag.imprint&&drag.tool!=='Move'?e.getCoalescedEvents?.():null;
+  const clearTap=drag?.tool==='Clear mask'&&!drag.moved;
+  const freehand=drag?.center&&!drag.imprint&&drag.tool!=='Move';
+  const samples=clearTap||freehand?e.getCoalescedEvents?.():null;
   // Preserve the sampled path but only recompute normals once per event.
   let changed=false;
   if(samples?.length>1){
     // Read layout once before cursor style writes; keep each pressure sample.
     const {left,top}=canvas.getBoundingClientRect();
     const viewport={left,top,clientWidth:canvas.clientWidth,clientHeight:canvas.clientHeight};
-    for(const point of samples)if(movePointer(point,strokePressure(point),viewport))changed=true;
+    if(clearTap){
+      // A pen can leave the tap radius and return in one browser event.
+      drag.moved=samples.some(p=>Math.hypot(p.clientX-left-drag.x,p.clientY-top-drag.y)>6);
+      movePointer(e,1,viewport);
+    }else for(const point of samples)if(movePointer(point,strokePressure(point),viewport))changed=true;
   }else changed=movePointer(e);
   if(changed)refresh(true,drag.partPatch);
 };
@@ -854,7 +894,7 @@ function movePointer(e,force=strokePressure(e),viewport){
     const depth=drag.mode==='moveDepth';
     const u=depth||drag.mode==='moveVertical'?0:dx*drag.gain/scale,v=drag.mode==='moveHorizontal'?0:-dy*drag.gain/scale;
     drag.pressure=force;drag.lastX=e.clientX;drag.lastY=e.clientY;
-    stamp(drag.center,e,unrotate(rotation,u,depth?0:v,depth?v:0),force);refresh(false,drag.patch);return;
+    stamp(drag.center,e,drag.normal?drag.normal.map(x=>x*v):unrotate(rotation,u,depth?0:v,depth?v:0),force);refresh(false,drag.patch);return;
   } else {
     const distance=Math.hypot(dx,dy),spacing=drag.spacing||Math.max(2,radius()*Number($('spacing').value)/100);
     const pressure=force;

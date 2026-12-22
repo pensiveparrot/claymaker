@@ -124,6 +124,11 @@ with tempfile.TemporaryDirectory() as folder:
             points=vertices(sampled)
             original,_=call('clay_build',source='pair.obj')
             baseline=vertices(original)
+            mix=dict(source=original['files']['project'],shapeMix=dict(source=sampled['files']['project'],amount=.5))
+            halfway,_=call('clay_build',**mix)
+            assert halfway['mixedPoints']==1 and abs(vertices(halfway)[3][2]-points[3][2]/2)<1e-6
+            for bad in [dict(source='pair.obj',amount=2),dict(source='../pair.obj',amount=1),dict(source=built['files']['project'],amount=.5)]:
+                call('clay_build',fail=True,source='pair.obj',shapeMix=bad)
             assert points[:3]==baseline[:3] and points[4:]==baseline[4:] and 0.02778<points[3][2]<0.02779
             assert sampled['effects']==[1]
             pull=dict(stroke,brush='Move',delta=[0,0,.1],strength=.5)
@@ -221,6 +226,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 37 invalid jobs, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 40 invalid jobs, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

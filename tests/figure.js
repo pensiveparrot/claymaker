@@ -27,14 +27,23 @@ async function testFigure(){
   const text=encode(mesh),rig=mesh.levels[0].rig,rest=mesh.p.slice();
   verify(partLock&&symmetry.matrices.length===1,'asymmetric figure starts with isolated brush');
   const cheeks=meshIslands(mesh).groups.find(g=>g.length>900&&partJoint(rig,g[0])===3&&mesh.paint[4*g[0]]===255);
+  verify(cheeks.some(v=>Math.abs(mesh.p[v*3]*246+197-226)<2&&Math.abs(250-mesh.p[v*3+1]*246-77)<2&&mesh.p[v*3+2]*246>35),'modeled nose bridge on face');
   verify(cheeks&&new Set(cheeks.map(v=>mesh.paint[4*v+1])).size>=12,'continuous cheek pigment on the face itself');
   const rect=canvas.getBoundingClientRect(),tap={pointerId:-1,button:0,pointerType:'keyboard',preventDefault(){},
     clientX:rect.left+rect.width/2+scale*(226-197)/246,clientY:rect.top+rect.height/2-scale*(250-76)/246};
+  $('historyMode').click();$('pinName').value='Before nose study';$('pinMesh').click();
   canvas.onpointerdown(tap);
   const target=new Set(drag.partPatch.vertices);
   canvas.onpointerup({...tap,type:'pointerup'});
   verify(mesh.p.some((v,i)=>v!==rest[i])&&mesh.p.every((v,i)=>v===rest[i]||target.has(Math.floor(i/3))),'brush isolates one facial part');
   verify(decode(encode(mesh)).levels[0].rig.joints.length===rig.joints.length,'sculpt retains rig');
+  const fullStudy=mesh.p.slice();$('pins').querySelector('.mixPin').click();
+  verify($('mixDialog').open,'mix live facial brush with rest');
+  $('mixAmount').value=35;$('mixAmount').oninput();$('applyMix').click();
+  verify(mesh.p.every((v,i)=>v===Math.fround(fullStudy[i]+.35*(rest[i]-fullStudy[i]))),'35 percent face pin across all points');
+  verify(mesh.levels[0].rig===rig&&mesh.paint.every((v,i)=>v===pins[0].data.paint[i]),'mix leaves animation and paint untouched');
+  $('undo').click();verify(mesh.p.every((v,i)=>v===fullStudy[i]),'undo mix independently of stroke');
+  $('pins').querySelector('button:last-child').click();$('sculptMode').click();
   $('undo').click();verify(encode(mesh)===text,'sculpt undo');
   $('stampBrush').click();
   for(const button of $('stampModes').children){

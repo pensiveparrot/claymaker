@@ -131,6 +131,7 @@ canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crossha
 @media(max-width:720px){#patterns{grid-template-columns:1fr 1fr}#stampModes{gap:2px}#stampModes button{font-size:10px}}
 #moveModes{display:grid;grid-template-columns:1fr 1fr;gap:5px}
 #moveModes button{min-height:34px;font-size:12px;padding-inline:2px}
+#moveNormal{grid-column:1/-1}
 #moveDepth::before{content:'↗ '}
 #moveHorizontal::before{content:'↔ '}
 #moveVertical::before{content:'↕ '}
@@ -191,6 +192,12 @@ dialog form{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 #modes button{padding:6px 0;font-size:12px}
 #inspector:not(.review) :is(#versions,#historyTimeline),#inspector.review>div:not(#versions,#historyTimeline){display:none}
 #versions p,#historyTimeline p{font-size:12px;line-height:1.5;color:#abb1be;margin:10px 0 0}
+#mixDialog{margin:auto 10px 12px auto;width:min(256px,92vw);padding:16px;overflow-wrap:anywhere}
+#mixDialog::backdrop{background:transparent;backdrop-filter:none}
+#mixDialog label{display:flex;justify-content:space-between}
+#mixAmount{width:100%;min-height:36px}
+#mixDialog button{min-height:36px}
+#mixCount{color:var(--accent)}
 #pinForm,#pins>div{display:flex;gap:5px;margin-top:6px}
 #pinName{min-width:0;background:#131519;border:1px solid #40434c;border-radius:6px;padding:8px;color:inherit;font:inherit}
 #pinName:focus{outline:1px solid var(--accent)}

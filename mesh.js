@@ -180,6 +180,35 @@ function woodland(){
   const demo=singleLevel(new Float32Array(points),new Float32Array(points.length/3),new Uint32Array(faces));
   demo.paint.set(colors);demo.levels[0].name='Woodland';return demo;
 }
+// Mix matching cages by vertex index. Capture only differing, editable
+// points once so slider retracing never integrates previous previews.
+function shapeMixer(model,target){
+  const p=model.positions,q=target.positions;
+  if(p.length!==q.length||model.levels.length!==target.levels.length||model.levels.some(({faces,count},i)=>{
+    const other=target.levels[i];
+    return count!==other.count||faces.length!==other.faces.length||faces!==other.faces&&!faces.every((v,j)=>v===other.faces[j]);
+  }))throw Error('Mix needs matching vertex order and subdivision topology.');
+  const eligible=unlockedVertices(model,true),ids=[];
+  for(let j=0;j<(eligible?.length??model.weights.length);j++){
+    const v=eligible?eligible[j]:j,i=3*v;
+    if(model.weights[v]<1&&(p[i]!==q[i]||p[i+1]!==q[i+1]||p[i+2]!==q[i+2]))ids.push(v);
+  }
+  const base=new Float32Array(3*ids.length);
+  for(let j=0;j<ids.length;j++)for(let k=0;k<3;k++)base[3*j+k]=p[3*ids[j]+k];
+  return {ids,count:ids.length,apply(out,amount){
+    let changed=0;
+    for(let j=0;j<ids.length;j++){
+      const v=ids[j],t=amount*(1-model.weights[v]);let moved=false;
+      for(let k=0;k<3;k++){
+        const i=3*v+k,a=base[3*j+k];
+        out.positions[i]=t===1?q[i]:a+t*(q[i]-a);
+        if(out.positions[i]!==a)moved=true;
+      }
+      if(moved)changed++;
+    }
+    return changed;
+  }};
+}
 function snapshot({positions,weights,paint,levels,level}) {
   return atLevel({positions:positions.slice(),weights:weights.slice(),paint:paint.slice(),levels},level);
 }

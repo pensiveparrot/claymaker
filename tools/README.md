@@ -173,6 +173,16 @@ For example, after inspecting a robot with an unrigged, disconnected part 2:
 - `view`: `Front` (default), `Right`, `Left`, `Back`, `Top`, `Bottom` or `Isometric`. `frame` defaults to 0 and renders a single 768 × 768 image. Instead, `frames` takes 2–8 frame numbers in the requested order, inclusive range 0–120. Sheets use 384 × 384 tiles, up to four per row, left to right then down. By default one camera fit covers all requested poses; `follow:true` pans between them at constant scale. Separate jobs refit independently, so exported pixels are not a fixed-camera numerical comparison between jobs.
 - The PNG uses the active subdivision level. The GLB uses that level and the full animation if present. The project keeps editable rest geometry, levels and motion. The frame request never bakes a pose. MCP returns a JSON text content block and one PNG image block. CLI returns only the JSON report; the PNG is on disk either way.
 
+### Mix two shape studies
+
+```json
+{"source":"study.clay.obj","shapeMix":{"source":"before.clay.obj","amount":0.35},"view":"Right"}
+```
+
+Place both files in the approved workspace or substitute the two generated project paths. `amount` runs from 0 (current) to 1 (reference). The runner checks both paths with the same file limit and validates indexed faces at every subdivision level. Use matching versions of one sculpt in the same working coordinates. Identical indices do not guarantee compatible anatomy. No alignment, vertex matching or remeshing is attempted.
+
+The current project supplies the paint, masks, locks, source placement and rig. The second supplies positions only. At 0.35 an unlocked point with mask 0.5 moves 17.5% toward the reference. `mixedPoints` counts changed vertices before later transforms and strokes. Each job creates a separate result. Reuse the original two endpoints rather than the last output to compare slider values without compounding changes.
+
 ### Load an existing attachment for retouching
 
 ```json
@@ -238,7 +248,7 @@ Use `clay_inspect` to look up zero-based joint IDs on the intended source. This 
 
 ### Construct and position pieces
 
-With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → optional maskFromJoint → transforms → strokes → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
+With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → optional maskFromJoint → optional shapeMix → transforms → strokes → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
 
 ```json
 {

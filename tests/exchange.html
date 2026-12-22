@@ -291,6 +291,15 @@ test('OBJ projected fans and invalid turns',()=>{
     let failed=false;try{importOBJ(poly+face)}catch{failed=true}assert(failed);
   }
 });
+test('shape mixing respects locks, partial masks and exact topology',()=>{
+  const a=importOBJ('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 2 0 0\nv 3 0 0\nv 2 1 0\nf 1 2 3\nf 4 5 6');
+  const b=snapshot(a);a.levels[0].locks=[false,true];a.weights.set([1,.5,0]);
+  for(let v=0;v<6;v++)b.p[3*v+2]=1;
+  const blend=shapeMixer(a,b);assert(blend.count===2);blend.apply(a,.5);
+  assert([0,.25,.5,0,0,0].every((z,i)=>a.p[3*i+2]===z));blend.apply(a,0);assert(a.p[5]===0);
+  const other=decode(encode(b));other.faces.reverse();let rejected=false;
+  try{shapeMixer(a,other)}catch{rejected=true}assert(rejected);
+});
 test('painted joint influence follows topology and editable GLB',()=>{
   const part=importOBJ('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3');
   const rig=part.levels[0].rig={joints:[['Root',-1,0,0,0],['Tip',0,0,0,30]],runs:[[3,1]]};

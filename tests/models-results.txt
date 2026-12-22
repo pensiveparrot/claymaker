@@ -22,6 +22,12 @@ b5dfe45d6597/Mesh023.ply: Y hinge; 133895 bytes; 2304 vertices; 4608 triangles; 
 b5a774242888/Mesh025.ply: X hinge; 26629 bytes; 512 vertices; 768 triangles; max errors project/GLB/PLY/STL/OFF: 2.2352e-8 / 2.2352e-8 / 2.2352e-8 / 2.2352e-8 / 3.7889e-8
 5672c078efcc/Mesh026.ply: Y hinge; 207495 bytes; 4292 vertices; 5376 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 4.6184e-8
 b1e54f4959f7/Mesh028.ply: Z hinge; 3087 bytes; 64 vertices; 60 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 4.5402e-8
+c2049e55f6dd/base.stl: X hinge; 18384 bytes; 185 vertices; 366 triangles; max errors project/GLB/PLY/STL/OFF: 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 2.4865e-9
+fa003a1ea770/link_1.stl: Y hinge; 25084 bytes; 252 vertices; 500 triangles; max errors project/GLB/PLY/STL/OFF: 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 4.1403e-9
+362f52515ed9/fr3_duo_mount.stl: Z hinge; 17084 bytes; 176 vertices; 340 triangles; max errors project/GLB/PLY/STL/OFF: 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 4.2516e-9
+5ca9ffc28ed0/robotiq_2f_140_coupling.stl: X hinge; 21184 bytes; 213 vertices; 422 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000011027
+d341d986aa8a/robotiq_arg2f_140_inner_knuckle.stl: Y hinge; 5484 bytes; 56 vertices; 108 triangles; max errors project/GLB/PLY/STL/OFF: 1.3970e-9 / 1.3970e-9 / 1.3970e-9 / 1.3970e-9 / 1.5562e-9
+d9a37ff5558c/battery_pack_lid.stl: Z hinge; 119584 bytes; 1189 vertices; 2390 triangles; max errors project/GLB/PLY/STL/OFF: 1.8626e-9 / 1.8626e-9 / 1.8626e-9 / 1.8626e-9 / 1.2757e-9
 cede13bdb428/fr3_duo_cover.stl: X hinge; 16484 bytes; 160 vertices; 328 triangles; max errors project/GLB/PLY/STL/OFF: 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 3.7477e-9
 043901d9c22b/robotiq_arg2f_140_inner_finger.stl: Y hinge; 7284 bytes; 74 vertices; 144 triangles; max errors project/GLB/PLY/STL/OFF: 9.3132e-10 / 9.3132e-10 / 9.3132e-10 / 9.3132e-10 / 7.5178e-10
 4f5c288e9bb3/smart_panel.stl: Z hinge; 85584 bytes; 859 vertices; 1710 triangles; max errors project/GLB/PLY/STL/OFF: 9.3132e-10 / 9.3132e-10 / 9.3132e-10 / 9.3132e-10 / 7.3223e-10
@@ -230,7 +236,7 @@ c9946c4bb803/featuretype.STL: Y hinge; 173884 bytes; 2010 vertices; 3476 triangl
 196ea36c66e9/box.STL: X hinge; 447784 bytes; 4455 vertices; 8954 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.0702e-7
 c007ebd11e54/armadillo.obj: Y hinge; 4036311 bytes; 43243 vertices; 86482 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 4.3961e-8
 0738b5e8608f/spot.obj: Z hinge; 330624 bytes; 2930 vertices; 5856 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 7.5907e-8
-Downloaded models with new keyed root: 228 GLB returns; 642218 Three.js posed vertices; max normalized error 0.0000010554628155357015
+Downloaded models with new keyed root: 234 GLB returns; 644289 Three.js posed vertices; max normalized error 0.0000010554628155357015
 Additional generated Ink Dancer: 65284 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Animated GLB reopened with exact joint tree, keyframes, bindings and rest vertices.
 Bundled Ink Dancer matches all 2687608 bytes of the tested export.
@@ -241,4 +247,4 @@ Three.js Linear: 4 samples; 240 evaluations; max error 0.0000014039238447338676 
 Three.js Hold: 4 samples; 240 evaluations; max error 5.662111277615622e-7 degrees
 Additional generated Dragon Duel: 130464 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Assimp OFF cross-check: max AssJSON error 0.000522347 vs raw OFF coordinates
-228 models; 1140 geometry comparisons; 3 expected rejections. PASS
+234 models; 1170 geometry comparisons; 3 expected rejections. PASS

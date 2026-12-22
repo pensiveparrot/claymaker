@@ -578,6 +578,20 @@ try {
   canvas.onpointermove({...offsetDepth,clientY:e.clientY-25,clientX:e.clientX+52});
   check(mesh.p.every((v,i)=>v===bothSides[i]),'mid-drag symmetry change affects next stroke only');
   canvas.onpointercancel({...e,type:'pointercancel'});mirrors=wasMirrored;updateSymmetry();
+  check(!!$('moveNormal'),'surface normal Move constraint');$('moveNormal').click();
+  const angled={...depthPen,clientX:e.clientX+45},normalFace={sample:true};hit(x+45,y,normalFace);
+  const direction=[0,1,2].map(k=>sampleTriangle(normalFace,n,3,k));
+  canvas.onpointerdown(angled);canvas.onpointermove({...angled,clientY:e.clientY-19});
+  const displaced=mesh.p.slice();let movedAlong=0;
+  for(const v of drag.ids){
+    const i=v*3,dx=mesh.p[i]-depthBase[i],dz=mesh.p[i+2]-depthBase[i+2];
+    const sign=wasMirrored&1?Math.sign(depthBase[i]):1;
+    if(dz>.0001){check(Math.abs(dx*direction[2]-sign*dz*direction[0])<2e-6,'frozen normal displacement and mirror seam');movedAlong++}
+  }
+  check(movedAlong>0,'normal Move reaches surface');
+  canvas.onpointermove({...angled,clientX:e.clientX+82,clientY:e.clientY-19});
+  check(mesh.p.every((v,i)=>v===displaced[i]),'normal Move ignores lateral drift');
+  canvas.onpointercancel({...e,type:'pointercancel'});check(encode(mesh)===initial,'undo normal Move preview');
   $('moveVertical').click();uploadedBytes();canvas.onpointerdown(e);
   const beforeMove=mesh.p.slice();canvas.onpointermove({...e,clientX:e.clientX+30,clientY:e.clientY+20});
   const verticalDelta=mesh.p[13]-beforeMove[13],sent=uploadedBytes();
@@ -642,6 +656,19 @@ try {
   $('undo').click();stroke(15,{altKey:true});
   check(!future.length&&pins.length===1,'branch preserves pins');
   const branch=encode(mesh);
+  canvas.onpointerdown(e);const activeSculpt=mesh,activeHistory=past.length;
+  $('pins').querySelector('button').click();
+  check(mesh===activeSculpt&&past.length===activeHistory,'pin restore cannot replace a mesh during contact');
+  canvas.onpointercancel({...e,type:'pointercancel'});
+  const mix=$('pins').querySelector('.mixPin'),startMix=mesh.positions.slice();
+  check(mix&&mix.getAttribute('aria-label').includes('First pass'),'named shape mix control');mix.click();
+  check($('mixDialog').open&&document.activeElement===$('mixAmount'),'focus shape mix');
+  const mixAt=value=>{$('mixAmount').value=value;$('mixAmount').oninput()};
+  mixAt(100);check(encode(mesh)===edited,'full pinned shape');mixAt(0);check(encode(mesh)===branch,'zero mix restores exact shape');
+  mixAt(50);const halfShape=encode(mesh);check(mesh.positions.every((v,i)=>v===Math.fround((startMix[i]+pins[0].data.positions[i])/2)),'absolute blend not accumulated');
+  $('mixDialog').oncancel({preventDefault(){}});check(encode(mesh)===branch&&!preview&&document.activeElement===mix,'cancel shape mix and restore focus');
+  mix.click();mixAt(50);$('applyMix').click();check(encode(mesh)===halfShape&&encode(pins[0].data)===edited,'apply shape mix preserves pin');
+  $('undo').click();check(encode(mesh)===branch,'undo shape mix');
   $('pins').querySelector('button').click();check(encode(mesh)===edited,'load pin');
   $('undo').click();check(encode(mesh)===branch,'undo pin restoration');
   $('redo').click();$('pins').querySelector('button:last-child').click();
@@ -655,6 +682,10 @@ try {
   const emptyTap={...e,ctrlKey:true,clientX:rect.left+1,clientY:rect.top+1};
   canvas.onpointerdown(emptyTap);canvas.onpointercancel({...emptyTap,type:'pointercancel'});
   check(past.length===maskSteps&&mesh.mask.every((v,i)=>v===protectedStroke[i]),'cancelled Ctrl background tap preserves mask');
+  canvas.onpointerdown(emptyTap);
+  canvas.onpointermove({...emptyTap,getCoalescedEvents:()=>[{...emptyTap,clientX:emptyTap.clientX+14},emptyTap]});
+  canvas.onpointerup({...emptyTap,type:'pointerup'});
+  check(past.length===maskSteps&&mesh.mask.every((v,i)=>v===protectedStroke[i]),'coalesced out-and-back is not a clear-mask tap');
   canvas.onpointerdown(emptyTap);canvas.onpointerup({...emptyTap,type:'pointerup'});
   check(!mesh.mask.some(Boolean),'release confirms background mask clear');$('undo').click();
   check(encode(decode(encode(mesh)))===encode(mesh),'round trip');

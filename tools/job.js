@@ -44,11 +44,11 @@ function transformPartJob(model,{part,move=[0,0,0],rotate=[0,0,0],scale=[1,1,1],
   if(working.positions.some(v=>!Number.isFinite(v)||Math.abs(v)>=10000))throw Error('Transform exceeds project limits');
   write(model.positions);
 }
-function loadModel(){
-  if(job.primitives)return assemble(job.primitives);
-  if(!job.source)return inkDancer();
-  const name=job.source.toLowerCase(),reader=meshReaders[name.split('.').pop()];
-  const bytes=Uint8Array.from(atob(job.data),c=>c.charCodeAt(0));
+function loadModel(input=job){
+  if(input.primitives)return assemble(input.primitives);
+  if(!input.source)return inkDancer();
+  const name=input.source.toLowerCase(),reader=meshReaders[name.split('.').pop()];
+  const bytes=Uint8Array.from(atob(input.data),c=>c.charCodeAt(0));
   if(reader.binary)return reader.read(bytes.buffer);
   const text=new TextDecoder().decode(bytes);
   return name.endsWith('.clay.obj')||text.startsWith('# Claymaker 3')?decode(text):reader.read(text);
@@ -194,6 +194,7 @@ function pixelHits(model,poses,frames,matrix,size,cols){
 function runJob(){
   const model=loadModel(),base=model.levels[0];
   if(job.maskFromJoint!==undefined)maskFromJoint(model,base.rig,job.maskFromJoint);
+  const mixedPoints=job.shapeMix?shapeMixer(model,loadModel(job.shapeMix)).apply(model,job.shapeMix.amount):0;
   for(const transform of job.transforms||[])transformPartJob(model,transform);
   const scratch={bytes:0};
   const effects=(job.strokes||[]).map(stroke=>applyStroke(model,stroke,scratch));
@@ -210,7 +211,7 @@ function runJob(){
     while(rig&&points[0]>=rig.runs[run][0])run++;
     return {...describePart(model,points),locked:!!base.locks?.[first+i],part:first+i+1,name:base.partNames?.[first+i]||'',points:points.length,joint:rig?.runs[run][1]??null};
   });
-  const report={effects,strokeBytes:scratch.bytes,vertices:model.mask.length,triangles:model.faces.length/3,parts:groups.length,components,joints};
+  const report={effects,mixedPoints,strokeBytes:scratch.bytes,vertices:model.mask.length,triangles:model.faces.length/3,parts:groups.length,components,joints};
   if(!job.build)return report;
   report.project=packBytes(encode(model));
   report.glb=packBytes(rig?animatedGLB(model,clay,rig):binaryGLB(model,clay));

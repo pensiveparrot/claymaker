@@ -159,7 +159,11 @@ function inkDancer(){
   for(let v=faceStart;v<p.length/3;v++){
     if(p[3*v+2]<.06)continue;
     const x=Math.abs(p[3*v]*246+197-226),y=250-p[3*v+1]*246;
-    const tint=Math.exp(-(((x-16)/7)**2+((y-76)/4.5)**2));
+    // Model the bridge and nose tip in the face mesh, tapering into the cheeks.
+    const bridge=Math.exp(-((x/3.7)**2+((y-71)/8)**2));
+    const tip=Math.exp(-((x/3.1)**2+((y-77)/3.6)**2));
+    p[3*v+2]+=(1.65*bridge+2.6*tip)/246;
+    const tint=Math.exp(-(((x-16)/7)**2+((y-76)/4.5)**2))+.25*tip;
     colors[4*v+1]-=Math.round(64*tint);colors[4*v+2]-=Math.round(34*tint);
   }
   for(const s of [-1,1]){

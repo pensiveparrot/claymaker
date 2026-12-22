@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><title>Shape mix benchmark</title>
+<pre id="result"></pre><script src="../mesh.js"></script>
+<script>
+'use strict';
+const model=subdivide(sphere()),target=snapshot(model),base=model.positions,out=snapshot(model);
+for(let i=2;i<base.length;i+=3)if(base[i]>.98)target.positions[i]+=.02;
+function trial(local){
+  const start=performance.now(),mix=local?shapeMixer(model,target):null;
+  const ready=performance.now();
+  for(let step=1;step<=100;step++){
+    const amount=step/101;
+    if(local)mix.apply(out,amount);
+    else for(let i=0;i<base.length;i++){
+      const weight=amount*(1-model.weights[Math.floor(i/3)]);
+      out.positions[i]=base[i]+weight*(target.positions[i]-base[i]);
+    }
+  }
+  return [performance.now()-start,ready-start];
+}
+trial(false);const expected=out.positions.slice();trial(true);
+const full=[],local=[],setup=[];
+for(let i=0;i<7;i++){
+  full.push(trial(false)[0]);out.positions.set(base);
+  const [time,init]=trial(true);local.push(time);setup.push(init);
+  if(!out.positions.every((v,k)=>v===expected[k]))throw Error('Shape mismatch');
+}
+const median=a=>a.sort((x,y)=>x-y)[3].toFixed(2);
+document.title=document.getElementById('result').textContent=`100 mixes of ${shapeMixer(model,target).count}/${model.weights.length} points: full ${median(full)} ms, sparse ${median(local)} ms including ${median(setup)} ms setup. Identical final positions.`;
+</script>

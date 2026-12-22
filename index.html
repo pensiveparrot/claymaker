@@ -149,6 +149,7 @@
           <button id="moveDepth" aria-pressed="false">Depth</button>
           <button id="moveHorizontal" aria-pressed="false">Horizontal</button>
           <button id="moveVertical" aria-pressed="false">Vertical</button>
+          <button id="moveNormal" aria-pressed="false">Surface normal</button>
         </div>
         <p id="moveHelp">Drag in any direction.</p>
         <button id="movePrecision" aria-pressed="false" aria-describedby="precisionHelp">Precision · ¼ speed</button>
@@ -291,6 +292,15 @@
     </div>
   </aside>
 </main>
+<dialog id="mixDialog" aria-labelledby="mixTitle">
+  <h2 id="mixTitle">Mix pinned shape</h2>
+  <p id="mixName"></p>
+  <label for="mixAmount">Pinned share <output id="mixValue"></output></label>
+  <input id="mixAmount" type="range" min="0" max="100" autofocus aria-describedby="mixHelp mixCount">
+  <p id="mixHelp">0% keeps this shape. 100% uses the pin where masks and locks allow. Paint and motion stay unchanged.</p>
+  <p id="mixCount" role="status"></p>
+  <button id="cancelMix">Cancel</button> <button id="applyMix" class="primary">Apply mix</button>
+</dialog>
 <dialog id="accessDialog" aria-labelledby="accessTitle">
   <h2>Workspace <button id="closeAccess" aria-label="Close input settings">×</button></h2>
   <h1 id="accessTitle">Input &amp; accessibility</h1>
