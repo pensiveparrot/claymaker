@@ -19,6 +19,12 @@ Use an independent implementation and original artwork, icons, presets, and samp
 
 ## A sculpt from start to finish
 
+### Border-aware smoothing and automation
+
+Pin borders defaults off. Snapshot the switch when Smooth (including Shift) or Relax begins. Pin a vertex if any undirected incident edge occurs once or more than twice. Read pinned neighbors normally. Reuse smoothLinks adjacency; count occurrences per vertex and clear only touched counters. First request O(V + F) time with 4V bytes temporary and V bytes retained per face buffer, then one indexed check per candidate. This is edge incidence, not a full manifold test.
+
+Automation accepts the editor’s Soft, Classic (default) and Firm profiles. Crease, Relax, Flatten and Polish update component normals between explicit centers; Steady and Layer freeze them. Pinch does not need normals. A path of K live-normal dabs pays O(K(Vpart + Fpart)) normal work. The Tide regression bounds displacement of 15 overlapping components independently of stroke order.
+
 ### Surface dabs
 
 Opt-in local reachability for all eleven freehand brushes. Reuse the connected Move flood, but reseed at each sample. Cached adjacency costs O(V + F) to build; per-stroke marks and owners cost O(V) to initialize. Reset only previous output IDs. For a single interactive triangle seed, each query costs O(P + 1 + E) for P previous points and E incident adjacency entries scanned. Additional symmetry stamps and XYZ jobs scan eligible points to find seeds. Coarse Paint scans the hit island on the finest graph. With M copies and N seed candidates, worst-case query cost O(P + MN + M² + ΣEᵢ). Ownership is nearest among reachable copies, not simply the nearest center. Masks attenuate edits without severing edges. Smooth and Relax snapshot the affected one-ring before writing. For stationary seed coordinates (Paint, Mask, Layer and Steady), a second or later query with at least 2,048 candidates can build a stroke-local grid. Only proximity seeds use it, never the picked triangle or coarse island. Expected O(N) bucket construction, O(V) extra rank storage for restricted sets, O(cells + bucket population) per indexed seed. Preserve candidate order on distance ties. Fall back for large bounds and moving positions. Global completion checks, snapshots and shading may still touch the full mesh.

@@ -173,6 +173,17 @@ For example, after inspecting a robot with an unrigged, disconnected part 2:
 - `view`: `Front` (default), `Right`, `Left`, `Back`, `Top`, `Bottom` or `Isometric`. `frame` defaults to 0 and renders a single 768 × 768 image. Instead, `frames` takes 2–8 frame numbers in the requested order, inclusive range 0–120. Sheets use 384 × 384 tiles, up to four per row, left to right then down. By default one camera fit covers all requested poses; `follow:true` pans between them at constant scale. Separate jobs refit independently, so exported pixels are not a fixed-camera numerical comparison between jobs.
 - The PNG uses the active subdivision level. The GLB uses that level and the full animation if present. The project keeps editable rest geometry, levels and motion. The frame request never bakes a pose. MCP returns a JSON text content block and one PNG image block. CLI returns only the JSON report; the PNG is on disk either way.
 
+### Tide
+
+[tools/tide.py](tide.py) emits two ordinary `clay_build` requests, not a separate renderer. From the repository root with a `jobs` workspace:
+
+```sh
+python tools/tide.py | python tools/clay_mcp.py --workspace jobs --run clay_build
+python tools/tide.py job-REPLACE/scene.clay.obj | python tools/clay_mcp.py --workspace jobs --run clay_build
+```
+
+Replace the second argument path with `files.project` from the first response. The first request applies Soft Paint then Firm Move on parts 201–215 and records Brush flex. Expect 467 paint changes and 522 Move changes. The second sets layer 2 to zero at rest, peaks at frame 38, and adds a 65% return at 86. Follow Bristles (13) while rendering. Use the project between jobs: an unscheduled layer is not carried by the first GLB. Compare with [the finished clip](../tide.glb).
+
 ### Kingfisher
 
 Use `kingfisher:true` with `clay_inspect`, `clay_pick` or `clay_build` instead of `expressive`, `source` or `primitives`. This builds Glance plus articulated ornaments. Reproduce the portrait and [bundled GLB](../kingfisher.glb) with `clay_build`:
@@ -545,6 +556,8 @@ print(trial['effects'], trial['files'])
 ```
 
 - `part` is required, one-based. No stroke affects a neighboring component, even with a very large radius. Locked parts reject geometry and paint strokes. Masks remain editable. A failed request writes no job artifacts.
+- All twelve brushes accept `falloff`: `Soft`, `Classic` (default), or `Firm`. Soft fades faster near the perimeter; Firm carries more influence toward the rim. This controls spatial weight, not pen pressure. Crease, Flatten, Polish and Relax recompute normals between path centers.
+- `pinBorder:true` is optional for Smooth and Relax only. It blocks movement on open edges and edges shared by more than two triangles. A fully open single triangle can report zero edits. It does not treat the brush footprint as a border.
 - `Smooth` averages neighboring positions. `Relax` removes the normal component of that movement to even out spacing without deliberately flattening the surface. Both require strength 0–1. Start around 0.15, inspect a new render, and compare the silhouette before repeating. Neither operation adds topology. Each uses the previous dab’s positions; Relax uses stroke-start normals. Smooth skips the normal calculation entirely.
 - `brush`: `Pinch` pulls points toward a center; `Crease` adds a narrow cut. `Flatten` projects toward a plane through the dab center; `Polish` trims peaks against a weighted local plane (negative strength fills valleys). These four sample the changing positions with stroke-start normals and scan the target component on every dab, O(S × D) for S active points and D samples. Start at strength 0.15 and inspect before increasing it. Avoid repeating the same center unintentionally.
 - `Layer` keeps the strongest influence per vertex within one stroke. Its optional `height` is a fraction of radius (0.01–0.50, default 0.15). A centered, full-strength unmasked dab of radius 0.2 at height 0.2 moves a point 0.04 working units along its starting normal. Negative strength carves. Repeating the same sample in one path does not stack relief; separate strokes do. Other brushes reject `height`.

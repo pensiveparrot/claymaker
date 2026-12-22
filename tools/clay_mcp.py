@@ -33,6 +33,8 @@ change = obj(dict(blendFromMask=dict(type='boolean',description='Capture painted
                   keys=dict(type='array', maxItems=119, items=dict(type='array', minItems=2, maxItems=2, items=dict(type='number')))))
 stroke = obj(dict(part=integer(1,65538), delta=dict(type='array',minItems=3,maxItems=3,items=dict(type='number',minimum=-2,maximum=2)),
                   brush=dict(enum=['Standard','Move','Clay','Layer','Pinch','Crease','Flatten','Polish','Smooth','Relax','Paint','Mask']),
+                  pinBorder=dict(type='boolean',description='Smooth or Relax only: hold vertices on open or non-manifold edges.'),
+                  falloff=dict(enum=['Soft','Classic','Firm'],description='Radial brush profile. Default Classic.'),
                   edgeDistance=dict(type='boolean',description='Connected Move only: use shortest edge paths for radius and falloff.'),
                   connected=dict(type='boolean',description='Follow in-radius edges from the eligible vertex nearest each dab center.'),
                   core=dict(type='number',minimum=0,maximum=.9,description='Move only: full-travel fraction of radius. Default 0.'),
@@ -159,6 +161,8 @@ def execute(config, tool, args):
     if sum(len(s['path']) for s in strokes) > 512:
         raise ValueError('Up to 512 dab centers per build')
     for s in strokes:
+        if 'pinBorder' in s and s['brush'] not in ('Smooth','Relax'):
+            raise ValueError('Pin borders applies to Smooth and Relax only')
         if 'edgeDistance' in s and (not s.get('connected') or s['brush']!='Move'):
             raise ValueError('Edge distance requires connected Move')
         if 'core' in s and s['brush']!='Move':

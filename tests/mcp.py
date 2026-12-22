@@ -44,6 +44,29 @@ with tempfile.TemporaryDirectory() as folder:
             assert not list(root.glob('job-*'))
             pieces=[seed]+[dict(shape=s,name=s,center=[0,i+1,0],size=[.6,.8,.3])
                            for i,s in enumerate(['Sphere','Torus','Cylinder','Capsule'])]
+            tip=dict(path=[[-.667,-.748,.203]],radius=.29,strength=.9)
+            curls=[dict(tip,part=p,brush='Move',delta=[-.045,.018,0],falloff='Firm') for p in range(201,216)]
+            wash=[dict(tip,part=p,brush='Paint',rgb=[19,104,120],falloff='Soft') for p in range(201,216)]
+            curl,_=call('clay_build',kingfisher=True,strokes=wash+curls,recordLayer='Brush flex')
+            assert all(curl['effects']) and curl['layers'][2]['points']==sum(curl['effects'][15:])
+            tide,_=call('clay_build',source=curl['files']['project'],layerEdit=dict(index=2,amount=0),layerPulse=dict(index=2,frame=38,amount=1,start=10,end=67,keys=[[86,.65],[110,0]]),focusJoint=13,follow=True,frames=[0,38,67,86])
+            clip=(root/tide['files']['glb']).read_bytes()
+            controls=json.loads(clip[20:20+int.from_bytes(clip[12:16],'little')])['extras']['clayMotion']
+            dx=controls['layers'][2]['delta'][1::4]
+            assert len(dx)==522 and abs(min(dx)+.045*.9)<1e-6 and max(dx)<0,'each strand moves once'
+            assert clip==(server.parents[1]/'tide.glb').read_bytes()
+            back,_=call('clay_inspect',source=tide['files']['glb'])
+            assert back['layers']==tide['layers'] and len(back['joints'])==23
+            call('clay_build',fail=True,strokes=[dict(curls[0],falloff='Fast')])
+            centers=[[0,0,.25],[.13,.04,.25]]
+            crease=dict(part=1,brush='Crease',strength=.85,radius=.42,path=centers)
+            multi,_=call('clay_build',primitives=[seed],strokes=[crease])
+            split,_=call('clay_build',primitives=[seed],strokes=[dict(crease,path=[c]) for c in centers])
+            assert multi['effects'][0]>0 and (root/multi['files']['project']).read_bytes()==(root/split['files']['project']).read_bytes(),'live normals between crease centers'
+            rim=dict(part=1,brush='Smooth',strength=.8,radius=2,path=[[0,0,0]],pinBorder=True)
+            protected,_=call('clay_build',source='pair.obj',strokes=[rim,dict(rim,brush='Relax'),dict(rim,pinBorder=False)])
+            assert protected['effects']==[0,0,3]
+            call('clay_build',source='pair.obj',fail=True,strokes=[dict(rim,brush='Clay')])
             bird,_=call('clay_build',kingfisher=True,focusJoint=3,frames=[0,30,45,65])
             assert len(bird['joints'])==23 and bird['parts']>310 and len(bird['layers'])==2
             assert (root/bird['files']['glb']).read_bytes()==(server.parents[1]/'kingfisher.glb').read_bytes()
@@ -349,6 +372,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 77 invalid jobs, Kingfisher byte match, Porcelain project and GLB byte match, local part subdivision, Rose paint and animated GLB byte match, eleven connected freehand brushes, four-track Breeze byte match, edge-distance Move, three-layer Glance cheek animation, connected Move on a folded sheet, Move core, multi-key and overlapping layer morphs, facial rig and pick, compound rotation, layer visibility and resumption, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 79 invalid jobs, Tide brush flex byte match, live Crease normals, pinned Smooth and Relax borders, Kingfisher byte match, Porcelain project and GLB byte match, local part subdivision, Rose paint and animated GLB byte match, eleven connected freehand brushes, four-track Breeze byte match, edge-distance Move, three-layer Glance cheek animation, connected Move on a folded sheet, Move core, multi-key and overlapping layer morphs, facial rig and pick, compound rotation, layer visibility and resumption, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

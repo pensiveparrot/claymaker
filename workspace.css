@@ -108,7 +108,7 @@ canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crossha
 #picker{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding-bottom:14px;margin-bottom:14px;border-bottom:1px solid #393b44}
 #picker button{font-size:11px;padding:8px 0}
 #picker button:last-child:nth-child(4n+1){grid-column:1/-1}
-#polishHelp,#relaxHelp{line-height:1.5;margin:0 0 12px;font-size:12px}
+#pinBorderHelp,#polishHelp,#relaxHelp{line-height:1.5;margin:0 0 12px;font-size:12px}
 #repairNote{color:var(--accent);border-left:3px solid;padding-left:10px}
 #brushes #paintBrush svg{stroke:var(--pigment)}
 #stampModes,#patterns{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin-bottom:9px}
@@ -227,9 +227,9 @@ dialog form{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 #exportGLB{border-color:#89563f;background:#402f2b;color:var(--accent)}
 #openSheet,#exportOFF,#exportSTL{margin-top:7px;border-color:#43464e}
 #geometryTitle{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
-#surfaceStroke,#steady,#frontOnly,#stayOnPart,#reverseStroke{width:100%;margin-bottom:7px;padding:6px;font-size:12px}
-#surfaceStroke:not([hidden]),#steady:not([hidden]),#frontOnly:not([hidden]),#stayOnPart:not([hidden]),#reverseStroke:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:34px}
-#surfaceStroke span,#steady span,#frontOnly span,#stayOnPart span,#reverseStroke span{font-weight:600}
+#pinBorder,#surfaceStroke,#steady,#frontOnly,#stayOnPart,#reverseStroke{width:100%;margin-bottom:7px;padding:6px;font-size:12px}
+#pinBorder:not([hidden]),#surfaceStroke:not([hidden]),#steady:not([hidden]),#frontOnly:not([hidden]),#stayOnPart:not([hidden]),#reverseStroke:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:34px}
+#pinBorder span,#surfaceStroke span,#steady span,#frontOnly span,#stayOnPart span,#reverseStroke span{font-weight:600}
 #capture #stlCount{font-size:13px}
 #reverseStroke[aria-pressed=true]{border-color:#ea8888;color:#ffbaba;background:#512a32}
 #sheetDialog{width:fit-content;max-width:96vw;padding:0;overflow:auto}

@@ -771,6 +771,14 @@ try {
   const rail=$('brushes').getBoundingClientRect(),activeBrush=$('polishBrush').getBoundingClientRect();
   check(activeBrush.left>=rail.left&&activeBrush.right<=rail.right&&activeBrush.bottom<=rail.bottom,'selected brush visible after palette selection');
   $('reverseStroke').click();check($('polishHelp').textContent.includes('Fill valleys'),'Polish reverse help');$('reverseStroke').click();
+  $('relaxBrush').click();check(!!$('pinBorder')&&!$('pinBorder').hidden,'pin border control');
+  $('pinBorder').click();check($('pinBorder').getAttribute('aria-pressed')==='true','accessible pinned border');
+  $('brushes').firstElementChild.click();check($('pinBorder').hidden,'hide unrelated smoothing option');
+  const beforeShift=encode(mesh);
+  canvas.onpointerdown({...e,shiftKey:true,pointerType:'pen',pressure:.55});
+  check(drag?.tool==='Smooth'&&drag.pinBorder&&encode(mesh)!==beforeShift,'Shift pen smoothing inherits pin borders');
+  canvas.onpointercancel({...e,type:'pointercancel'});check(encode(mesh)===beforeShift,'cancel pinned Shift smoothing');
+  $('smoothBrush').click();check(!$('pinBorder').hidden&&$('pinBorder').getAttribute('aria-pressed')==='true','Smooth shares Relax border preference');$('pinBorder').click();
   $('relaxBrush').click();check(brush==='Relax'&&$('reverseStroke').hidden,'tangential Relax controls');
   for(const b of $('brushes').children){
     b.click();const before=encode(mesh);stroke(30);check(before!==encode(mesh),b.textContent);

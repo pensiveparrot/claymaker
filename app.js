@@ -204,6 +204,7 @@ function controls(){
   $('reverseStroke').hidden=regionActive()||brush==='Move'||brush==='Smooth'||brush==='Relax';
   $('steady').hidden=brush!=='Standard'&&brush!=='Clay';
   $('relaxHelp').hidden=brush!=='Relax';
+  $('pinBorderHelp').hidden=$('pinBorder').hidden=brush!=='Smooth'&&brush!=='Relax';
   $('polishHelp').hidden=brush!=='Polish';
   if(brush==='Polish')$('polishHelp').textContent=reversed({},brush)?'Fill valleys below the local plane. Turn Reverse off to trim peaks.':'Trim peaks above the local plane. Reverse to fill valleys.';
   $('stayOnPart').hidden=$('frontOnly').hidden=regionActive();
@@ -234,6 +235,7 @@ function controls(){
   if(brush==='Move')mode=(edgeMode?'Edge Move · ':followSurface?'Connected Move · ':'Move · ')+$(moveMode).textContent+(fineMove?' · ¼ speed':'')+(+$('moveCore').value?` · ${$('moveCore').value}% core`:'');
   if(solo)mode+=' · Solo '+(solo.id+1);
   else if(!regionActive()&&partLock)mode+=' · One part';
+  if(!$('pinBorder').hidden&&$('pinBorder').getAttribute('aria-pressed')==='true')mode+=' · Pinned borders';
   if(!regionActive()&&frontOnly)mode+=' · Front';
   if(!$('surfaceStroke').hidden&&$('surfaceStroke').getAttribute('aria-pressed')==='true')mode+=' · Surface';
   if(mesh.levels[0].locks)mode+=' · Locks active';
@@ -644,6 +646,7 @@ for(const [name,path] of Object.entries(brushIcons)){
   if(name==='Mask'){button.id='maskBrush';button.title='Mask tools · M'}
   if(name==='Move'){button.id='moveBrush';button.title='Move · Free or constrained drag'}
   if(name==='Polish'){button.id='polishBrush';button.title='Polish · Trim peaks or fill valleys';button.setAttribute('aria-describedby','polishHelp')}
+  if(name==='Smooth')button.id='smoothBrush';
   if(name==='Relax'){button.id='relaxBrush';button.title='Relax · Even out spacing along the surface';button.setAttribute('aria-describedby','relaxHelp')}
   if(name==='Layer'){button.id='layerBrush';button.title='Layer · Limit buildup within each stroke · B';button.setAttribute('aria-describedby','layerHelp')}
   button.classList.toggle('active',name===brush);
@@ -793,6 +796,11 @@ $('steady').onclick=()=>{
   $('steady').firstElementChild.textContent=enabled?'On':'Off';
   notify(enabled?'Steady buildup · Lift to add another pass.':'Classic buildup · Retracing continues to raise the surface.');
 };
+$('pinBorder').onclick=()=>{
+  const button=$('pinBorder'),enabled=button.getAttribute('aria-pressed')!=='true';
+  button.setAttribute('aria-pressed',enabled);button.firstElementChild.textContent=enabled?'On':'Off';
+  controls();notify(enabled?'Smooth and Relax hold open borders in place.':'Smooth and Relax can move borders.');
+};
 $('surfaceStroke').onclick=()=>{
   const button=$('surfaceStroke'),enabled=button.getAttribute('aria-pressed')!=='true';
   button.setAttribute('aria-pressed',enabled);button.firstElementChild.textContent=enabled?'On':'Off';
@@ -902,6 +910,7 @@ canvas.onpointerdown=e=>{
   const tool=center?(e.ctrlKey?'Mask':e.shiftKey&&!erase?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:reversed(e,tool)?-1:1};
   if(center){
+    if(tool==='Smooth'||tool==='Relax')drag.pinBorder=$('pinBorder').getAttribute('aria-pressed')==='true';
     const target=tool==='Stamp'?stampTarget:tool,allLevels=target==='Paint';
     if(partLock||solo||locks){
       const {groups,labels}=meshIslands(mesh),id=labels[selection.vertex];

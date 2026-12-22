@@ -1247,6 +1247,24 @@ function smoothLinks(faces,size){
   const links={offsets,neighbors};
   smoothCache.set(faces,links);return links;
 }
+// Every incident triangle contributes one entry for each adjacent edge.
+// Count locally, then reset only touched slots; no edge map or sorting.
+function borderFlags(links){
+  if(links.border)return links.border;
+  const {offsets,neighbors}=links,size=offsets.length-1;
+  const flags=new Uint8Array(size),count=new Uint32Array(size);
+  for(let v=0;v<size;v++){
+    const end=offsets[v+1];
+    for(let k=offsets[v];k<end;k++)count[neighbors[k]]++;
+    for(let k=offsets[v];k<end;k++){
+      const w=neighbors[k];
+      if(!count[w])continue;
+      if(count[w]!==2)flags[v]=1;
+      count[w]=0;
+    }
+  }
+  return links.border=flags;
+}
 // Topology, not distance, determines connectivity. Use the finest graph so a
 // pick on a coarse triangle also selects all of its subdivision descendants.
 function meshIslands(mesh){
@@ -1606,9 +1624,10 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
       planeOffset=(x/sum-center[0])*plane[0]+(y/sum-center[1])*plane[1]+(z/sum-center[2])*plane[2];
     }
   }
-  const relax=tool==='Relax';
+  const relax=tool==='Relax';let pinned;
   if(tool==='Smooth'||relax) {
     links=smoothLinks(faces,mask.length);
+    if(stroke?.pinBorder)pinned=borderFlags(links);
     links.original??=new Float32Array(p.length);
     // Facing is an edit filter, not an adjacency boundary: a silhouette
     // point may read a neighbor that is itself ineligible for editing.
@@ -1631,6 +1650,7 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   const weights=owners&&!alpha?moveFalloff(stroke,radius,falloff):null;
   for(let point=0;point<total;point++) {
     const a=subset?subset[point]:point;
+    if(pinned?.[a])continue;
     const i=a*3,j=owners?owners[point]:indexForStroke?.owner?.[a]??nearestStamp(source,i,stamps,radius*radius);
     if(j<0)continue;
     const c=stamps[j],direction=directions?.[j];
