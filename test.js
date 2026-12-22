@@ -345,7 +345,9 @@ try {
   const penMask={...e,ctrlKey:true,pointerType:'pen',pressure:.5};
   canvas.onpointerdown(penMask);
   check($('ring').style.getPropertyValue('--force')==='0.225','effective pen strength');
+  const beforePressureChange=mesh.mask.slice();
   canvas.onpointermove({...penMask,pressure:1});
+  check(drag.pressure===1&&mesh.mask.every((v,i)=>v===beforePressureChange[i]),'stationary pressure sets next interpolation start without buildup');
   check($('ring').style.getPropertyValue('--force')==='0.45','pressure feedback while stationary');
   canvas.onpointermove({...penMask,clientX:e.clientX+42});
   check(typeof drag.indexForStroke==='function','mask uses active-level grid');
@@ -420,6 +422,7 @@ try {
   stroke(0,{ctrlKey:true});check(mesh.mask.some(Boolean),'mask');
   check(encode(decode(encode(mesh)))===encode(mesh),'round trip');
   $('clearMask').click();check(!mesh.mask.some(Boolean),'clear');
+  $('relaxBrush').click();check(brush==='Relax'&&$('reverseStroke').hidden,'tangential Relax controls');
   for(const b of $('brushes').children){
     b.click();const before=encode(mesh);stroke(30);check(before!==encode(mesh),b.textContent);
   }
@@ -502,7 +505,12 @@ try {
     try{
       check(gl.getError()===0&&rgba[3]===255&&edgeSource===mesh.faces,'WebGL');
       const previous=encode(mesh);
+      const repair=binarySTL({...legacy,faces:new Uint32Array([0,0,2,0,1,2])});
+      await openModel(new File([repair],'repair.stl'));
+      check(importDialog.open&&!$('repairNote').hidden&&$('repairNote').textContent.includes('1')&&pendingImport.faces.length===3,'review skipped STL face');
+      importDialog.close();
       await openModel(new File([binarySTL(legacy)],'sample.STL'));
+      check($('repairNote').hidden,'cleanup message resets');
       check(importDialog.open&&!$('stlNotes').hidden&&$('objNotes').hidden&&encode(mesh)===previous,'STL review before changes');
       $('confirmImport').click();check(mesh.mask.length===3&&mesh.levels[0].name==='sample','confirm STL');
       $('undo').click();check(encode(mesh)===previous,'undo STL import');

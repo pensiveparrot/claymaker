@@ -1,6 +1,7 @@
 """Run isolated, version-pinned third-party importer checks. No app dependencies."""
 import base64
 import hashlib
+import json
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Event, Thread
@@ -30,10 +31,28 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
     temp.mkdir()
     page = temp / 'index.html'
     scripts = []
-    for package, digest in SCRIPTS.items():
-        data = subprocess.check_output(['curl', '-fsSL', '--max-time', '45', 'https://cdn.jsdelivr.net/npm/' + package])
+    models = '--models' in sys.argv
+    if models:
+        sys.argv.remove('--models')
+
+    def download(url, digest):
+        data = subprocess.check_output(['curl', '-fsSL', '--retry', '2', '--max-time', '45', url])
         if hashlib.sha256(data).hexdigest() != digest:
-            sys.exit('Unexpected content: ' + package)
+            sys.exit('Unexpected content: ' + url)
+        return data
+
+    if models:
+        files = []
+        for record in (ROOT / 'tests/models.txt').read_text().splitlines():
+            digest, path = record.split()
+            name = Path(path).name
+            (temp / name).write_bytes(download('https://raw.githubusercontent.com/' + path, digest))
+            files.append(name)
+        (temp / 'files.json').write_text(json.dumps(files))
+    for package, digest in SCRIPTS.items():
+        if models and (not package.startswith('three@') or '/exporters/' in package):
+            continue
+        data = download('https://cdn.jsdelivr.net/npm/' + package, digest)
         path = temp / Path(package).name
         if path.suffix == '.wasm':
             # Supply the verified WebAssembly bytes directly to Assimp.
@@ -41,7 +60,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             data = b'const wasmBinary=Uint8Array.from(atob("' + base64.b64encode(data) + b'"),c=>c.charCodeAt(0));'
         path.write_bytes(data)
         scripts.append(path.name)
-    for path in [ROOT / 'mesh.js', ROOT / 'pose.js', ROOT / 'glb.js', ROOT / 'glb-import.js', ROOT / 'tests/interop.js']:
+    for path in [ROOT / 'mesh.js', ROOT / 'pose.js', ROOT / 'glb.js', ROOT / 'glb-import.js', ROOT / ('tests/models.js' if models else 'tests/interop.js')]:
         (temp / path.name).write_bytes(path.read_bytes())
         scripts.append(path.name)
     page.write_text('<!doctype html><meta charset=utf-8><pre id="report"></pre>' + ''.join(

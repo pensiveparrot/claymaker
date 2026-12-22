@@ -36,9 +36,18 @@ function glbWorldTransform(doc){
       }
       world=product;
     }
-    if(node.mesh===0&&!node.children?.length&&seen.size===doc.nodes.length)return world;
-    requireGLB(node.mesh===undefined&&node.children?.length===1,'export a single mesh without sibling nodes.');
-    id=node.children[0];
+    // Some static assets (Khronos Duck) include a leaf camera next to the
+    // mesh. Ignore only validated camera leaves, never another mesh or branch.
+    requireGLB(node.children===undefined||Array.isArray(node.children),'invalid child list.');
+    const children=(node.children||[]).filter(child=>{
+      const leaf=doc.nodes[child];
+      if(leaf?.camera===undefined||leaf.mesh!==undefined||leaf.children!==undefined)return true;
+      requireGLB(Number.isInteger(child)&&child>=0&&!seen.has(child)&&Number.isInteger(leaf.camera)&&leaf.camera>=0&&doc.cameras?.[leaf.camera],'invalid camera node.');
+      seen.add(child);return false;
+    });
+    if(node.mesh===0&&!children.length&&seen.size===doc.nodes.length)return world;
+    requireGLB(node.mesh===undefined&&children.length===1,'export a single mesh without sibling meshes.');
+    id=children[0];
   }
 }
 function importGLB(bytes){

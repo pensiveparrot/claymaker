@@ -1,6 +1,6 @@
 # ClayMaker
 
-A digital sculpting prototype that runs locally in your browser. Start with a shape or import an OBJ, GLB, binary STL or binary PLY, sculpt with a mouse, pen, touch, or keyboard, and take the mesh into another 3D app.
+A digital sculpting prototype that runs locally in your browser. Start with a shape or import an OBJ, GLB, binary STL or PLY, sculpt with a mouse, pen, touch, or keyboard, and take the mesh into another 3D app.
 
 ## Why I made ClayMaker
 
@@ -23,7 +23,7 @@ Open **Input & access** in the top bar. Settings are saved locally when browser 
 
 - **Stroke setups:** choose **Detail** for narrow, stabilized strokes, **Broad** for a gentle wide brush, or **Balanced** for the defaults. Select **Store** to replace **My setup** with your current radius, strength, stabilizer and falloff. Choose **My setup** to restore them without switching tools or colors. It stays in this browser when local storage is available.
 - **Precise adjustments:** use **− / +** beside Radius, Strength and Stabilizer to adjust by one pixel or one percentage point without dragging. These buttons work in both the inspector and the Space menu.
-- **Any input:** turn on **Reverse stroke** to carve with Standard, erase paint, or remove a brushed mask without holding a key. The setting stays on across compatible brushes; **Alt** temporarily flips it. Move and Smooth ignore it, and region masks have their own Subtract control.
+- **Any input:** turn on **Reverse stroke** to carve with Standard, erase paint, or remove a brushed mask without holding a key. The setting stays on across compatible brushes; **Alt** temporarily flips it. Move, Smooth and Relax ignore it, and region masks have their own Subtract control.
 - **Mouse or trackpad:** choose **Orbit** or **Pan** to drag anywhere, even over the model. Use **− / +** to zoom and **Draw** to return to the brush.
 - **Live strength:** during a stroke, the white arc outside the brush shows strength multiplied by the pressure response. Half a circle means 50% input strength, before falloff and masks. It updates even when a pen changes pressure without moving.
 - **Pen:** try **Light touch** for more strength at low pressure, **Firm** for a gentler stroke, or **Constant** to ignore pressure. Lower stroke spacing for denser marks. Closely spaced marks build up faster.
@@ -61,8 +61,8 @@ Drop a file onto the workspace or press **Ctrl+O**. Check the counts and select 
 
 - **OBJ:** Use triangles or convex quads. Quads are split into triangles. All objects become one mesh.
 - **GLB:** choose a static glTF 2.0 binary with one mesh and one triangle primitive. ClayMaker applies the node transforms, including parent groups, and corrects face winding for mirrored transforms. Keep **Import vertex colors** checked to convert linear `COLOR_0` RGB to opaque paint. Materials, textures, alpha and custom normals are not imported.
-- **Binary PLY:** import indexed triangles or convex quads with optional 8-bit RGB. Leave **Import vertex colors** checked to keep the paint, or turn it off to sculpt bare geometry. Color OBJ offers the same choice. Importing is undoable.
-- **Binary STL:** ClayMaker joins corners with exactly matching coordinates so you can sculpt across triangles. Touching shells may share vertices. Nearby but unequal coordinates stay separate. Convert ASCII STL to binary first.
+- **ASCII or binary PLY:** import indexed triangles or convex quads with optional 8-bit RGB. Leave **Import vertex colors** checked to keep the paint, or turn it off to sculpt bare geometry. Color OBJ offers the same choice. Importing is undoable.
+- **Binary STL:** ClayMaker joins corners with exactly matching coordinates so you can sculpt across triangles. Touching shells may share vertices. Nearby but unequal coordinates stay separate. The import review reports skipped triangles with repeated corners. Files with no remaining triangles are rejected. This does not repair all invalid geometry. Convert ASCII STL to binary first.
 - UVs, materials, groups, and custom normals aren’t imported. Make sure faces point outward.
 - Limits: **16 MB**, **65,538 vertices**, and **131,072 triangles** after splitting.
 
@@ -70,11 +70,44 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 ![Color PLY import with an option to keep or discard vertex colors](ply.png)
 
-**GLB compatibility:** one embedded buffer, one node or a single parent chain, float XYZ and optional float or normalized 8/16-bit unsigned color channels. Indexed and non-indexed triangles are supported. Flatten multi-object scenes and remove animation, skins, morphs and compression before exporting. ClayMaker does not load external buffers, sparse accessors or separate `.gltf` files. [See the GLB import review](glb-open.png).
+**GLB compatibility:** one embedded buffer, one mesh node or a single parent chain (leaf cameras beside the mesh are ignored), float XYZ and optional float or normalized 8/16-bit unsigned color channels. Indexed and non-indexed triangles are supported. Flatten multi-object scenes and remove animation, skins, morphs and compression before exporting. ClayMaker does not load external buffers, sparse accessors or separate `.gltf` files. [See the GLB import review](glb-open.png).
 
-**PLY compatibility:** binary 1.0, little- or big-endian, header up to 16 KB, vertices before faces. XYZ can be floats or doubles; `red`, `green`, `blue` must be unsigned bytes if present. Other scalar vertex attributes, including alpha, are ignored. Faces must have just one `vertex_indices` or `vertex_index` list with an unsigned byte count and 32-bit integer indices. ASCII files, point clouds and extra face properties are not supported. [See the STL import dialog](stl.png).
+**PLY compatibility:** ASCII 1.0 (one vertex or face per line, up to 65,536 characters) or binary 1.0 (little- or big-endian), header up to 16 KB, vertices before faces. XYZ can be floats or doubles; `red`, `green`, `blue` must be unsigned bytes if present. Other scalar vertex attributes, including alpha, are ignored. Faces must have just one `vertex_indices` or `vertex_index` list with an unsigned byte count and 32-bit integer indices. Point clouds and extra face properties are not supported. [See the STL import dialog](stl.png).
 
 ## Interoperability evidence
+
+### Downloaded models: what really came back?
+
+**12 files from six public repositories.** Eleven imported, reopened as editable projects and passed **44/44 geometry comparisons**. One unsupported animation was correctly rejected, not counted as a successful import. This suite is separate from the generated fixtures below. These are complete public sample files, not tests performed inside the original desktop software.
+
+| Source and sample | Input | Triangles checked | Largest absolute coordinate difference¹ |
+|---|---|---:|---:|
+| [Khronos Box](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Box) | GLB | 12 | 1.1102e−16 |
+| [Khronos BoxVertexColors](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/BoxVertexColors) | GLB | 12 | 0 |
+| [Khronos Duck](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/Duck) | GLB | 4,212 | 8.2782e−8 |
+| [Assimp Spider](https://github.com/assimp/assimp/tree/master/test/models/STL) | Binary STL | 1,312 of 1,368 | 0 after cleanup |
+| [Three.js WaltHead](https://github.com/mrdoob/three.js/tree/dev/examples/models/obj/walt) (Blender 2.54 header) | OBJ | 16,160 | 1.9073e−6 |
+| [Three.js Lucy100k](https://github.com/mrdoob/three.js/tree/dev/examples/models/ply/binary) | Binary PLY | 100,000 | 3.0518e−5 |
+| [Trimesh featuretype](https://github.com/mikedh/trimesh/tree/main/models) | Binary STL | 3,476 | 1.1921e−7 |
+| [Trimesh bunny](https://github.com/mikedh/trimesh/tree/main/models) | ASCII PLY | 16,301 | 1.4901e−8 |
+| [Trimesh box](https://github.com/mikedh/trimesh/tree/main/models) | Binary STL | 8,954 | 1.1921e−7 |
+| [libigl armadillo](https://github.com/libigl/libigl-tutorial-data) | OBJ | 86,482 | 5.9605e−8 |
+| [Common 3D Test Models spot](https://github.com/alecjacobson/common-3d-test-models/tree/master/data) | OBJ | 5,856 | 1.1921e−7 |
+| [Khronos CesiumMilkTruck](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CesiumMilkTruck) | Animated GLB | Rejected | Not compared |
+
+¹ Rounded, in each file’s source units. These are not percentages or necessarily meters. See [raw per-output measurements](tests/models-results.txt), [source paths and SHA-256 digests](tests/models.txt) and [comparison code](tests/models.js). Models remain at their original sources under their respective terms; the repository does not bundle them.
+
+**Reproduce:** run `python tests/interop.py --models` from the repository root with Python 3, curl and Edge, or append a Chromium executable path. The runner downloads each model from `https://raw.githubusercontent.com/` plus its manifest path, verifies the exact bytes, and serves the temporary files only on localhost. If an upstream branch changes its sample, verification stops rather than silently testing a different file. Expected final line:
+
+```text
+11 models; 44 geometry comparisons; 1 expected rejection. PASS
+```
+
+**What counts as passing?** Three.js r128 independently reads the original sample, applying GLB world transforms. ClayMaker imports the same bytes, saves a `.clay.obj`, reopens it and must reproduce identical project text. Three.js then reads that project as OBJ plus fresh GLB, PLY and STL exports from the reopened project. Each of the four paths must match the reference corner count, order and XYZ positions. That covers **242,777 triangles per path**. The maximum absolute error must not exceed `0.000001 × max(1, largest absolute source coordinate)` for that model. This measures geometry, not textures, animation, vertex identity, colors or third-party preservation of editing metadata.
+
+**What failed at first?** Duck’s sibling camera blocked a valid mesh. The bunny used text rather than binary PLY. Spider stopped at triangle 925. A separate scan of the expanded Spider input found 56 triangles with repeated corners. The test requires ClayMaker to report exactly 56 skips, and compares every remaining triangle. No other model receives that exception. CesiumMilkTruck still requires conversion to one static mesh.
+
+### Generated fixtures and independent readers
 
 **148 checks passed: 103 independent geometry imports, 16 color PLY returns, 8 GLB returns, 8 STL returns and 13 editable project round trips.** These are parser tests in Edge, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
 
@@ -184,6 +217,14 @@ Press **L** to open Studio and choose **Create model sheet**. Start with **Techn
 ClayMaker centers the active subdivision level in each tile at a shared scale. Paint, material, and lighting are included. Choose a dark, light, or transparent background and toggle labels before downloading. Your working camera stays in place.
 
 ![Model sheet preview with four views of a twisted column](sheet.png)
+
+## Even out point spacing with Relax
+
+Choose **Relax** beside Smooth, or press **Space** and choose it from the brush palette. Use low strength over crowded points after a Move stroke. Turn on **Stay on part** when surfaces overlap. Relax removes the normal component of each smoothing displacement, so points move along the local tangent plane instead of directly flattening the surface. Repeated strokes can still change curved surfaces and open boundaries. It does not add vertices or remesh.
+
+Relax uses the same pressure, strength, stabilization, masks and symmetry as other strokes. **Shift** temporarily switches to regular Smooth. With a pen, changing pressure without moving now sets the starting strength for the next segment without adding another dab.
+
+![Relax brush on Woodland, with Stay on part enabled](relax.png)
 
 ## Move straight without holding a key
 
@@ -341,7 +382,9 @@ ClayMaker edits one mesh at a time. It does not yet support native ZBrush projec
 
 Use a failing test first for changed behavior, then implement and refactor with the suite green. Run `python tests/browser.py` for both workspace sizes and the exchange tests offline (same browser argument as above). Open `index.html?test` in a separate tab for workspace regressions and [tests/exchange.html](tests/exchange.html) for binary STL and PLY layout, source coordinates and brush math. Both titles should change to `PASS`. The workspace tests modify the mesh in that tab. Register geometry readers in `meshReaders` and writers in `geometryWriters` in `app.js`; test the bytes and an independent reader before claiming compatibility.
 
-Smooth now caches triangle neighbors per topology. With **V** vertices, **F** triangles and **S** symmetry copies, setup costs O(V + F) time and space. A warm dab scans vertices and visits only the selected neighbors: O(V × S + selected neighbor entries). It still has a full-mesh worst case. Binary STL writing is O(F) with exactly 84 + 50 × F output bytes. Reading and welding takes expected O(F) time with a coordinate map and O(V + F) storage. These bounds apply to those operations, not the entire app.
+**Smooth regression benchmark:** [tests/smooth-benchmark.html](tests/smooth-benchmark.html) times 40 broad dabs on 65,538 points. The new loop reads each neighbor index once for XYZ rather than three times. Edge medians over seven runs after warmup: **113.30 ms** with `mesh.js` from `1a34718` versus **89.70 ms** now. For the baseline, put that earlier `mesh.js` alongside a temporary `tests/` folder containing the same benchmark. Both runs matched the scalar reference at every final coordinate. This excludes normal reconstruction, picking and rendering.
+
+Smooth and Relax cache triangle neighbors per topology. With **V** vertices, **F** triangles and **S** symmetry copies, setup costs O(V + F) time and space. A warm dab scans vertices and visits only the selected neighbors: O(V × S + selected neighbor entries). It still has a full-mesh worst case. Binary STL writing is O(F) with exactly 84 + 50 × F output bytes. Reading and welding takes expected O(F) time with a coordinate map and O(V + F) storage. These bounds apply to those operations, not the entire app.
 
 **Move benchmark:** [tests/move-benchmark.html](tests/move-benchmark.html) compares 100 mirrored drag samples on 65,538 vertices. Both paths cache the selection and include deformation, setup and normal recalculation. In Edge the median of seven runs was **253.00 ms** rebuilding all normals versus **9.40 ms** updating affected normals. Final positions and normals matched exactly. Picking, GPU uploads and rendering are not timed.
 

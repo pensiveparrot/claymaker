@@ -186,7 +186,8 @@ function controls(){
   $('radialMode').setAttribute('aria-pressed',radial);
   Array.from($('symAxes').children).forEach((button,k)=>button.setAttribute('aria-pressed',radial?radialAxis===k:!!(mirrors&(1<<k))));
   $('currentBrush').textContent=brush;
-  $('reverseStroke').hidden=regionActive()||brush==='Move'||brush==='Smooth';
+  $('reverseStroke').hidden=regionActive()||brush==='Move'||brush==='Smooth'||brush==='Relax';
+  $('relaxHelp').hidden=brush!=='Relax';
   $('stayOnPart').hidden=regionActive();
   for(const item of $('brushes').children)item.setAttribute('aria-pressed',item.textContent===brush);
   $('stampTools').hidden=brush!=='Stamp';
@@ -450,6 +451,7 @@ const brushIcons={
   Layer:'M2 17h4V9h12v8h4 M2 21h20 M6 5h12 M12 2v6',
   Crease:'M2 6h5l5 14 5-14h5 M12 3v8',
   Smooth:'M2 8q5-5 10 0t10 0 M2 13q5-5 10 0t10 0 M2 18q5-5 10 0t10 0',
+  Relax:'M2 17Q12 6 22 17M3 8h18M7 4 3 8l4 4m10-8 4 4-4 4',
   Mask:'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 3v18 M5 7h7M3 11h9M4 15h8M7 19h5',
   Pinch:'M2 12h7l-4-4m4 4-4 4M22 12h-7l4-4m-4 4 4 4M12 4v16',
   Flatten:'M3 18h18M5 14h14M12 3v8m-4-4 4 4 4-4',
@@ -463,12 +465,13 @@ for(const [name,path] of Object.entries(brushIcons)){
   if(name==='Paint'){button.id='paintBrush';button.title='Vertex paint · P'}
   if(name==='Mask'){button.id='maskBrush';button.title='Mask tools · M'}
   if(name==='Move'){button.id='moveBrush';button.title='Move · Free or constrained drag'}
+  if(name==='Relax'){button.id='relaxBrush';button.title='Relax · Even out spacing along the surface';button.setAttribute('aria-describedby','relaxHelp')}
   if(name==='Layer'){button.id='layerBrush';button.title='Layer · Limit buildup within each stroke · B';button.setAttribute('aria-describedby','layerHelp')}
   button.classList.toggle('active',name===brush);
   button.onclick=()=>{
     $('brushes').querySelector('.active').classList.remove('active');button.classList.add('active');brush=name;controls();
     $('navDraw').click();
-    if(['Stamp','Paint','Mask','Layer','Move'].includes(brush))$('sculptMode').click();
+    if(['Stamp','Paint','Mask','Layer','Move','Relax'].includes(brush))$('sculptMode').click();
   };
   $('brushes').append(button);
   const shortcut=button.cloneNode(true);shortcut.removeAttribute('id');
@@ -598,7 +601,7 @@ reverseStroke.onclick=()=>{
 };
 function reversed(e,tool){
   const latched=!e.ctrlKey&&!reverseStroke.hidden&&reverseStroke.getAttribute('aria-pressed')==='true';
-  return tool!=='Move'&&tool!=='Smooth'&&!!e.altKey!==latched;
+  return tool!=='Move'&&tool!=='Smooth'&&tool!=='Relax'&&!!e.altKey!==latched;
 }
 function cursor(e){
   pointer=[e.clientX,e.clientY];
@@ -690,6 +693,12 @@ function movePointer(e){
   let [x,y]=cursor(e);if(!drag) return;
   if(drag.region){traceRegion(x,y);return}
   if(drag.imprint){previewStamp(e,x,y);return}
+  if(drag.center&&drag.tool!=='Move'&&e.pointerType==='pen'){
+    // A pressure-only sample is the starting force for the next segment, not
+    // another dab. Compare raw coordinates, not the lagging stabilizer tip.
+    if(x===(drag.penX??drag.x)&&y===(drag.penY??drag.y))drag.pressure=strokePressure(e);
+    drag.penX=x;drag.penY=y;
+  }
   if(drag.center&&drag.tool!=='Move'&&drag.leash){
     const dx=x-drag.x,dy=y-drag.y,distance=Math.hypot(dx,dy);
     const length=Math.min(drag.leash,distance);
@@ -793,10 +802,12 @@ const meshReaders={
   glb:{title:'Binary glTF 2.0',read:importGLB,binary:true},
   obj:{title:'Wavefront OBJ',read:importOBJ},
   stl:{title:'Binary STL',read:importSTL,binary:true},
-  ply:{title:'Binary PLY',read:importPLY,binary:true}
+  ply:{title:'PLY 1.0',read:importPLY,binary:true}
 };
 function reviewImport(data,format='obj'){
   pendingImport=data;
+  $('repairNote').hidden=!data.skippedFaces;
+  $('repairNote').textContent=data.skippedFaces?`Skipped ${data.skippedFaces.toLocaleString()} STL ${data.skippedFaces===1?'triangle':'triangles'} with repeated corners. Cancel to keep the original sculpt.`:'';
   $('importFormat').textContent=meshReaders[format].title;
   for(const id of Object.keys(meshReaders))$(id+'Notes').hidden=id!==format;
   $('colorOption').hidden=!data.paint.some(Boolean);
@@ -821,7 +832,7 @@ async function openModel(file){
     if(project){
       try{data=decode(text)}catch{throw Error('Invalid Claymaker project. Check the original file.')}
     }else{
-      if(!reader)throw Error('Choose a project, OBJ, GLB, binary STL or binary PLY file.');
+      if(!reader)throw Error('Choose a project, OBJ, GLB, binary STL or PLY file.');
       data=reader.read(bytes??text);
     }
     const name=file.name.replace(/(\.clay)?\.[^.]+$/i,'')||'Sculpt';

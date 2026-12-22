@@ -223,5 +223,20 @@ test('hierarchical picking skips blocks without changing nearest hits or padded 
     assert(a.vertex===b.vertex&&String(full)===String(fast));
   }
 });
+test('ASCII PLY reads colors, extra fields, exponents and rejects malformed records',()=>{
+  const header='ply\r\nformat ascii 1.0\nelement vertex 3\nproperty float z\nproperty double x\nproperty float y\nproperty float confidence\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nelement face 1\nproperty list uchar int vertex_indices\nend_header\n';
+  const data='0 1e1 0 .5 25 75 255\n0 12 0 1 0 0 0\n0 10 2 1 0 0 0\n3 0 1 2';
+  const parse=s=>importPLY(new TextEncoder().encode(header+s).buffer),m=parse(data);
+  assert(m.paint.slice(0,4).join()==='25,75,255,255'&&obj(m).startsWith('v 10 0 0'));
+  for(const bad of [data+' 1',data.slice(0,-2),data.replace('255','256'),data.replace('1e1','NaN'),data.replace('3 0','3 -1')]){
+    let failed=false;try{parse(bad)}catch{failed=true}assert(failed);
+  }
+});
+test('Relax redistributes tangentially with mask and pressure falloff',()=>{
+  const m=singleLevel(new Float32Array([0,0,0,2,0,1,0,2,1]),new Float32Array([.5,1,1]),new Uint32Array([0,1,2]));
+  const n=new Float32Array([0,0,1,0,0,1,0,0,1]);
+  dab(m,n,'Relax',[0,0,0],4,.5,symmetryGroup());
+  assert(m.p.join()==='0.25,0.25,0,2,0,1,0,2,1');
+});
 document.title=failures.join('; ')||'PASS';
 </script>

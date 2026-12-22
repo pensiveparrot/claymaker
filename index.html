@@ -10,7 +10,7 @@
 <a class="skipLink" href="#viewport">Skip to sculpting canvas</a>
 <header>
   <button id="about" aria-label="About ClayMaker" title="About ClayMaker"><b><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 1 30 9 23 13 16 9 9 13v7l7 4 14-8v8l-14 8L2 24V9z"/></svg>ClayMaker <small>ⓘ</small></b></button>
-  <button id="newMesh" title="Choose a base mesh">＋ New</button><button id="openFile" title="Open project, OBJ, GLB, binary PLY or binary STL · Ctrl+O">Open / Import</button>
+  <button id="newMesh" title="Choose a base mesh">＋ New</button><button id="openFile" title="Open project, OBJ, GLB, PLY or binary STL · Ctrl+O">Open / Import</button>
   <input hidden type="file" id="file" accept=".clay,.obj,.stl,.ply,.glb">
   <div class="history"><button id="undo" title="Undo · Ctrl+Z">↶ Undo</button><button id="redo" title="Redo · Ctrl+Y">↷ Redo</button></div>
   <button id="preferences" title="Input & accessibility" aria-haspopup="dialog">Input &amp; access</button>
@@ -125,6 +125,7 @@
     <div id="dock">
      <div id="settings">
       <h2>Brush <span id="currentBrush"></span></h2>
+      <p id="relaxHelp" hidden>Slide points along the surface to even out spacing. Use low strength to keep ridges sharp.</p>
       <button id="stayOnPart" aria-pressed="false" title="Keep each stroke and its symmetry copies on the connected part where it starts">Stay on part <span aria-hidden="true">Off</span></button>
       <button id="reverseStroke" aria-pressed="false" title="Reverse brush direction without holding Alt. Alt temporarily flips this setting.">Reverse stroke <span aria-hidden="true">Off</span></button>
       <div id="stampTools" hidden>
@@ -313,7 +314,7 @@
   <p>I haven’t tested ZBrush because I don’t support these companies. Try it out yourself and see!</p>
   <form method="dialog"><button>Back to sculpting</button></form>
 </dialog>
-<div id="dropHint" hidden><strong>Drop to open</strong>Project, OBJ, GLB, binary PLY or STL · 16 MB max</div>
+<div id="dropHint" hidden><strong>Drop to open</strong>Project, OBJ, GLB, PLY or binary STL · 16 MB max</div>
 <div id="notice" hidden role="status"></div>
 <dialog id="importDialog" aria-labelledby="importTitle">
   <h2 id="importFormat">Wavefront OBJ</h2>
@@ -323,6 +324,7 @@
   <label id="colorOption" hidden><input type="checkbox" id="keepColors" checked> Import vertex colors</label>
   <p id="plyNotes" hidden>Triangles and quads become one sculpt. RGB is imported as opaque paint. Alpha, UVs and custom normals are not retained.</p>
   <p id="glbNotes" hidden>Static glTF mesh in meters. Node transforms are applied. Vertex RGB becomes opaque paint. Textures, materials, alpha and custom normals are not retained.</p>
+  <p id="repairNote" role="status" hidden></p>
   <p id="stlNotes" hidden>Matching corners are welded into shared vertices, even across touching shells. Normals are rebuilt. STL does not specify units or preserve paint.</p>
   <p id="objNotes">Import as one sculpt. Quads become triangles. Normalized RGB vertex colors are supported. UVs, materials, groups and custom normals are not retained.</p>
   <p>Scale and placement are restored on export. Undo brings back your previous sculpt.</p>

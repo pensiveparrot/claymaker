@@ -1,0 +1,29 @@
+<!doctype html><meta charset="utf-8"><title>Smooth brush benchmark</title>
+<pre id="result"></pre><script src="../mesh.js"></script><script>
+'use strict';
+// Check each vertex against the previous scalar-per-axis summation rule.
+const model=subdivide(sphere()),sym=symmetryGroup(),center=[0,0,1],radius=.85;
+const n=new Float32Array(model.p.length),samples=[];
+function scalar(m){
+  const {p,faces,mask}=m,original=p.slice(),{offsets,neighbors}=smoothLinks(faces,mask.length);
+  for(let a=0;a<mask.length;a++){
+    const i=3*a,d=(p[i]**2+p[i+1]**2+(1-p[i+2])**2)/(radius*radius);
+    if(d>=1)continue;
+    const amount=.45*(1-d)**2*(1-mask[a]);
+    for(let k=0;k<3;k++){
+      let sum=0;
+      for(let j=offsets[a];j<offsets[a+1];j++)sum=Math.fround(sum+original[3*neighbors[j]+k]);
+      p[i+k]+=(sum/(offsets[a+1]-offsets[a])-p[i+k])*amount;
+    }
+  }
+}
+const expected=snapshot(model);
+for(let i=0;i<40;i++)scalar(expected);
+for(let run=0;run<8;run++){
+  const m=snapshot(model),start=performance.now();
+  for(let i=0;i<40;i++)dab(m,n,'Smooth',center,radius,.45,sym);
+  if(run)samples.push(performance.now()-start);
+  if(!m.p.every((v,i)=>Object.is(v,expected.p[i])))throw Error('Smooth mismatch');
+}
+result.textContent=`PASS: ${model.mask.length} points, 40 Smooth dabs, median ${samples.sort((a,b)=>a-b)[3].toFixed(2)} ms`;
+</script>

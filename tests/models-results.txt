@@ -1,0 +1,14 @@
+Box.glb: 1664 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL: 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16
+BoxVertexColors.glb: 1924 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL: 0.0000 / 0.0000 / 0.0000 / 0.0000
+Duck.glb: 120484 bytes; 2399 vertices; 4212 triangles; max errors project/GLB/PLY/STL: 8.2782e-8 / 8.2782e-8 / 8.2782e-8 / 8.2782e-8
+CesiumMilkTruck.glb: expected rejection: GLB: use an uncompressed static glTF 2.0 mesh.
+Spider_binary.stl: 56 of 1368 triangles have repeated corners; compare remaining triangles only.
+Spider_binary.stl: 68484 bytes; 722 vertices; 1312 triangles; max errors project/GLB/PLY/STL: 0.0000 / 0.0000 / 0.0000 / 0.0000
+WaltHead.obj: 1071914 bytes; 8146 vertices; 16160 triangles; max errors project/GLB/PLY/STL: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073
+Lucy100k.ply: 1900227 bytes; 50002 vertices; 100000 triangles; max errors project/GLB/PLY/STL: 0.000030518 / 0.000030518 / 0.000030518 / 0.000030518
+featuretype.STL: 173884 bytes; 2010 vertices; 3476 triangles; max errors project/GLB/PLY/STL: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7
+bunny.ply: 658744 bytes; 8171 vertices; 16301 triangles; max errors project/GLB/PLY/STL: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8
+box.STL: 447784 bytes; 4455 vertices; 8954 triangles; max errors project/GLB/PLY/STL: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7
+armadillo.obj: 4036311 bytes; 43243 vertices; 86482 triangles; max errors project/GLB/PLY/STL: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8
+spot.obj: 330624 bytes; 2930 vertices; 5856 triangles; max errors project/GLB/PLY/STL: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7
+11 models; 44 geometry comparisons; 1 expected rejection. PASS
