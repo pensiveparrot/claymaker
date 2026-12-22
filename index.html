@@ -397,6 +397,15 @@
   <label for="blendRadius">Parent blend radius</label>
   <input type="number" id="blendRadius" min="0" max="20" step="0.01" aria-describedby="blendHelp">
   <p id="blendHelp">0 is rigid. Raise to soften the attachment near the pivot. Requires a parent.</p>
+  <details id="weightTools">
+    <summary>Painted weights</summary>
+    <p id="weightHelp">Paint a Mask before opening Animate. Dark areas follow the parent. Clear areas follow this joint. Replaces the radius on this joint only.</p>
+    <button id="maskBlend" aria-describedby="weightHelp">Use mask as weights</button>
+    <button id="showInfluence" aria-pressed="false" aria-describedby="weightLegend">Show influence</button>
+    <p id="weightLegend">On this joint: bright follows the joint, dark follows its parent. Other joints dim.</p>
+    <button id="clearBlend">Reset to rigid</button>
+    <p role="status" id="blendInfo"></p>
+  </details>
   <label for="hingeAxis">Rotation axis</label>
   <select id="hingeAxis"><option value="0">X · Tilt</option><option value="1">Y · Turn</option><option value="2">Z · Roll</option></select>
   <div class="transport"><button id="prevKey" aria-label="Previous keyframe">‹ ◆</button><button id="setKey">Key here</button><button id="nextKey" aria-label="Next keyframe">◆ ›</button></div>

@@ -81,6 +81,12 @@ function inkDancer(){
   }
   // Turned purple display stand, gold rim and ankle boot.
   sweep(0x745e96,[[229,447,0],[229,447,118,95],[229,449,124,98],[229,454,126,100],[229,470,126,100],[229,475,120,96],[229,475,0]],0,56);
+  // Lavender top, lighter bevel and deep violet foot of the turned base.
+  const glaze=[[169,151,201],[155,137,191],[166,145,200],[125,101,164],[93,74,128],[78,61,110]];
+  for(let v=0;v<p.length/3;v++){
+    const [r,g,b]=glaze[Math.min(5,Math.ceil(v/56))];
+    colors[4*v]=r;colors[4*v+1]=g;colors[4*v+2]=b;
+  }
   sweep(0x9882ba,[[229,446,0],[229,446,116,94],[229,448,123,99],[229,451,125,100],[229,452,0]],0,56);
   sweep(gold,[[229,467,0],[229,467,127,101],[229,469,127,101],[229,469,0]],0,56);
   for(let i=1;i<p.length;i+=3)p[i]-=p[i+1]*.23;

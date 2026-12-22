@@ -658,6 +658,11 @@ try {
   $('redo').click();stroke(30,{altKey:true});check(encode(mesh)!==painted,'erase paint');
   const erased=encode(mesh),eraser={pointerType:'pen',button:5,pressure:1},cameraBefore=[panX,panY];
   for(const button of $('brushes').children){
+    if(button.textContent==='Pinch'){
+      button.click();canvas.onpointerdown({...e,...eraser});
+      check(drag.tool==='Pinch'&&drag.sign===-1&&mesh.p.some((v,i)=>i%3===0&&Math.abs(v)>Math.abs(drag.before.p[i])),'inverted pen spreads Pinch');
+      canvas.onpointercancel({...e,type:'pointercancel'});check(encode(mesh)===erased,'cancel spreading');continue;
+    }
     if(!['Standard','Clay','Layer','Crease'].includes(button.textContent))continue;
     button.click();const top=hit(x,y)[2];canvas.onpointerdown({...e,...eraser});
     check(drag?.sign===-1&&(brush==='Crease'?hit(x,y)[2]>top:hit(x,y)[2]<top),'inverted tip reverses '+brush);

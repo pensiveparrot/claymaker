@@ -6,7 +6,13 @@ function rigRemap(rig){
   const ids=new Uint8Array(rig.runs.at(-1)[0]),runs=[];
   let start=0,count=0;
   for(const [end,id] of rig.runs){ids.fill(id,start,end);start=end}
-  return {rig:{...rig,runs},append(v){
+  const result={...rig,runs};
+  if(rig.parentWeights)result.parentWeights=[];
+  return {rig:result,append(v,other=v){
+    if(result.parentWeights){
+      const w=rig.parentWeights;
+      result.parentWeights.push(ids[v]===ids[other]?Math.round((w[v]+w[other])/2):w[v]);
+    }
     const id=ids[v],last=runs.at(-1);count++;
     if(last?.[1]===id)last[0]=count;else runs.push([count,id]);
   }};
@@ -43,9 +49,9 @@ function subdivide({p, faces, mask, levels=[],paint}, spherical=false) {
   const bindings=rigRemap(cages[0]?.rig);
   if(bindings){
     for(let v=0;v<mask.length;v++)bindings.append(v);
-    // Bound islands are rigid. For a mixed edge in an external project,
+    // Average painted influence within a joint. For a mixed edge,
     // break the equal-weight tie by the lower original vertex index.
-    for(let i=0;i<parents.length;i+=2)bindings.append(Math.min(parents[i],parents[i+1]));
+    for(let i=0;i<parents.length;i+=2)bindings.append(Math.min(parents[i],parents[i+1]),Math.max(parents[i],parents[i+1]));
     cages[0]={...cages[0],rig:bindings.rig};
   }
   return atLevel({positions:new Float32Array(v),weights:new Float32Array(weights),paint:colors,levels:cages},levels.length);
@@ -475,7 +481,8 @@ function activeRuns(runs,count){
   return active;
 }
 // Distance in rest space. The parent owns the pivot, the child the outer rim.
-function hingeWeight(p,i,joint,hinge){
+function hingeWeight(p,i,joint,hinge,parentWeights){
+  if(hinge[2]==='mask')return 1-parentWeights[i/3]/255;
   const x=p[i]-joint[2],y=p[i+1]-joint[3],z=p[i+2]-hinge[1],r=hinge[2];
   const d=x*x+y*y+z*z;
   if(d>=r*r)return 1;
@@ -487,14 +494,32 @@ function setBlend(rig,id,radius){
   if(!radius&&!rig.hinges)return;
   rig.hinges??=rig.joints.map(()=>[2,0]);
   if(radius)rig.hinges[id][2]=radius;else rig.hinges[id].length=2;
+  if(rig.parentWeights&&!rig.hinges.some(h=>h[2]==='mask'))delete rig.parentWeights;
+}
+// Capture once: later edits to protection must never change the animation.
+function captureWeights(rig,id,mask){
+  setBlend(rig,id,'mask');
+  const bytes=rig.parentWeights??=Array(mask.length).fill(0);
+  let start=0,count=0;
+  for(const [end,bone] of rig.runs){
+    if(bone===id)for(let i=start;i<end;i++){
+      bytes[i]=Math.round(mask[i]*255);if(bytes[i])count++;
+    }
+    start=end;
+  }
+  return count;
 }
 function validateRig(rig,count){
   const fail=()=>{throw Error('Invalid animation rig')};
   if(!rig||!Array.isArray(rig.joints)||!Array.isArray(rig.runs)||!rig.joints.length||rig.joints.length>128||rig.runs.length>count)fail();
   if(rig.hinges!==undefined){
     if(!Array.isArray(rig.hinges)||rig.hinges.length!==rig.joints.length)fail();
-    for(const h of rig.hinges)if(!Array.isArray(h)||!(h.length===2||h.length===3&&Number.isFinite(h[2])&&h[2]>0&&h[2]<=20)||![0,1,2].includes(h[0])||!Number.isFinite(h[1])||Math.abs(h[1])>10000)fail();
+    for(const h of rig.hinges)if(!Array.isArray(h)||!(h.length===2||h.length===3&&(h[2]==='mask'||Number.isFinite(h[2])&&h[2]>0&&h[2]<=20))||![0,1,2].includes(h[0])||!Number.isFinite(h[1])||Math.abs(h[1])>10000)fail();
   }
+  const bytes=rig.parentWeights;
+  if(rig.hinges?.some(h=>h[2]==='mask')){
+    if(!Array.isArray(bytes)||bytes.length!==count||!bytes.every(w=>Number.isInteger(w)&&w>=0&&w<=255))fail();
+  }else if(bytes!==undefined)fail();
   rig.joints.forEach((joint,i)=>{
     if(rig.hinges?.[i][2]&&joint?.[1]===-1)fail();
     if(!Array.isArray(joint)||![5,6,7].includes(joint.length))fail();

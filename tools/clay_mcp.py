@@ -24,7 +24,8 @@ def integer(low, high):
     return dict(type='integer', minimum=low, maximum=high)
 
 
-change = obj(dict(blendRadius=dict(type='number',minimum=0,maximum=20,description='Rest-space radius for parent blending near pivot. Zero is rigid; positive requires parent.'),
+change = obj(dict(blendFromMask=dict(type='boolean',description='Capture painted mask as parent weights on this joint. Use instead of blendRadius.'),
+                  blendRadius=dict(type='number',minimum=0,maximum=20,description='Rest-space radius for parent blending near pivot. Zero is rigid; positive requires parent.'),
                   copyFrom=integer(0,127), invert=dict(type='boolean'), curve=dict(enum=['Smooth','Linear','Hold']), joint=integer(0, 127), part=integer(1, 65538), parent=integer(-1, 127),
                   parts=dict(type='array', minItems=1, maxItems=128, items=integer(1,65538)),
                   name=dict(type='string', minLength=1, maxLength=48), axis=dict(enum=['X','Y','Z']),

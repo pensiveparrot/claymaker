@@ -225,6 +225,24 @@ async function runModels(){
   lines.push(`Two-weight ribbon vertices: ${blended}`);
   if(!(maxPoseError<1e-6))throw Error('GLB animated pose error '+maxPoseError);
   lines.push(`Three.js animated Ink Dancer: ${clip.tracks.length} tracks; 120 poses x ${figure.mask.length} vertices; max error ${maxPoseError}`);
+  const patch=singleLevel(new Float32Array([1,0,0,0,1,0,-1,0,0]),new Float32Array(3),new Uint32Array([0,1,2]));
+  const painted={joints:[['Base',-1,0,0,0],['Bend',0,0,0,30]],runs:[[3,1]]};
+  captureWeights(painted,1,[0,.5,1]);
+  const bytes=animatedGLB(patch,[1,1,1],painted);
+  const skin=await new Promise((ok,fail)=>new THREE.GLTFLoader().parse(bytes,'',ok,fail));
+  const mixer2=new THREE.AnimationMixer(skin.scene);mixer2.clipAction(skin.animations[0]).play();
+  let worstPaint=0;
+  for(let f=0;f<120;f++){
+    mixer2.setTime(f/30);skin.scene.updateMatrixWorld(true);
+    const a=Math.PI/6*Math.sin(f*Math.PI/60);
+    for(let i=0;i<3;i++){
+      const x=patch.p[3*i],y=patch.p[3*i+1],w=[1,127/255,0][i];
+      skin.scene.getObjectByProperty('isSkinnedMesh',true).boneTransform(i,actual);
+      worstPaint=Math.max(worstPaint,Math.abs(actual.x-x-w*((Math.cos(a)-1)*x-Math.sin(a)*y)),Math.abs(actual.y-y-w*(Math.sin(a)*x+(Math.cos(a)-1)*y)),Math.abs(actual.z));
+    }
+  }
+  if(!(worstPaint<1e-6))throw Error('Painted skin mismatch '+worstPaint);
+  lines.push(`Three.js painted attachment: 120 poses x 3 vertices; max error ${worstPaint}`);
   // Independent subframe sampling: the two sparse tracks must not inherit
   // the default smoothstep approximation or spend 121 samples per joint.
   for(const mode of ['Linear','Hold']){

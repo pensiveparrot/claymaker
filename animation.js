@@ -36,7 +36,7 @@ function poseRig(rig,frame,rest,out,restNormals,normalsOut,faces){
       soft=true;
       const parent=world[joint[1]],child=world[id];
       for(;i<end*3;i+=3){
-        const w=hingeWeight(rest,i,joint,hinge),x=rest[i],y=rest[i+1],z=rest[i+2];
+        const w=hingeWeight(rest,i,joint,hinge,rig.parentWeights),x=rest[i],y=rest[i+1],z=rest[i+2];
         for(let row=0;row<3;row++){
           const r=row*4;
           const a=parent[r]*x+parent[r+1]*y+parent[r+2]*z+parent[r+3];
@@ -377,14 +377,17 @@ function bindIsland(model,rig,id,parent,name){
     $('frameJoint').disabled=$('lockJoint').disabled=$('sculptJoint').disabled=!count;
     return selected;
   }
+  const showingWeights=()=>$('showInfluence').getAttribute('aria-pressed')==='true';
   function previewScope(){
-    const selected=jointScope();
-    if($('spotlight').getAttribute('aria-pressed')==='true'){
+    const selected=jointScope(),weights=showingWeights();
+    if(weights||$('spotlight').getAttribute('aria-pressed')==='true'){
       // Borrow only the GPU mask channel, never the editable weights.
       const light=preview.highlight??=new Float32Array(mesh.mask.length);
       let start=0;
       for(const [end,id] of rig.runs){
-        light.fill(selected[id]?0:1,start,end);
+        if(weights&&id===joint.selectedIndex&&rig.hinges?.[id][2]){
+          for(let v=start;v<Math.min(end,light.length);v++)light[v]=1-hingeWeight(preview.original.p,3*v,rig.joints[id],rig.hinges[id],rig.parentWeights);
+        }else light.fill((weights?id===joint.selectedIndex:selected[id])?0:1,start,end);
         if(end>=light.length)break;
         start=end;
       }
@@ -392,8 +395,9 @@ function bindIsland(model,rig,id,parent,name){
     else return;
     dirty|=MASK;draw();
   }
-  $('spotlight').onclick=()=>{
-    const button=$('spotlight');
+  for(const id of ['spotlight','showInfluence'])$(id).onclick=()=>{
+    const button=$(id);
+    $(id==='spotlight'?'showInfluence':'spotlight').setAttribute('aria-pressed','false');
     button.setAttribute('aria-pressed',button.getAttribute('aria-pressed')!=='true');previewScope();
   };
   const closeUp=$('frameJoint'),follow=$('followJoint');
@@ -435,8 +439,7 @@ function bindIsland(model,rig,id,parent,name){
     $('pickHint').textContent='Tap a surface to pause and select its joint.';
     previewScope();
     rebuildKeys();updateCurve();updatePivotFields();const parent=current()[1];
-    $('blendRadius').disabled=parent<0;
-    $('blendRadius').value=rig.hinges?.[joint.selectedIndex][2]??0;
+    blendFields();
     $('parentJoint').disabled=parent<0;
     $('parentJoint').textContent=parent<0?'Root joint':'Go to parent · '+rig.joints[parent][0];
     if($('editJoint').open)editFields();
@@ -524,13 +527,30 @@ function bindIsland(model,rig,id,parent,name){
     rig.hinges??=rig.joints.map(()=>[2,0]);return rig.hinges[joint.selectedIndex];
   }
   function refreshHinge(){
+    if(showingWeights())previewScope();
     // Zero local rotation inherits the parent matrix regardless of pivot or axis.
     if(jointAngle(current(),Number(time.value))===0)updateOverlay();else show();
   }
+  function blendFields(){
+    const mode=rig.hinges?.[joint.selectedIndex][2],painted=mode==='mask';
+    $('maskBlend').disabled=$('blendRadius').disabled=current()[1]<0;
+    $('blendRadius').value=painted?'':mode??0;
+    $('blendRadius').placeholder=painted?'Painted':'0';
+    $('clearBlend').disabled=!mode;
+    $('blendInfo').textContent=painted?'Painted parent weights':mode?'Radial parent blend':'Rigid attachment';
+  }
+  $('maskBlend').onclick=()=>{
+    pause();const count=captureWeights(rig,joint.selectedIndex,preview.original.weights);
+    blendFields();refreshHinge();
+    $('blendInfo').textContent=`Painted · ${count.toLocaleString()} point${count===1?'':'s'} with parent influence across all levels.`;
+  };
+  $('clearBlend').onclick=()=>{
+    pause();setBlend(rig,joint.selectedIndex,0);blendFields();refreshHinge();$('blendRadius').focus();
+  };
   $('blendRadius').onchange=()=>{
     pause();const field=$('blendRadius'),id=joint.selectedIndex;
-    if(!field.value||!field.validity.valid){field.value=rig.hinges?.[id][2]??0;$('pickHint').textContent='Enter a radius from 0 to 20.';return}
-    setBlend(rig,id,field.valueAsNumber);refreshHinge();
+    if(!field.value||!field.validity.valid){blendFields();$('pickHint').textContent='Enter a radius from 0 to 20.';return}
+    setBlend(rig,id,field.valueAsNumber);blendFields();refreshHinge();
     $('pickHint').textContent=field.valueAsNumber?'Blending with parent near the pivot.':'Rigid joint restored.';
   };
   $('hingeAxis').onchange=()=>{
@@ -562,6 +582,7 @@ function bindIsland(model,rig,id,parent,name){
     $('jointFocus').open=false;$('includeChildren').checked=false;
     closeUp.setAttribute('aria-pressed','false');
     $('followLabel').hidden=follow.hidden=true;follow.checked=false;
+    $('weightTools').open=false;$('showInfluence').setAttribute('aria-pressed','false');
     $('spotlight').setAttribute('aria-pressed',inspecting);
     toggle.setAttribute('aria-pressed',inspecting);
     $('transferMotion').open=false;$('invertMotion').checked=false;

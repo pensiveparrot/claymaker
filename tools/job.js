@@ -72,6 +72,10 @@ function changeRig(model,changes){
       if(edit.axis)rig.hinges[id][0]='XYZ'.indexOf(edit.axis);
       if(edit.pivot)[j[2],j[3],rig.hinges[id][1]]=edit.pivot;
     }
+    if(edit.blendFromMask){
+      if(edit.blendRadius!==undefined)throw Error('Choose painted or radial blending');
+      batch.commit();captureWeights(rig,id,model.weights);
+    }
     if(edit.blendRadius!==undefined)setBlend(rig,id,edit.blendRadius);
     if(edit.copyFrom!==undefined){
       if(edit.keys!==undefined)throw Error('Choose copyFrom or keys, not both');
@@ -172,7 +176,15 @@ function pixelHits(model,poses,frames,matrix,size,cols){
       if(!pick(geometry,matrix,u,v,projected,face))continue;
       const {vertex}=face;
       const at=p=>[0,1,2].map(k=>sampleTriangle(face,p,3,k));
-      hits[index]={frame:frames[tile],part:labels[vertex]+1,joint:rig?partJoint(rig,vertex):null,
+      const joint=rig?partJoint(rig,vertex):null,hinge=rig?.hinges?.[joint];
+      let parentWeight=0;
+      if(rig&&(partJoint(rig,face.b)!==joint||partJoint(rig,face.c)!==joint))parentWeight=null;
+      else if(hinge?.[2]){
+        // Interpolate vertex weights, not the nonlinear falloff at the hit point.
+        const w=v=>1-hingeWeight(model.p,3*v,rig.joints[joint],hinge,rig.parentWeights);
+        parentWeight=(1-face.r-face.q)*w(vertex)+face.r*w(face.b)+face.q*w(face.c);
+      }
+      hits[index]={frame:frames[tile],part:labels[vertex]+1,joint,parentWeight,
         rest:at(model.p),posed:at(posed),locked:!!model.levels[0].locks?.[labels[vertex]],
         rgb:sampleRGB(face,model.paint,clay),mask:sampleTriangle(face,model.mask,1)};
     }
@@ -189,7 +201,8 @@ function runJob(){
   const rig=base.rig,{groups}=meshIslands(model),first=(job.firstPart??1)-1;
   const joints=(rig?.joints||[]).map(([name,parent,x,y,swing,keys,curve],id)=>{
     const [axis,z]=rig.hinges?.[id]||[2,0];
-    return {id,name,parent,blendRadius:rig.hinges?.[id][2]??0,axis:'XYZ'[axis],pivot:[x,y,z],swing,keys:keys||[],curve:keys?(curve||'Smooth'):null};
+    const blend=rig.hinges?.[id][2];
+    return {id,name,parent,blendFromMask:blend==='mask',blendRadius:typeof blend==='number'?blend:0,axis:'XYZ'[axis],pivot:[x,y,z],swing,keys:keys||[],curve:keys?(curve||'Smooth'):null};
   });
   let run=0;
   const components=groups.slice(first,first+100).map((points,i)=>{

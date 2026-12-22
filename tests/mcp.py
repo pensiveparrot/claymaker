@@ -68,6 +68,11 @@ with tempfile.TemporaryDirectory() as folder:
             curves,_=call('clay_build',source=linked['files']['project'],changes=[dict(joint=1,curve='Hold'),dict(joint=2,curve='Linear')])
             via_glb,_=call('clay_inspect',source=curves['files']['glb'])
             assert [j['curve'] for j in via_glb['joints']]==[None,'Hold','Linear',None]
+            weighted,_=call('clay_build',source=curves['files']['project'],changes=[dict(joint=1,blendFromMask=True)])
+            assert weighted['joints'][1]['blendFromMask'] is True
+            again,_=call('clay_inspect',source=weighted['files']['glb']);assert again['joints']==weighted['joints']
+            for edit in [dict(joint=0,blendFromMask=True),dict(joint=1,blendRadius=.5,blendFromMask=True)]:
+                call('clay_build',fail=True,changes=[edit])
             soft,_=call('clay_build',source=curves['files']['project'],changes=[dict(joint=1,blendRadius=.42)])
             assert soft['joints'][1]['blendRadius']==.42
             for key in ['glb','project']:
@@ -102,6 +107,11 @@ with tempfile.TemporaryDirectory() as folder:
             call('clay_pick',fail=True,pixels=[[768,0]])
             anchor = info['components'][1]['front']
             stroke = dict(part=2, brush='Standard', path=[anchor], radius=0.2, strength=1)
+            attachment,_=call('clay_build',source='pair.obj',strokes=[dict(stroke,brush='Mask')],changes=[dict(part=2,parent=0,blendFromMask=True)])
+            for fmt in ['project','glb']:
+                query,_=call('clay_pick',source=attachment['files'][fmt],pixels=[[499,498]])
+                h=query['hits'][0];assert h['joint']==1 and h['parentWeight']>.98
+                assert abs(h['parentWeight']-h['mask'])<1e-5 if fmt=='project' else h['mask']==0
             def vertices(report):
                 lines=(root/report['files']['project']).read_text().splitlines()
                 return [list(map(float,line.split()[1:])) for line in lines if line.startswith('v ')]
@@ -206,6 +216,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 32 invalid jobs, parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 34 invalid jobs, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

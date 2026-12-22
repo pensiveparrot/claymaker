@@ -291,6 +291,20 @@ test('OBJ projected fans and invalid turns',()=>{
     let failed=false;try{importOBJ(poly+face)}catch{failed=true}assert(failed);
   }
 });
+test('painted joint influence follows topology and editable GLB',()=>{
+  const part=importOBJ('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3');
+  const rig=part.levels[0].rig={joints:[['Root',-1,0,0,0],['Tip',0,0,0,30]],runs:[[3,1]]};
+  part.weights.set([0,.5,1]);captureWeights(rig,1,part.weights);part.weights.fill(0);
+  assert(rig.parentWeights.join()==='0,128,255');
+  const fine=subdivide(part);assert(fine.levels[0].rig.parentWeights.join()==='0,128,255,64,192,128');
+  for(const m of [fine,atLevel(fine,0)]){
+    const back=importGLB(animatedGLB(m,[1,1,1],fine.levels[0].rig));
+    assert(back.levels[0].rig.parentWeights.join()===fine.levels[0].rig.parentWeights.slice(0,m.mask.length).join());
+  }
+  for(const parentWeights of [null,[0],[0,128,256],[0,-1,1],[0,.5,1]]){
+    let bad=false;try{validateRig({...rig,parentWeights},3)}catch{bad=true}assert(bad);
+  }
+});
 test('soft hinge reopens after nonintegral source placement',()=>{
   const part=importOBJ('v 12.34567 8 0\nv 13.418031 8 0\nv 12.89 9.2 0\nf 1 2 3');
   const rig={joints:[['Base',-1,0,0,0],['Arm',0,.25,-.125,20]],hinges:[[2,0],[2,0,2]],runs:[[3,1]]};

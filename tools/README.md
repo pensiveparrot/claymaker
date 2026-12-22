@@ -127,6 +127,8 @@ This read-only tool maps pixels in a ClayMaker render to the **rest** mesh, even
 
 Coordinates are integer `[x,y]` indices from the top left of the full original PNG, starting at zero. The tool samples pixel centers. A single frame is 768²; a sheet has 384² tiles in row-major order, at most four across. Use exactly the same `frame` or ordered `frames` and `view` as the build, since the camera is fitted to the full set of poses. Undo any resizing or cropping before sending coordinates. Out-of-image requests fail; background and unused cells yield `null` in `hits`, preserving input order. Send 1–128 pixels per request.
 
+`parentWeight` is the interpolated parent contribution at the hit (0–1). It is zero on rigid or unrigged surfaces, and null for triangles spanning different primary joint IDs. Unlike `mask`, it survives a ClayMaker animated GLB round trip. The picker interpolates the three vertex weights rather than re-evaluating radial falloff at the pixel.
+
 A hit includes `frame`, `part` (one-based), `joint` (zero-based or null), `locked`, `mask` (0 free to 1 protected), `rgb` (unlit color over the default material), `rest` and `posed` in working units. Use `rest` in stroke paths. The nearest front-facing triangle wins. Its interpolation weights map back to the same triangle before animation; no inverse rig solving is needed. As with the editor, the first vertex identifies the controlling joint. Sampling a silhouette or coincident triangles may differ from GPU rasterization at an edge; choose an interior pixel. Masks, locks and color are reported separately.
 
 Using the `clay` Python helper above:
@@ -170,6 +172,21 @@ For example, after inspecting a robot with an unrigged, disconnected part 2:
 - `keys` **replaces** the selected joint's track. Omit to preserve it. An empty list restores the original Swing. Use strictly increasing integer frames 1–119 with angles from −45 to +45 degrees. Frames 0 and 120 are rest. A clip is four seconds at 30 fps. No more than 128 joints total.
 - `view`: `Front` (default), `Right`, `Left`, `Back`, `Top`, `Bottom` or `Isometric`. `frame` defaults to 0 and renders a single 768 × 768 image. Instead, `frames` takes 2–8 frame numbers in the requested order, inclusive range 0–120. Sheets use 384 × 384 tiles, up to four per row, left to right then down. By default one camera fit covers all requested poses; `follow:true` pans between them at constant scale. Separate jobs refit independently, so exported pixels are not a fixed-camera numerical comparison between jobs.
 - The PNG uses the active subdivision level. The GLB uses that level and the full animation if present. The project keeps editable rest geometry, levels and motion. The frame request never bakes a pose. MCP returns a JSON text content block and one PNG image block. CLI returns only the JSON report; the PNG is on disk either way.
+
+### Paint parent weights with a Mask stroke
+
+```json
+{
+  "primitives":[{"shape":"Sphere","size":[1,1,1],"detail":2}],
+  "strokes":[{"part":1,"brush":"Mask","strength":1,"radius":0.45,"path":[[0,0,0.5]]}],
+  "changes":[{"part":1,"parent":0,"name":"Bend","blendFromMask":true,"keys":[[30,30],[90,-30]]}],
+  "frames":[0,30,90],"view":"Right"
+}
+```
+
+Masking happens before binding. This creates a stationary Root and a child called Bend, then captures the mask as parent influence on that child. For existing joints use `joint` instead of `part` and `parent`. The whole selected binding is sampled, not just the last stroke. Dark areas follow the immediate parent, clear areas the selected joint. The captured values are rounded to 0–255. Later protection edits do not update them. An empty mask captures zero influence.
+
+Use `blendFromMask:true` **instead of** `blendRadius`. A root cannot capture. Set `blendRadius:0` to restore rigid motion. `clay_inspect` reports `blendFromMask:true` and radius 0 when painted weights are active. Verify `parentWeight` with `clay_pick`; use the project as the next source if you need the original editable mask. A GLB carries the captured weights but not the protection mask.
 
 ### Soften a joint attachment
 

@@ -321,11 +321,11 @@ body:has(#motion[open]) :is(.viewportTools,#navBar,#inspector>*,#wire,#notice,fo
 #jointCount{display:block;color:#adddd6;font-size:12px;margin:3px 0 6px}
 #motion #frameJoint[aria-pressed=true],#motion #spotlight[aria-pressed=true]{color:#75ffe4;border-color:#75ffe4;background:#153a37}
 #sculptJoint,#lockJoint{width:100%;margin-bottom:8px}
-#transferMotion,#editJoint,#rigTools{margin:6px 0;border-block:1px solid var(--line);padding-block:6px}
-#transferMotion summary,#editJoint summary,#rigTools summary{cursor:pointer;color:var(--accent);padding:6px 0}
+#weightTools,#transferMotion,#editJoint,#rigTools{margin:6px 0;border-block:1px solid var(--line);padding-block:6px}
+#weightTools summary,#transferMotion summary,#editJoint summary,#rigTools summary{cursor:pointer;color:var(--accent);padding:6px 0}
 #editJoint input,#rigTools input{border:1px solid var(--line);border-radius:5px;background:#191c22;color:inherit;padding-inline:6px}
-#transferMotion button,#editJoint button,#rigTools button{width:100%;margin:6px 0}
-#copyResult,#editResult,#rigTools #bindStatus{color:var(--accent)}
+#weightTools button,#transferMotion button,#editJoint button,#rigTools button{width:100%;margin:6px 0}
+#blendInfo,#copyResult,#editResult,#rigTools #bindStatus{color:var(--accent)}
 #motion #playMotion,#motion #saveMotion{background:var(--accent);color:#241c18;font-weight:600}
 #animate{color:var(--accent)}
 @media(max-width:720px){#motion{padding:10px;width:min(198px,40vw);margin-right:4px}#motion button{padding:5px}#motion label{margin:7px 0 3px}#motion p{line-height:1.35}#motion #keyStrip button{padding:1px;min-width:0}}

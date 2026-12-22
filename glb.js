@@ -63,7 +63,7 @@ function animatedGLB(model,color,rig){
 }
 // One primary joint with optional parent influence. Bind matrices use the same coordinate space
 // as POSITION. The mesh node is separate from the joint tree.
-function riggedClip(doc,geometry,model,{joints,runs,hinges},local=false){
+function riggedClip(doc,geometry,model,{joints,runs,hinges,parentWeights},local=false){
   let size=geometry.byteLength;
   const chunks=[new Uint8Array(geometry)],count=model.p.length/3;
   function append(array,type,width,extra={}){
@@ -75,7 +75,7 @@ function riggedClip(doc,geometry,model,{joints,runs,hinges},local=false){
   const active=activeRuns(runs,count);
   let v=0;
   for(const [end,id] of active)for(;v<end;v++){
-    const w=hinges?.[id][2]?hingeWeight(model.p,3*v,joints[id],hinges[id]):1;
+    const w=hinges?.[id][2]?hingeWeight(model.p,3*v,joints[id],hinges[id],parentWeights):1;
     ids[4*v]=id;weights[4*v]=w;
     if(w<1){ids[4*v+1]=joints[id][1];weights[4*v+1]=1-w}
   }
@@ -84,7 +84,7 @@ function riggedClip(doc,geometry,model,{joints,runs,hinges},local=false){
   const source=model.levels[0].source,space=local?null:source;
   const scale=space?.scale??1,origin=space?.center??[0,0,0];
   // Preserve authoring controls alongside the standard sampled glTF clip.
-  doc.extras={clayMotion:{version:1,source,rig:{joints,runs:active,hinges}}};
+  doc.extras={clayMotion:{version:1,source,rig:{joints,runs:active,hinges,parentWeights:parentWeights?.length>count?parentWeights.slice(0,count):parentWeights}}};
   const bind=new Float32Array(joints.length*16);
   const timeInput=times=>append(times,'SCALAR',1,{min:[0],max:[4]});
   const dense=joints.some(j=>!j[6])?timeInput(Float32Array.from({length:121},(_,i)=>i/30)):null;
