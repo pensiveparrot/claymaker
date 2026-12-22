@@ -1,9 +1,9 @@
 """Run isolated, version-pinned third-party importer checks. No app dependencies."""
 import base64
 import hashlib
-import html
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-import re
+from threading import Event, Thread
 import subprocess
 import sys
 import tempfile
@@ -15,6 +15,7 @@ SCRIPTS = {
     'assimpjs@0.0.10/dist/assimpjs.wasm': '4dec0cd7963531ff8df7f3e99665473454ad47e612a643c3c58f9602d2f08a41',
     'three@0.128.0/build/three.min.js': '9274bbcec8d96168626c732b5d31c775aa8cfb7eaa0599bec0c175908a2c1ce2',
     'three@0.128.0/examples/js/exporters/STLExporter.js': 'f4d66fe588a813ec6eda415ef965553dd290bf7b27222698fbc1da076fb9865d',
+    'three@0.128.0/examples/js/exporters/GLTFExporter.js': 'a228cae09518e5034600a1aec65c3b3453f706f8943e542721c63c5e5727499c',
     'three@0.128.0/examples/js/loaders/GLTFLoader.js': '5c15967ba830918a9caea6338712c994c354bccd4edc4569bde411c3ec06a3e6',
     'three@0.128.0/examples/js/loaders/OBJLoader.js': 'e3c4cf3a6b061b6956e8e8d5cc360cf95da456dcced32961f859c8be6849a579',
     'three@0.128.0/examples/js/exporters/PLYExporter.js': 'dad11e24faa76f989286bd547d5a619b8f68b3a6b59bb2b12ee0ed6e8aaf06ff',
@@ -25,7 +26,8 @@ SCRIPTS = {
 }
 
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
-    temp = Path(folder)
+    temp = Path(folder) / 'fixtures'
+    temp.mkdir()
     page = temp / 'index.html'
     scripts = []
     for package, digest in SCRIPTS.items():
@@ -34,20 +36,51 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             sys.exit('Unexpected content: ' + package)
         path = temp / Path(package).name
         if path.suffix == '.wasm':
-            # Keep the test on file:// without granting local network access.
+            # Supply the verified WebAssembly bytes directly to Assimp.
             path = temp / 'wasm.js'
             data = b'const wasmBinary=Uint8Array.from(atob("' + base64.b64encode(data) + b'"),c=>c.charCodeAt(0));'
         path.write_bytes(data)
         scripts.append(path.name)
-    for path in [ROOT / 'mesh.js', ROOT / 'glb.js', ROOT / 'tests/interop.js']:
+    for path in [ROOT / 'mesh.js', ROOT / 'glb.js', ROOT / 'glb-import.js', ROOT / 'tests/interop.js']:
         (temp / path.name).write_bytes(path.read_bytes())
         scripts.append(path.name)
     page.write_text('<!doctype html><meta charset=utf-8><pre id="report"></pre>' + ''.join(
         f'<script src="{name}"></script>' for name in scripts))
-    result = subprocess.check_output([sys.argv[1] if len(sys.argv)>1 else EDGE, '--headless',
-        '--user-data-dir=' + str(temp / 'profile'), '--no-first-run', '--disable-extensions',
-        '--virtual-time-budget=15000', '--dump-dom', page.as_uri()], stderr=subprocess.PIPE, timeout=80)
-    report = html.unescape(re.search(r'<pre id="report">(.*?)</pre>', result.decode(), re.S)[1]).strip()
-    print(report.replace('\r', ''))
-    if not report.endswith('PASS'):
-        sys.exit(1)
+    # --dump-dom can return while GLTFExporter is still writing its Blob.
+    # Serve only the disposable fixtures, never the project or browser profile.
+    done = Event()
+
+    class Handler(SimpleHTTPRequestHandler):
+        def __init__(self, *args):
+            super().__init__(*args, directory=str(temp))
+
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            size = int(self.headers.get('Content-Length', 0))
+            if self.path != '/report' or self.headers.get('Origin') != origin or not 0 < size <= 100000:
+                self.send_error(400)
+                return
+            self.server.report = self.rfile.read(size).decode().strip()
+            self.send_response(204)
+            self.end_headers()
+            done.set()
+
+    with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+        origin = 'http://127.0.0.1:' + str(server.server_port)
+        Thread(target=server.serve_forever, daemon=True).start()
+        browser = subprocess.Popen([sys.argv[1] if len(sys.argv)>1 else EDGE, '--headless',
+            '--user-data-dir=' + str(Path(folder) / 'profile'), '--no-first-run', '--disable-extensions',
+            origin + '/index.html'], stderr=subprocess.DEVNULL)
+        try:
+            if not done.wait(80):
+                sys.exit('Timed out waiting for the browser report')
+            print(server.report)
+            if not server.report.endswith('PASS'):
+                sys.exit(1)
+        finally:
+            server.shutdown()
+            if browser.poll() is None:
+                browser.terminate()
+            browser.wait(timeout=10)

@@ -15,6 +15,9 @@ for page, size in [('tests/exchange.html', '1280,820'), ('index.html?test', '128
             '--virtual-time-budget=9000', '--dump-dom', root + '/' + page], stderr=subprocess.PIPE, timeout=60)
         title = re.search(r'<title>(.*?)</title>', result.decode(), re.S)
         print(page, size, title[1] if title else 'Missing title')
+        transfer = re.search(rb'data-move-bytes="(\d+/\d+)"', result)
+        if transfer:
+            print('Move bytes (partial/full):', transfer[1].decode())
         if not title or title[1] != 'PASS':
             failed = True
 sys.exit(int(failed))

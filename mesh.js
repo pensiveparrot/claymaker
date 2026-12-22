@@ -504,7 +504,20 @@ function normalPatch({p,faces},ids){
   for(let i=0;i<faces.length;i+=3){
     if(flags[faces[i]]||flags[faces[i+1]]||flags[faces[i+2]])offsets.push(i);
   }
-  return {vertices,offsets,flags};
+  // Sorted dirty vertices: collapse each of 32 blocks to one span. The
+  // affected normals include every moved vertex, so both buffers share spans.
+  const spans=[],blockSize=Math.ceil(flags.length/32);
+  let block=-1,span;
+  for(const id of vertices){
+    const next=Math.floor(id/blockSize);
+    if(next!==block){
+      block=next;span={start:3*id,length:0};spans.push(span);
+    }
+    span.length=3*(id+1)-span.start;
+  }
+  const covered=spans.reduce((sum,s)=>sum+s.length,0);
+  const ranges=covered<p.length*.75?spans:null;
+  return {vertices,offsets,flags,ranges};
 }
 function normals({p,faces},n,patch=null) {
   if(patch){

@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Running</title>
-<script src="../mesh.js"></script><script src="../glb.js"></script>
+<script src="../mesh.js"></script><script src="../glb.js"></script><script src="../glb-import.js"></script>
 <script>
 const failures=[];
 function test(name,run){try{run()}catch(e){failures.push(name+': '+e.message)}}
@@ -126,6 +126,28 @@ test('Move normal patch matches complete rebuild across repeated edits',()=>{
     model.p[2]+=amount;model.p[12]-=amount;model.p[49]+=amount;
     normals(model,actual,patch);normals(model,full);
     assert(actual.every((v,i)=>v===full[i]));
+  }
+});
+test('GLB import colors, node transforms and validation',()=>{
+  const bytes=binaryGLB(tri,[0,0,1]),view=new DataView(bytes),end=20+view.getUint32(12,true);
+  function edited(change){
+    const json=JSON.parse(new TextDecoder().decode(bytes.slice(20,end)));change(json);
+    const text=new TextEncoder().encode(JSON.stringify(json)),size=Math.ceil(text.length/4)*4;
+    const copy=new Uint8Array(bytes.byteLength+20+size-end),header=new DataView(copy.buffer);
+    copy.set(new Uint8Array(bytes,0,20));copy.fill(32,20,20+size);copy.set(text,20);copy.set(new Uint8Array(bytes,end),20+size);
+    header.setUint32(8,copy.length,true);header.setUint32(12,size,true);return copy.buffer;
+  }
+  const plain=importGLB(bytes);
+  assert(obj(plain)===obj(tri)&&plain.paint[0]===10&&plain.paint[6]===137&&plain.paint[11]===255);
+  const nested=importGLB(edited(j=>{
+    j.nodes.push({children:[0],translation:[2,1,0],rotation:[0,0,1,0]});j.scenes[0].nodes=[1];
+    j.nodes[0].translation=[1,0,0];
+  }));
+  assert(obj(nested).startsWith('v -1 1 0'));
+  const shifted=importGLB(edited(j=>{j.nodes[0].translation=[1,2,3];j.nodes[0].scale=[-1,1,1]}));
+  assert(obj(shifted).startsWith('v -1 2 3')&&shifted.faces.join()==='0,2,1');
+  for(const bad of [edited(j=>j.nodes[0].children=[0]),bytes.slice(0,-2),edited(j=>j.accessors[0].count=1e8),edited(j=>j.bufferViews[0].byteOffset=-1),edited(j=>j.meshes[0].primitives.push(j.meshes[0].primitives[0])),edited(j=>j.buffers[0].uri='outside.bin')]){
+    let rejected=false;try{importGLB(bad)}catch(e){rejected=e.message.includes('GLB')}assert(rejected);
   }
 });
 document.title=failures.join('; ')||'PASS';

@@ -101,6 +101,19 @@ async function run(){
       }
     }
     log(`${name} GLB: ${color.count} RGB triples and unit normals verified`);comparisons+=2;
+    const externalGLB=await new Promise(resolve=>new THREE.GLTFExporter().parse(gltf.scene,resolve,{binary:true}));
+    const returned=importGLB(externalGLB);
+    check(returned.faces.length===mesh.faces.length&&returned.faces.every((id,i)=>id===mesh.faces[i]),'GLB return topology');
+    check(returned.p.length===mesh.p.length,'GLB return point count');
+    const coords=sourceCoordinates(returned.p,returned.levels);
+    let glbError=0;
+    for(let i=0;i<returned.p.length;i++){
+      const vertex=Math.floor(i/3);
+      glbError=Math.max(glbError,Math.abs(coords(i)-geometry.attributes.position.array[i]));
+      check(returned.paint[4*vertex+i%3]===expectedRGB[vertex%3][i%3]&&returned.paint[4*vertex+3]===255,'GLB returned RGB');
+    }
+    check(glbError<=1e-6,'GLB return coordinates');
+    log(`${name} via Three GLTFExporter: ${returned.mask.length} RGB triples, max coordinate error ${glbError}`);
     const ply=new THREE.PLYLoader().parse(binaryPLY(colored,base));
     verify('Three PLY',mesh,ply.attributes.position.array,ply.index.array);
     const colors=ply.attributes.color;
@@ -135,6 +148,8 @@ async function run(){
     verify('Three STL',mesh,stl.attributes.position.array);comparisons++;
     log(`${name}: ${fine.p.length/3} points, ${fine.faces.length/3} project triangles, ${mesh.faces.length/3} export triangles, ${project.length} project bytes`);
   }
-  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} editable round trips. PASS`);
+  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} GLB returns; ${Object.keys(cases).length} editable round trips. PASS`);
 }
-run().catch(e=>log('FAIL: '+e.stack));
+run().catch(e=>log('FAIL: '+e.stack)).finally(()=>fetch('/report',{
+  method:'POST',body:document.getElementById('report').textContent
+}));

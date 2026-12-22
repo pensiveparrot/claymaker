@@ -1,6 +1,6 @@
 # ClayMaker
 
-A digital sculpting prototype that runs locally in your browser. Start with a shape or import an OBJ, binary STL or binary PLY, sculpt with a mouse, pen, touch, or keyboard, and take the mesh into another 3D app.
+A digital sculpting prototype that runs locally in your browser. Start with a shape or import an OBJ, GLB, binary STL or binary PLY, sculpt with a mouse, pen, touch, or keyboard, and take the mesh into another 3D app.
 
 ## Why I made ClayMaker
 
@@ -46,7 +46,7 @@ Open **Drafts** and click a thumbnail to restore its geometry, subdivision level
 
 - **Save project → `.clay.obj`** keeps subdivision levels, masks, and vertex paint for ClayMaker. Other OBJ readers see the highest-resolution mesh, even if you saved while working on a lower level.
 - **Export OBJ → `.obj`** exports only the visible subdivision level. Use this for a lighter mesh or if another app rejects the project file.
-- **Studio → Geometry → Export GLB** packages the active mesh, smooth normals and vertex colors in one binary glTF 2.0 file. Choose it for sharing a painted model without texture files. GLB is export-only here. glTF uses meters; ClayMaker writes the original coordinate values without guessing a conversion from unitless OBJ or STL.
+- **Studio → Geometry → Export GLB** packages the active mesh, smooth normals and vertex colors in one binary glTF 2.0 file. Choose it for sharing a painted model without texture files. ClayMaker can reopen static single-mesh GLBs. glTF uses meters; ClayMaker writes the original coordinate values without guessing a conversion from unitless OBJ or STL.
 - **Studio → Geometry → Export binary STL** writes triangles and face normals at the active level in source coordinates. STL carries no units, paint, or editing data. Check scale and watertightness before printing.
 - **Paint → Export color PLY** writes active-level triangles and 8-bit vertex colors in binary little-endian PLY. Use this when your other app supports PLY vertex colors but ignores color OBJ. You can import it again as opaque paint.
 - **Paint → Export color OBJ** adds normalized RGB to each vertex of the active level. This is an optional OBJ extension. Use it only if your other app supports `v x y z r g b`.
@@ -60,6 +60,7 @@ Keep your original `.clay.obj`. ClayMaker stores editing data in OBJ comments th
 Drop a file onto the workspace or press **Ctrl+O**. Check the counts and select **Import mesh**. ClayMaker centers the model for sculpting and restores its scale and placement on export.
 
 - **OBJ:** Use triangles or convex quads. Quads are split into triangles. All objects become one mesh.
+- **GLB:** choose a static glTF 2.0 binary with one mesh and one triangle primitive. ClayMaker applies the node transforms, including parent groups, and corrects face winding for mirrored transforms. Keep **Import vertex colors** checked to convert linear `COLOR_0` RGB to opaque paint. Materials, textures, alpha and custom normals are not imported.
 - **Binary PLY:** import indexed triangles or convex quads with optional 8-bit RGB. Leave **Import vertex colors** checked to keep the paint, or turn it off to sculpt bare geometry. Color OBJ offers the same choice. Importing is undoable.
 - **Binary STL:** ClayMaker joins corners with exactly matching coordinates so you can sculpt across triangles. Touching shells may share vertices. Nearby but unequal coordinates stay separate. Convert ASCII STL to binary first.
 - UVs, materials, groups, and custom normals aren’t imported. Make sure faces point outward.
@@ -69,11 +70,13 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 ![Color PLY import with an option to keep or discard vertex colors](ply.png)
 
+**GLB compatibility:** one embedded buffer, one node or a single parent chain, float XYZ and optional float or normalized 8/16-bit unsigned color channels. Indexed and non-indexed triangles are supported. Flatten multi-object scenes and remove animation, skins, morphs and compression before exporting. ClayMaker does not load external buffers, sparse accessors or separate `.gltf` files. [See the GLB import review](glb-open.png).
+
 **PLY compatibility:** binary 1.0, little- or big-endian, header up to 16 KB, vertices before faces. XYZ can be floats or doubles; `red`, `green`, `blue` must be unsigned bytes if present. Other scalar vertex attributes, including alpha, are ignored. Faces must have just one `vertex_indices` or `vertex_index` list with an unsigned byte count and 32-bit integer indices. ASCII files, point clouds and extra face properties are not supported. [See the STL import dialog](stl.png).
 
 ## Interoperability evidence
 
-**77 independent geometry imports, 14 color PLY returns, 7 STL returns and 7 editable project round trips passed.** These are parser tests in Edge, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
+**77 independent geometry imports, 14 color PLY returns, 7 GLB returns, 7 STL returns and 7 editable project round trips passed.** These are parser tests in Edge, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
 
 ### What passed
 
@@ -99,6 +102,12 @@ The [test code](tests/interop.js) checks **every triangle corner’s X, Y and Z*
 **14/14 geometry reads passed.** Both Three.js and Assimp read seven single-file GLBs with no external buffers. Assimp reported one mesh part per file. The torus, for example, returned all 16,384 triangles, with maximum absolute coordinate error below 0.000000500 model units. See the `.glb` entries in the [recorded measurements](tests/interop-results.txt).
 
 Three.js also checked **72,206 unit-length normals and RGB triples**. The test converts glTF’s linear vertex colors back to sRGB and compares each channel with the known 8-bit values below. A separate [binary layout test](tests/exchange.html) checks chunk alignment, position bounds and every index in a 65,538-vertex fixture, including indices too large for 16 bits. These tests do not certify identical shading in different viewers. GLB carries the visible color, not ClayMaker’s masks, paint opacity or editing history.
+
+**Did the GLBs come back with their colors? Yes, 7/7.** Three.js loaded each ClayMaker GLB and used its own GLTFExporter to write a new binary. ClayMaker imported those new files, including the parent groups added by the exporter. The [return test](tests/interop.js) checked every face index, coordinate and RGB triple at the active subdivision level.
+
+- All **72,206 RGB triples** matched the expected 8-bit values and all face indices stayed in order.
+- The quad, sphere, torus and capsule had zero measured coordinate difference. The largest difference for the other three was **below 0.000000030 model units**, against a failure threshold of 0.000001. See the `via Three GLTFExporter` lines in the [run log](tests/interop-results.txt).
+- These are geometry and vertex color checks. The original `.clay.obj` remains the editable master.
 
 ![Studio GLB export with a painted torus](glb.png)
 
@@ -132,7 +141,7 @@ The quad, sphere, torus and capsule had **zero measured coordinate difference**.
 
 ### Reproduce the checks
 
-From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. It does not upload your projects. Only this optional verification needs internet access. Expect `77 independent geometry imports; 7 STL returns; 14 color PLY returns; 7 editable round trips. PASS`.
+From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader and exporter scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. A temporary loopback server serves only the test files and receives the report when the exporters finish. It does not upload your projects. Only this optional verification needs internet access. Expect `77 independent geometry imports; 7 STL returns; 14 color PLY returns; 7 GLB returns; 7 editable round trips. PASS`.
 
 ## Useful shortcuts
 
@@ -158,7 +167,9 @@ ClayMaker centers the active subdivision level in each tile at a shared scale. P
 
 Choose **Move** and set **Drag direction** to **Horizontal** or **Vertical**. The brush ignores motion across the chosen direction, which helps with touch drift or an unsteady pointer. The constraint follows the screen, not a fixed model axis. It also works with keyboard strokes and symmetry. Choose **Free** to unlock it.
 
-![Vertical Move constraint with a mirrored drag](move.png)
+Turn on **Precision · ¼ speed** for a finer adjustment without changing brush strength. The same drag now moves the surface one quarter as far. It works with Free, Horizontal and Vertical and stays on until you turn it off. Look for the checkmark and the ¼ speed status in the footer.
+
+![Precision Move with vertical lock and mirrored editing](precision.png)
 
 ## Raise a ridge without building a lump
 
@@ -281,5 +292,7 @@ For K selected points, selection and neighborhood setup cost O(V × S + F) time 
 All mask values and RGBA bytes matched. This measures brush calculations, not picking, rendering or frame rate. Mask strokes index the active level; painting indexes all levels. Binary PLY import processes vertex and face records in O(V + F) time and space for a fixed layout.
 
 The first dab scans all points. On larger meshes the next dab builds a stroke-local grid in expected O(V) time and space. Later local dabs cost expected O(C + K × S), where C counts cells queried across symmetry copies and K counts candidate vertices. Very large brushes fall back to scanning. Short strokes may not recover the setup cost; the worst case remains O(V × S) per dab.
+
+**Move GPU transfers:** `python tests/browser.py` measures a constrained Move stroke on a 16,386-point sphere. In the recorded desktop test it sent **29,040 instead of 393,264 bytes** for positions and normals (92.6% less); the compact test sent **48,480 bytes** (87.7% less). The tests read both GPU buffers back and compare every value with the CPU mesh. These figures depend on the brush footprint and vertex ordering. The app batches nearby updates into at most 32 spans per buffer and falls back to full uploads when coverage reaches 75% or more, or queued edits require it. This is a bandwidth measurement, not a frame-rate claim.
 
 The browser tests count bytes submitted to WebGL vertex buffers. A full mesh upload transfers 32 bytes per vertex. A paint-only or mask-only update now transfers 4 (87.5% less), and a geometry update transfers 24 (25% less). The uploads are still linear in the active vertex count. These measurements exclude index buffers and do not measure frame rate.

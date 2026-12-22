@@ -231,13 +231,17 @@ try {
     $(id+'Minus').click();check(Number(slider.value)===start,'fine decrease '+id);
   }
   function uploadedBytes(){
-    const upload=gl.bufferData;
+    const upload=gl.bufferData,partial=gl.bufferSubData;
+    gl.bufferSubData=function(target,offset,data,...args){
+      if(target===gl.ARRAY_BUFFER)bytes+=args.length===2?args[1]*data.BYTES_PER_ELEMENT:data.byteLength;
+      partial.call(this,target,offset,data,...args);
+    };
     let bytes=0;
     gl.bufferData=function(target,data,usage){
       if(target===gl.ARRAY_BUFFER)bytes+=data.byteLength;
       upload.call(this,target,data,usage);
     };
-    try{renderModel(rotation,[1,1,0,0],true)}finally{gl.bufferData=upload}
+    try{renderModel(rotation,[1,1,0,0],true)}finally{gl.bufferData=upload;gl.bufferSubData=partial}
     return bytes;
   }
   const points=mesh.mask.length;
@@ -288,10 +292,22 @@ try {
   $('undo').click();check(encode(mesh)===initial,'undo Layer');
   $('brushes').children[1].click();
   check(!$('moveOptions').hidden,'visible Move constraint controls');
-  $('moveVertical').click();canvas.onpointerdown(e);
+  $('moveVertical').click();uploadedBytes();canvas.onpointerdown(e);
   const beforeMove=mesh.p.slice();canvas.onpointermove({...e,clientX:e.clientX+30,clientY:e.clientY+20});
-  check(drag.patch&&mesh.p.some((v,i)=>v!==beforeMove[i])&&mesh.p.every((v,i)=>i%3===1||v===beforeMove[i]),'vertical Move ignores sideways jitter');
+  const verticalDelta=mesh.p[13]-beforeMove[13],sent=uploadedBytes();
+  check(sent>0&&sent<points*24,'partial Move upload');
+  document.body.dataset.moveBytes=sent+'/'+(points*24);
+  for(const [i,expected] of [mesh.p,n].entries()){
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);const actual=new Float32Array(expected.length);
+    gl.getBufferSubData(gl.ARRAY_BUFFER,0,actual);
+    check(actual.every((v,k)=>v===expected[k]),'GPU matches Move data '+i);
+  }
+  check(verticalDelta!==0&&drag.patch&&mesh.p.some((v,i)=>v!==beforeMove[i])&&mesh.p.every((v,i)=>i%3===1||v===beforeMove[i]),'vertical Move ignores sideways jitter');
   canvas.onpointercancel({...e,type:'pointercancel'});
+  $('movePrecision').click();uploadedBytes();canvas.onpointerdown(e);
+  canvas.onpointermove({...e,clientY:e.clientY+20});
+  check(Math.abs(mesh.p[13]-beforeMove[13]-verticalDelta/4)<1e-6&&$('movePrecision').getAttribute('aria-pressed')==='true','quarter-speed Move');
+  canvas.onpointercancel({...e,type:'pointercancel'});$('movePrecision').click();
   $('moveHorizontal').click();canvas.onpointerdown({...e,clientX:e.clientX+35});
   canvas.onpointermove({...e,clientX:e.clientX+60,clientY:e.clientY+15});
   check(mesh.p.some((v,i)=>v!==beforeMove[i])&&mesh.p.every((v,i)=>i%3===0||v===beforeMove[i]),'horizontal Move ignores vertical jitter');
@@ -427,6 +443,10 @@ try {
       $('undo').click();await openModel(plyFile);$('confirmImport').click();
       check(mesh.paint[0]===255&&mesh.paint[3]===255,'PLY color import resets option');
       $('undo').click();check(encode(mesh)===previous,'undo PLY');
+      await openModel(new File([binaryGLB(legacy,[1,0,0])],'painted.GLB'));
+      check(importDialog.open&&!$('glbNotes').hidden&&$('keepColors').checked,'GLB preview');
+      $('confirmImport').click();check(mesh.paint[0]===255&&mesh.paint[1]===0,'GLB paint import');
+      $('undo').click();check(encode(mesh)===previous,'undo GLB');
       document.title='PASS';
     }catch(error){document.title='FAIL: '+error.stack}
   });

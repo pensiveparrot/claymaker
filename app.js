@@ -77,7 +77,7 @@ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
 let mesh,n,view,rotation,scale,panX,panY,yaw=0,pitch=0,zoom=1;
 // Bits follow the vertex attribute buffer order: position, normal, mask, RGBA.
 const GEOMETRY=3,MASK=4,PAINT=8;
-let brush='Standard',drag=null,queued=false,dirty=0;
+let brush='Standard',drag=null,queued=false,dirty=0,pendingRanges=null;
 let mirrors=1,radial=false,radialAxis=2,symmetry=symmetryGroup(1);
 let maskShape='Brush',subtractMask=false,maskVisible=true;
 let stampTarget='Relief';
@@ -91,8 +91,11 @@ function renderModel(matrix,viewport,overlays){
   if(dirty){
     [mesh.p,n,mesh.mask,mesh.paint.subarray(0,mesh.mask.length*4)].forEach((data,i)=>{
       if(!(dirty&(1<<i)))return;
-      gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
-    });dirty=0;
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);
+      if(i<2&&pendingRanges){
+        for(const {start,length} of pendingRanges)gl.bufferSubData(gl.ARRAY_BUFFER,start*4,data,start,length);
+      }else gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+    });dirty=0;pendingRanges=null;
   }
   gl.uniform4fv(uniform('viewport'),viewport);
   gl.uniformMatrix3fv(uniform('rotation'),false,matrix);
@@ -158,6 +161,9 @@ function resize(){
 }
 function refresh(keepProjection=false,patch=null){
   if(!keepProjection)view.matrix=null;
+  // Never narrow an already queued full upload or lose a previous drag's edits.
+  const ranges=patch?.ranges??null;
+  pendingRanges=(dirty&GEOMETRY)&&pendingRanges!==ranges?null:ranges;
   normals(mesh,n,patch);dirty|=GEOMETRY;draw();
 }
 function controls(){
@@ -195,7 +201,9 @@ function controls(){
   $('modelName').textContent=preview?preview.kind:mesh.levels[0].name||'Sculpt';
   $('stats').textContent=`${mesh.mask.length.toLocaleString()} points  ·  ${(mesh.faces.length/3).toLocaleString()} triangles`;
   $('stlCount').textContent=(mesh.faces.length/3).toLocaleString()+' triangles';
-  const mode=brush==='Move'&&moveMode!=='moveFree'?'Move · '+$(moveMode).textContent:regionActive()?`${maskShape} · ${subtractMask?'Subtract':'Add'}`:brush+(reversed({},brush)?' · Reverse':'');
+  let mode=brush+(reversed({},brush)?' · Reverse':'');
+  if(regionActive())mode=`${maskShape} · ${subtractMask?'Subtract':'Add'}`;
+  if(brush==='Move')mode='Move · '+$(moveMode).textContent+(fineMove?' · ¼ speed':'');
   $('status').textContent=preview?'Preview  /  '+preview.kind:mode+(count>1?'  /  '+symLabel:'')+(maskVisible?'':'  /  Mask hidden');
 }
 function install(data){
@@ -410,7 +418,12 @@ $('divide').onclick=()=>{
 };
 // Keep a second pointer from changing the active cage mid-stroke.
 document.addEventListener('click',e=>{if(drag&&e.target.closest('button')) e.stopPropagation()},true);
-let moveMode='moveFree';
+let moveMode='moveFree',fineMove=false;
+$('movePrecision').onclick=()=>{
+  fineMove=!fineMove;
+  $('movePrecision').setAttribute('aria-pressed',fineMove);
+  controls();
+};
 for(const button of $('moveModes').children){
   button.onclick=()=>{
     $(moveMode).setAttribute('aria-pressed',false);
@@ -588,8 +601,10 @@ function stamp(center,e,delta,pressure=strokePressure(e)){
   }
   if(drag.tool==='Paint')paintDab(mesh,pigment,power*drag.sign,center,radius()/scale,symmetry,falloff,null,drag.indexForStroke);
   else dab(mesh,drag.baseNormals||n,drag.tool,center,drag.fixedRadius||radius()/scale,power*drag.sign,symmetry,delta,falloff,null,view,drag.indexForStroke,drag);
-  dirty|=drag.tool==='Paint'?PAINT:drag.tool==='Mask'?MASK:GEOMETRY;
-  draw();
+  // Geometry uploads are queued by refresh after normal reconstruction.
+  if(drag.tool==='Paint'||drag.tool==='Mask'){
+    dirty|=drag.tool==='Paint'?PAINT:MASK;draw();
+  }
 }
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerleave=()=>{$('ring').hidden=true;pointer=null};
@@ -617,7 +632,7 @@ canvas.onpointerdown=e=>{
     if(tool==='Stamp'){beginStamp(e);return}
     if(tool==='Move'||tool==='Layer')drag.fixedRadius=radius()/scale;
     if(tool==='Move'){
-      drag.mode=moveMode;
+      drag.mode=moveMode;drag.gain=fineMove ? .25 : 1;
       drag.ids=moveSelection(mesh.p,center,drag.fixedRadius,symmetry);
       drag.patch=normalPatch(mesh,drag.ids);
     }
@@ -663,7 +678,7 @@ function movePointer(e){
       const i=3*a;
       for(let k=0;k<3;k++)mesh.p[i+k]=drag.before.p[i+k];
     }
-    const u=drag.mode==='moveVertical'?0:dx/scale,v=drag.mode==='moveHorizontal'?0:-dy/scale;
+    const u=drag.mode==='moveVertical'?0:dx*drag.gain/scale,v=drag.mode==='moveHorizontal'?0:-dy*drag.gain/scale;
     stamp(drag.center,e,unrotate(rotation,u,v,0));refresh(false,drag.patch);return;
   } else {
     const distance=Math.hypot(dx,dy),spacing=Math.max(2,radius()*Number($('spacing').value)/100);
@@ -740,6 +755,7 @@ importDialog.onsubmit=e=>{
 };
 importDialog.onclose=()=>{pendingImport=null};
 const meshReaders={
+  glb:{title:'Binary glTF 2.0',read:importGLB,binary:true},
   obj:{title:'Wavefront OBJ',read:importOBJ},
   stl:{title:'Binary STL',read:importSTL,binary:true},
   ply:{title:'Binary PLY',read:importPLY,binary:true}
@@ -770,7 +786,7 @@ async function openModel(file){
     if(project){
       try{data=decode(text)}catch{throw Error('Invalid Claymaker project. Check the original file.')}
     }else{
-      if(!reader)throw Error('Choose a project, OBJ, binary STL or binary PLY file.');
+      if(!reader)throw Error('Choose a project, OBJ, GLB, binary STL or binary PLY file.');
       data=reader.read(bytes??text);
     }
     const name=file.name.replace(/(\.clay)?\.[^.]+$/i,'')||'Sculpt';
