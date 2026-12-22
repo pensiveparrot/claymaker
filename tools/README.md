@@ -127,11 +127,39 @@ For example, after inspecting a robot with an unrigged, disconnected part 2:
 ```
 
 - `source` works like inspection. An empty request builds the original Ink Dancer. For a static source without edits, GLB stays static. The first change on an unrigged model creates a stationary Root joint at ID 0.
-- `changes` applies in order, maximum 128 entries. Edit by `joint` **or** bind one connected `part` to a new child of `parent`. Each new joint is appended. Binding replaces the entire part's old assignment across levels. Inspect before rebinding. There is no automatic anatomical segmentation, inverse kinematics or blended weighting.
+- `changes` applies in order, maximum 128 entries. Edit by `joint` **or** bind one connected `part` or a `parts` list of 1–128 distinct one-based indices to a new child of `parent`. A group shares one hinge; its default pivot averages all group vertices, not part centers. Later rebindings win without deleting earlier joints. Each new joint is appended. Binding replaces the entire part's old assignment across levels. Inspect before rebinding. There is no automatic anatomical segmentation, inverse kinematics or blended weighting.
 - `name` is an optional printable label up to 48 UTF-16 units. `axis` is `X`, `Y` or `Z`. `pivot` is `[x,y,z]` in normalized ClayMaker working coordinates, not OBJ source units or screen pixels. Leave it out to keep the existing pivot or use the component centroid for a new binding. New joints default to Z roll.
 - `keys` **replaces** the selected joint's track. Omit to preserve it. An empty list restores the original Swing. Use strictly increasing integer frames 1–119 with angles from −45 to +45 degrees. Frames 0 and 120 are rest. A clip is four seconds at 30 fps. No more than 128 joints total.
 - `view`: `Front` (default), `Right`, `Left`, `Back`, `Top`, `Bottom` or `Isometric`. `frame` defaults to 0 and renders a single 768 × 768 image. Instead, `frames` takes 2–8 frame numbers in the requested order, inclusive range 0–120. Sheets use 384 × 384 tiles, up to four per row, left to right then down. Each sheet uses one camera fit across all requested poses. Separate jobs refit independently, so exported pixels are not a fixed-camera numerical comparison between jobs.
 - The PNG uses the active subdivision level. The GLB uses that level and the full animation if present. The project keeps editable rest geometry, levels and motion. The frame request never bakes a pose. MCP returns a JSON text content block and one PNG image block. CLI returns only the JSON report; the PNG is on disk either way.
+
+### Construct and position pieces
+
+With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → transforms → strokes → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
+
+```json
+{
+  "primitives": [
+    {"name":"Base","shape":"Box","size":[1,0.2,0.5],"rgb":[55,35,90]},
+    {"name":"Stem","shape":"Cylinder","size":[0.08,0.76,0.08],"center":[0,0.48,0]},
+    {"name":"Light","shape":"Sphere","size":[0.25,0.25,0.25],"center":[0,0.85,0],"rgb":[45,218,202]}
+  ],
+  "transforms": [{"part":3,"scale":[1.2,1,1],"move":[0,0.03,0]}],
+  "changes": [{"parts":[2,3],"parent":0,"name":"Pointer","pivot":[0,0.1,0],"keys":[[30,35],[90,-35]]}],
+  "frames":[0,30,60,90]
+}
+```
+
+- Use 1–64 pieces. `shape` is Sphere, Box, Cylinder, Capsule or Torus. Required `size` is the **full unrotated XYZ extent**, not radius or a multiplier. Each component is 0.001–20 working units. Optional `center` defaults to the origin. Y is up; a cylinder's axis is Y and a torus faces +Z. `rotate` is XYZ degrees, applied in that order (±360 per axis). `rgb` is three bytes; omit for base material. `name` defaults to shape plus part number.
+- Array order determines part numbers. Touching pieces are not welded. `detail` defaults to 1; 2 or 3 gives finer triangles. Only the chosen resolution becomes editable. Total limits still apply: 65,538 points, 131,072 triangles, 16 MB per exported model. Start coarse, inspect the silhouette, then refine selectively.
+- `transforms`: 1–64 sequential edits. Specify `part`, then optional XYZ `scale` multipliers (0.001–20), `rotate`, and `move` translation, in that order. Each `move` or `center` coordinate is ±20. The default pivot is the unmasked-weighted vertex center. Set `pivot` explicitly to rotate several parts about the same point. Masks attenuate the transform; locked or fully masked parts reject it. This moves rest geometry across levels, **not** existing hinge pivots. Adjust pivots separately in `changes` if needed.
+- For feedback, build, then use the output project as `source` for inspection and picking before applying strokes. Old coordinates may no longer hit a moved part. Use the project for labels, locks and masks; GLB is for exchanging geometry and motion.
+
+**Full example:** `python tools/copperwing.py | python tools/clay_mcp.py --workspace jobs --run clay_build`. To use MCP, send the JSON printed by [the recipe](copperwing.py) directly as `clay_build` arguments. The server does not accept Python code.
+
+![Four rendered Copperwing poses](../copperwing.png)
+
+**Cost:** templates are shared by shape and detail within a build. A detail-1 sphere creates 1,026 vertices rather than building 16,386 and discarding the finer levels. After template generation, assembly writes O(V + F) points and faces. Binding accumulates pending assignments by part; with cached connectivity, the batch visits selected points for centroids and rebuilds runs once, O(V + S) expected for V vertices and S selected vertex visits including repeated bindings. This excludes rendering, browser launch, validation and serialization.
 
 ### Sculpt and paint a character
 

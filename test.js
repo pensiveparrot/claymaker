@@ -97,6 +97,8 @@ try {
   $('materials').firstElementChild.click();
   $('newMesh').click();
   for(const shape of $('shapes').children){
+    const cheap=primitive(shape.textContent,1),full=atLevel(primitive(shape.textContent),0);
+    check(cheap.levels.length===1&&cheap.positions.length===full.p.length&&cheap.p.every((v,i)=>v===full.p[i])&&cheap.faces.every((v,i)=>v===full.faces[i]),'build only requested cage '+shape.textContent);
     shape.click();
     check(mesh.p.every(Number.isFinite)&&mesh.level===2,shape.textContent+' preview');
     const edges=new Set();
@@ -340,6 +342,12 @@ try {
   check(radius()===previousRadius+1&&$('status').textContent.includes(radius()+' px'),'announce fine keyboard radius');
   canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'{',shiftKey:true,bubbles:true}));
   check(radius()===previousRadius,'restore fine radius');
+  const priorPower=Number($('power').value);
+  keyPress('.');check(+$('power').value===priorPower+5&&$('status').textContent.includes((priorPower+5)+'%'),'announce keyboard strength');
+  keyPress(',');canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'>',shiftKey:true,bubbles:true}));
+  check(+$('power').value===priorPower+1,'single percent strength');
+  canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'<',shiftKey:true,bubbles:true}));
+  check(+$('power').value===priorPower,'restore strength');
   keyPress('Enter');keyPress('ArrowRight');
   check(drag?.id===-1&&hit(x,y)[2]>1,'keyboard stroke');
   keyPress('Escape');check(!drag&&encode(mesh)===initial,'cancel keyboard stroke');

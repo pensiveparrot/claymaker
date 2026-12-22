@@ -344,6 +344,7 @@ function chooseShape(button){
 }
 $('newMesh').onclick=()=>{
   if(preview||drag)return;
+  leaveSolo();
   preview={original:mesh,yaw,pitch,zoom,panX,panY,wire};
   builderVisible(true);
   for(const input of dimensions) input.value=100;
@@ -1049,12 +1050,13 @@ window.onkeydown=e=>{
   }
   const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',b:'layerBrush',i:'islandShape',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
-  if(!drag&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&['[',']','{','}'].includes(key)){
+  if(!drag&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&key.length===1&&'[]{}.,<>'.includes(key)){
     e.preventDefault();
+    const size='[]{}'.includes(key),slider=$(size?'radius':'power');
     const step=e.shiftKey?1:5;
-    $('radius').value=radius()+('[{'.includes(key)?-step:step);
+    slider.value=Number(slider.value)+('[{,<'.includes(key)?-step:step);
     $('strokePreset').value='custom';sliders();
-    $('status').textContent=`${brush} · Radius ${radius()} px`;
+    $('status').textContent=`${brush} · ${size?'Radius':'Strength'} ${slider.value}${size?' px':'%'}`;
   }
 };
 install(sphere());frame();updateSymmetry();updateLighting();$('materials').firstElementChild.click();resize();new ResizeObserver(resize).observe(canvas);

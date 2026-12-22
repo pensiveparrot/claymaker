@@ -33,23 +33,38 @@ function poseRig(rig,frame,rest,out,restNormals,normalsOut){
   }
   return world;
 }
-// Rebind an entire island, including fine points interleaved by subdivision.
-// Keep runs sorted and compact without allocating a second vertex map.
-function bindIsland(model,rig,id,parent,name){
-  const {labels,groups}=meshIslands(model),points=groups[id];
-  if(!points||rig.joints.length>=128)return false;
-  let x=0,y=0,z=0;
-  for(const v of points){x+=model.positions[3*v];y+=model.positions[3*v+1];z+=model.positions[3*v+2]}
-  const next=rig.joints.length,runs=[];let v=0;
-  for(const [end,bone] of rig.runs)for(;v<end;v++){
-    const joint=labels[v]===id?next:bone;
-    if(runs.at(-1)?.[1]===joint)runs.at(-1)[0]=v+1;
-    else runs.push([v+1,joint]);
+// Resolve a batch of rigid groups in one pass over all subdivision levels.
+// Later assignments win; earlier joints remain available as parents.
+function bindingBatch(model,rig){
+  const {labels,groups}=meshIslands(model),pending=new Map();
+  function add(ids,parent,name){
+    if(!ids.length||new Set(ids).size!==ids.length||ids.some(id=>!groups[id])||!rig.joints[parent]||rig.joints.length>=128)return false;
+    let x=0,y=0,z=0,count=0;
+    for(const id of ids){
+      pending.set(id,rig.joints.length);
+      for(const v of groups[id]){x+=model.positions[3*v];y+=model.positions[3*v+1];z+=model.positions[3*v+2];count++}
+    }
+    rig.hinges??=rig.joints.map(()=>[2,0]);
+    rig.hinges.push([2,z/count]);
+    rig.joints.push([name||`Part ${ids[0]+1}`,parent,x/count,y/count,0]);
+    return true;
   }
-  rig.hinges??=rig.joints.map(()=>[2,0]);
-  rig.hinges.push([2,z/points.length]);
-  rig.joints.push([name||`Part ${id+1}`,parent,x/points.length,y/points.length,0]);
-  rig.runs=runs;return true;
+  function commit(){
+    if(!pending.size)return;
+    const runs=[];let v=0;
+    for(const [end,bone] of rig.runs)for(;v<end;v++){
+      const joint=pending.get(labels[v])??bone;
+      if(runs.at(-1)?.[1]===joint)runs.at(-1)[0]=v+1;
+      else runs.push([v+1,joint]);
+    }
+    rig.runs=runs;pending.clear();
+  }
+  return {add,commit};
+}
+function bindIsland(model,rig,id,parent,name){
+  const batch=bindingBatch(model,rig);
+  if(!batch.add(Array.isArray(id)?id:[id],parent,name))return false;
+  batch.commit();return true;
 }
 (()=>{
   const dialog=$('motion'),time=$('timeline'),joint=$('joint'),swing=$('swing'),play=$('playMotion');
@@ -333,12 +348,17 @@ function bindIsland(model,rig,id,parent,name){
     pause();const part=$('bindPart'),status=$('bindStatus');
     part.max=meshIslands(mesh).groups.length;
     if(!part.reportValidity())return;
-    if(!bindIsland(preview.original,rig,part.valueAsNumber-1,joint.selectedIndex,$('jointName').value.trim())){
-      status.textContent='Limit: 128 joints.';return;
+    const extra=$('alsoBind'),list=extra.value.trim(),ids=[part.valueAsNumber-1];
+    if(list)ids.push(...list.split(',').map(token=>/^\d+$/.test(token.trim())?Number(token)-1:-1));
+    if(rig.joints.length>=128){status.textContent='Limit: 128 joints.';return}
+    if(!bindIsland(preview.original,rig,ids,joint.selectedIndex,$('jointName').value.trim())){
+      extra.setAttribute('aria-invalid','true');status.textContent=`Enter distinct part numbers from 1 to ${part.max}, separated by commas.`;
+      extra.focus();return;
     }
+    extra.removeAttribute('aria-invalid');extra.value='';
     overlay.replaceChildren();toggle.setAttribute('aria-pressed','true');
     time.value=0;listJoints(rig.joints.length-1);show();
-    status.textContent=`Part ${part.value} bound to ${current()[0]}. Adjust the pivot below, then set Swing or add keys.`;
+    status.textContent=`${ids.length===1?'Part '+part.value:ids.length+' parts'} bound to ${current()[0]}. Adjust the pivot below, then set Swing or add keys.`;
     $('jointName').value='';
   };
   function hinge(){
@@ -369,6 +389,7 @@ function bindIsland(model,rig,id,parent,name){
   };
   function openMotion(bound=null){
     if(preview||drag||loading)return;
+    leaveSolo();
     const inspecting=bound!==null;
     preview={original:mesh,kind:'Animate',yaw,pitch,panX,panY,zoom,opener:inspecting?'inspectJoint':'animate'};
     rig=structuredClone(mesh.levels[0].rig||{joints:[['Whole sculpt',-1,0,0,12]],runs:[[mesh.weights.length,0]]});
@@ -377,6 +398,7 @@ function bindIsland(model,rig,id,parent,name){
     $('spotlight').setAttribute('aria-pressed',inspecting);
     toggle.setAttribute('aria-pressed',inspecting);
     $('rigTools').open=false;$('bindPart').removeAttribute('max');
+    $('alsoBind').value='';$('alsoBind').removeAttribute('aria-invalid');
     $('bindPart').value=$('partNumber').value||1;$('jointName').value=$('bindStatus').textContent='';
     listJoints(bound??Math.min(1,rig.joints.length-1));
     time.value=0;setLoop(0,119);$('motionView').value='front';dialog.showModal();dialog.scrollTop=0;frame();

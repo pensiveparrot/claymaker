@@ -23,9 +23,19 @@ Open `guide.html` locally or select **ClayMaker ⓘ → User guide** in the edit
 
 ## Programmatic rendering and rigging · optional MCP server
 
-Give a tool-capable AI client a dedicated workspace, **not access to the open tab**. [The local stdio server](tools/clay_mcp.py) offers `clay_inspect` for parts, joint IDs and tracks, `clay_pick` for mapping rendered pixels back to editable surfaces, and `clay_build` for part-scoped sculpting, masking, painting, binding components, adjusting hinges, replacing keys and rendering. It uses the same ClayMaker code as the editor. No AI provider or runtime package is required for the command-line version. Only share approved models: your AI client may send the returned pictures and metadata to its provider.
+Give a tool-capable AI client a dedicated workspace, **not access to the open tab**. [The local stdio server](tools/clay_mcp.py) offers `clay_inspect` for parts, joint IDs and tracks, `clay_pick` for mapping rendered pixels back to editable surfaces, and `clay_build` for constructing primitive assemblies, transforming parts, part-scoped sculpting, masking, painting, binding components, adjusting hinges, replacing keys and rendering. It uses the same ClayMaker code as the editor. No AI provider or runtime package is required for the command-line version. Only share approved models: your AI client may send the returned pictures and metadata to its provider.
 
-**Try it:** with Python 3.10+ and Edge or Chromium available, run this in PowerShell from the checkout:
+**Build a character from scratch.** [Copperwing](tools/copperwing.py) describes a clockwork moth as data, not a mesh download. The editor's primitive generators produce **43 separate pieces, 43,444 vertices and 86,720 triangles**. The plinth stays still while Balance carries the head and two independently keyed wing groups. Each wing moves nine pieces on a single hinge. With Python 3.10+ and Edge or Chromium, run from the checkout:
+
+```powershell
+python tools/copperwing.py | python tools/clay_mcp.py --workspace jobs --run clay_build
+```
+
+![Copperwing rendered from the generated rig at frames 0, 13, 30 and 84](copperwing.png)
+
+Open the returned `scene.clay.obj` → **Animate → Play**. Press the visor to select Head or a wing to select its hinge. Try editing the key at 13, then **Save motion** and save a new project. The [automation guide](tools/README.md#construct-and-position-pieces) explains dimensions, pivots, transforms and how to build your own. This is a scripted assembly, not automatic text-to-3D or anatomy inference.
+
+**Render Ink Dancer** instead:
 
 ```powershell
 '{"frames":[0,20,59,86]}' | python tools/clay_mcp.py --workspace jobs --run clay_build
@@ -47,7 +57,7 @@ One dab changed eight vertices. Reopening the new project and picking the same p
 
 The integration test reports **751 changed points**. Paint copies only affected components into a reusable before-image: **4,648 bytes** copied instead of **8,608,200** for 15 whole snapshots (28,694 points × 20 bytes × 15). This is copy volume, not peak memory or a timing claim. The global scratch buffers still require linear storage. A separate two-triangle test checks that Standard displaces only the requested part, a full mask blocks that displacement, and Paint changes the render without moving any vertices.
 
-**Proof:** `python tests/mcp.py` drives the server over stdin/stdout, not direct function calls. It discovers the tools, tests ten invalid requests, imports two disconnected triangles, binds part 2 to a new Y hinge, and reopens both outputs to check the joint tree and bindings. It verifies that the generated Ink Dancer GLB equals the bundled file, that re-keying the bristles changes the PNG, and that rendering four frames preserves the project. [Test](tests/mcp.py) · [Recorded result](tests/mcp-results.txt). This does not imply testing with a hosted model or every MCP client.
+**Proof:** `python tests/mcp.py` drives the server over stdin/stdout, not direct function calls. It discovers the tools, tests 16 invalid requests, constructs and reopens Copperwing, checks five primitive types, a scoped transform and grouped rig restoration, imports two disconnected triangles, binds part 2 to a new Y hinge, and reopens both outputs to check the joint tree and bindings. It verifies that the generated Ink Dancer GLB equals the bundled file, that re-keying the bristles changes the PNG, and that rendering four frames preserves the project. [Test](tests/mcp.py) · [Recorded result](tests/mcp-results.txt). This does not imply testing with a hosted model or every MCP client.
 
 ## Ink Dancer · sculpt, rig and animate
 
@@ -89,7 +99,7 @@ For an arbitrary range, scrub and mark **In**, then scrub and mark **Out**. You 
 ### Rig your own assembly
 
 1. Choose **Island → Select only** and click a piece. Its number carries into **Animate → Rig a part**. Parts are connected by shared vertex indices, not names, proximity or materials.
-2. Choose the **parent joint**, enter an optional name and select **Bind child joint**. The selected piece moves to the new joint across all subdivision levels. The teal marker shows its pivot, initially the average of its points. Binding resets playback to frame 0 and gives the new joint zero swing, so the piece stays in place while you set up the pivot.
+2. Choose the **parent joint**, enter an optional name and select **Bind child joint**. For multiple pieces, fill **Also bind** before binding: e.g. main part `4`, extras `5, 6`. All selected pieces transfer to one joint across subdivision levels; a repeated or out-of-range ID cancels the entire request. The teal marker starts at the average of all selected vertices, not the average of part centers. Binding resets playback to frame 0 and gives the new joint zero swing, so the piece stays in place while you set up the pivot.
 3. Pick **X · Tilt**, **Y · Turn** or **Z · Roll**. Set **Joint pivot X/Y/Z** in local model coordinates. Adjust **Swing** or add keys. Save motion, then save the project. Undo restores the previous binding. [See the rig controls](bind-rig.png).
 
 **Place joints directly on the figure.** In Animate, turn on **Show skeleton**. Tap the wrist dot to pause and select Brush staff. Drag to move its pivot in the current view plane, not the whole staff. Change views to adjust depth. Press Escape during a drag to put the pivot back. For an overlapping joint, use the Joint list and numeric fields. Tab to a dot and press Enter to select, or nudge it with arrows (1 CSS pixel, or 10 with Shift). **Save motion** commits the edits in one undo step.
@@ -123,7 +133,7 @@ Point counts are cached when opening or rebinding the rig. Selecting a branch ta
 
 ### Reproduce the animation tests
 
-- **In the workspace:** open `index.html?test#figure` locally. [708 checks passed on each layout](tests/browser-results.txt), including a brush stroke on one facial component, a project round trip, invalid parenting, all 120 poses plus the closing frame, stationary pedestal, frame stepping, the clock with a controlled timestamp, playback cancellation, motion edits, bake and undo. At every frame the test compares rotated normals with a full triangle-based rebuild. It also checks nested rotations around an off-center depth pivot and verifies that changing the camera moves the skeleton overlay but leaves the sculpt unchanged.
+- **In the workspace:** open `index.html?test#figure` locally. [717 checks passed on each layout](tests/browser-results.txt), including group binding and invalid-group rejection, restoring the assembly camera after opening and canceling Animate, Transform or New from Solo, a brush stroke on one facial component, a project round trip, invalid parenting, all 120 poses plus the closing frame, stationary pedestal, frame stepping, the clock with a controlled timestamp, playback cancellation, motion edits, bake and undo. At every frame the test compares rotated normals with a full triangle-based rebuild. It also checks nested rotations around an off-center depth pivot and verifies that changing the camera moves the skeleton overlay but leaves the sculpt unchanged.
 - **Direct rig selection:** at frame 30, project the center of a bristle ring into the viewport. Send mouse, pen and touch presses at that position. Check the selected joint, unchanged frame, keyboard activation of the root and staff, and removal of stale announcements. Picking and camera switching must not run another vertex pose pass. Synthetic inputs are not physical-device certification.
 - **Does the brush come apart?** At all 121 timeline positions the live test compares the tuft’s root vertex with where the staff alone would carry it (per-axis difference under `10⁻⁶` working units). It also requires the maximum tip deviation from the rigid staff to fall between 0.01 and 0.08 working units. That catches a frozen child as well as excessive swing. This tests the anchor, not every possible intersection.
 - **Watch a repeatable playback test:** the figure test drives Play with a controlled clock for 36 steps through frames 18–23. It checks every frame number and all 28,694 vertex positions at each of six wraps (172,164 vertex comparisons per layout). It then checks key intervals before leaving Animate open on the staff with its skeleton visible. Press Play to inspect the swing yourself. These are correctness checks, not a frame-rate benchmark.
@@ -209,7 +219,7 @@ The edited assembly returns through ClayMaker’s OBJ, GLB, OFF, PLY and STL rea
 
 ## Set up your input
 
-**Fine keyboard control:** `[` / `]` change brush radius by 5 px. Hold Shift (`{` / `}` on a US keyboard) for 1 px. The status region announces the size without moving focus. Ctrl/Cmd+Z and redo now stay in editable text and number fields instead of undoing the sculpt while you rename a part.
+**Fine keyboard control:** `[` / `]` change brush radius by 5 px. Hold Shift (`{` / `}` on a US keyboard) for 1 px. Use comma / period for −5 / +5 percentage points of strength, or Shift (`<` / `>`) for one point. The status region announces the result without moving focus. Ctrl/Cmd+Z and redo now stay in editable text and number fields instead of undoing the sculpt while you rename a part.
 
 Open **Input & access** in the top bar. Settings are saved locally when browser storage is available. Try larger controls, high contrast, or a left-handed layout. You can also turn off single-key shortcuts.
 
@@ -274,10 +284,17 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 ### Downloaded models: what really came back?
 
-**162 files from 51 public repositories.** 159 imported, reopened as editable projects and passed **795/795 geometry comparisons**. One unsupported animation, one Draco-compressed GLB and one repeatedly wound OBJ face were rejected, not counted as successful imports. This suite is separate from the generated fixtures below. These are complete public sample files, not tests performed inside the original desktop software.
+**169 files from 55 public repositories.** 166 imported, reopened as editable projects and passed **830/830 geometry comparisons**. One unsupported animation, one Draco-compressed GLB and one repeatedly wound OBJ face were rejected, not counted as successful imports. This suite is separate from the generated fixtures below. These are complete public sample files, not tests performed inside the original desktop software.
 
 | Source and sample | Input | Triangles checked | Largest absolute coordinate difference¹ |
 |---|---|---:|---:|
+| [Drake cuboctahedron with hole](https://github.com/RobotLocomotion/drake) | OBJ | 24 | 0 |
+| [Khronos glTF Blender IO Box](https://github.com/KhronosGroup/glTF-Blender-IO) | GLB | 12 | 1.1102e−16 |
+| [AssimpNet sphere](https://github.com/assimp/assimp-net) | OBJ | 960 | 0 |
+| [NVIDIA OptiX Apps cow](https://github.com/NVIDIA/OptiX_Apps) | OBJ | 5,804 | 7.4506e−9 |
+| [Drake box](https://github.com/RobotLocomotion/drake) | OBJ | 12 | 0 |
+| [Drake planet rings](https://github.com/RobotLocomotion/drake) | OBJ | 480 | 2.3842e−7 |
+| [Drake rainbow box](https://github.com/RobotLocomotion/drake) | OBJ | 12 | 0 |
 | [Unity Panda link 2](https://github.com/Unity-Technologies/Unity-Robotics-Hub) | STL | 300 | 3.7253e−9 |
 | [Unity Panda link 3](https://github.com/Unity-Technologies/Unity-Robotics-Hub) | STL | 300 | 3.7253e−9 |
 | [Unity Panda link 4](https://github.com/Unity-Technologies/Unity-Robotics-Hub) | STL | 300 | 3.7253e−9 |
@@ -446,7 +463,7 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 **Reproduce:** run `python tests/interop.py --models` from the repository root with Python 3, curl and Edge, or append a Chromium executable path. The runner downloads each model from `https://raw.githubusercontent.com/` plus its manifest path, verifies the exact bytes, and serves the temporary files only on localhost. If an upstream branch changes its sample, verification stops rather than silently testing a different file. Expected final line:
 
 ```text
-159 models; 795 geometry comparisons; 3 expected rejections. PASS
+166 models; 830 geometry comparisons; 3 expected rejections. PASS
 ```
 
 **Why did Drei’s Suzanne fail?** Its GLB requires `KHR_draco_mesh_compression`. ClayMaker does not ship a Draco decoder. The verifier checks the specific pinned file for the unsupported-GLB error, not just any failure. Use an uncompressed GLB for this workflow. No coordinates or animation are claimed for rejected files.
@@ -457,11 +474,11 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 **How do we know both bunnies were tested?** PyVista and Trimesh both publish `bunny.ply`. Storing by filename would silently overwrite one. The runner verifies each full SHA-256 and separates downloads by hash prefix. Search the [raw output](tests/models-results.txt) for `442bdd8f35bf/bunny.ply` (69,451 triangles) and `8faa052bb08c/bunny.ply` (16,301 triangles). Both passed independently. Google Draco’s two samples are ordinary OBJ files, not compressed Draco streams.
 
-**Can those downloaded models carry new animation?** For each of the 159 accepted inputs, the [verifier](tests/models.js) adds a keyed root joint with an off-center pivot `(0.25, −0.125, 0.375)` and alternates X, Y and Z axes across the sample list. It exports animated GLB and checks that ClayMaker restores the controls. Three.js independently loads each GLB and evaluates the 20° pose at one second. All **530,285 posed vertices** were compared with a separate rotation calculation after undoing source placement. Maximum component error was **5.953 × 10⁻⁶** normalized units (limit `10⁻⁵`). These 159 returns are separate from the static table. The test authors new motion; it does not recover animation from the original sample.
+**Can those downloaded models carry new animation?** For each of the 166 accepted inputs, the [verifier](tests/models.js) adds a keyed root joint with an off-center pivot `(0.25, −0.125, 0.375)` and alternates X, Y and Z axes across the sample list. It exports animated GLB and checks that ClayMaker restores the controls. Three.js independently loads each GLB and evaluates the 20° pose at one second. All **533,977 posed vertices** were compared with a separate rotation calculation after undoing source placement. Maximum component error was **6.329 × 10⁻⁶** normalized units (limit `10⁻⁵`). These 166 returns are separate from the static table. The test authors new motion; it does not recover animation from the original sample.
 
 **A real failure in the new samples:** Point Cloud Library's binary `cube.ply` initially failed `Three.js PLY source count`. The verifier selected Assimp's ASCII quad cross-check by filename. It now keys those exceptions by digest prefix and filename. The binary cube's 12 triangles match exactly through all five paths. The ASCII cube still passes its independent diagonal check. No tolerance changed.
 
-**What counts as passing?** Three.js r128 reads OBJ, GLB, PLY and STL, applying GLB world transforms. OFF uses a separate text reference and Assimp as described below. ClayMaker imports the same source bytes, saves a `.clay.obj`, reopens it and must reproduce identical project text. The test reads that project as OBJ plus fresh GLB, OFF, PLY and STL exports from the reopened project. Each of the five paths must match the reference corner count, order and XYZ positions. That covers **980,220 triangles per path (4,901,100 across the five outputs, excluding Ink Dancer and Dragon Duel)**. The maximum absolute error must not exceed `0.000001 × max(1, largest absolute source coordinate)` for that model. This measures geometry, not textures, animation, vertex identity, colors or third-party preservation of editing metadata.
+**What counts as passing?** Three.js r128 reads OBJ, GLB, PLY and STL, applying GLB world transforms. OFF uses a separate text reference and Assimp as described below. ClayMaker imports the same source bytes, saves a `.clay.obj`, reopens it and must reproduce identical project text. The test reads that project as OBJ plus fresh GLB, OFF, PLY and STL exports from the reopened project. Each of the five paths must match the reference corner count, order and XYZ positions. That covers **987,524 triangles per path (4,937,620 across the five outputs, excluding Ink Dancer and Dragon Duel)**. The maximum absolute error must not exceed `0.000001 × max(1, largest absolute source coordinate)` for that model. This measures geometry, not textures, animation, vertex identity, colors or third-party preservation of editing metadata.
 
 **Why check node order?** TextureSettingsTest initially failed with a 9.73-unit difference. The file declares children `10,9,8,7,6,5,4,3,2,1`; in one run Three.js attached the textured objects in order `5,10,9,8,7,6,4,3,1,2`. The reference reader now visits the loaded objects in declared sibling order, preserving each mesh’s index order and the original tolerance. All 72 triangles matched across all five paths within 0.000000239 units. These texture fixtures test geometry, not retention of their materials or UVs.
 

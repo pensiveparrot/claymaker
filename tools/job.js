@@ -1,6 +1,51 @@
 'use strict';
 // Runs only in a temporary copy of the offline app, never the user's open tab.
+// Generate only the requested resolution. Repeated shapes share a template,
+// never their final indices: touching pieces must remain independently riggable.
+function assemble(pieces){
+  const templates=new Map(),names=[];
+  let vertices=0,indices=0;
+  const parts=pieces.map(({shape,detail=1,name})=>{
+    const key=shape+detail;
+    if(!templates.has(key)){
+      const {p,mask,faces}=primitive(shape,detail),extent=[0,0,0];
+      for(let i=0;i<p.length;i++)extent[i%3]=Math.max(extent[i%3],2*Math.abs(p[i]));
+      templates.set(key,{positions:p,weights:mask,faces,extent});
+    }
+    const part=templates.get(key);
+    vertices+=part.weights.length;indices+=part.faces.length;
+    if(vertices>65538||indices>3*131072)throw Error('Assembly exceeds capacity. Reduce detail or remove pieces.');
+    if(name?.length>48)throw Error('Part label exceeds 48 UTF-16 units');
+    names.push(name||shape+' '+(names.length+1));
+    return part;
+  });
+  const model=singleLevel(new Float32Array(vertices*3),new Float32Array(vertices),new Uint32Array(indices));
+  let start=0,next=0;
+  parts.forEach((part,i)=>{
+    const {center=[0,0,0],rotate=[0,0,0],size,rgb}=pieces[i];
+    const factors=size.map((length,k)=>length/part.extent[k]);
+    transformPoints(part,model.p.subarray(3*start),[0,0,0],center,rotate,factors);
+    if(rgb){
+      const rgba=[...rgb,255];
+      for(let v=start;v<start+part.weights.length;v++)model.paint.set(rgba,4*v);
+    }
+    for(const v of part.faces)model.faces[next++]=start+v;
+    start+=part.weights.length;
+  });
+  model.levels[0].partNames=names;
+  return model;
+}
+function transformPartJob(model,{part,move=[0,0,0],rotate=[0,0,0],scale=[1,1,1],pivot}){
+  if(model.levels[0].locks?.[part-1])throw Error(`Part ${part} is locked`);
+  const {source,working,write}=partPose(model,part-1);
+  const center=selectionCenter(source);
+  if(!center)throw Error(`Part ${part} is fully masked`);
+  transformPoints(source,working.positions,pivot||center,move,rotate,scale);
+  if(working.positions.some(v=>!Number.isFinite(v)||Math.abs(v)>=10000))throw Error('Transform exceeds project limits');
+  write(model.positions);
+}
 function loadModel(){
+  if(job.primitives)return assemble(job.primitives);
   if(!job.source)return inkDancer();
   const name=job.source.toLowerCase(),reader=meshReaders[name.split('.').pop()];
   const bytes=Uint8Array.from(atob(job.data),c=>c.charCodeAt(0));
@@ -11,11 +56,13 @@ function loadModel(){
 function changeRig(model,changes){
   const base=model.levels[0];
   const rig=base.rig??={joints:[['Root',-1,0,0,0]],runs:[[model.weights.length,0]]};
+  const batch=bindingBatch(model,rig);
   for(const edit of changes){
     let id=edit.joint;
-    if(edit.part!==undefined){
-      if(id!==undefined||!rig.joints[edit.parent]||!bindIsland(model,rig,edit.part-1,edit.parent,edit.name))
-        throw Error('Binding requires an existing part and parent, no joint ID, and room for a joint');
+    if(edit.part!==undefined||edit.parts){
+      const parts=edit.parts||[edit.part];
+      if(id!==undefined||(edit.parts&&edit.part!==undefined)||!batch.add(parts.map(p=>p-1),edit.parent,edit.name))
+        throw Error('Binding requires distinct valid parts and parent, no joint ID, and room for a joint');
       id=rig.joints.length-1;
     }else if(!rig.joints[id]||edit.parent!==undefined)throw Error('Specify an existing joint ID or a part and parent');
     const j=rig.joints[id];
@@ -29,7 +76,7 @@ function changeRig(model,changes){
       if(edit.keys.length)j[5]=edit.keys;else j.length=5;
     }
   }
-  validateRig(rig,model.weights.length);
+  batch.commit();validateRig(rig,model.weights.length);
 }
 function packBytes(data){
   const bytes=typeof data==='string'?new TextEncoder().encode(data):new Uint8Array(data);
@@ -121,6 +168,7 @@ function pixelHits(model,poses,frames,matrix,viewport,size,cols){
 }
 function runJob(){
   const model=loadModel(),base=model.levels[0];
+  for(const transform of job.transforms||[])transformPartJob(model,transform);
   const scratch={bytes:0};
   const effects=(job.strokes||[]).map(stroke=>applyStroke(model,stroke,scratch));
   if(job.changes?.length)changeRig(model,job.changes);

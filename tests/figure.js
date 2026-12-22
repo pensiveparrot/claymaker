@@ -214,7 +214,14 @@ async function testFigure(){
     verify(mesh[field].every((v,i)=>v===before[i]||target.has(Math.floor(i/width))),name+' protects hidden pieces');
     $('undo').click();verify(solo&&mesh[field].every((v,i)=>v===before[i]),name+' solo undo');
   }
-  $('exitSolo').click();setPartLock(true);$('brushes').firstElementChild.click();
+  const savedView=solo.camera;
+  for(const [open,close] of [['animate','motionClose'],['transform','cancelTransform'],['newMesh','cancelMesh']]){
+    if(!solo){$('islandShape').click();$('soloPart').click()}
+    verify(!!solo,'enter Solo before '+open);
+    $(open).click();$(close).click();
+    verify(!solo&&[yaw,pitch,zoom,panX,panY].every((v,i)=>v===[savedView.yaw,savedView.pitch,savedView.zoom,savedView.panX,savedView.panY][i]),open+' exits Solo to assembly camera');
+  }
+  setPartLock(true);$('brushes').firstElementChild.click();
   verify(encode(mesh)===text,'solo brush suite restores editable rig');
   const staffRig=staffOnly.levels[0].rig;
   verify(staffRig?.runs.length===1&&staffRig.runs[0][1]===8,'extracted staff preserves binding');
@@ -352,7 +359,11 @@ async function testFigure(){
   verify(file&&new DataView(file).getUint32(0,true)===0x46546c67,'animated GLB download');
   $('motionClose').click();verify(!dialog.open&&encode(mesh)===text,'cancel restores rest');
   $('animate').click();$('rigTools').open=true;
-  $('bindPart').value=4;$('jointName').value='Gold detail';$('addJoint').click();
+  verify(!!$('alsoBind'),'bind multiple components control');
+  $('bindPart').value=4;$('jointName').value='Gold detail';
+  $('alsoBind').value='5,999';$('addJoint').click();
+  verify($('joint').options.length===jointCount&&$('alsoBind').getAttribute('aria-invalid')==='true','invalid group has no partial binding');
+  $('alsoBind').value='5, 6';$('addJoint').click();
   verify($('joint').options.length===jointCount+1&&$('joint').selectedIndex===jointCount,'custom child joint');
   verify(Number($('swing').value)===0&&Number($('timeline').value)===0&&mesh.p.every((v,i)=>v===rest[i]),'binding starts at rest without tearing');
   $('hingeAxis').value='1';$('hingeAxis').onchange();$('pivotZ').value=.125;$('pivotZ').onchange();
@@ -362,6 +373,7 @@ async function testFigure(){
   verify(custom.hinges[jointCount][0]===1&&custom.hinges[jointCount][1]===.125,'axis and depth saved');
   const ids=meshIslands(mesh).groups[3];
   verify(ids.every(v=>custom.runs.find(([end])=>v<end)[1]===jointCount),'whole component rebound');
+  verify(meshIslands(mesh).labels.every((id,v)=>partJoint(custom,v)===(id>=3&&id<=5?jointCount:partJoint(rig,v))),'selective group binding survives project');
   $('undo').click();verify(encode(mesh)===text,'bind undo');
   const multi=subdivide(importOBJ('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nv 1 0 1\nv 0 1 1\nf 1 2 3\nf 4 5 6')),multiRig={joints:[['Base',-1,0,0,0]],runs:[[multi.weights.length,0]]};
   verify(bindIsland(multi,multiRig,1,0,'Plate'),'multi-level part bound');

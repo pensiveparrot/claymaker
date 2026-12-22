@@ -157,6 +157,7 @@ function beginTransform(part=null){
   const center=selectionCenter(scope?.source??source);
   if(!center){notify(scope?'This part is fully masked. Choose Remove mask first.':'Clear part of the mask before transforming.',true);return}
   if(document.body.classList.contains('focus'))$('focusMode').click();
+  leaveSolo();
   preview={transform:true,kind:'Transform',original:mesh,source,center,yaw,pitch,panX,panY,zoom,wire,part,scope};
   $('poseScope').textContent=scope?`Part ${part+1} only`:source!==mesh?'Unlocked parts':'Whole mesh';
   nudgeAxis.selectedIndex=0;

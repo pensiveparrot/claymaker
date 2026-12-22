@@ -72,15 +72,15 @@ function propagate(mesh,before){
     }
   }
 }
-function sphere(){
+function sphere(detail=3){
   let mesh={p:[1,0,0, 0,1,0, -1,0,0, 0,-1,0, 0,0,1, 0,0,-1],faces:[],mask:new Float32Array(6)};
   for(let i=0;i<4;i++) mesh.faces.push(i,(i+1)%4,4,(i+1)%4,i,5);
-  for(let i=0;i<6;i++) mesh=subdivide(mesh,true);
-  return atLevel({...mesh,levels:mesh.levels.slice(-3)},2);
+  for(let i=0;i<3+detail;i++) mesh=subdivide(mesh,true);
+  return atLevel({...mesh,levels:mesh.levels.slice(-detail)},detail-1);
 }
 // Build a periodic tube with no split UV seam. Reproject new midpoints onto
 // the tube after each split so the lower levels remain useful sculpt cages.
-function torus(){
+function torus(detail=3){
   const p=[],faces=[],rings=32,sides=16;
   const index=(i,j)=>(i%rings)*sides+j%sides;
   for(let i=0;i<rings;i++){
@@ -93,7 +93,7 @@ function torus(){
     }
   }
   let data=singleLevel(new Float32Array(p),new Float32Array(rings*sides),new Uint32Array(faces));
-  for(let l=0;l<2;l++){
+  for(let l=1;l<detail;l++){
     const start=data.p.length;
     data=subdivide(data);
     const v=data.p;
@@ -108,7 +108,7 @@ function torus(){
 }
 // Fit triangles to each planar face. Weld the six grids by integer coordinate
 // so every subdivision retains straight edges, including after deformation.
-function boxMesh(){
+function boxMesh(detail=3){
   const p=[],faces=[],vertices=new Map(),steps=12;
   for(let axis=0;axis<3;axis++)for(const sign of [-1,1]){
     function vertex(u,v){
@@ -129,13 +129,15 @@ function boxMesh(){
       else faces.push(a,b,c,a,c,d);
     }
   }
-  const base=singleLevel(new Float32Array(p),new Float32Array(vertices.size),new Uint32Array(faces));
-  return subdivide(subdivide(base));
+  let base=singleLevel(new Float32Array(p),new Float32Array(vertices.size),new Uint32Array(faces));
+  for(let l=1;l<detail;l++)base=subdivide(base);
+  return base;
 }
-function primitive(kind){
-  if(kind==='Box') return boxMesh();
-  if(kind==='Torus') return torus();
-  const data=sphere(),p=data.p;
+function primitive(kind,detail=3){
+  if(![1,2,3].includes(detail))throw Error('Choose detail 1, 2 or 3');
+  if(kind==='Box') return boxMesh(detail);
+  if(kind==='Torus') return torus(detail);
+  const data=sphere(detail),p=data.p;
   if(kind==='Sphere') return data;
   // Project the shared sphere hierarchy radially onto each new surface.
   for(let i=0;i<p.length;i+=3){

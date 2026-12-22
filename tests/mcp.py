@@ -37,6 +37,38 @@ with tempfile.TemporaryDirectory() as folder:
             for bad in [{'source':'../secret.obj'}, {'source':'C:/secret.obj'}, {'frame':True}, {'script':'alert(1)'}, {'changes':[{'joint':0,'keys':[[20,5],[20,8]]}]}, {'changes':[{'joint':99}]}]:
                 call('clay_build', fail=True, **bad)
             assert not list(root.glob('job-*'))
+            seed=dict(shape='Box',size=[2,1,.5],name='Base',rgb=[80,45,180])
+            for bad in [dict(source='pair.obj',primitives=[seed]),dict(primitives=[dict(seed,size=[1,0,1])]),
+                        dict(primitives=[dict(seed,detail=3)]*6),dict(transforms=[dict(part=999,move=[1,0,0])])]:
+                call('clay_build',fail=True,**bad)
+            assert not list(root.glob('job-*'))
+            pieces=[seed]+[dict(shape=s,name=s,center=[0,i+1,0],size=[.6,.8,.3])
+                           for i,s in enumerate(['Sphere','Torus','Cylinder','Capsule'])]
+            built,_=call('clay_build',primitives=pieces,changes=[dict(part=5,parent=0,name='Arm',keys=[[30,25]])])
+            assert [c['name'] for c in built['components']]==[p['name'] for p in pieces]
+            assert built['components'][0]['min']==[-1,-.5,-.25]
+            for i,c in enumerate(built['components'][1:]):
+                assert max(abs(a-b) for a,b in zip(c['max'],[.3,i+1.4,.15]))<1e-6
+            moved,_=call('clay_build',source=built['files']['project'],transforms=[dict(part=1,move=[1,0,0],scale=[.5,1,1],rotate=[0,0,90])])
+            assert moved['components'][0]['min']==[.5,-.5,-.25] and moved['components'][0]['max']==[1.5,.5,.25]
+            assert moved['components'][1:]==built['components'][1:] and moved['joints']==built['joints']
+            roundtrip,_=call('clay_inspect',source=moved['files']['glb'])
+            assert roundtrip['parts']==5 and roundtrip['joints']==moved['joints']
+            grouped,_=call('clay_build',source=built['files']['project'],changes=[
+                dict(parts=[2,3,4],name='Wing',parent=0,keys=[[30,12]]),dict(part=4,parent=2,name='Tip')])
+            assert [c['joint'] for c in grouped['components']]==[0,2,2,3,1]
+            assert grouped['joints'][3]['parent']==2
+            check_rig,_=call('clay_inspect',source=grouped['files']['glb'])
+            assert check_rig['joints']==grouped['joints']
+            recipe=json.loads(subprocess.check_output([sys.executable,server.with_name('copperwing.py')]))
+            moth,_=call('clay_build',**recipe)
+            assert (moth['vertices'],moth['triangles'],moth['parts'])==(43444,86720,43)
+            assert [p['joint'] for p in moth['components']]==[0]*4+[1]*5+[2]*16+[3]*9+[4]*9
+            reopened,_=call('clay_inspect',source=moth['files']['project'])
+            assert reopened['components']==moth['components'] and reopened['joints']==moth['joints']
+            jobs_before=set(root.glob('job-*'))
+            for bad in [dict(changes=[dict(parts=[2,2],parent=0)]),dict(changes=[dict(part=1,parts=[2],parent=0)])]:
+                call('clay_build',fail=True,**bad)
             info,_ = call('clay_inspect', source='pair.obj')
             assert info['parts']==2 and not info['joints']
             hits,_ = call('clay_pick',source='pair.obj',pixels=[[600,440],[0,0],[100,440]])
@@ -44,7 +76,7 @@ with tempfile.TemporaryDirectory() as folder:
             assert right['part']==2 and left['part']==1 and miss is None and right['joint'] is None
             expected=[216.5/345.6,-56.5/345.6,0]
             assert max(abs(x-y) for x,y in zip(right['rest'],expected))<1e-6
-            assert not list(root.glob('job-*'))
+            assert set(root.glob('job-*'))==jobs_before
             call('clay_pick',fail=True,pixels=[[768,0]])
             anchor = info['components'][1]['front']
             stroke = dict(part=2, brush='Standard', path=[anchor], radius=0.2, strength=1)
@@ -125,6 +157,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 10 invalid jobs, pixel-to-rest and guided paint, isolated sculpt/mask/paint, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 16 invalid jobs, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, isolated sculpt/mask/paint, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()
