@@ -139,6 +139,8 @@ dialog p{line-height:1.55;color:#c0c5ce}
 #author{width:min(450px,92vw);user-select:text;font-size:14px}
 #author a{color:var(--accent);text-underline-offset:3px}
 #summary{display:grid;grid-template-columns:1fr 1fr;background:#181b20;padding:14px;border-radius:7px;margin:14px 0;color:#afb5c1;font-size:12px}
+#colorOption:not([hidden]){justify-content:flex-start;gap:10px;min-height:44px;cursor:pointer}
+#keepColors{width:20px;height:20px;accent-color:var(--accent);cursor:pointer}
 #summary output{display:block;font-size:18px;margin-bottom:3px;color:#eee}
 dialog form{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 #confirmImport,#author button,#savePNG{background:var(--accent);color:#271808;font-weight:600}
@@ -279,6 +281,7 @@ kbd{padding:1px 4px;border:1px solid #464952;border-radius:4px;color:#d9dbe0}
 :focus-visible{outline:3px solid #ffd6ba;outline-offset:2px}
 #viewport:focus-visible{outline-offset:-4px}
 #viewport:focus-visible~#ring{border-width:2px;box-shadow:0 0 0 1px #000,inset 0 0 0 1px #000}
+#ring:before{content:'';position:absolute;inset:-6px;border-radius:50%;background:conic-gradient(white calc(360deg * var(--force,0)),transparent 0);mask:radial-gradient(closest-side,transparent calc(100% - 3px),black calc(100% - 2px))}
 #ring:after{content:'';position:absolute;inset:50% auto auto 50%;width:4px;height:4px;border-radius:50%;background:#fff;box-shadow:0 0 0 1px #191b21;transform:translate(-50%,-50%)}
 #accessDialog{width:min(455px,94vw)}
 #accessDialog label{margin-top:11px;min-height:28px}

@@ -35,7 +35,7 @@ test('reject malformed STL',()=>{
   }
 });
 test('paint index matches full scan including overlaps and erasing',()=>{
-  const a=sphere(),b=snapshot(a),index=paintIndex(a.positions);
+  const a=sphere(),b=snapshot(a),index=strokeIndex(a.positions);
   for(const size of [.05,.2,2.5])for(const strength of [.65,-.4]){
     const args=[[50,160,255],strength,[.01,.02,.99],size,symmetryGroup(3),.5,null];
     paintDab(a,...args);paintDab(b,...args,index);
@@ -49,6 +49,35 @@ test('PLY color and length',()=>{
   const start=bytes.length-3*15-13;
   assert(new TextDecoder().decode(bytes.slice(0,start)).endsWith('end_header\n'));
   assert(bytes[start+12]===10&&bytes[start+29]===137&&bytes[start+44]===255);
+});
+test('binary PLY import preserves RGB and rejects invalid records',()=>{
+  const bytes=binaryPLY(tri,[0,0,1]);
+  const back=importPLY(bytes);
+  assert(obj(back)===obj(tri)&&back.paint[0]===10&&back.paint[6]===137&&back.paint[11]===255);
+  const broken=bytes.slice(0);new DataView(broken).setInt32(broken.byteLength-4,7,true);
+  const badPoint=bytes.slice(0);new DataView(badPoint).setFloat32(bytes.byteLength-58,NaN,true);
+  for(const bad of [new ArrayBuffer(0),bytes.slice(0,-1),broken,badPoint,new TextEncoder().encode('ply\nformat ascii 1.0\nend_header\n').buffer]){
+    let rejected=false;try{importPLY(bad)}catch(e){rejected=e.message.includes('PLY')}assert(rejected);
+  }
+});
+test('geometry-only PLY quad, reordered properties and CRLF',()=>{
+  const header=new TextEncoder().encode(['ply','format binary_little_endian 1.0','comment café','element vertex 4',
+    'property double z','property double x','property double y','element face 1','property list uchar int vertex_index','end_header',''].join('\r\n'));
+  const bytes=new ArrayBuffer(header.length+4*24+17),data=new DataView(bytes);
+  new Uint8Array(bytes).set(header);
+  [0,2,0,0,6,0,0,6,4,0,2,4].forEach((v,i)=>data.setFloat64(header.length+8*i,v,true));
+  data.setUint8(bytes.byteLength-17,4);
+  for(let i=0;i<4;i++)data.setInt32(bytes.byteLength-16+i*4,i,true);
+  const quad=importPLY(bytes);
+  assert(!quad.paint.some(Boolean)&&quad.faces.join()==='0,1,2,0,2,3'&&obj(quad).startsWith('v 2 0 0'));
+});
+test('indexed masks preserve additions, erasures and symmetry',()=>{
+  const a=sphere(),b=snapshot(a),index=strokeIndex(a.p);
+  for(const strength of [.65,-.2]){
+    const args=[null,'Mask',[.05,.02,.98],.16,strength,symmetryGroup(3),null,1];
+    dab(a,...args);dab(b,...args,null,null,index);
+    assert(a.mask.some(Boolean)&&a.mask.every((x,i)=>b.mask[i]===x));
+  }
 });
 document.title=failures.join('; ')||'PASS';
 </script>

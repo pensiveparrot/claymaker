@@ -1,6 +1,6 @@
 # ClayMaker
 
-A digital sculpting prototype that runs locally in your browser. Start with a shape or import an OBJ or binary STL, sculpt with a mouse, pen, touch, or keyboard, and take the mesh into another 3D app.
+A digital sculpting prototype that runs locally in your browser. Start with a shape or import an OBJ, binary STL or binary PLY, sculpt with a mouse, pen, touch, or keyboard, and take the mesh into another 3D app.
 
 ## Why I made ClayMaker
 
@@ -25,6 +25,7 @@ Open **Input & access** in the top bar. Settings are saved locally when browser 
 - **Precise adjustments:** use **− / +** beside Radius, Strength and Stabilizer to adjust by one pixel or one percentage point without dragging. These buttons work in both the inspector and the Space menu.
 - **Any input:** turn on **Reverse stroke** to carve with Standard, erase paint, or remove a brushed mask without holding a key. The setting stays on across compatible brushes; **Alt** temporarily flips it. Move and Smooth ignore it, and region masks have their own Subtract control.
 - **Mouse or trackpad:** choose **Orbit** or **Pan** to drag anywhere, even over the model. Use **− / +** to zoom and **Draw** to return to the brush.
+- **Live strength:** during a stroke, the white arc outside the brush shows strength multiplied by the pressure response. Half a circle means 50% input strength, before falloff and masks. It updates even when a pen changes pressure without moving.
 - **Pen:** try **Light touch** for more strength at low pressure, **Firm** for a gentler stroke, or **Constant** to ignore pressure. Lower stroke spacing for denser marks. Closely spaced marks build up faster.
 - **Touch:** pinch to zoom and drag with two fingers to pan. Adding a second finger cancels the first finger’s unfinished stroke. Enable **Finger input navigates only** to reserve sculpting for a pen or mouse.
 - **Keyboard:** press **Tab** then **Enter** on the skip link to focus the canvas. Move with arrows (hold **Alt** for single pixels). Press **Enter** to start a stroke, move, then **Enter** to finish. **Escape** or leaving the canvas cancels an unfinished keyboard stroke. **Shift + arrows** orbit when idle; **+ / −** zoom.
@@ -46,7 +47,7 @@ Open **Drafts** and click a thumbnail to restore its geometry, subdivision level
 - **Save project → `.clay.obj`** keeps subdivision levels, masks, and vertex paint for ClayMaker. Other OBJ readers see the highest-resolution mesh, even if you saved while working on a lower level.
 - **Export OBJ → `.obj`** exports only the visible subdivision level. Use this for a lighter mesh or if another app rejects the project file.
 - **Studio → Geometry → Export binary STL** writes triangles and face normals at the active level in source coordinates. STL carries no units, paint, or editing data. Check scale and watertightness before printing.
-- **Paint → Export color PLY** writes active-level triangles and 8-bit vertex colors in binary little-endian PLY. Use this when your other app supports PLY vertex colors but ignores color OBJ. PLY is export-only here.
+- **Paint → Export color PLY** writes active-level triangles and 8-bit vertex colors in binary little-endian PLY. Use this when your other app supports PLY vertex colors but ignores color OBJ. You can import it again as opaque paint.
 - **Paint → Export color OBJ** adds normalized RGB to each vertex of the active level. This is an optional OBJ extension. Use it only if your other app supports `v x y z r g b`.
 - **Studio → Download PNG** captures the current view on a transparent background. Visible masks and wireframe are included. The interface is not.
 - **Studio → Create model sheet** exports four views together as a 2048 × 2048 PNG, without masks or wireframe.
@@ -58,17 +59,20 @@ Keep your original `.clay.obj`. ClayMaker stores editing data in OBJ comments th
 Drop a file onto the workspace or press **Ctrl+O**. Check the counts and select **Import mesh**. ClayMaker centers the model for sculpting and restores its scale and placement on export.
 
 - **OBJ:** Use triangles or convex quads. Quads are split into triangles. All objects become one mesh.
+- **Binary PLY:** import indexed triangles or convex quads with optional 8-bit RGB. Leave **Import vertex colors** checked to keep the paint, or turn it off to sculpt bare geometry. Color OBJ offers the same choice. Importing is undoable.
 - **Binary STL:** ClayMaker joins corners with exactly matching coordinates so you can sculpt across triangles. Touching shells may share vertices. Nearby but unequal coordinates stay separate. Convert ASCII STL to binary first.
 - UVs, materials, groups, and custom normals aren’t imported. Make sure faces point outward.
 - Limits: **16 MB**, **65,538 vertices**, and **131,072 triangles** after splitting.
 
 To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **File → Import → Wavefront (.obj)**. OBJ is unitless, so check scale and orientation.
 
-![Import review for a binary STL with 8,192 welded vertices](stl.png)
+![Color PLY import with an option to keep or discard vertex colors](ply.png)
+
+**PLY compatibility:** binary 1.0, little- or big-endian, header up to 16 KB, vertices before faces. XYZ can be floats or doubles; `red`, `green`, `blue` must be unsigned bytes if present. Other scalar vertex attributes, including alpha, are ignored. Faces must have just one `vertex_indices` or `vertex_index` list with an unsigned byte count and 32-bit integer indices. ASCII files, point clouds and extra face properties are not supported. [See the STL import dialog](stl.png).
 
 ## Interoperability evidence
 
-**49 independent geometry imports, 7 STL returns and 7 editable project round trips passed.** These are parser tests in Edge, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
+**49 independent geometry imports, 14 color PLY returns, 7 STL returns and 7 editable project round trips passed.** These are parser tests in Edge, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
 
 ### What passed
 
@@ -96,6 +100,14 @@ The [test code](tests/interop.js) passes the actual writer output in memory to t
 
 All **72,206 PLY vertex colors** and **433,158 color OBJ triangle-corner colors** matched at 8-bit precision. The counts differ because this OBJ reader expands shared vertices into triangle corners. These are numeric color checks; other viewers may apply different lighting or color management. Neither format retains editable paint opacity.
 
+### Can another program send the colors back?
+
+**14/14 PLY returns passed.** Three.js read each of the seven active-level PLY exports, then wrote a new file twice with PLYExporter: once little-endian and once big-endian. ClayMaker imported each file and wrote it back. Three.js read the result again.
+
+- All **144,412 returned RGB triples** matched the expected 8-bit colors. ClayMaker retained the vertex counts and exact face indices.
+- Largest absolute coordinate difference: **0.000000060 model units or less**. The test fails above 0.000001. The [run log](tests/interop-results.txt) lists both byte orders separately for every fixture.
+- PLY tests use the **active** level. The `.clay.obj` project tests use full detail. Returning RGB is not the same as restoring subdivision history or masks.
+
 ### Can another program send the geometry back?
 
 **Yes, for all seven tested meshes through Three.js.** This is a separate check from ClayMaker reopening its own file:
@@ -108,7 +120,7 @@ The quad, sphere, torus and capsule had **zero measured coordinate difference**.
 
 ### Reproduce the checks
 
-From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. It does not upload your projects. Only this optional verification needs internet access. Expect `49 independent geometry imports; 7 STL returns; 7 editable round trips. PASS`.
+From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. It does not upload your projects. Only this optional verification needs internet access. Expect `49 independent geometry imports; 7 STL returns; 14 color PLY returns; 7 editable round trips. PASS`.
 
 ## Useful shortcuts
 
@@ -139,6 +151,8 @@ Try **Front → Radial → Z** with eight repeats. Draw one curved line with Cla
 ![Eight radial copies of a curved stroke with guide dots](symmetry.png)
 
 ## Protect part of a sculpt
+
+![Mirrored mask stroke with the white strength arc at 45%](force.png)
 
 Press **M** and choose Brush, Box, Ellipse, or Lasso. With a shape selected, drag anywhere in the viewport. Release to apply the mask across all subdivision levels, or press **Esc** to cancel. **Shift-drag** orbits while a shape is active.
 
@@ -223,11 +237,16 @@ ClayMaker edits one mesh at a time. It does not yet support native ZBrush projec
 
 ### Development and performance checks
 
-Use a failing test first for changed behavior, then implement and refactor with the suite green. Run `python tests/browser.py` for both workspace sizes and the exchange tests offline (same browser argument as above). Open `index.html?test` in a separate tab for workspace regressions and [tests/exchange.html](tests/exchange.html) for binary STL layout, source coordinates and smooth-brush math. Both titles should change to `PASS`. The workspace tests modify the mesh in that tab. Add geometry writers to `geometryWriters` in `app.js`; test the bytes and an independent reader before claiming compatibility.
+Use a failing test first for changed behavior, then implement and refactor with the suite green. Run `python tests/browser.py` for both workspace sizes and the exchange tests offline (same browser argument as above). Open `index.html?test` in a separate tab for workspace regressions and [tests/exchange.html](tests/exchange.html) for binary STL and PLY layout, source coordinates and brush math. Both titles should change to `PASS`. The workspace tests modify the mesh in that tab. Register geometry readers in `meshReaders` and writers in `geometryWriters` in `app.js`; test the bytes and an independent reader before claiming compatibility.
 
 Smooth now caches triangle neighbors per topology. With **V** vertices, **F** triangles and **S** symmetry copies, setup costs O(V + F) time and space. A warm dab scans vertices and visits only the selected neighbors: O(V × S + selected neighbor entries). It still has a full-mesh worst case. Binary STL writing is O(F) with exactly 84 + 50 × F output bytes. Reading and welding takes expected O(F) time with a coordinate map and O(V + F) storage. These bounds apply to those operations, not the entire app.
 
-**Local paint benchmark:** open [tests/paint-benchmark.html](tests/paint-benchmark.html) locally. On the test machine in Edge, 100 mirrored dabs on 65,538 vertices took **92.70 ms** scanning all vertices versus **9.70 ms** using a spatial grid (median of seven runs, index construction included). Both paths produced identical RGBA bytes. This tests the paint kernel, not picking, rendering or frame rate.
+**Local brush benchmark:** open [tests/paint-benchmark.html](tests/paint-benchmark.html) in Edge. For 100 mirrored dabs on 65,538 vertices, the median of seven runs including grid construction was:
+
+- Mask: **83.80 ms** scanning every vertex vs **9.60 ms** with the grid.
+- Paint: **103.50 ms** vs **9.90 ms**.
+
+All mask values and RGBA bytes matched. This measures brush calculations, not picking, rendering or frame rate. Mask strokes index the active level; painting indexes all levels. Binary PLY import processes vertex and face records in O(V + F) time and space for a fixed layout.
 
 The first dab scans all points. On larger meshes the next dab builds a stroke-local grid in expected O(V) time and space. Later local dabs cost expected O(C + K × S), where C counts cells queried across symmetry copies and K counts candidate vertices. Very large brushes fall back to scanning. Short strokes may not recover the setup cost; the worst case remains O(V × S) per dab.
 

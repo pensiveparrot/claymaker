@@ -560,15 +560,19 @@ function cursor(e){
   ring.style.borderColor=e.ctrlKey?'#fff':e.shiftKey?'#7edbff':reversed(e,brush)?'#ff6767':brush==='Paint'?$('pigment').value:'#ffab80';
   return [x,y];
 }
+function showForce(e){
+  $('ring').style.setProperty('--force',strokePressure(e)*Number($('power').value)/100);
+}
 function stamp(center,e,delta,pressure=strokePressure(e)){
   const power=pressure*Number($('power').value)/100;
-  if(drag.tool==='Paint'){
-    // Don't build an index for a single tap or a tiny mesh.
-    if(drag.painted&&mesh.weights.length>=4096)drag.indexForStroke??=paintIndex(mesh.positions);
-    paintDab(mesh,pigment,power*drag.sign,center,radius()/scale,symmetry,falloff,null,drag.indexForStroke);
-    drag.painted=true;
+  if(drag.tool==='Paint'||drag.tool==='Mask'){
+    // Paint affects all levels; masks edit the active level before propagation.
+    const points=drag.tool==='Paint'?mesh.positions:mesh.p;
+    if(drag.hasDab&&points.length>=4096*3)drag.indexForStroke??=strokeIndex(points);
+    drag.hasDab=true;
   }
-  else dab(mesh,n,drag.tool,center,radius()/scale,power*drag.sign,symmetry,delta,falloff,null,view);
+  if(drag.tool==='Paint')paintDab(mesh,pigment,power*drag.sign,center,radius()/scale,symmetry,falloff,null,drag.indexForStroke);
+  else dab(mesh,n,drag.tool,center,radius()/scale,power*drag.sign,symmetry,delta,falloff,null,view,drag.indexForStroke);
   dirty|=drag.tool==='Paint'?PAINT:drag.tool==='Mask'?MASK:GEOMETRY;
   draw();
 }
@@ -594,13 +598,14 @@ canvas.onpointerdown=e=>{
   const tool=center?(e.ctrlKey?'Mask':e.shiftKey?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:reversed(e,tool)?-1:1};
   if(center){
-    drag.before=snapshot(mesh);drag.pressure=strokePressure(e);
+    drag.before=snapshot(mesh);drag.pressure=strokePressure(e);showForce(e);
     if(tool==='Stamp'){beginStamp(e);return}
     if(tool!=='Move'){stamp(center,e);if(tool!=='Paint'&&tool!=='Mask')refresh(true)}
   }
 };
 canvas.onpointermove=e=>{
   if(drag&&drag.id!==e.pointerId)return;
+  if(drag?.center)showForce(e);
   const samples=drag?.center&&!drag.imprint&&drag.tool!=='Move'?e.getCoalescedEvents?.():null;
   // Preserve the sampled path but only recompute normals once per event.
   let changed=false;
@@ -652,6 +657,7 @@ canvas.onlostpointercapture=canvas.onpointerup=canvas.onpointercancel=e=>{
   if(!drag||drag.id!==e.pointerId) return;
   if(drag.region){finishRegion(e);return}
   const {before,tool,sign,imprint}=drag;drag=null;
+  $('ring').style.removeProperty('--force');
   if(imprint)sliders();
   $('guide').hidden=true;
   if(e.type==='pointerup') cursor(e);
@@ -696,15 +702,23 @@ const importDialog=$('importDialog');
 let pendingImport=null,loading=false;
 importDialog.onsubmit=e=>{
   if(e.submitter?.value==='import'&&pendingImport){
+    if(!$('keepColors').checked)pendingImport.paint.fill(0);
     replace(pendingImport,'Import · '+pendingImport.levels[0].name);notify('Mesh imported · '+mesh.levels[0].name);
   }
 };
 importDialog.onclose=()=>{pendingImport=null};
-function reviewImport(data,stl=false){
+const meshReaders={
+  obj:{title:'Wavefront OBJ',read:importOBJ},
+  stl:{title:'Binary STL',read:importSTL,binary:true},
+  ply:{title:'Binary PLY',read:importPLY,binary:true}
+};
+function reviewImport(data,format='obj'){
   pendingImport=data;
-  $('importFormat').textContent=stl?'Binary STL':'Wavefront OBJ';
-  $('stlNotes').hidden=!stl;$('objNotes').hidden=stl;
-  $('importName').textContent=data.levels[0].name+(stl?'.stl':'.obj');
+  $('importFormat').textContent=meshReaders[format].title;
+  for(const id of Object.keys(meshReaders))$(id+'Notes').hidden=id!==format;
+  $('colorOption').hidden=!data.paint.some(Boolean);
+  $('keepColors').checked=true;
+  $('importName').textContent=data.levels[0].name+'.'+format;
   $('vertexCount').value=data.mask.length.toLocaleString();
   $('triangleCount').value=(data.faces.length/3).toLocaleString();
   importDialog.showModal();
@@ -714,23 +728,23 @@ async function openModel(file){
   loading=true;
   try{
     if(file.size>16000000) throw Error('File exceeds the 16 MB limit.');
-    const stl=/\.stl$/i.test(file.name);
-    const bytes=stl?await file.arrayBuffer():null;
-    const text=stl?'':(await file.text()).trim();
+    const format=file.name.split('.').pop().toLowerCase();
+    const reader=Object.hasOwn(meshReaders,format)?meshReaders[format]:null;
+    const bytes=reader?.binary?await file.arrayBuffer():null;
+    const text=bytes?'':(await file.text()).trim();
     if(preview||drag){notify('Finish the current edit, then reopen the file.',true);return}
     const project=text.startsWith('{')||text.startsWith('# Claymaker')||/\.clay(\.obj)?$/i.test(file.name);
     let data;
-    if(stl)data=importSTL(bytes);
-    else if(project){
+    if(project){
       try{data=decode(text)}catch{throw Error('Invalid Claymaker project. Check the original file.')}
     }else{
-      if(!/\.obj$/i.test(file.name)) throw Error('Choose a project, OBJ or binary STL file.');
-      data=importOBJ(text);
+      if(!reader)throw Error('Choose a project, OBJ, binary STL or binary PLY file.');
+      data=reader.read(bytes??text);
     }
-    const name=file.name.replace(/(\.clay)?\.obj$|\.(clay|stl)$/i,'')||'Sculpt';
+    const name=file.name.replace(/(\.clay)?\.[^.]+$/i,'')||'Sculpt';
     data.levels[0].name=name;
     if(project){replace(data,'Open · '+name);notify('Opened · '+name)}
-    else reviewImport(data,stl);
+    else reviewImport(data,format);
   }catch(error){notify(error.message,true)}
   finally{loading=false}
 }

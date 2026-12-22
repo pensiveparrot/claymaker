@@ -264,6 +264,15 @@ try {
   try{download=(name,data)=>colorFile={name,data};$('exportPLY').click()}finally{download=realDownload}
   check(colorFile.name.endsWith('.ply')&&colorFile.data instanceof ArrayBuffer,'PLY export');
   check(exported.name.endsWith('.stl')&&exported.data.byteLength===84+50*mesh.faces.length/3,'active level STL');
+  const penMask={...e,ctrlKey:true,pointerType:'pen',pressure:.5};
+  canvas.onpointerdown(penMask);
+  check($('ring').style.getPropertyValue('--force')==='0.225','effective pen strength');
+  canvas.onpointermove({...penMask,pressure:1});
+  check($('ring').style.getPropertyValue('--force')==='0.45','pressure feedback while stationary');
+  canvas.onpointermove({...penMask,clientX:e.clientX+42});
+  check(typeof drag.indexForStroke==='function','mask uses active-level grid');
+  canvas.onpointercancel({...penMask,type:'pointercancel'});
+  check(!$('ring').style.getPropertyValue('--force'),'force indicator resets');
   const coverageByCurve=Array.from($('falloff').children,button=>{
     button.click();stroke(0,{ctrlKey:true});
     const amount=mesh.mask.reduce((a,b)=>a+b,0);$('undo').click();return amount;
@@ -382,6 +391,13 @@ try {
       $('undo').click();check(encode(mesh)===previous,'undo STL import');
       await openModel(new File(['solid empty'],'bad.stl'));
       check(!importDialog.open&&encode(mesh)===previous,'invalid STL keeps sculpt');
+      const plyFile=new File([binaryPLY(legacy,[1,0,0])],'painted.PLY');
+      await openModel(plyFile);
+      check(importDialog.open&&!$('plyNotes').hidden&&$('keepColors').checked,'PLY review');
+      $('keepColors').click();$('confirmImport').click();check(!mesh.paint.some(Boolean),'geometry-only import');
+      $('undo').click();await openModel(plyFile);$('confirmImport').click();
+      check(mesh.paint[0]===255&&mesh.paint[3]===255,'PLY color import resets option');
+      $('undo').click();check(encode(mesh)===previous,'undo PLY');
       document.title='PASS';
     }catch(error){document.title='FAIL: '+error.stack}
   });

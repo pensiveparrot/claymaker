@@ -201,6 +201,68 @@ function importSTL(bytes){
   }
   return importedMesh(p,faces,lo,hi);
 }
+// Indexed binary PLY: named scalar vertex properties followed by face lists.
+// Keep the byte offset independent of comment encoding (one character per byte).
+function importPLY(bytes){
+  const prefix=new TextDecoder('latin1').decode(new Uint8Array(bytes,0,Math.min(bytes.byteLength,16384)));
+  const marker=/^end_header\r?\n/m.exec(prefix);
+  if(!marker)throw Error('Missing PLY header terminator within 16 KB.');
+  let offset=marker.index+marker[0].length;
+  const lines=prefix.slice(0,marker.index).split(/\r?\n/).map(s=>s.trim()).filter(s=>s&&!/^(comment|obj_info)\b/.test(s));
+  let line=0;
+  if(lines[line++]!=='ply')throw Error('Invalid PLY header.');
+  const format=/^format binary_(little|big)_endian 1\.0$/.exec(lines[line++]);
+  if(!format)throw Error('Choose binary PLY 1.0, not ASCII.');
+  const little=format[1]==='little',data=new DataView(bytes);
+  function element(name,limit){
+    const [kind,label,value]=lines[line++]?.split(/\s+/)||[];
+    const n=Number(value);
+    if(kind!=='element'||label!==name||!Number.isInteger(n)||n<1||n>limit)throw Error(`Expected PLY ${name} count from 1 to ${limit.toLocaleString()}.`);
+    return n;
+  }
+  const vertices=element('vertex',65538),properties=new Map();
+  const widths={char:1,uchar:1,int8:1,uint8:1,short:2,ushort:2,int16:2,uint16:2,int:4,uint:4,int32:4,uint32:4,float:4,float32:4,double:8,float64:8};
+  let stride=0;
+  while(lines[line]?.startsWith('property ')){
+    const [,type,name]=lines[line++].split(/\s+/);
+    if(!Number.isInteger(widths[type])||!name||properties.has(name))throw Error('Unsupported PLY vertex property.');
+    properties.set(name,{type,at:stride});stride+=widths[type];
+  }
+  const axes=['x','y','z'].map(key=>properties.get(key));
+  if(!axes.every(field=>['float','float32','double','float64'].includes(field?.type)))throw Error('PLY must contain floating-point XYZ coordinates.');
+  const rgb=['red','green','blue'].map(key=>properties.get(key));
+  const colors=rgb.some(Boolean)?[]:undefined;
+  if(colors&&!rgb.every(field=>['uchar','uint8'].includes(field?.type)))throw Error('Expected 8-bit RGB properties in PLY.');
+  const count=element('face',131072);
+  if(lines.length!==line+1||!/^property list (uchar|uint8) (u?int|u?int32) vertex_(indices|index)$/.test(lines[line]))throw Error('Expected PLY face lists with 8-bit counts and 32-bit indices.');
+  if(offset+vertices*stride+count*13>data.byteLength)throw Error('Truncated PLY mesh.');
+  const p=[],faces=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(let i=0;i<vertices;i++,offset+=stride){
+    for(let k=0;k<3;k++){
+      const {type,at}=axes[k];
+      const v=widths[type]===4?data.getFloat32(offset+at,little):data.getFloat64(offset+at,little);
+      if(!Number.isFinite(v)||Math.abs(v)>1e12)throw Error(`Invalid PLY vertex ${i+1}.`);
+      p.push(v);lo[k]=Math.min(lo[k],v);hi[k]=Math.max(hi[k],v);
+    }
+    if(colors){for(const field of rgb)colors.push(data.getUint8(offset+field.at));colors.push(255)}
+  }
+  for(let i=0;i<count;i++){
+    if(offset>=data.byteLength)throw Error('Missing PLY faces.');
+    const size=data.getUint8(offset++);
+    if((size!==3&&size!==4)||offset+size*4>data.byteLength)throw Error('Expected complete PLY triangles or quads.');
+    const ids=[];
+    for(let j=0;j<size;j++,offset+=4){
+      const id=data.getUint32(offset,little);
+      if(id>=vertices||ids.includes(id))throw Error(`Invalid PLY face ${i+1}.`);
+      ids.push(id);
+    }
+    faces.push(ids[0],ids[1],ids[2]);
+    if(size===4)faces.push(ids[0],ids[2],ids[3]);
+    if(faces.length>393216)throw Error('PLY exceeds 131,072 triangles.');
+  }
+  if(offset!==data.byteLength)throw Error('Unexpected data after PLY faces.');
+  return importedMesh(p,faces,lo,hi,colors);
+}
 function importedMesh(p,faces,lo,hi,colors){
   const center=lo.map((v,k)=>(v+hi[k])/2),scale=Math.max(...hi.map((v,k)=>v-lo[k]))/2;
   if(scale<1e-12) throw Error('Mesh has no usable extent.');
@@ -327,9 +389,9 @@ function nearestStamp(p,i,stamps,radius2){
   }
   return best;
 }
-// Positions are fixed during a paint stroke. Bucket all levels together and
+// Positions are fixed during paint and mask strokes. Bucket the supplied points and
 // visit each overlapping bucket once, even where mirror copies coincide.
-function paintIndex(positions){
+function strokeIndex(positions){
   const cells=new Map(),candidates=new Uint32Array(positions.length/3),visited=new Set();
   const cell=x=>Math.floor(x*8);
   for(let i=0;i<positions.length;i+=3){
@@ -501,7 +563,7 @@ function smoothLinks(faces,size){
   const links={offsets,neighbors,original:new Float32Array(3*size)};
   smoothCache.set(faces,links);return links;
 }
-function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,alpha=null,projection=null) {
+function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,alpha=null,projection=null,indexForStroke=null) {
   let links,plane,maxChange=0;
   if(tool==='Flatten'||tool==='Clay') {
     plane=[0,0,0];
@@ -521,7 +583,10 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   const directions=(plane||delta)&&group.matrices.map(m=>mapped(m,plane||delta));
   const axis=group.axis,u=(axis+1)%3,v=(axis+2)%3;
   const centered=axis>=0&&Math.hypot(center[u],center[v])<1e-7;
-  for(let a=0;a<mask.length;a++) {
+  const subset=tool==='Mask'&&indexForStroke?.(stamps,radius);
+  const total=subset?subset.length:mask.length;
+  for(let point=0;point<total;point++) {
+    const a=subset?subset[point]:point;
     const i=a*3,j=nearestStamp(p,i,stamps,radius*radius);
     if(j<0)continue;
     const c=stamps[j],direction=directions?.[j];

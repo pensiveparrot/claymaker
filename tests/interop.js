@@ -64,6 +64,19 @@ async function run(){
       check(Math.round(colors.array[3*i+k]*255)===expected,`${name} PLY vertex ${i} channel ${k}`);
     }
     log(`${name} PLY: ${colors.count} RGB triples verified`);comparisons++;
+    for(const littleEndian of [true,false]){
+      const external=new THREE.PLYExporter().parse(new THREE.Mesh(ply),null,{binary:true,littleEndian});
+      const back=importPLY(external);
+      check(back.p.length===mesh.p.length&&back.faces.length===mesh.faces.length&&back.faces.every((v,i)=>v===mesh.faces[i]),'PLY return topology');
+      const restored=new THREE.PLYLoader().parse(binaryPLY(back,base));
+      let maxError=0;
+      for(let i=0;i<mesh.p.length;i++){
+        maxError=Math.max(maxError,Math.abs(restored.attributes.position.array[i]-ply.attributes.position.array[i]));
+        check(Math.round(restored.attributes.color.array[i]*255)===expectedRGB[Math.floor(i/3)%3][i%3],`${name} PLY return color ${i}`);
+      }
+      check(maxError<=1e-6,'PLY return coordinates');
+      log(`${name} via Three PLYExporter ${littleEndian?'LE':'BE'}: ${colors.count} RGB triples, max coordinate error ${maxError}`);
+    }
     const rgbObj=new THREE.OBJLoader().parse(obj(colored,base)).children[0].geometry;
     verify('Three color OBJ',mesh,rgbObj.attributes.position.array);
     const rgb=rgbObj.attributes.color;
@@ -76,6 +89,6 @@ async function run(){
     verify('Three STL',mesh,stl.attributes.position.array);comparisons++;
     log(`${name}: ${fine.p.length/3} points, ${fine.faces.length/3} project triangles, ${mesh.faces.length/3} export triangles, ${project.length} project bytes`);
   }
-  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${Object.keys(cases).length} editable round trips. PASS`);
+  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} editable round trips. PASS`);
 }
 run().catch(e=>log('FAIL: '+e.stack));
