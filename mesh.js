@@ -865,7 +865,13 @@ function pick(mesh,m,x,y,view,selection=null) {
       const r=(dx*t-dy*s)/det,q=(dy*u-dx*v)/det;
       if(r>=0&&q>=0&&r+q<=1){
         const z=(1-r-q)*view[a+2]+r*view[b+2]+q*view[c+2];
-        if(z>depth){depth=z;if(selection)selection.vertex=faces[i]}
+        if(z>depth){
+          depth=z;
+          if(selection){
+            selection.vertex=faces[i];
+            if(selection.sample){selection.b=faces[i+1];selection.c=faces[i+2];selection.r=r;selection.q=q}
+          }
+        }
       }
     }
   }

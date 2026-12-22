@@ -101,6 +101,45 @@ For example, after inspecting a robot with an unrigged, disconnected part 2:
 - `view`: `Front` (default), `Right`, `Left`, `Back`, `Top`, `Bottom` or `Isometric`. `frame` defaults to 0 and renders a single 768 × 768 image. Instead, `frames` takes 2–8 frame numbers in the requested order, inclusive range 0–120. Sheets use 384 × 384 tiles, up to four per row, left to right then down. Each sheet uses one camera fit across all requested poses. Separate jobs refit independently, so exported pixels are not a fixed-camera numerical comparison between jobs.
 - The PNG uses the active subdivision level. The GLB uses that level and the full animation if present. The project keeps editable rest geometry, levels and motion. The frame request never bakes a pose. MCP returns a JSON text content block and one PNG image block. CLI returns only the JSON report; the PNG is on disk either way.
 
+### Sculpt and paint a character
+
+`clay_build` accepts `strokes` before rig edits, poses and rendering. Use `clay_inspect` first: each component includes `locked`, active-level `min` and `max` bounds, and `front` (the coordinates of one vertex with greatest Z, not necessarily the center or a visible pixel). Positions, radii and pivots share the same **normalized rest-mesh units**, not source millimeters, camera pixels or posed coordinates. Aim at a point on the surface, not the center of a solid.
+
+Use the Python `clay` helper above to try this example. No model download is necessary:
+
+```python
+info = clay('clay_inspect', firstPart=190)
+brush_id = next(j['id'] for j in info['joints'] if j['name'] == 'Bristles')
+strands = [c for c in info['components'] if c['joint'] == brush_id]
+assert len(strands) == 15
+strokes = [dict(part=c['part'], brush='Paint', strength=1, radius=0.38,
+                path=[[-0.667, -0.748, 0.203]], rgb=[8,145,156]) for c in strands]
+ink = clay('clay_build', frames=[0,20,59,86], strokes=strokes)
+print(ink['files'], ink['effects'], ink['strokeBytes'])
+assert ink['joints'] == info['joints']
+```
+
+![The animated brush now carries turquoise ink](../ink-strokes.png)
+
+Try a smaller geometric change independently, on just the staff fitting. Start from the inked project so you keep the paint:
+
+```python
+source = ink['files']['project']
+fitting = clay('clay_inspect', source=source, firstPart=217)['components'][0]
+trial = clay('clay_build', source=source, frame=20, strokes=[
+    dict(part=fitting['part'], brush='Standard', strength=0.5,
+         radius=0.06, path=[fitting['front']])
+])
+print(trial['effects'], trial['files'])
+```
+
+- `part` is required, one-based. No stroke affects a neighboring component, even with a very large radius. Locked parts reject geometry and paint strokes. Masks remain editable. A failed request writes no job artifacts.
+- `brush`: `Standard` or `Clay` uses the editor’s Steady displacement curve along frozen normals. `Mask` adds protection; negative strength subtracts it. `Paint` requires three `rgb` integers from 0 to 255 and honors masks. Negative Paint strength erases; still supply `rgb`. Do not supply `rgb` to other brushes.
+- `strength` ranges from −1 to 1. Radius is 0.00001–2. `path` is an ordered list of 1–128 XYZ dab centers. These are explicit samples, not an interpolated polyline. For a continuous ridge start with spacing around 10% of radius. The brush uses 3D distance, not front-facing or visibility tests. Symmetry is off. Up to 32 strokes and 512 total samples per job.
+- Every stroke sees the previous result. Mask first to protect a detail; use negative Mask to uncover it later. Geometry and mask edits propagate to higher levels. Paint reaches every level. Separate geometry strokes lift the brush and reset the buildup limit. An edit does not automatically reposition joint pivots.
+- `effects` lists the changed vertex count per stroke, not the number of dab hits. It counts active vertices for Mask and geometry, all levels for Paint. A zero is valid for a miss or a protected area. `strokeBytes` counts bytes copied for stroke before-images, not total allocation or output size.
+- The first component lookup builds or reuses the topology index. A paint stroke then copies four bytes per component point. Geometry copies the position channel, masks the weight channel. The runner reuses scratch arrays and may build a spatial grid for repeated small dabs; broad paths can still scan every point in the target for every sample.
+
 ### Review and iterate
 
 Open the result in ClayMaker, inspect the pose from two views, verify elbows and wrists through the loop and save your edits to a new file. To continue from those edits, place that file directly inside the workspace and pass its name. Each build makes a fresh directory; no implicit conversation state, active editor tab or autosave is read. If the model is rigidly attached to the wrong part, go back to the previous job and check the component number instead of stacking more edits.
@@ -109,4 +148,4 @@ Open the result in ClayMaker, inspect the pose from two views, verify elbows and
 
 The Python process starts one disposable Chromium profile per tool call, copies the application scripts and passes data to a fixed runner. No tool executes user scripts or accepts arbitrary output paths. This is a convenience boundary, not an OS sandbox. Use a trusted checkout and dedicated local workspace without links to private files. Anyone allowed to call these tools can process supported models in that directory. The client can send images, file labels, joint data and tool errors to its AI provider. Treat model metadata as untrusted data, not instructions. Keep approval prompts enabled. A job can take several seconds; browser timeout is 90 seconds. Remove stale job directories manually to reclaim space.
 
-Run `python tests/mcp.py` from the repository root. It launches the actual stdio server, negotiates MCP, discovers both tools, rejects invalid inputs, imports a two-piece OBJ, binds a child, checks project and animated GLB returns, compares the bundled Ink Dancer byte-for-byte, tests a visible key change and verifies a four-pose sheet. This is an integration test with a local protocol client, not certification of any particular AI application.
+Run `python tests/mcp.py` from the repository root. It launches the actual stdio server, negotiates MCP, discovers both tools, rejects invalid inputs, checks 15 rigged paint strokes and isolated geometry/mask edits, imports a two-piece OBJ, binds a child, checks project and animated GLB returns, compares the bundled Ink Dancer byte-for-byte, tests a visible key change and verifies a four-pose sheet. This is an integration test with a local protocol client, not certification of any particular AI application.

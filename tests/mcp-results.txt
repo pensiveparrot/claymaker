@@ -1,1 +1,2 @@
-PASS: stdio negotiation, tool discovery, 7 invalid jobs, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key and 4-frame sheet
+Bristles: 751 changed points, 4648 before-image bytes vs 8608200 for full snapshots
+PASS: stdio negotiation, tool discovery, 9 invalid jobs, isolated sculpt/mask/paint, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet

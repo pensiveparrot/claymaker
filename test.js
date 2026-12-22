@@ -595,6 +595,23 @@ try {
   $('undo').click();$('clearPaint').click();
   check(mesh.paint.some(Boolean),'full mask protects paint');
   $('clearMask').click();$('fillPaint').click();
+  check(!!$('sampleColor'),'accessible surface sampler');
+  const fillHex=$('pigment').value,fillHistory=past.length;
+  choosePigment('#123456');$('sampleColor').click();
+  check($('sampleColor').getAttribute('aria-pressed')==='true','sampling armed');
+  canvas.onpointerdown(e);canvas.onpointerup({...e,type:'pointerup'});
+  check($('pigment').value===fillHex&&past.length===fillHistory&&$('sampleColor').getAttribute('aria-pressed')==='false','sample unlit paint without an edit');
+  $('sampleColor').click();keyPress('Escape');check($('sampleColor').getAttribute('aria-pressed')==='false','escape disarms sampler');
+  choosePigment('#123456');canvas.focus();aim=[x,y];keyPress('c');
+  check($('pigment').value===fillHex&&past.length===fillHistory,'keyboard pigment sample');
+  const testFace={sample:true};hit(x+3.5,y+1.75,testFace);
+  const cornerIds=[testFace.vertex,testFace.b,testFace.c],originalPaint=mesh.paint.slice();
+  for(let i=0;i<3;i++){
+    const j=4*cornerIds[i];mesh.paint.fill(0,j,j+4);mesh.paint[j+i]=mesh.paint[j+3]=255;
+  }
+  sampleSurface(x+3.5,y+1.75);
+  check(pigment.every((v,i)=>v===Math.round(255*[1-testFace.r-testFace.q,testFace.r,testFace.q][i])),'barycentric RGB sample');
+  mesh.paint.set(originalPaint);choosePigment(fillHex);
   const colored=importOBJ(obj(mesh,clay));
   check(colored.paint.every((v,i)=>v===(i%4===3?255:pigment[i%4])),'RGB OBJ round trip');
   $('divide').click();check(mesh.mask.length===65538,'subdivision');

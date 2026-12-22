@@ -38,8 +38,61 @@ function packBytes(data){
   for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
   return btoa(s);
 }
+function applyStroke(model,{part,brush,strength,radius,path,rgb},scratch){
+  const id=part-1,paint=brush==='Paint',mask=brush==='Mask';
+  if(!mask&&model.levels[0].locks?.[id])throw Error(`Part ${part} is locked`);
+  const patch=islandPatch(model,id),ids=paint?meshIslands(model).groups[id]:patch.vertices;
+  // Only the edited channel needs a before image. Keep global indices but
+  // copy just this island for paint; unlike geometry it has no edge propagation.
+  const channel=paint?'paint':mask?'weights':'positions',src=model[channel];
+  const old=scratch[channel]??=new src.constructor(src.length);
+  if(paint){
+    for(const v of ids)for(let j=v*4;j<v*4+4;j++)old[j]=src[j];
+    scratch.bytes+=ids.length*4;
+  }else{old.set(src);scratch.bytes+=src.byteLength}
+  const before=atLevel({...model,[channel]:old},model.level),state={before};
+  if(!mask){
+    const coverage=scratch.coverage??=new Float32Array(model.weights.length);
+    for(const v of ids)coverage[v]=0;
+    if(paint)state.coverage=coverage;
+    else{
+      scratch.normal??=new Float32Array(model.p.length);
+      normals(model,scratch.normal,patch);
+      state.base=before.p;state.load=coverage;
+    }
+  }
+  // Dab centers are explicit samples in the rest mesh, not screen pixels.
+  const points=paint?model.positions:before.p,group=symmetryGroup();
+  const index=path.length>1&&gridWorthwhile(ids.length,radius,1)?strokeIndex(points,ids):()=>ids;
+  for(const center of path){
+    if(paint)paintDab(model,rgb,strength,center,radius,group,1,null,index,state);
+    else dab(model,scratch.normal,brush,center,radius,strength,group,null,1,null,null,index,state);
+  }
+  if(!paint)propagate(model,before);
+  const field=paint?'paint':mask?'mask':'p',width=paint?4:mask?1:3;
+  let changed=0;
+  for(const v of ids)for(let j=v*width;j<(v+1)*width;j++){
+    if(model[field][j]!==before[field][j]){changed++;break}
+  }
+  return changed;
+}
+function describePart(model,points){
+  const min=[Infinity,Infinity,Infinity],max=min.map(x=>-x);
+  let front=null;
+  for(const v of points){
+    if(v>=model.mask.length)continue;
+    const j=3*v;
+    if(model.p[j+2]>max[2])front=j;
+    for(let k=0;k<3;k++){
+      min[k]=Math.min(min[k],model.p[j+k]);max[k]=Math.max(max[k],model.p[j+k]);
+    }
+  }
+  return front===null?{}:{min,max,front:Array.from(model.p.subarray(front,front+3))};
+}
 function runJob(){
   const model=loadModel(),base=model.levels[0];
+  const scratch={bytes:0};
+  const effects=(job.strokes||[]).map(stroke=>applyStroke(model,stroke,scratch));
   if(job.changes?.length)changeRig(model,job.changes);
   const rig=base.rig,{groups}=meshIslands(model),first=(job.firstPart??1)-1;
   const joints=(rig?.joints||[]).map(([name,parent,x,y,swing,keys],id)=>{
@@ -49,9 +102,9 @@ function runJob(){
   let run=0;
   const components=groups.slice(first,first+100).map((points,i)=>{
     while(rig&&points[0]>=rig.runs[run][0])run++;
-    return {part:first+i+1,name:base.partNames?.[first+i]||'',points:points.length,joint:rig?.runs[run][1]??null};
+    return {...describePart(model,points),locked:!!base.locks?.[first+i],part:first+i+1,name:base.partNames?.[first+i]||'',points:points.length,joint:rig?.runs[run][1]??null};
   });
-  const report={vertices:model.mask.length,triangles:model.faces.length/3,parts:groups.length,components,joints};
+  const report={effects,strokeBytes:scratch.bytes,vertices:model.mask.length,triangles:model.faces.length/3,parts:groups.length,components,joints};
   if(!job.build)return report;
   report.project=packBytes(encode(model));
   report.glb=packBytes(rig?animatedGLB(model,clay,rig):binaryGLB(model,clay));

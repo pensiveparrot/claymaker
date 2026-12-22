@@ -194,6 +194,16 @@ async function testFigure(){
   $('partNumber').oninput();$('soloPart').click();$('maskShapes').firstElementChild.click();
   setPartLock(false);
   const at=(dx,dy)=>({...tap,clientX:rect.left+rect.width/2+dx,clientY:rect.top+rect.height/2+dy});
+  $('paintBrush').click();
+  const priorColor=$('pigment').value,spotFace={sample:true};
+  verify(hit(rect.width/2,rect.height/2,spotFace)&&target.has(spotFace.vertex),'solo sampler picks visible face');
+  const colorBytes=mesh.paint.slice(4*spotFace.vertex,4*spotFace.vertex+3);
+  $('sampleColor').click();
+  canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+  verify($('status').textContent.includes($('pigment').value.toUpperCase()),'Enter announces sampled color');
+  verify(pigment.every((v,i)=>v===colorBytes[i])&&!drag,'sample facial pigment with keyboard');
+  verify(encode(mesh)===text&&solo,'sampling preserves rig, geometry and isolation');
+  choosePigment(priorColor);
   for(const button of $('brushes').children){
     button.click();const name=button.textContent,field=name==='Paint'?'paint':name==='Mask'?'weights':'positions';
     const width=field==='paint'?4:field==='weights'?1:3,before=mesh[field].slice();

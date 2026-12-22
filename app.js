@@ -210,6 +210,7 @@ function controls(){
   for(const item of $('brushes').children)item.setAttribute('aria-pressed',item.textContent===brush);
   $('stampTools').hidden=brush!=='Stamp';
   $('paintTools').hidden=brush!=='Paint'&&!(brush==='Stamp'&&stampTarget==='Paint');
+  if($('paintTools').hidden||preview)$('sampleColor').setAttribute('aria-pressed','false');
   $('maskTools').hidden=brush!=='Mask';
   $('layerOptions').hidden=brush!=='Layer';
   $('moveOptions').hidden=brush!=='Move';
@@ -523,6 +524,22 @@ for(const [name,path] of Object.entries(brushIcons)){
   $('picker').append(shortcut);
 }
 let pigment;
+const sampling=()=>$('sampleColor').getAttribute('aria-pressed')==='true';
+function armSample(on){
+  $('sampleColor').setAttribute('aria-pressed',on);
+  $('status').textContent=on?'Tap a surface or press C at the cursor. Escape cancels.':brush+' · Sampling off';
+}
+$('sampleColor').onclick=()=>{if(!drag){armSample(!sampling());canvas.focus({preventScroll:true})}};
+function sampleSurface(x,y){
+  const face={sample:true};
+  if(!hit(x,y,face)){ $('status').textContent='No surface here. Aim at the model.';return }
+  const {vertex,b,c,r,q}=face;
+  // Interpolate the shader's premultiplied base color, before lights or overlays.
+  const channel=(v,k)=>mesh.paint[4*v+k]+clay[k]*(255-mesh.paint[4*v+3]);
+  const hex='#'+[0,1,2].map(k=>Math.round((1-r-q)*channel(vertex,k)+r*channel(b,k)+q*channel(c,k)).toString(16).padStart(2,'0')).join('');
+  choosePigment(hex);armSample(false);
+  $('ring').style.borderColor=hex;$('status').textContent='Sampled '+hex.toUpperCase();
+}
 function choosePigment(hex){
   $('pigment').value=hex;$('hex').value=hex.toUpperCase();
   pigment=hex.slice(1).match(/../g).map(pair=>parseInt(pair,16));
@@ -706,6 +723,9 @@ canvas.onpointerdown=e=>{
   const [x,y]=cursor(e);
   const erase=penEraser(e)&&(e.ctrlKey||erasable(brush));
   const primary=e.button===0||erase;
+  if(sampling()&&primary&&!preview&&!(e.pointerType==='touch'&&$('touchNav').checked)){
+    drag={id:e.pointerId,tool:'Sample'};return;
+  }
   if((navMode!=='Draw'||(e.pointerType==='touch'&&$('touchNav').checked))&&primary){
     drag={id:e.pointerId,x,y,tool:navMode==='Pan'?'Pan':'Orbit'};
     $('ring').hidden=true;return;
@@ -782,6 +802,7 @@ canvas.onpointermove=e=>{
 };
 function movePointer(e,force=strokePressure(e)){
   let [x,y]=cursor(e);if(!drag) return;
+  if(drag.tool==='Sample')return;
   if(drag.region){traceRegion(x,y);return}
   if(drag.imprint){
     drag.pressure=force;drag.lastX=e.clientX;drag.lastY=e.clientY;
@@ -839,6 +860,11 @@ function movePointer(e,force=strokePressure(e)){
 canvas.onlostpointercapture=e=>canvas.onpointercancel({pointerId:e.pointerId,type:'pointercancel'});
 canvas.onpointerup=canvas.onpointercancel=e=>{
   if(!drag||drag.id!==e.pointerId) return;
+  if(drag.tool==='Sample'){
+    drag=null;
+    if(e.type==='pointerup')sampleSurface(...cursor(e));else armSample(false);
+    return;
+  }
   if(drag.region){finishRegion(e);return}
   // A quick flick can end beyond the final move. Pen-up reports zero
   // pressure, so interpolate that last segment at the last contact force.
@@ -982,6 +1008,16 @@ window.onkeydown=e=>{
     if(reverse){e.preventDefault();$(reverse).click();return}
   }
   if(e.target===$('pinName')){if(key==='escape')e.target.blur();return}
+  if(key==='escape'&&sampling()){
+    if(drag?.tool==='Sample')drag=null;
+    armSample(false);return;
+  }
+  if(key==='c'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!drag&&!preview&&!$('paintTools').hidden){
+    const rect=canvas.getBoundingClientRect();
+    const point=pointer?[pointer[0]-rect.left,pointer[1]-rect.top]:aim;
+    if(point)sampleSurface(...point);else armSample(true);
+    return;
+  }
   if(key==='escape'&&!drag&&solo){$('exitSolo').click();return}
   if(key==='escape'&&drag?.region){finishRegion(null);return}
   if(key==='escape'&&drag?.center){

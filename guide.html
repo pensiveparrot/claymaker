@@ -49,6 +49,9 @@
 <li>Use short lighter strokes to layer color. Reverse reveals the material underneath. Color lives on vertices, so a coarse surface cannot hold sharp texture detail.</li>
 <li>Press A for Stamp. Choose a pattern or load a PNG, JPEG or WebP. Choose Relief for geometry, Mask for protection, or Paint for color.</li>
 <li>Press at the center, drag outward to size and rotate, then release. Escape cancels. Try reversing Relief to engrave a mark. Inspect from the side before continuing.</li></ol>
+<h3>Match a color already on the model</h3>
+<p>Choose Paint, or Stamp with Paint as the target. Choose <strong>Sample surface</strong>, then tap a painted area. With a mouse or pen you can instead hover over it and press C. The selected color includes the material showing through translucent paint, but ignores studio lights, shadows and dark mask overlays. It is not a screenshot color.</p>
+<p>Keyboard: activate Sample surface, move the canvas cursor with the arrow keys and press Enter. Listen for the hex value or read the status line. Escape cancels sampling. Try it in Solo to avoid picking a piece in front. A sample changes the current pigment, not your project or undo history.</p>
 <h2 id="pose">7. Transform without changing the rig</h2>
 <p>T opens Transform for the model. For just one accessory use Island → Transform part. Pick the selection center or origin as pivot. Drag an axis, use numerical nudges, rotate, or unlink scale for independent axes. G opens Deform for twist, taper, bulge and bend. Inspect both sides for folds. Reset and try a smaller amount if surfaces cross.</p>
 <p>Apply commits a static change; Escape cancels the preview. Masks attenuate edits. Static movement does not automatically reposition existing joint pivots. For motion over time, use Animate instead.</p>
@@ -81,6 +84,10 @@
 <pre><code>echo '{}' | python tools/clay_mcp.py --workspace jobs --run clay_inspect</code></pre>
 <p>That command uses a POSIX shell. In PowerShell use <code>'{}' | python tools/clay_mcp.py --workspace jobs --run clay_inspect</code>. Omitting source selects Ink Dancer. Inspect returns names, IDs and part bindings. Build writes a new folder rather than overwriting the original.</p>
 <figure><img src="mcp-poses.png" loading="lazy" alt="Four WebGL renders of the character at frames zero, twenty, fifty-nine and eighty-six"><figcaption>One build with frames [0,20,59,86]. The camera is fixed across the sheet.</figcaption></figure>
+<h3>Ask your assistant to make a reversible paint study</h3>
+<p>Ask it to inspect Ink Dancer starting at part 190, find the 15 parts attached to Bristles, and paint only their tips. Request one comparison sheet at frames 0, 20, 59 and 86. Have it report the changed point counts and confirm the joints are identical. The example below uses the recipe in the tool reference.</p>
+<figure><img src="ink-strokes.png" loading="lazy" alt="Four poses with a turquoise gradient on the brush bristles"><figcaption>Compare the brush tips with the original sheet above. The staff, hands and costume remain unpainted by this operation.</figcaption></figure>
+<p>Each build makes new files. Open the result in ClayMaker, use Solo to check the edited surface, then scrub Animate and inspect the attachment from the side. To reject a study, reopen the previous file. To continue, give the assistant the new project path. Standard and Clay change the surface, Mask protects it, and Paint applies or removes color.</p>
 <p>See <a href="tools/README.md">the MCP and CLI reference</a> for client configuration, schemas, examples and privacy limits. An AI client can send tool results to its provider. Only share files you are authorized to process.</p>
 <h2 id="help">13. Troubleshooting</h2>
 <dl><dt>No stroke appears</dt><dd>Return to Draw, close previews, check strength, mask, locks, Solo and Front faces only. Try Standard on a visible surface. For touch check Finger input navigates only.</dd>

@@ -149,7 +149,10 @@ function canvasKey(e){
   }else if(e.key==='Enter'){
     if(!e.repeat){
       if(drag)canvas.onpointerup(keyPointer(e,'pointerup'));
-      else {
+      else if(sampling()){
+        sampleSurface(...cursor(keyPointer(e,'pointerdown')));
+        e.preventDefault();return true; // Preserve the live-region color announcement.
+      }else {
         canvas.onpointerdown(keyPointer(e,'pointerdown'));
         if(drag?.region==='Island')canvas.onpointerup(keyPointer(e,'pointerup'));
       }
