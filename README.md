@@ -33,6 +33,7 @@ Open **Drafts** and click a thumbnail to restore its geometry, subdivision level
 - **Export OBJ → `.obj`** exports only the visible subdivision level. Use this for a lighter mesh or if another app rejects the project file.
 - **Paint → Export color OBJ** adds normalized RGB to each vertex of the active level. This is an optional OBJ extension. Use it only if your other app supports `v x y z r g b`.
 - **Studio → Download PNG** captures the current view on a transparent background. Visible masks and wireframe are included. The interface is not.
+- **Studio → Create model sheet** exports four views together as a 2048 × 2048 PNG, without masks or wireframe.
 
 Keep your original `.clay.obj`. ClayMaker stores editing data in OBJ comments that other apps may discard. To bring an edited mesh back, export it as a plain `.obj`. For older `.clay` projects, open and save again in ClayMaker instead of renaming the file.
 
@@ -53,10 +54,18 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 - **M** opens Mask tools. **Ctrl** paints a mask. **Ctrl+I** inverts it. **V** hides or shows mask shading.
 - **X / Y / Z** select symmetry axes. **W** shows wireframe. **F** frames the mesh.
 - **T** opens Transform. **G** opens Deform. **Escape** cancels the preview.
-- **1 / 3 / 7** switch to front, right, and top views.
+- **1 / 3 / 7** switch to front, right, and top views. Hold **Shift** for back, left, and bottom. **5** selects isometric.
 - **Shift+D / D** step down or up a subdivision level. **Ctrl+D** adds a level at the top.
 - **Ctrl+Z / Ctrl+Shift+Z** undo and redo.
 - **H** hides the panels. **L** opens Studio. **J** opens History.
+
+## Share a model sheet
+
+Press **L** to open Studio and choose **Create model sheet**. Start with **Technical** for orthographic reference views or **Showcase** for angled views. Each dropdown matches a corner of the preview. Choose **Current** to include your working angle.
+
+ClayMaker centers the active subdivision level in each tile at a shared scale. Paint, material, and lighting are included. Choose a dark, light, or transparent background and toggle labels before downloading. Your working camera stays in place.
+
+![Model sheet preview with four views of a twisted column](sheet.png)
 
 ## Repeat a stroke
 

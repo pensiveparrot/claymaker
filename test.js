@@ -64,7 +64,17 @@ try {
   $('studioMode').click();$('presets').lastElementChild.click();
   check($('lighting').offsetHeight>0&&finish[0]===.09,'studio preset');
   check(Math.abs(Math.hypot(...light)-1)<1e-6,'normalized light');
-  $('presets').firstElementChild.click();$('sculptMode').click();
+  $('presets').firstElementChild.click();
+  const originalView=[yaw,pitch,zoom,panX,panY,canvas.width,canvas.height].join();
+  $('openSheet').click();$('sheetBackground').lastElementChild.click();
+  check(sheetDialog.open&&sheet.width===2048&&sheet.height===2048,'model sheet dimensions');
+  const pixels=sheet.getContext('2d');
+  for(const sx of [512,1536])for(const sy of [512,1536])check(pixels.getImageData(sx,sy,1,1).data[3]===255,'sheet tile');
+  check(pixels.getImageData(0,0,1,1).data[3]===0,'transparent sheet');
+  $('sheetPresets').lastElementChild.click();check(sheetMenus[0].value==='Current','showcase angles');
+  $('closeSheet').click();
+  check(originalView===[yaw,pitch,zoom,panX,panY,canvas.width,canvas.height].join(),'sheet restores viewport');
+  $('sculptMode').click();
   check(!$('lighting').offsetHeight&&encode(mesh)===initial,'studio leaves mesh intact');
   const quad='v 100 50 20\nv 200 50 20\nv 200 150 20\nv 100 150 20\nf -4/1/1 -3/2/1 -2/3/1 -1/4/1 # quad';
   const imported=importOBJ(quad);
@@ -114,6 +124,10 @@ try {
   $('undo').click();frame();check(encode(mesh)===initial,'undo new sculpt');
   check(Math.abs(hit(x,y)[2]-1)<.0001,'center pick');
   check(!hit(0,0),'background');
+  for(const [id,axis] of [['leftView',0],['bottomView',1],['backView',2]]){
+    $(id).click();check(hit(x,y)[axis]<-.9999,'opposite camera '+id);
+  }
+  $('isoView').click();check(hit(x,y).every(v=>Math.abs(v-1/Math.sqrt(3))<.001),'isometric view');
   for(const [id,axis] of [['side',0],['topView',1],['front',2]]){
     $(id).click();check(hit(x,y)[axis]>.9999,'camera '+id);
   }

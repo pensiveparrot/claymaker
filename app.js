@@ -83,30 +83,33 @@ const regionActive=()=>brush==='Mask'&&maskShape!=='Brush'&&!preview;
 const past=[],future=[],pins=[];
 let currentEdit='Starting sphere';
 let light,finish,snapshotName=null;
+function renderModel(matrix,viewport,overlays){
+  gl.viewport(0,0,canvas.width,canvas.height);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  if(dirty){
+    [mesh.p,n,mesh.mask,mesh.paint.subarray(0,mesh.mask.length*4)].forEach((data,i)=>{
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+    });dirty=false;
+  }
+  gl.uniform4fv(uniform('viewport'),viewport);
+  gl.uniformMatrix3fv(uniform('rotation'),false,matrix);
+  gl.uniform1i(uniform('showMask'),overlays&&maskVisible);
+  gl.uniform1i(uniform('showPaint'),1);
+  gl.uniform3fv(uniform('clay'),clay);
+  gl.uniform3fv(uniform('light'),light);
+  gl.uniform2fv(uniform('finish'),finish);
+  if(overlays&&wire){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1)}
+  gl.drawElements(gl.TRIANGLES,mesh.faces.length,gl.UNSIGNED_INT,0);
+  if(overlays&&wire){gl.disable(gl.POLYGON_OFFSET_FILL);drawWire()}
+}
 function draw(){
   if(queued) return;
   queued=true;
   requestAnimationFrame(()=>{
     queued=false;
     if(preview?.transform) positionAxes();
-    gl.viewport(0,0,canvas.width,canvas.height);
-    gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-    if(dirty){
-      [mesh.p,n,mesh.mask,mesh.paint.subarray(0,mesh.mask.length*4)].forEach((data,i)=>{
-        gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
-      });dirty=false;
-    }
     const w=canvas.clientWidth,h=canvas.clientHeight;
-    gl.uniform4f(uniform('viewport'),2*scale/w,2*scale/h,2*panX/w,-2*panY/h);
-    gl.uniformMatrix3fv(uniform('rotation'),false,rotation);
-    gl.uniform1i(uniform('showMask'),maskVisible);
-    gl.uniform1i(uniform('showPaint'),1);
-    gl.uniform3fv(uniform('clay'),clay);
-    gl.uniform3fv(uniform('light'),light);
-    gl.uniform2fv(uniform('finish'),finish);
-    if(wire){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1)}
-    gl.drawElements(gl.TRIANGLES,mesh.faces.length,gl.UNSIGNED_INT,0);
-    if(wire){gl.disable(gl.POLYGON_OFFSET_FILL);drawWire()}
+    renderModel(rotation,[2*scale/w,2*scale/h,2*panX/w,-2*panY/h],true);
     if(!drag&&!preview)window.recovery?.capture();
     // Read the drawing buffer before WebGL discards it after compositing.
     if(snapshotName){
@@ -118,14 +121,24 @@ function draw(){
     }
   });
 }
-const views={front:[0,0],side:[-Math.PI/2,0],topView:[0,Math.PI/2]};
+const views={front:[0,0],side:[-Math.PI/2,0],topView:[0,Math.PI/2],backView:[Math.PI,0],
+  leftView:[Math.PI/2,0],bottomView:[0,-Math.PI/2],isoView:[-Math.PI/4,Math.asin(1/Math.sqrt(3))]};
+$('cameraMenu').onbeforetoggle=e=>{
+  if(e.newState!=='open')return;
+  const rect=$('moreViews').getBoundingClientRect();
+  $('cameraMenu').style.left=Math.max(4,rect.right-164)+'px';
+  $('cameraMenu').style.top=Math.min(rect.bottom+8,innerHeight-178)+'px';
+};
 for(const [id,angles] of Object.entries(views)){
-  $(id).onclick=()=>{[yaw,pitch]=angles;camera()};
+  $(id).onclick=()=>{[yaw,pitch]=angles;camera();$('cameraMenu').hidePopover()};
+}
+function viewMatrix(yaw,pitch){
+  const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitch),d=Math.sin(pitch);
+  return [a,b*d,-b*c,0,c,d,b,-a*d,a*c];
 }
 function camera(){
   for(const [id,[y,p]] of Object.entries(views)) $(id).classList.toggle('selected',yaw===y&&pitch===p);
-  const a=Math.cos(yaw),b=Math.sin(yaw),c=Math.cos(pitch),d=Math.sin(pitch);
-  rotation=[a,b*d,-b*c,0,c,d,b,-a*d,a*c];
+  rotation=viewMatrix(yaw,pitch);
   scale=Math.min(canvas.clientWidth,canvas.clientHeight)*.36*zoom;
   draw();
 }
@@ -518,7 +531,7 @@ function stamp(center,e,delta){
 canvas.oncontextmenu=e=>e.preventDefault();
 canvas.onpointerleave=()=>{$('ring').hidden=true;pointer=null};
 canvas.onpointerdown=e=>{
-  if(drag||popup.matches(':popover-open')) return;
+  if(drag||popup.matches(':popover-open')||$('cameraMenu').matches(':popover-open')) return;
   $('pinName').blur();
   e.preventDefault();canvas.setPointerCapture(e.pointerId);
   const [x,y]=cursor(e);
@@ -671,6 +684,10 @@ window.ondrop=e=>{
 window.onkeydown=e=>{
   const key=e.key.toLowerCase();
   if(document.querySelector('dialog[open]'))return;
+  if(e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!drag&&e.target!==$('pinName')){
+    const reverse={Digit1:'backView',Digit3:'leftView',Digit7:'bottomView'}[e.code];
+    if(reverse){e.preventDefault();$(reverse).click();return}
+  }
   if(e.target===$('pinName')){if(key==='escape')e.target.blur();return}
   if(key==='escape'&&drag?.region){finishRegion(null);return}
   if(key==='escape'&&drag?.imprint){
@@ -690,7 +707,7 @@ window.onkeydown=e=>{
   if(key===' '&&!e.ctrlKey&&!e.metaKey&&(pointer||popup.matches(':popover-open')||!e.target.matches('select,button:focus-visible'))){
     e.preventDefault();if(!e.repeat) showQuick(pointer);return;
   }
-  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
+  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   if(!drag&&(key==='['||key===']')){$('radius').value=radius()+(key==='['?-5:5);sliders()}
 };
