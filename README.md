@@ -8,15 +8,18 @@ Claymaker is a digital sculpting prototype for character, creature, prop, and co
 
 Open `index.html` in a desktop browser with WebGL 2. No server, dependencies, or network connection required.
 
-- Drag on the sphere with Standard, Move, Clay, Crease, Smooth, Mask, Pinch, or Flatten. Pen pressure scales strength. Hold Shift for Smooth, Ctrl for Mask, or Alt to reverse Standard, Pinch, Flatten, or Mask.
+- Choose **＋ New** to preview a sphere, box, cylinder, capsule, or torus. Drag to orbit, adjust width, height and depth, and choose a starting subdivision level. Low, Mid and High all retain the other two levels. Escape cancels without changing your sculpt or history. **Create sculpt** replaces the current mesh; Ctrl+Z brings it back.
+- Drag on the mesh with Standard, Move, Clay, Crease, Smooth, Mask, Pinch, or Flatten. Pen pressure scales strength. Hold Shift for Smooth, Ctrl for Mask, or Alt to reverse Standard, Pinch, Flatten, or Mask.
 - Press Space over the viewport to open quick brushes at the pointer. Press Escape to dismiss. H toggles focus mode, hiding the panels without disabling quick brushes.
 - Choose Soft, Classic, or Firm to change how much the brush affects vertices near its edge. Increase Stabilizer to filter jitter: a guide connects the brush to the pointer. The initial dab is immediate, and subsequent marks trail the pointer by the selected distance. Move and camera controls stay direct.
 - Drag off the model to orbit, right-drag to pan, and scroll to zoom around the pointer. Use F to reset the view, X to toggle mirror symmetry, and `[` / `]` to resize the brush.
-- Press 1, 3 or 7 for front, right or top view. Press W to overlay the triangle edges. Material and wireframe settings only affect the viewport, not exported geometry.
+- Press 1, 3 or 7 for front, right or top view. Press W to overlay the triangle edges. Click a material swatch to change the shading. Material and wireframe settings only affect the viewport, not exported geometry.
 - Ctrl+Z undoes and Ctrl+Shift+Z redoes. Use Ctrl+I to invert a mask. Grow, Shrink, Blur, Sharpen and Clear affect the mask across levels.
 - Shift+D steps down to a coarser cage; D steps back up. A new sphere starts at level 3 (16,386 points), with 4,098 and 1,026 point cages below it. Ctrl+D at the top adds a fourth level (65,538 points) by splitting triangles linearly.
 - Lower-level strokes carry fine details along by preserving each midpoint's offset in object space. Large bends can distort detail because offsets do not rotate with the surface. This is not smooth subdivision.
 - **Save before closing.** Ctrl+S downloads `Sculpt.clay.obj`. Ctrl+O reopens the original project. No autosave or persistent history yet.
+
+![New sculpt preview with a torus](builder.png)
 
 ### Using a sculpt in ZBrush or another modeler
 

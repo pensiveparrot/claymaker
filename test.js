@@ -3,6 +3,30 @@ function check(condition,label){if(!condition)throw Error(label)}
 try {
   const x=canvas.clientWidth/2,y=canvas.clientHeight/2;
   const initial=encode(mesh);
+  $('materials').children[2].click();check(clay===palette.Slate,'material palette');
+  $('materials').firstElementChild.click();
+  $('newMesh').click();
+  for(const shape of $('shapes').children){
+    shape.click();
+    check(mesh.p.every(Number.isFinite)&&mesh.level===2,shape.textContent+' preview');
+    const edges=new Set();
+    for(let i=0;i<mesh.faces.length;i++){
+      const a=mesh.faces[i],b=mesh.faces[i%3===2?i-2:i+1];
+      if(!edges.delete(b+':'+a)) edges.add(a+':'+b);
+    }
+    check(!edges.size,shape.textContent+' closed winding');
+    check(n.every(Number.isFinite)&&n.some(v=>v>0),'surface normals');
+  }
+  $('widthScale').value=150;previewScale();
+  check(Math.abs(mesh.p[0]-1.5)<1e-5,'live proportions');
+  $('startLevel').firstElementChild.click();
+  check(mesh.level===0&&mesh.levels.length===3,'starting cage');
+  $('cancelMesh').click();
+  check(encode(mesh)===initial&&!past.length&&!future.length&&yaw===0,'discard preview');
+  $('newMesh').click();$('shapes').lastElementChild.click();$('createMesh').click();
+  check(mesh.mask.length===8192&&past.length===1,'create torus');
+  check(encode(decode(encode(mesh)))===encode(mesh),'torus project round trip');
+  $('undo').click();frame();check(encode(mesh)===initial,'undo new sculpt');
   check(Math.abs(hit(x,y)[2]-1)<.0001,'center pick');
   check(!hit(0,0),'background');
   for(const [id,axis] of [['side',0],['topView',1],['front',2]]){

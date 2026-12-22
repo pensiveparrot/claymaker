@@ -64,9 +64,28 @@ aside nav{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #sym i:before{content:'';display:block;width:10px;height:10px;background:#d8dbe2;border-radius:50%}
 #sym.active i{background:var(--accent)}
 #sym.active i:before{margin-left:auto;background:#352219}
-.swatch{position:relative}
-#sample{pointer-events:none;position:absolute;left:10px;width:19px;height:19px;border-radius:50%;background:radial-gradient(circle at 32% 25%,#ffffff66,transparent 42%,#0008),var(--clay)}
-select{padding-left:38px}
+#materialName{color:#d9dce3;letter-spacing:0;text-transform:none;font-size:12px;font-weight:400}
+#materials{display:flex;gap:4px;justify-content:space-between}
+#materials button{padding:3px;border-radius:50%;width:min(18%,34px);aspect-ratio:1}
+#materials button:before{content:'';display:block;height:100%;border-radius:50%;background:radial-gradient(circle at 32% 25%,#ffffff66,transparent 42%,#0008),var(--clay)}
+#materials button[aria-pressed=true]{border-color:var(--accent)}
+.building header,.building #brushes{opacity:.4}
+.building #quick,.building #focusMode,.building footer span:last-child{display:none}
+.building canvas{cursor:grab}
+.building canvas:active{cursor:grabbing}
+#shapes button{padding:8px 2px;font-size:12px}
+#shapes svg{display:block;margin:0 auto 4px;stroke:currentColor;fill:none;stroke-width:1.55;width:32px}
+#shapes button:last-child{grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:10px}
+#shapes button:last-child svg{margin:0;width:26px}
+#startLevel{grid-template-columns:repeat(3,1fr);gap:3px}
+#startLevel button{padding:7px 1px;font-size:12px}
+#builder p{font-size:12px;line-height:1.5;color:#b9bec9;margin:10px 0 0}
+#builderActions{position:sticky;bottom:0;display:grid;grid-template-columns:2fr 3fr;gap:6px;background:var(--panel);box-shadow:0 -1px var(--line)}
+#builderActions button{padding-inline:2px}
+#createMesh{background:var(--accent);color:#281a14;font-weight:600}
+@media(max-width:720px){#builderActions{grid-template-columns:1fr}#createMesh{grid-row:1}}
+#createMesh:hover{background:#ffbb98}
+@media(max-height:800px){#shapes svg{width:22px}#builder>div{padding:10px}#builder p{margin:8px 0}}
 footer{justify-content:space-between;color:#a6adba;font-size:12px;border-top:1px solid var(--line);border-bottom:none}
 #status{color:var(--accent)}
 kbd{padding:1px 4px;border:1px solid #464952;border-radius:4px;color:#d9dbe0}

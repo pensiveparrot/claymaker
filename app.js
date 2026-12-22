@@ -82,7 +82,7 @@ function draw(){
     const w=canvas.clientWidth,h=canvas.clientHeight;
     gl.uniform4f(uniform('viewport'),2*scale/w,2*scale/h,2*panX/w,-2*panY/h);
     gl.uniformMatrix3fv(uniform('rotation'),false,rotation);
-    gl.uniform3fv(uniform('clay'),$('material').value.split(',').map(Number));
+    gl.uniform3fv(uniform('clay'),clay);
     if(wire){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1)}
     gl.drawElements(gl.TRIANGLES,mesh.faces.length,gl.UNSIGNED_INT,0);
     if(wire){gl.disable(gl.POLYGON_OFFSET_FILL);drawWire()}
@@ -112,6 +112,7 @@ function refresh(){normals(mesh,n);dirty=true;draw()}
 function controls(){
   $('undo').disabled=!past.length;$('redo').disabled=!future.length;
   $('level').value=`${mesh.level+1} / ${mesh.levels.length}`;
+  if(preview) Array.from($('startLevel').children).forEach((button,i)=>button.setAttribute('aria-pressed',i===mesh.level));
   $('lower').disabled=mesh.level===0;
   $('higher').disabled=mesh.level===mesh.levels.length-1;
   $('divide').disabled=!$('higher').disabled || mesh.levels.length>=4 || mesh.faces.length>98304 || mesh.mask.length>16386;
@@ -120,7 +121,7 @@ function controls(){
   $('currentBrush').textContent=brush;
   for(const button of $('picker').children) button.setAttribute('aria-pressed',button.textContent===brush);
   $('stats').textContent=`${mesh.mask.length.toLocaleString()} points  ·  ${(mesh.faces.length/3).toLocaleString()} triangles`;
-  $('status').textContent=brush+(symmetry?'  /  X mirror':'');
+  $('status').textContent=preview?'Preview  /  '+preview.kind:brush+(symmetry?'  /  X mirror':'');
 }
 function install(data){
   mesh=data;n=new Float32Array(mesh.p.length);view=new Float32Array(mesh.p.length);
@@ -133,15 +134,71 @@ function restore(from,to){if(!drag&&from.length){to.push(mesh);install(from.pop(
 function replace(data){checkpoint();install(data);frame()}
 $('undo').onclick=()=>restore(past,future);
 $('redo').onclick=()=>restore(future,past);
-$('newMesh').onclick=()=>replace(sphere());
+let preview=null;
+const dimensions=Array.from($('dimensions').querySelectorAll('input'));
+function builderVisible(on){
+  $('builder').hidden=!on;$('inspector').hidden=on;
+  document.body.classList.toggle('building',on);
+  for(const node of [document.querySelector('header'),$('brushes'),$('quick'),$('focusMode')]) node.inert=on;
+  $('ring').hidden=true;
+}
+function previewScale(){
+  const factors=dimensions.map(input=>{
+    input.previousElementSibling.querySelector('output').value=input.value+'%';
+    input.style.setProperty('--progress',(input.value-25)/1.75+'%');
+    return input.value/100;
+  });
+  for(let i=0;i<mesh.positions.length;i++) mesh.positions[i]=preview.base.positions[i]*factors[i%3];
+  refresh();
+}
+function chooseShape(button){
+  for(const item of $('shapes').children) item.setAttribute('aria-pressed',item===button);
+  preview.kind=button.textContent;
+  preview.base=primitive(preview.kind);
+  install(snapshot(preview.base));previewScale();
+  panX=panY=0;yaw=-.52;pitch=.32;zoom=.86;camera();
+}
+$('newMesh').onclick=()=>{
+  if(preview||drag)return;
+  preview={original:mesh,yaw,pitch,zoom,panX,panY,wire};
+  builderVisible(true);
+  for(const input of dimensions) input.value=100;
+  chooseShape($('shapes').firstElementChild);
+  $('shapes').firstElementChild.focus();
+};
+for(const button of $('shapes').children) button.onclick=()=>chooseShape(button);
+$('dimensions').oninput=previewScale;
+$('resetScale').onclick=()=>{for(const input of dimensions) input.value=100;previewScale()};
+Array.from($('startLevel').children).forEach((button,level)=>{
+  button.onclick=()=>install(atLevel(mesh,level));
+});
+function finishPreview(create){
+  if(!preview||drag)return;
+  const result=mesh,saved=preview;
+  preview=null;builderVisible(false);
+  mesh=saved.original;
+  if(create){checkpoint();install(result)}
+  else {
+    ({yaw,pitch,zoom,panX,panY,wire}=saved);
+    $('wire').setAttribute('aria-pressed',wire);
+    install(mesh);camera();
+  }
+}
+$('createMesh').onclick=()=>finishPreview(true);
+$('cancelMesh').onclick=()=>finishPreview(false);
 $('frame').onclick=frame;
 $('wire').onclick=()=>{wire=!wire;$('wire').setAttribute('aria-pressed',wire);draw()};
-function material(){
-  const rgb=$('material').value.split(',').map(x=>Math.round(Number(x)*255));
-  $('sample').style.setProperty('--clay',`rgb(${rgb.join(',')})`);
-  draw();
+const palette={Terracotta:[.85,.49,.35],Porcelain:[.8,.8,.79],Slate:[.42,.55,.66],Bronze:[.65,.49,.33],Graphite:[.35,.38,.43]};
+let clay=palette.Terracotta;
+for(const [name,color] of Object.entries(palette)){
+  const button=document.createElement('button');button.title=name;button.setAttribute('aria-label',name);
+  button.style.setProperty('--clay',`rgb(${color.map(x=>Math.round(x*255)).join(',')})`);
+  button.onclick=()=>{
+    for(const item of $('materials').children) item.setAttribute('aria-pressed',item===button);
+    clay=color;$('materialName').textContent=name;draw();
+  };
+  $('materials').append(button);
 }
-$('material').onchange=material;
 $('sym').onclick=()=>{symmetry=!symmetry;controls()};
 for(const action of ['clear','invert','grow','shrink','blur','sharp']){
   $(action+'Mask').onclick=()=>{
@@ -223,7 +280,7 @@ function hit(x,y){return pick(mesh,rotation,(x-canvas.clientWidth/2-panX)/scale,
 function cursor(e){
   pointer=[e.clientX,e.clientY];
   const rect=canvas.getBoundingClientRect(),x=e.clientX-rect.left,y=e.clientY-rect.top;
-  const ring=$('ring');ring.hidden=false;ring.style.left=x+'px';ring.style.top=y+'px';
+  const ring=$('ring');ring.hidden=!!preview;ring.style.left=x+'px';ring.style.top=y+'px';
   ring.style.borderColor=e.ctrlKey?'#fff':e.shiftKey?'#7edbff':e.altKey?'#ff6767':'#ffab80';
   return [x,y];
 }
@@ -238,8 +295,8 @@ canvas.onpointerleave=()=>{$('ring').hidden=true;pointer=null};
 canvas.onpointerdown=e=>{
   if(drag||popup.matches(':popover-open')) return;
   e.preventDefault();canvas.setPointerCapture(e.pointerId);
-  const [x,y]=cursor(e),center=e.button===0?hit(x,y):null;
-  if(!center&&e.ctrlKey){$('clearMask').click();return}
+  const [x,y]=cursor(e),center=!preview&&e.button===0?hit(x,y):null;
+  if(!preview&&!center&&e.ctrlKey){$('clearMask').click();return}
   const tool=center?(e.ctrlKey?'Mask':e.shiftKey?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:e.altKey&&!['Smooth','Move'].includes(tool)?-1:1};
   if(center){checkpoint();if(tool!=='Move'){stamp(center,e);refresh()}}
@@ -306,11 +363,16 @@ $('file').onchange=async e=>{
   const file=e.target.files[0];if(!file)return;e.target.value='';
   try{
     if(file.size>16000000) throw Error();
-    const data=decode(await file.text());if(!drag) replace(data);
+    const data=decode(await file.text());if(!drag&&!preview) replace(data);
   }catch{$('status').textContent='Open an original .clay.obj or legacy .clay project.'}
 };
 window.onkeydown=e=>{
   const key=e.key.toLowerCase();
+  if(preview){
+    if(key==='escape') finishPreview(false);
+    if((e.ctrlKey||e.metaKey)&&['s','o','d'].includes(key)) e.preventDefault();
+    return;
+  }
   if(key===' '&&!e.ctrlKey&&!e.metaKey&&(pointer||popup.matches(':popover-open')||!e.target.matches('select,button:focus-visible'))){
     e.preventDefault();if(!e.repeat) showQuick(pointer);return;
   }
@@ -318,4 +380,4 @@ window.onkeydown=e=>{
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   if(!drag&&(key==='['||key===']')){$('radius').value=radius()+(key==='['?-5:5);sliders()}
 };
-install(sphere());frame();sliders();material();resize();new ResizeObserver(resize).observe(canvas);
+install(sphere());frame();sliders();$('materials').firstElementChild.click();resize();new ResizeObserver(resize).observe(canvas);

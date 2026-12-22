@@ -49,6 +49,52 @@ function sphere(){
   for(let i=0;i<6;i++) mesh=subdivide(mesh,true);
   return atLevel({...mesh,levels:mesh.levels.slice(-3)},2);
 }
+// Build a periodic tube with no split UV seam. Reproject new midpoints onto
+// the tube after each split so the lower levels remain useful sculpt cages.
+function torus(){
+  const p=[],faces=[],rings=32,sides=16;
+  const index=(i,j)=>(i%rings)*sides+j%sides;
+  for(let i=0;i<rings;i++){
+    const u=i*2*Math.PI/rings;
+    for(let j=0;j<sides;j++){
+      const v=j*2*Math.PI/sides,r=.68+.32*Math.cos(v);
+      p.push(r*Math.cos(u),r*Math.sin(u),.32*Math.sin(v));
+      const a=index(i,j),b=index(i+1,j),c=index(i+1,j+1),d=index(i,j+1);
+      faces.push(a,b,c,a,c,d);
+    }
+  }
+  let data=singleLevel(new Float32Array(p),new Float32Array(rings*sides),new Uint32Array(faces));
+  for(let l=0;l<2;l++){
+    const start=data.p.length;
+    data=subdivide(data);
+    const v=data.p;
+    for(let i=start;i<v.length;i+=3){
+      const r=Math.hypot(v[i],v[i+1]),s=.32/Math.hypot(r-.68,v[i+2]);
+      const ratio=(.68+(r-.68)*s)/r;
+      v[i]*=ratio;v[i+1]*=ratio;v[i+2]*=s;
+    }
+  }
+  for(let i=0;i<data.p.length;i++) if(Math.abs(data.p[i])<1e-7) data.p[i]=0;
+  return data;
+}
+function primitive(kind){
+  if(kind==='Torus') return torus();
+  const data=sphere(),p=data.p;
+  if(kind==='Sphere') return data;
+  // Project the shared sphere hierarchy radially onto each new surface.
+  for(let i=0;i<p.length;i+=3){
+    const x=p[i],y=Math.abs(p[i+1]),z=p[i+2],r=Math.hypot(x,z);
+    let distance;
+    if(kind==='Box') distance=.78/Math.max(Math.abs(x),y,Math.abs(z));
+    else if(kind==='Cylinder') distance=Math.min(.72/r,.9/y);
+    else if(kind==='Capsule'){
+      const half=.52,radius=.48;
+      distance=radius*y<=half*r ? radius/r : half*y+Math.sqrt(radius**2-(half*r)**2);
+    } else throw Error('Unknown base mesh');
+    for(let k=0;k<3;k++) p[i+k]*=distance;
+  }
+  return data;
+}
 function snapshot({positions,weights,levels,level}) {
   return atLevel({positions:positions.slice(),weights:weights.slice(),levels},level);
 }
