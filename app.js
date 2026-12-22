@@ -685,6 +685,8 @@ function reversed(e,tool){
 function cursor(e,rect=canvas.getBoundingClientRect()){
   pointer=[e.clientX,e.clientY];
   const x=e.clientX-rect.left,y=e.clientY-rect.top;
+  // Switching to keyboard input must not jump back to a stale target.
+  if(!drag&&!preview&&document.activeElement===canvas&&(e.pointerType==='mouse'||e.pointerType==='pen'))aim=[x,y];
   if(!guideQueued){guideQueued=true;requestAnimationFrame(showCopies)}
   const ring=$('ring');ring.hidden=!!preview||navMode!=='Draw'||(regionActive()&&!e.ctrlKey&&e.pointerType!=='keyboard');ring.style.left=x+'px';ring.style.top=y+'px';
   ring.style.borderColor=e.ctrlKey?'#fff':e.shiftKey?'#7edbff':reversed(e,brush)?'#ff6767':brush==='Paint'?$('pigment').value:'#ffab80';

@@ -458,7 +458,14 @@ function jointAngle(joint,frame){
   if(!keys)return frame%60?joint[4]*Math.sin(frame*Math.PI/60):0;
   const lo=keyIndex(keys,frame);
   const [a,x]=keys[lo-1]||[0,0],[b,y]=keys[lo]||[120,0],t=(frame-a)/(b-a);
+  if(joint[6]==='Hold')return frame===b?y:x;
+  if(joint[6]==='Linear')return x+(y-x)*t;
   return x+(y-x)*t*t*(3-2*t);
+}
+// Smooth is implicit so old tracks keep the exact same serialized form.
+function setKeyCurve(joint,mode){
+  if(!joint[5]||!['Smooth','Linear','Hold'].includes(mode))throw Error('Choose a curve on a keyed joint.');
+  if(mode==='Smooth')joint.length=6;else joint[6]=mode;
 }
 // Fine levels append vertices. Preview and GLB share the same binding prefix.
 function activeRuns(runs,count){
@@ -475,8 +482,9 @@ function validateRig(rig,count){
     for(const h of rig.hinges)if(!Array.isArray(h)||h.length!==2||![0,1,2].includes(h[0])||!Number.isFinite(h[1])||Math.abs(h[1])>10000)fail();
   }
   rig.joints.forEach((joint,i)=>{
-    if(!Array.isArray(joint)||![5,6].includes(joint.length))fail();
-    if(joint.length===6){
+    if(!Array.isArray(joint)||![5,6,7].includes(joint.length))fail();
+    if(joint.length===7&&!['Linear','Hold'].includes(joint[6]))fail();
+    if(joint.length>=6){
       const keys=joint[5];let last=0;
       if(!Array.isArray(keys)||!keys.length||keys.length>119)fail();
       for(const key of keys){
@@ -1153,15 +1161,15 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
     for(let k=0;k<3;k++) {
       const mirror=group.mirrors&(1<<k);
       if((mirror&&Math.abs(source[i+k])<1e-7)||(onAxis&&k!==axis))continue;
-      let shift=n[i+k]*radius*(steady?1:layer?stroke.height:.095);
-      if(tool==='Move') shift=((mirror&&Math.abs(center[k])<1e-7)||(centered&&k!==axis))?0:direction[k];
+      let shift;
       if(links)shift=k===0?sx:k===1?sy:sz;
-      if(tool==='Pinch') shift=[dx,dy,dz][k]*.25;
-      if(tool==='Crease') shift=[dx,dy,dz][k]*.22-n[i+k]*radius*.11*(1-d)**4;
-      if(plane){
+      else if(tool==='Move')shift=((mirror&&Math.abs(center[k])<1e-7)||(centered&&k!==axis))?0:direction[k];
+      else if(tool==='Pinch')shift=(k===0?dx:k===1?dy:dz)*.25;
+      else if(tool==='Crease')shift=(k===0?dx:k===1?dy:dz)*.22-n[i+k]*radius*.11*(1-d)**4;
+      else if(plane){
         const step=tool==='Clay'?Math.max(0,radius*.13+height*Math.sign(strength))*.55:height*.65;
         shift=direction[k]*(polish?-Math.abs(step):step);
-      }
+      }else shift=n[i+k]*radius*(steady?1:layer?stroke.height:.095);
       p[i+k]=source[i+k]+shift*amount;
     }
     if(projection?.matrix){

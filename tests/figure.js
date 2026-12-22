@@ -46,6 +46,14 @@ async function testFigure(){
   }
   $('stampModes').firstElementChild.click();$('brushes').firstElementChild.click();
   const jointCount=rig.joints.length;
+  verify(!!$('keyCurve'),'accessible interpolation chooser');
+  const curveProbe=['Test',-1,0,0,0,[[20,20],[60,-20]]];
+  for(const [mode,quarter] of [['Smooth',13.75],['Linear',10],['Hold',20]]){
+    const track=mode==='Smooth'?curveProbe:[...curveProbe,mode];
+    verify(jointAngle(track,30)===quarter&&jointAngle(track,60)===-20&&jointAngle(track,120)===0,'interpolate '+mode);
+  }
+  const footwear=meshIslands(mesh).groups[4];
+  verify(new Set(footwear.map(v=>mesh.paint[4*v])).size>=8,'shaded stocking and boot profile');
   verify(!!$('editParent'),'edit existing joint controls');
   verify([15,16].every(id=>rig.joints[id]?.[1]===10&&rig.joints[id][5].length>=4),'independent mid and low ink arcs');
   $('animate').click();$('joint').selectedIndex=15;$('joint').onchange();$('editJoint').open=true;$('editJoint').ontoggle();
@@ -460,6 +468,17 @@ async function testFigure(){
   verify(!mesh.weights.some(Boolean),'bake excludes joint spotlight');
   verify(!mesh.levels[0].rig&&mesh.p.every((v,i)=>v===posed[i]),'baked pose');
   $('undo').click();verify(encode(mesh)===text,'undo bake');
+  $('animate').click();verify($('keyCurve').disabled,'Swing has no key interpolation');seek(60);$('setKey').click();
+  verify(!$('keyCurve').disabled&&$('keyCurve').value==='Smooth','first key enables default curve');
+  $('swing').value=8;$('swing').oninput();seek(15);
+  for(const [mode,value] of [['Linear',2],['Hold',0],['Smooth',1.5],['Hold',0]]){
+    $('keyCurve').value=mode;$('keyCurve').onchange();
+    verify(+$('swing').value===value&&+$('timeline').value===15,'live interpolation '+mode);
+  }
+  $('saveMotion').click();const heldRig=decode(encode(mesh)).levels[0].rig;
+  verify(heldRig.joints[1][6]==='Hold'&&importGLB(animatedGLB(mesh,clay,heldRig)).levels[0].rig.joints[1][6]==='Hold','hold survives project and GLB');
+  $('animate').click();seek(60);$('removeKey').click();verify($('keyCurve').disabled,'last key clears curve');$('saveMotion').click();
+  verify(encode(mesh)===text,'removing last key restores original Swing');
   $('animate').click();seek(60);$('setKey').click();
   $('swing').value=8;$('swing').dispatchEvent(new Event('input'));
   verify(Number($('timeline').value)===60&&mesh.p.some((v,i)=>v!==rest[i]),'key overrides neutral swing');

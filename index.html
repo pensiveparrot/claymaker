@@ -404,6 +404,9 @@
     <button id="laterKey" aria-label="Move key one frame later">Later +1</button>
   </div>
   <button id="removeKey">Remove key</button>
+  <label for="keyCurve">Between keys</label>
+  <select id="keyCurve" aria-describedby="curveHelp"><option>Smooth</option><option>Linear</option><option>Hold</option></select>
+  <p id="curveHelp">Add a key to choose timing.</p>
   <details id="editJoint">
     <summary>Edit selected joint</summary>
     <label for="editName">Joint name</label><input id="editName" maxlength="48" required>

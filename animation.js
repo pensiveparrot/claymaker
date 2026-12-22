@@ -255,6 +255,12 @@ function bindIsland(model,rig,id,parent,name){
   }
   let intervalStart,intervalEnd;
   $('loopKeys').onclick=()=>setLoop(intervalStart,intervalEnd);
+  function updateCurve(){
+    const j=current(),mode=j[6]||'Smooth',selector=$('keyCurve');
+    selector.disabled=!j[5];selector.value=mode;
+    $('curveHelp').textContent=!j[5]?'Add a key to choose timing.':mode==='Hold'?'Stay at each pose until the next key.':mode==='Linear'?'Rotate at constant speed between keys.':'Ease in and out of each key.';
+  }
+  $('keyCurve').onchange=()=>{pause();setKeyCurve(current(),$('keyCurve').value);updateCurve();show()};
   function keyControls(frame){
     const j=current(),keys=j[5]||[],i=keyIndex(keys,frame),at=keys[i]?.[0]===frame;
     // Reuse the timeline's lower bound. At a key, preview the outgoing interval.
@@ -303,13 +309,15 @@ function bindIsland(model,rig,id,parent,name){
   $('setKey').onclick=()=>{
     pause();const j=current(),frame=Number(time.value),angle=jointAngle(j,frame);
     const keys=j[5]??=[],i=keyIndex(keys,frame);
+    if(!keys.length)updateCurve();
     keys.splice(i,0,[frame,Math.round(angle*2)/2]);
     strip.insertBefore(keyButton(frame),strip.children[i]??null);show();swing.focus();
   };
   $('removeKey').onclick=()=>{
     pause();const j=current(),i=keyIndex(j[5],Number(time.value));
     j[5].splice(i,1);strip.children[i].remove();
-    if(!j[5].length)j.pop();show();$('setKey').focus();
+    if(!j[5].length){j.length=5;updateCurve()}
+    show();$('setKey').focus();
   };
   function updatePivotFields(){
     const [axis,z]=rig.hinges?.[joint.selectedIndex]||[2,0];
@@ -388,7 +396,7 @@ function bindIsland(model,rig,id,parent,name){
   function updateJoint(){
     $('pickHint').textContent='Tap a surface to pause and select its joint.';
     previewScope();
-    rebuildKeys();updatePivotFields();const parent=current()[1];
+    rebuildKeys();updateCurve();updatePivotFields();const parent=current()[1];
     $('parentJoint').disabled=parent<0;
     $('parentJoint').textContent=parent<0?'Root joint':'Go to parent · '+rig.joints[parent][0];
     if($('editJoint').open)editFields();

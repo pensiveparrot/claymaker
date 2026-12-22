@@ -75,6 +75,7 @@ function changeRig(model,changes){
     if(edit.keys) {
       if(edit.keys.length)j[5]=edit.keys;else j.length=5;
     }
+    if(edit.curve)setKeyCurve(j,edit.curve);
   }
   batch.commit();validateRig(rig,model.weights.length);
 }
@@ -110,7 +111,7 @@ function applyStroke(model,{part,brush,strength,radius,path,rgb,height=.15},scra
       else{state.peak=coverage;state.height=height}
     }
   }
-  if(!mask&&!paint){
+  if(!mask&&!paint&&brush!=='Smooth'){
     scratch.normal??=new Float32Array(model.p.length);
     normals(model,scratch.normal,patch);
   }
@@ -180,9 +181,9 @@ function runJob(){
   if(job.changes?.length)changeRig(model,job.changes);
   if(job.pixels)return renderJob(model,base.rig);
   const rig=base.rig,{groups}=meshIslands(model),first=(job.firstPart??1)-1;
-  const joints=(rig?.joints||[]).map(([name,parent,x,y,swing,keys],id)=>{
+  const joints=(rig?.joints||[]).map(([name,parent,x,y,swing,keys,curve],id)=>{
     const [axis,z]=rig.hinges?.[id]||[2,0];
-    return {id,name,parent,axis:'XYZ'[axis],pivot:[x,y,z],swing,keys:keys||[]};
+    return {id,name,parent,axis:'XYZ'[axis],pivot:[x,y,z],swing,keys:keys||[],curve:keys?(curve||'Smooth'):null};
   });
   let run=0;
   const components=groups.slice(first,first+100).map((points,i)=>{

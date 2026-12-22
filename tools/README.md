@@ -171,6 +171,16 @@ For example, after inspecting a robot with an unrigged, disconnected part 2:
 - `view`: `Front` (default), `Right`, `Left`, `Back`, `Top`, `Bottom` or `Isometric`. `frame` defaults to 0 and renders a single 768 × 768 image. Instead, `frames` takes 2–8 frame numbers in the requested order, inclusive range 0–120. Sheets use 384 × 384 tiles, up to four per row, left to right then down. By default one camera fit covers all requested poses; `follow:true` pans between them at constant scale. Separate jobs refit independently, so exported pixels are not a fixed-camera numerical comparison between jobs.
 - The PNG uses the active subdivision level. The GLB uses that level and the full animation if present. The project keeps editable rest geometry, levels and motion. The frame request never bakes a pose. MCP returns a JSON text content block and one PNG image block. CLI returns only the JSON report; the PNG is on disk either way.
 
+### Choose how poses connect
+
+Pass `curve` in `changes` on an existing keyed joint or alongside its first keys. The setting applies to the entire joint. `Smooth` eases at the endpoints, `Linear` keeps constant angular speed between keys, and `Hold` switches at key times. The angle is local to the parent. Frame 120 returns to zero even in Hold mode.
+
+```json
+{"changes":[{"joint":8,"curve":"Hold"},{"joint":13,"curve":"Linear"}],"frames":[20,37,38,59]}
+```
+
+Inspect the returned project and animated GLB: `joints[8].curve` should be `Hold` and `joints[13].curve` should be `Linear`. Omit `curve` to preserve existing timing. Clearing keys with `keys:[]` removes the setting; unkeyed Swing reports `curve:null`. Assigning a curve without keys fails. Old projects with keys default to Smooth. Linear and Hold export as native glTF quaternion interpolation and STEP tracks, respectively.
+
 ### Rename and reparent without rebinding
 
 Use `clay_inspect` to look up zero-based joint IDs on the intended source. This request uses the built-in Ink Dancer and changes only the waist curl, keeping its keys and vertex assignments:
@@ -244,6 +254,7 @@ print(trial['effects'], trial['files'])
 ```
 
 - `part` is required, one-based. No stroke affects a neighboring component, even with a very large radius. Locked parts reject geometry and paint strokes. Masks remain editable. A failed request writes no job artifacts.
+- `Smooth` averages neighboring positions. `Relax` removes the normal component of that movement to even out spacing without deliberately flattening the surface. Both require strength 0–1. Start around 0.15, inspect a new render, and compare the silhouette before repeating. Neither operation adds topology. Each uses the previous dab’s positions; Relax uses stroke-start normals. Smooth skips the normal calculation entirely.
 - `brush`: `Pinch` pulls points toward a center; `Crease` adds a narrow cut. `Flatten` projects toward a plane through the dab center; `Polish` trims peaks against a weighted local plane (negative strength fills valleys). These four sample the changing positions with stroke-start normals and scan the target component on every dab, O(S × D) for S active points and D samples. Start at strength 0.15 and inspect before increasing it. Avoid repeating the same center unintentionally.
 - `Layer` keeps the strongest influence per vertex within one stroke. Its optional `height` is a fraction of radius (0.01–0.50, default 0.15). A centered, full-strength unmasked dab of radius 0.2 at height 0.2 moves a point 0.04 working units along its starting normal. Negative strength carves. Repeating the same sample in one path does not stack relief; separate strokes do. Other brushes reject `height`.
 - `Standard` or `Clay` uses the editor’s Steady displacement curve along frozen normals. `Mask` adds protection; negative strength subtracts it. `Paint` requires three `rgb` integers from 0 to 255 and honors masks. Negative Paint strength erases; still supply `rgb`. Do not supply `rgb` to other brushes.

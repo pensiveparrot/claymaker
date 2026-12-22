@@ -86,10 +86,22 @@ function inkDancer(){
   for(let i=1;i<p.length;i+=3)p[i]-=p[i+1]*.23;
   bone=body;
   const stocking=0x65494f,meshSleeve=0x956e65;
+  const stockingStart=p.length/3;
   flowing(stocking,[[254,194,0],[255,211,23],[262,252,18],[267,287,13],[264,306,12],[265,329,15],[262,352,13],[244,407,8],[244,426,9],[245,434,0]],0,24);
-  sweep(black,[[246,397,0],[245,407,10],[244,425,11],[241,439,13],[235,448,12],[233,452,0]],7,20);
+  // Sheer fabric warms over the knee; the boot narrows at the ankle and
+  // extends forward into the gold-edged toe rather than a flat cylinder.
+  for(let v=stockingStart;v<p.length/3;v++){
+    const y=250-246*p[3*v+1],sheen=Math.exp(-(((y-298)/30)**2));
+    colors[4*v]+=Math.round(46*sheen);colors[4*v+1]+=Math.round(24*sheen);colors[4*v+2]+=Math.round(13*sheen);
+  }
+  const bootStart=p.length/3;
+  sweep(black,[[246,397,0],[245,407,9,11,1],[244,425,10,12,3],[241,439,12,15,10],[235,448,12,16,18],[233,452,0]],7,20);
+  for(let v=bootStart;v<p.length/3;v++){
+    const gloss=Math.round(29*Math.max(0,p[3*v+2]*8));
+    for(let k=0;k<3;k++)colors[4*v+k]+=gloss;
+  }
   oval(gold,237,449,19,13,4,15);oval(black,237,445,20,13,6,16);
-  oval(black,242,432,14,9,14,10,-3);line(gold,25,1.5,234,430,241,432,251,427);
+  oval(0x9b776e,242,432,14,8,11,10,-3);line(black,25,1.9,234,430,241,432,251,427);
   line(gold,20,1.6,235,421,244,425,254,419);oval(light,244,425,22,3,3,2);
   bone=leg;
   flowing(stocking,[[210,190,0],[212,219,22],[219,245,23],[237,291,17],[247,307,14],[253,316,0]],10,24);

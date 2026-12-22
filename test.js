@@ -337,6 +337,14 @@ try {
     check(strokePressure({pointerType:'pen',pressure:.25})===expected,'pressure '+mode);
   }
   canvas.focus();aim=null;
+  for(const pointerType of ['mouse','pen']){
+    canvas.onpointermove({...e,pointerType,clientX:e.clientX+29,clientY:e.clientY-16});
+    const atHover=hit(x+29,y-16);
+    keyPress('Enter');
+    check(drag?.center?.every((v,k)=>Math.abs(v-atHover[k])<1e-6),'Enter uses visible '+pointerType+' brush position');
+    keyPress('Escape');check(encode(mesh)===initial,'handoff cancellation '+pointerType);
+  }
+  aim=null;
   const previousRadius=radius();
   canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'}',shiftKey:true,bubbles:true}));
   check(radius()===previousRadius+1&&$('status').textContent.includes(radius()+' px'),'announce fine keyboard radius');

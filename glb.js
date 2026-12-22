@@ -79,8 +79,9 @@ function riggedClip(doc,geometry,model,{joints,runs,hinges},local=false){
   const scale=space?.scale??1,origin=space?.center??[0,0,0];
   // Preserve authoring controls alongside the standard sampled glTF clip.
   doc.extras={clayMotion:{version:1,source,rig:{joints,runs:active,hinges}}};
-  const bind=new Float32Array(joints.length*16),times=Float32Array.from({length:121},(_,i)=>i/30);
-  const input=append(times,'SCALAR',1,{min:[0],max:[4]});
+  const bind=new Float32Array(joints.length*16);
+  const timeInput=times=>append(times,'SCALAR',1,{min:[0],max:[4]});
+  const dense=joints.some(j=>!j[6])?timeInput(Float32Array.from({length:121},(_,i)=>i/30)):null;
   const clip={name:'Sway',samplers:[],channels:[]};
   doc.nodes[0].skin=0;doc.nodes.push({name:'Armature'});doc.scenes[0].nodes.push(1);
   if(local){
@@ -96,12 +97,16 @@ function riggedClip(doc,geometry,model,{joints,runs,hinges},local=false){
     const node=doc.nodes.push({name,translation})-1;
     (doc.nodes[parent+2].children??=[]).push(node);
     bind.set([1,0,0,0,0,1,0,0,0,0,1,0,-px,-py,hinges?-pz:0,1],i*16);
-    const q=new Float32Array(times.length*4);
-    for(let f=0;f<times.length;f++){
-      const half=jointAngle(joints[i],f)*Math.PI/360;
+    // Linear and held hinges map directly to glTF samplers. Avoid evaluating
+    // intermediate frames, but keep both rest seams to preserve clip length.
+    const curve=joints[i][6],keys=curve?[[0,0],...joints[i][5],[120,0]]:null;
+    const input=keys?timeInput(Float32Array.from(keys,k=>k[0]/30)):dense;
+    const count=keys?.length??121,q=new Float32Array(count*4);
+    for(let f=0;f<count;f++){
+      const half=(keys?keys[f][1]:jointAngle(joints[i],f))*Math.PI/360;
       q[4*f+axis]=Math.sin(half);q[4*f+3]=Math.cos(half);
     }
-    clip.samplers.push({input,output:append(q,'VEC4',4),interpolation:'LINEAR'});
+    clip.samplers.push({input,output:append(q,'VEC4',4),interpolation:curve==='Hold'?'STEP':'LINEAR'});
     clip.channels.push({sampler:i,target:{node,path:'rotation'}});
   });
   doc.animations=[clip];doc.skins=[{skeleton:1,joints:joints.map((_,i)=>i+2),inverseBindMatrices:append(bind,'MAT4',16)}];

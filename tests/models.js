@@ -216,6 +216,23 @@ async function runModels(){
   }
   if(!(maxPoseError<1e-6))throw Error('GLB animated pose error '+maxPoseError);
   lines.push(`Three.js animated Ink Dancer: ${clip.tracks.length} tracks; 120 poses x ${figure.mask.length} vertices; max error ${maxPoseError}`);
+  // Independent subframe sampling: the two sparse tracks must not inherit
+  // the default smoothstep approximation or spend 121 samples per joint.
+  for(const mode of ['Linear','Hold']){
+    const probe={joints:[['Test',-1,0,0,0,[[30,20],[90,-20]],mode]],runs:[[figure.mask.length,0]]};
+    const data=animatedGLB(figure,[.5,.5,.5],probe);
+    const sample=await new Promise((ok,fail)=>new THREE.GLTFLoader().parse(data,'',ok,fail));
+    const track=sample.animations[0].tracks[0],interp=track.createInterpolant();
+    if(track.times.length!==4)throw Error(mode+' must store only two keys plus seams');
+    let worst=0;
+    for(let i=0;i<240;i++){
+      const t=i/60,angle=mode==='Hold'?(t<1?0:t<3?20:-20):t<1?20*t:t<3?40-20*t:20*t-80;
+      const q=interp.evaluate(t);
+      worst=Math.max(worst,Math.abs(360*Math.atan2(q[2],q[3])/Math.PI-angle));
+    }
+    if(!(worst<1e-5))throw Error(mode+' subframe angle error '+worst);
+    lines.push(`Three.js ${mode}: 4 samples; 240 evaluations; max error ${worst} degrees`);
+  }
   const duel=dragonDuel(),reference=new Float32Array(3*duel.faces.length);
   duel.faces.forEach((v,i)=>{for(let k=0;k<3;k++)reference[3*i+k]=duel.p[3*v+k]});
   lines.push(`Additional generated Dragon Duel: ${duel.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${await exchange(duel,reference)}`);

@@ -65,6 +65,11 @@ with tempfile.TemporaryDirectory() as folder:
             assert linked['components']==grouped['components']
             relinked,_=call('clay_inspect',source=linked['files']['glb'])
             assert relinked['joints']==linked['joints']
+            curves,_=call('clay_build',source=linked['files']['project'],changes=[dict(joint=1,curve='Hold'),dict(joint=2,curve='Linear')])
+            via_glb,_=call('clay_inspect',source=curves['files']['glb'])
+            assert [j['curve'] for j in via_glb['joints']]==[None,'Hold','Linear',None]
+            call('clay_build',fail=True,changes=[dict(joint=0,curve='Linear')])
+            call('clay_build',fail=True,source='pair.obj',strokes=[dict(part=1,brush='Smooth',strength=-1,radius=.1,path=[[0,0,0]])])
             for parent in [2,3]:
                 call('clay_build',source=grouped['files']['project'],fail=True,changes=[dict(joint=2,parent=parent)])
             recipe=json.loads(subprocess.check_output([sys.executable,server.with_name('copperwing.py')]))
@@ -104,7 +109,7 @@ with tempfile.TemporaryDirectory() as folder:
             protected,_=call('clay_build',source='pair.obj',strokes=[dict(stroke,brush='Mask'),stroke])
             assert protected['effects']==[1,0] and vertices(protected)==baseline
             assert protected['strokeBytes']==3*(4+12), 'only selected triangle needs a before image'
-            for brush in ['Pinch','Crease','Flatten','Polish']:
+            for brush in ['Pinch','Crease','Flatten','Polish','Smooth','Relax']:
                 study,_=call('clay_build',primitives=[dict(shape='Sphere',size=[1,1,1])]*2,
                              strokes=[dict(stroke,brush=brush,path=[[0,0,.5]],radius=.3,strength=.6)])
                 assert 0<study['effects'][0]<1026 and study['strokeBytes']==1026*12
@@ -186,6 +191,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 21 invalid jobs, parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, nine scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 23 invalid jobs, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, eleven scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()
