@@ -291,6 +291,13 @@ test('OBJ projected fans and invalid turns',()=>{
     let failed=false;try{importOBJ(poly+face)}catch{failed=true}assert(failed);
   }
 });
+test('ordered recording merge drops cancelling entries without mutating prior strokes',()=>{
+  const m=sphere(1),p=m.positions,base=p.slice();p[0]+=1;p[6]+=1;
+  const layer=recordLayer(m,base,'Study'),prior=p.slice();p[0]-=1;p[3]+=1;
+  const merged=recordLayer(m,prior,'Study',[0,1],layer);
+  assert(layer.delta.join()==='0,1,0,0,2,1,0,0'&&merged.delta.join()==='1,1,0,0,2,1,0,0');
+  const last=p.slice();p.set(base);assert(!recordLayer(m,last,'Study',null,merged)&&!m.levels[0].layers);
+});
 test('layer expansion limit is atomic and selective bake keeps other layers',()=>{
   const m=sphere(),wide=snapshot(m),tiny=snapshot(m);
   for(let i=0;i<wide.p.length;i+=3)wide.p[i]+=.1;

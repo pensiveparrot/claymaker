@@ -195,8 +195,9 @@ function runJob(){
   let model=loadModel();
   if(job.maskFromJoint!==undefined)maskFromJoint(model,model.levels[0].rig,job.maskFromJoint);
   if(job.layerEdit){
-    const {index,amount,bake}=job.layerEdit;
-    adjustLayer(model,index,amount);
+    const {index,amount,bake,name}=job.layerEdit;
+    if(bake&&name!==undefined)throw Error('Choose rename or bake, not both.');
+    adjustLayer(model,index,amount,name);
     if(bake)bakeLayer(model,index);
   }
   let mixedPoints=0;

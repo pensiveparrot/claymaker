@@ -580,7 +580,9 @@ try {
   }finally{nearestStamp=nearest}
   canvas.onpointercancel({...e,type:'pointercancel'});
   keyPress('Enter');keyPress('ArrowDown');check(mesh.p[14]<depthBase[14],'keyboard pushes in depth');
-  const keyPush=mesh.p[14]-depthBase[14];keyPress('Home');
+  const keyPush=mesh.p[14]-depthBase[14],startPower=Number($('power').value);
+  keyPress(',');check(Number($('power').value)===startPower-5&&Math.abs(mesh.p[14]-depthBase[14]-keyPush*(startPower-5)/startPower)<1e-6,'adjust strength during keyboard Move');
+  keyPress('.');check(mesh.p[14]-depthBase[14]===keyPush,'restore keyboard Move strength');keyPress('Home');
   check(Math.abs(mesh.p[14]-depthBase[14]-keyPush*.9)<1e-6,'keyboard pressure adjusts anchored Move without extra travel');
   keyPress('End');check(mesh.p[14]-depthBase[14]===keyPush,'restore anchored pressure');keyPress('Escape');
   check(encode(mesh)===initial,'cancel depth move');

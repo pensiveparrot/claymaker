@@ -120,6 +120,7 @@
       <div id="pins"></div>
       <h2>Sculpt layers</h2>
       <button id="recordStroke" aria-pressed="false" title="Record one geometry stroke at 100%. Escape cancels.">Record next stroke</button>
+      <button id="recordSeries" aria-pressed="false" title="Group geometry strokes on one slider. Escape stops recording.">Record multiple strokes</button>
       <div id="sculptLayers"></div>
       <button id="flattenLayers" hidden>Flatten layers</button>
       <p>Pins expire when you close this tab. Restore and save each version you want to keep.</p>
@@ -299,6 +300,7 @@
 <dialog id="mixDialog" aria-labelledby="mixTitle">
   <h2 id="mixTitle">Mix pinned shape</h2>
   <p id="mixName"></p>
+  <div id="layerNaming" hidden><label for="layerName">Layer name</label><input id="layerName" maxlength="48" autocomplete="off" aria-describedby="mixCount"></div>
   <label for="mixAmount"><span id="mixLabel">Pinned share</span> <output id="mixValue"></output></label>
   <input id="mixAmount" type="range" min="0" max="100" autofocus aria-describedby="mixHelp mixCount">
   <p id="mixHelp">0% keeps this shape. 100% uses the pin where masks and locks allow. Paint and motion stay unchanged.</p>

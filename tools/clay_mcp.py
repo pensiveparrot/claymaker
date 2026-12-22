@@ -57,7 +57,7 @@ schemas = {
     'clay_build': obj(dict(**camera, maskFromJoint=dict(**integer(0,127),description='Load parent influence for this source joint into its sculpt mask before transforms and strokes. Other joints unchanged.'),
                            primitives=dict(type='array',minItems=1,maxItems=64,items=piece),
                            subdivisions=dict(**integer(1,3),description='Add linear subdivision levels after shape mixing, before transforms. Starts from finest cage.'),
-                           layerEdit=obj(dict(index=integer(0,7),bake=dict(type='boolean',description='Apply amount and remove only this layer'),amount=dict(type='number',minimum=0,maximum=1)),['index','amount']),
+                           layerEdit=obj(dict(index=integer(0,7),name=change['properties']['name'],bake=dict(type='boolean',description='Apply amount and remove only this layer'),amount=dict(type='number',minimum=0,maximum=1)),['index','amount']),
                            shapeMix=obj(dict(source=source,layer=dict(type='string',maxLength=48,description='Store as an editable project layer with this name'),amount=dict(type='number',minimum=0,maximum=1,description='Blend toward matching indexed shape before transforms. Respects current masks and locks.')),['source','amount']),
                            transforms=dict(type='array',minItems=1,maxItems=64,items=transform),
                            recordLayer=dict(**change['properties']['name'],description='Save net geometry displacement of the stroke batch as a named layer at full strength.'),

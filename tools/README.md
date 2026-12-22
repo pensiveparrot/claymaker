@@ -205,7 +205,13 @@ The reference here is the finished study. `layer` saves the masked position diff
 {"source":"layered.clay.obj","layerEdit":{"index":0,"amount":0.8}}
 ```
 
-To commit that strength, remove the slider and refine the mesh, use a source with room for one more level:
+To rename and adjust together, use the optional `name` field. For rename only, reuse the exact `amount` from `clay_inspect`. Names are trimmed and must contain 1–48 UTF-16 units. Do not combine rename and bake. Opening this project in History preserves fractional strength until you move the whole-percent slider.
+
+```json
+{"source":"layered.clay.obj","layerEdit":{"index":0,"amount":0.625,"name":"Brow · 眉"}}
+```
+
+To commit the earlier 80% strength, remove the slider and refine the mesh, use a source with room for one more level:
 
 ```json
 {"source":"layered.clay.obj","layerEdit":{"index":0,"amount":0.8,"bake":true},"subdivisions":1}

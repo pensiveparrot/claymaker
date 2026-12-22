@@ -142,10 +142,18 @@ function inkDancer(){
   sweep(black,[[226,94,0],[226,100,14],[225,111,31],[222,126,32],[216,155,20],[220,182,24],[221,192,0]],3,28);
   line(gold,33,1.5,210,102,231,129,219,161,201,179);line(cream,32,1,241,104,211,137,206,161);
   oval(gold,219,170,19,25,8,13,1);oval(red,219,169,28,24,5,9,1);
-  oval(light,221,170,39,7,7,3);oval(teal,221,170,42,4,5,2);
+  function enamel(x,y,z,w,h,d){
+    const start=p.length/3;
+    oval(teal,x,y,z,w,h,d);
+    for(let v=start;v<p.length/3;v++){
+      const t=Math.max(0,Math.min(1,(p[v*3+2]*246-z+d)/(2*d)+(p[v*3+1]*246-250+y)*.23/h));
+      colors[4*v]=Math.round(13+140*t*t);colors[4*v+1]=Math.round(74+166*t);colors[4*v+2]=Math.round(93+136*t);
+    }
+  }
+  oval(light,221,170,39,7,7,3);enamel(221,170,42,4,5.5,2.2);
   line(light,36,1.1,210,101,217,108,225,111,235,108,241,101);
   line(gold,36,1.3,208,103,216,112,225,115,235,112,243,104);
-  oval(gold,225,113,38,4,5,2);oval(jade,225,113,40,2,3,1);
+  oval(gold,225,113,38,4,5,2);enamel(225,113,40,2.3,3.3,1.4);
   // Porcelain face, swept fringe, violet eyes with paired catchlights.
   bone=head;
   oval(hair,226,57,-6,36,42,32,2,32);
@@ -189,12 +197,7 @@ function inkDancer(){
     for(let k=0;k<3;k++)oval(k===1?jade:gold,ear,80+k*4,24,1.4,1.8,1.5,0,10);
     oval(gold,ear,94,24,3,5,2);
     // Domed enamel, darker at the rim with a pale upper reflection.
-    const gem=p.length/3;
-    oval(teal,ear,94,26,2.2,4.2,1.4);
-    for(let v=gem;v<p.length/3;v++){
-      const t=Math.max(0,Math.min(1,(p[v*3+2]*246-25)/2.8+(p[v*3+1]*246-156)*.055));
-      colors[4*v]=Math.round(13+140*t*t);colors[4*v+1]=Math.round(74+166*t);colors[4*v+2]=Math.round(93+136*t);
-    }
+    enamel(ear,94,26,2.2,4.2,1.4);
     flowing(gold,[[ear,97,0],[ear,98,1.4],[ear,103,1],[ear+s,108,0]],24,10);
     bone=head;
     const b=226+s*36;

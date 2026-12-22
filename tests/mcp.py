@@ -126,6 +126,10 @@ with tempfile.TemporaryDirectory() as folder:
             baseline=vertices(original)
             study,_=call('clay_build',source='pair.obj',recordLayer='Relief',strokes=[stroke,stroke])
             assert study['layers']==[dict(name='Relief',amount=1,points=1)]
+            renamed,_=call('clay_build',source=study['files']['project'],layerEdit=dict(index=0,amount=.625,name='Brow · 眉'))
+            assert renamed['layers']==[dict(name='Brow · 眉',amount=.625,points=1)]
+            for bad in [dict(name=' '),dict(name='Lost',bake=True)]:
+                call('clay_build',fail=True,source=study['files']['project'],layerEdit=dict(index=0,amount=1,**bad))
             reset,_=call('clay_build',source=study['files']['project'],layerEdit=dict(index=0,amount=0))
             assert all(abs(a-b)<1e-6 for u,v in zip(vertices(reset),baseline) for a,b in zip(u,v))
             for batch in [[],[dict(stroke,brush='Mask')],[dict(stroke,strength=0)]]:
@@ -247,6 +251,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 47 invalid jobs, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 49 invalid jobs, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

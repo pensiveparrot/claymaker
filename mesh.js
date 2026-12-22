@@ -277,7 +277,7 @@ function storeLayers(model,layers){
 }
 // Capture evaluated displacement, not a second application of the mask.
 // Finest-level UI selections are ordered and already bound the stroke.
-function recordLayer(model,prior,name,ids=null){
+function recordLayer(model,prior,name,ids=null,append=null){
   const layers=model.levels[0].layers||[],delta=[],p=model.positions;
   const count=ids?.length??model.weights.length;
   for(let j=0;j<count;j++){
@@ -286,9 +286,26 @@ function recordLayer(model,prior,name,ids=null){
     if(x||y||z)delta.push(v,x,y,z);
   }
   if(!delta.length)throw Error('No geometry changes to record.');
-  const next=[...layers,{name,amount:1,delta}];
-  validateLayers(next,model.weights.length);
-  storeLayers(model,next);
+  const next=layers.slice();
+  let points=delta;
+  if(append){
+    if(next.pop()!==append||append.amount!==1)throw Error('Recording layer changed.');
+    // Merge ordered sparse displacements without mutating earlier undo states.
+    const a=append.delta,b=delta;points=[];
+    let i=0,j=0;
+    while(i<a.length||j<b.length){
+      const v=Math.min(a[i]??Infinity,b[j]??Infinity);
+      let x=0,y=0,z=0;
+      if(a[i]===v){x=a[i+1];y=a[i+2];z=a[i+3];i+=4}
+      if(b[j]===v){x+=b[j+1];y+=b[j+2];z+=b[j+3];j+=4}
+      if(x||y||z)points.push(v,x,y,z);
+    }
+  }
+  const layer=points.length?{name,amount:1,delta:points}:null;
+  if(layer)next.push(layer);
+  if(next.length)validateLayers(next,model.weights.length);
+  storeLayers(model,next.length?next:undefined);
+  return layer;
 }
 function keepLayer(model,mix,name,amount){
   const layers=model.levels[0].layers||[];
@@ -321,13 +338,18 @@ function layerMixer(model,index){
       out.positions[j]=original[j]+scale*delta[i+1+k];
     }
     return value===amount?0:ids.length;
-  },save(out,value){
-    const next=layers.slice();next[index]={...layer,amount:value};storeLayers(out,next);
+  },save(out,value,label=name){
+    const next=layers.slice();next[index]={...layer,amount:value,name:label};storeLayers(out,next);
   }};
 }
-function adjustLayer(model,index,value){
-  const mix=layerMixer(model,index);
-  mix.apply(model,value);mix.save(model,value);
+function layerLabel(value){
+  const label=value.trim();
+  if(!label||label.length>48||/[\x00-\x1f]/.test(label))throw Error('Enter a layer name of 1–48 characters.');
+  return label;
+}
+function adjustLayer(model,index,value,name){
+  const mix=layerMixer(model,index),label=name===undefined?mix.name:layerLabel(name);
+  mix.apply(model,value);mix.save(model,value,label);
 }
 function snapshot({positions,weights,paint,levels,level}) {
   return atLevel({positions:positions.slice(),weights:weights.slice(),paint:paint.slice(),levels},level);
