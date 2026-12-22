@@ -193,18 +193,56 @@ function importOBJ(text){
   if(!faces.length) throw Error('No polygon faces found. Choose an OBJ mesh or Claymaker project.');
   return importedMesh(p,faces,lo,hi,colors);
 }
-// Binary STL stores independent triangles. Weld only exact matches, so small
+const decimalField=/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i;
+// Stream exactly one ASCII solid; never accept a partial last triangle.
+function* asciiFacets(bytes){
+  const lines=new TextDecoder().decode(bytes).matchAll(/[^\r\n]+/g);
+  function next(){
+    let item;
+    while(!(item=lines.next()).done){
+      const line=item.value[0].trim();
+      if(line)return line.replace(/\s+/g,' ');
+    }
+    return '';
+  }
+  function vector(line,keyword){
+    if(!line.startsWith(keyword+' '))throw Error('Expected STL '+keyword+'.');
+    const fields=line.slice(keyword.length+1).split(' ');
+    if(fields.length!==3||fields.some(v=>!decimalField.test(v)||!Number.isFinite(Number(v))))throw Error('Invalid STL vector.');
+    return fields.map(Number);
+  }
+  if(!/^solid( |$)/.test(next()))throw Error('Expected a complete STL file.');
+  const triangle=new Float64Array(9);
+  while(true){
+    const line=next();
+    if(/^endsolid( |$)/.test(line)){
+      if(next())throw Error('Expected one ASCII STL solid.');
+      return;
+    }
+    vector(line,'facet normal');
+    if(next()!=='outer loop')throw Error('Missing STL outer loop.');
+    for(let i=0;i<9;i+=3)triangle.set(vector(next(),'vertex'),i);
+    if(next()!=='endloop'||next()!=='endfacet')throw Error('Incomplete STL facet.');
+    yield triangle;
+  }
+}
+// STL stores independent triangles. Weld only exact matches, so small
 // details aren't silently joined by a scale-dependent proximity threshold.
 function importSTL(bytes){
   const data=new DataView(bytes);
   const count=data.byteLength>=84?data.getUint32(80,true):0;
-  if(!count||data.byteLength!==84+count*50)throw Error('Expected a complete binary STL. Convert ASCII STL to binary first.');
-  if(count>131072)throw Error('STL exceeds 131,072 triangles. Reduce the mesh before importing.');
+  // Some binary headers start with 'solid'; prefer the exact record length.
+  const text=data.byteLength===84+count*50?null:asciiFacets(bytes);
+  if(!text&&count>131072)throw Error('STL exceeds 131,072 triangles. Reduce the mesh before importing.');
   const vertices=new Map(),p=[],faces=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
-  const xyz=new Float32Array(9),keys=[];
-  for(let face=0;face<count;face++){
+  const xyz=new Float64Array(9),keys=[];
+  let face=0;
+  for(;text||face<count;face++){
+    const values=text?.next();
+    if(values?.done)break;
+    if(face>=131072)throw Error('STL exceeds 131,072 triangles. Reduce the mesh before importing.');
     for(let k=0;k<9;k++){
-      const v=data.getFloat32(96+50*face+4*k,true);
+      const v=text?values.value[k]:data.getFloat32(96+50*face+4*k,true);
       if(!Number.isFinite(v)||Math.abs(v)>1e12)throw Error(`Invalid STL coordinate in triangle ${face+1}.`);
       xyz[k]=v;
     }
@@ -228,7 +266,7 @@ function importSTL(bytes){
   }
   if(!faces.length)throw Error('No usable STL triangles.');
   const model=importedMesh(p,faces,lo,hi);
-  model.skippedFaces=count-faces.length/3;
+  model.skippedFaces=face-faces.length/3;
   return model;
 }
 // Indexed PLY: named scalar vertex properties followed by face lists.
@@ -271,7 +309,7 @@ function importPLY(bytes){
     const row=records.next().value?.[0];
     if(!row||row.length>65536)throw Error('Missing or oversized PLY record.');
     const fields=row.trim().split(/\s+/);
-    if(fields.length>max||fields.some(x=>!/^[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?$/.test(x)||!Number.isFinite(Number(x))))throw Error('Invalid PLY record.');
+    if(fields.length>max||fields.some(x=>!decimalField.test(x)||!Number.isFinite(Number(x))))throw Error('Invalid PLY record.');
     return fields.map(Number);
   }
   const p=[],faces=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];

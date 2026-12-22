@@ -58,11 +58,13 @@ function importGLB(bytes){
   let doc;
   try{doc=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(new Uint8Array(bytes,20,end-20)))}
   catch{throw Error('GLB: unreadable scene description.')}
-  requireGLB(doc?.asset?.version==='2.0'&&!doc.extensionsRequired?.length&&!doc.animations?.length&&!doc.skins?.length,'use an uncompressed static glTF 2.0 mesh.');
+  const required=doc?.extensionsRequired??[];
+  requireGLB(doc?.asset?.version==='2.0'&&Array.isArray(required)&&required.every(x=>x==='KHR_texture_transform')&&
+    !doc.animations?.length&&!doc.skins?.length,'use an uncompressed static glTF 2.0 mesh.');
   const buffer=doc.buffers?.[0];
   requireGLB(doc.buffers?.length===1&&buffer&&buffer.uri===undefined&&Number.isInteger(buffer.byteLength)&&buffer.byteLength>0&&u32(end)-buffer.byteLength>=0&&u32(end)-buffer.byteLength<=3,'expected one embedded buffer.');
-  const mesh=doc.meshes?.[0],prim=mesh?.primitives?.[0];
-  requireGLB(doc.meshes?.length===1&&mesh?.primitives?.length===1&&prim&&(prim.mode??4)===4&&!prim.targets?.length,'export one mesh with one triangle primitive.');
+  const primitives=doc.meshes?.[0]?.primitives;
+  requireGLB(doc.meshes?.length===1&&Array.isArray(primitives)&&primitives.length,'export one mesh with triangle primitives.');
   const m=glbWorldTransform(doc);
   const det=m[0]*(m[5]*m[10]-m[6]*m[9])-m[4]*(m[1]*m[10]-m[2]*m[9])+m[8]*(m[1]*m[6]-m[2]*m[5]);
   requireGLB(Number.isFinite(det)&&det!==0,'collapsed node transform.');
@@ -86,12 +88,22 @@ function importGLB(bytes){
       return index?value:value/(size===1?255:65535);
     }};
   }
-  const xyz=accessor(prim.attributes?.POSITION,'position');
+  const target={p:[],faces:[],colors:[],lo:[Infinity,Infinity,Infinity],hi:[-Infinity,-Infinity,-Infinity]};
+  for(const prim of primitives)appendGLBPrimitive(prim,accessor,m,det,target);
+  const {p,faces,colors,lo,hi}=target;
+  return importedMesh(p,faces,lo,hi,colors.length?colors:undefined);
+}
+// Each primitive has its own accessor-local index space. Preserve seams and
+// reserve transparent paint for any primitives without a color attribute.
+function appendGLBPrimitive(prim,accessor,m,det,{p,faces,lo,hi,colors}){
+  requireGLB(prim&&(prim.mode??4)===4&&!prim.targets?.length,'expected static triangle primitives.');
+  const base=p.length/3,xyz=accessor(prim.attributes?.POSITION,'position');
   const rgb=prim.attributes.COLOR_0===undefined?null:accessor(prim.attributes.COLOR_0,'color');
   const indices=prim.indices===undefined?null:accessor(prim.indices,'indices');
   const count=indices?.count??xyz.count;
   requireGLB(count%3===0&&(!rgb||rgb.count===xyz.count),'inconsistent vertex, color or triangle counts.');
-  const p=[],faces=[],colors=rgb?[]:undefined,lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  requireGLB(base+xyz.count<=65538&&faces.length+count<=393216,'combined primitives exceed mesh limits.');
+  if(rgb&&!colors.length)for(let j=0;j<base;j++)colors.push(0,0,0,0);
   for(let i=0;i<xyz.count;i++){
     const x=xyz.read(i),y=xyz.read(i,1),z=xyz.read(i,2);
     for(let k=0;k<3;k++){
@@ -104,12 +116,11 @@ function importGLB(bytes){
         colors.push(Math.round(255*(c<=.0031308?12.92*c:1.055*c**(1/2.4)-.055)));
       }
     }
-    if(rgb)colors.push(255);
+    if(rgb)colors.push(255);else if(colors.length)colors.push(0,0,0,0);
   }
   for(let i=0;i<count;i+=3){
     const a=indices?indices.read(i):i,b=indices?indices.read(i+1):i+1,c=indices?indices.read(i+2):i+2;
     requireGLB(Math.max(a,b,c)<xyz.count&&a!==b&&b!==c&&a!==c,'invalid triangle indices.');
-    if(det<0)faces.push(a,c,b);else faces.push(a,b,c);
+    if(det<0)faces.push(base+a,base+c,base+b);else faces.push(base+a,base+b,base+c);
   }
-  return importedMesh(p,faces,lo,hi,colors);
 }

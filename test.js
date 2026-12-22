@@ -218,6 +218,14 @@ try {
   check(mesh.mask.slice(9).some(Boolean)&&!mesh.mask.slice(0,9).some(Boolean),'brush stays on front part');
   $('paintBrush').click();selectRegion([[.48,0]]);
   check(mesh.paint.slice(36).some(Boolean)&&!mesh.paint.slice(0,36).some(Boolean),'paint stays on part');
+  const twoSides=importOBJ('v -1 -1 0\nv 0 -1 0\nv 0 1 0\nv 0 -1 .01\nv 1 -1 .01\nv 0 1 .01\nf 1 2 3\nf 4 5 6');
+  const priorStep=past.length;
+  replace(twoSides,'Touching');const realStamp=stamp;let crossed=false;
+  try{
+    stamp=(center,...args)=>{if(center[0]>.001)crossed=true;realStamp(center,...args)};
+    selectRegion([[-.1,0],[.2,0]]);
+  }finally{stamp=realStamp}
+  check(!crossed,'part lock pauses dabs over another surface');jumpTo(priorStep);
   $('islandShape').click();$('clearMask').click();stroke(scale*.48,{ctrlKey:true});
   check(mesh.mask.slice(9).some(Boolean)&&!mesh.mask.slice(0,9).some(Boolean),'temporary Ctrl mask brush respects part lock');
   $('stayOnPart').click();

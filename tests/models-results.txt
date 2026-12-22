@@ -1,3 +1,8 @@
+mushroom.glb: 6080 bytes; 93 vertices; 80 triangles; max errors project/GLB/PLY/STL: 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 7.4506e-9
+rounded_cube.obj: 44150 bytes; 294 vertices; 584 triangles; max errors project/GLB/PLY/STL: 0.0000 / 0.0000 / 0.0000 / 0.0000
+temp_tower-step.stl: 129284 bytes; 1292 vertices; 2584 triangles; max errors project/GLB/PLY/STL: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073
+projection.stl: 732555 bytes; 2084 vertices; 4160 triangles; max errors project/GLB/PLY/STL: 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.5367e-7
+ceiling.glb: 1117612 bytes; 4 vertices; 2 triangles; max errors project/GLB/PLY/STL: 2.9802e-8 / 2.9802e-8 / 2.9802e-8 / 2.9802e-8
 Box.glb: 1664 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL: 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16
 BoxVertexColors.glb: 1924 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL: 0.0000 / 0.0000 / 0.0000 / 0.0000
 Duck.glb: 120484 bytes; 2399 vertices; 4212 triangles; max errors project/GLB/PLY/STL: 8.2782e-8 / 8.2782e-8 / 8.2782e-8 / 8.2782e-8
@@ -11,4 +16,5 @@ bunny.ply: 658744 bytes; 8171 vertices; 16301 triangles; max errors project/GLB/
 box.STL: 447784 bytes; 4455 vertices; 8954 triangles; max errors project/GLB/PLY/STL: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7
 armadillo.obj: 4036311 bytes; 43243 vertices; 86482 triangles; max errors project/GLB/PLY/STL: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8
 spot.obj: 330624 bytes; 2930 vertices; 5856 triangles; max errors project/GLB/PLY/STL: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7
-11 models; 44 geometry comparisons; 1 expected rejection. PASS
+Additional generated Dragon Duel: 130464 triangles; max errors project/GLB/PLY/STL: 0.0000 / 0.0000 / 0.0000 / 0.0000
+16 models; 64 geometry comparisons; 1 expected rejection. PASS

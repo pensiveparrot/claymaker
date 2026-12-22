@@ -1,8 +1,9 @@
 <!doctype html><meta charset="utf-8"><title>Connected part benchmark</title>
-<pre id="result"></pre><script src="../mesh.js"></script><script>
+<pre id="result"></pre><script src="../mesh.js"></script><script src="../duel.js"></script><script>
 'use strict';
 // Same selected part for both paths. Compare to a full masked scan with full normals.
-const original=woodland(),patch=islandPatch(original,2),sym=symmetryGroup();
+const duel=location.search==='?duel',original=duel?dragonDuel():woodland();
+const patch=islandPatch(original,duel?16:2),sym=symmetryGroup();
 const center=original.p.slice(3*patch.vertices[0],3*patch.vertices[0]+3);
 function run(local){
   const m=snapshot(original),n=new Float32Array(m.p.length);normals(m,n);

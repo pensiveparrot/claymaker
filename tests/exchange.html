@@ -137,6 +137,8 @@ test('GLB import colors, node transforms and validation',()=>{
     copy.set(new Uint8Array(bytes,0,20));copy.fill(32,20,20+size);copy.set(text,20);copy.set(new Uint8Array(bytes,end),20+size);
     header.setUint32(8,copy.length,true);header.setUint32(12,size,true);return copy.buffer;
   }
+  const multi=importGLB(edited(j=>j.meshes[0].primitives.push({attributes:{POSITION:0},indices:j.meshes[0].primitives[0].indices})));
+  assert(multi.faces.join()==='0,1,2,3,4,5'&&multi.paint[3]===255&&multi.paint[15]===0);
   const plain=importGLB(bytes);
   assert(obj(plain)===obj(tri)&&plain.paint[0]===10&&plain.paint[6]===137&&plain.paint[11]===255);
   const nested=importGLB(edited(j=>{
@@ -146,7 +148,7 @@ test('GLB import colors, node transforms and validation',()=>{
   assert(obj(nested).startsWith('v -1 1 0'));
   const shifted=importGLB(edited(j=>{j.nodes[0].translation=[1,2,3];j.nodes[0].scale=[-1,1,1]}));
   assert(obj(shifted).startsWith('v -1 2 3')&&shifted.faces.join()==='0,2,1');
-  for(const bad of [edited(j=>j.nodes[0].children=[0]),bytes.slice(0,-2),edited(j=>j.accessors[0].count=1e8),edited(j=>j.bufferViews[0].byteOffset=-1),edited(j=>j.meshes[0].primitives.push(j.meshes[0].primitives[0])),edited(j=>j.buffers[0].uri='outside.bin')]){
+  for(const bad of [edited(j=>j.extensionsRequired='KHR_texture_transform'),edited(j=>j.extensionsRequired=['UNKNOWN']),edited(j=>j.nodes[0].children=[0]),bytes.slice(0,-2),edited(j=>j.accessors[0].count=1e8),edited(j=>j.bufferViews[0].byteOffset=-1),edited(j=>j.meshes[0].primitives.push({...j.meshes[0].primitives[0],mode:1})),edited(j=>j.buffers[0].uri='outside.bin')]){
     let rejected=false;try{importGLB(bad)}catch(e){rejected=e.message.includes('GLB')}assert(rejected);
   }
 });
@@ -237,6 +239,14 @@ test('Relax redistributes tangentially with mask and pressure falloff',()=>{
   const n=new Float32Array([0,0,1,0,0,1,0,0,1]);
   dab(m,n,'Relax',[0,0,0],4,.5,symmetryGroup());
   assert(m.p.join()==='0.25,0.25,0,2,0,1,0,2,1');
+});
+test('ASCII STL welds corners and rejects incomplete or non-finite facets',()=>{
+  const file='solid sample\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1e0 0 0\nvertex 0 1 0\nendloop\nendfacet\nendsolid sample';
+  const parse=s=>importSTL(new TextEncoder().encode(s).buffer);
+  assert(parse(file).faces.length===3);
+  for(const value of [file.replace('1e0','Infinity'),file.replace('endloop',''),file.replace('endsolid','bad'),file+'\nvertex 0 0 0']){
+    let failed=false;try{parse(value)}catch{failed=true}assert(failed);
+  }
 });
 document.title=failures.join('; ')||'PASS';
 </script>

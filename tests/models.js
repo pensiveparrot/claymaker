@@ -26,6 +26,15 @@ function compare(expected,actual){
   if(!(error<=scale*1e-6))throw Error(`maximum error ${error} at scale ${scale}`);
   return error.toPrecision(5);
 }
+async function exchange(model,reference){
+  const project=encode(model),restored=decode(project);
+  if(encode(restored)!==project)throw Error('project changed after reopening');
+  const errors=[];
+  for(const [format,data] of [['obj',project],['glb',binaryGLB(restored,[.5,.5,.5])],['ply',binaryPLY(restored,[.5,.5,.5])],['stl',binarySTL(restored)]]){
+    errors.push(compare(reference,await corners(format,data)));
+  }
+  return errors.join(' / ');
+}
 async function runModels(){
   const files=await (await fetch('files.json')).json(),lines=[];
   let passed=0,rejected=0;
@@ -54,16 +63,14 @@ async function runModels(){
         lines.push('Spider_binary.stl: 56 of 1368 triangles have repeated corners; compare remaining triangles only.');
         reference=valid;
       }
-      const project=encode(model),restored=decode(project);
-      if(encode(restored)!==project)throw Error('project changed after reopening');
-      const errors=[];
-      for(const [format,data] of [['obj',project],['glb',binaryGLB(restored,[.5,.5,.5])],['ply',binaryPLY(restored,[.5,.5,.5])],['stl',binarySTL(restored)]]){
-        errors.push(compare(reference,await corners(format,data)));
-      }
-      lines.push(`${name}: ${bytes.byteLength} bytes; ${model.weights.length} vertices; ${model.faces.length/3} triangles; max errors project/GLB/PLY/STL: ${errors.join(' / ')}`);
+      const errors=await exchange(model,reference);
+      lines.push(`${name}: ${bytes.byteLength} bytes; ${model.weights.length} vertices; ${model.faces.length/3} triangles; max errors project/GLB/PLY/STL: ${errors}`);
       passed++;
     }catch(e){lines.push(`${name}: FAIL ${e.message}`)}
   }
+  const duel=dragonDuel(),reference=new Float32Array(3*duel.faces.length);
+  duel.faces.forEach((v,i)=>{for(let k=0;k<3;k++)reference[3*i+k]=duel.p[3*v+k]});
+  lines.push(`Additional generated Dragon Duel: ${duel.faces.length/3} triangles; max errors project/GLB/PLY/STL: ${await exchange(duel,reference)}`);
   lines.push(`${passed} models; ${4*passed} geometry comparisons; ${rejected} expected rejection. ${passed===files.length-1&&rejected===1?'PASS':'FAIL'}`);
   return lines.join('\n');
 }

@@ -10,7 +10,7 @@
 <a class="skipLink" href="#viewport">Skip to sculpting canvas</a>
 <header>
   <button id="about" aria-label="About ClayMaker" title="About ClayMaker"><b><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 1 30 9 23 13 16 9 9 13v7l7 4 14-8v8l-14 8L2 24V9z"/></svg>ClayMaker <small>ⓘ</small></b></button>
-  <button id="newMesh" title="Choose a base mesh">＋ New</button><button id="openFile" title="Open project, OBJ, GLB, PLY or binary STL · Ctrl+O">Open / Import</button>
+  <button id="newMesh" title="Choose a base mesh">＋ New</button><button id="openFile" title="Open project, OBJ, GLB, PLY or STL · Ctrl+O">Open / Import</button>
   <input hidden type="file" id="file" accept=".clay,.obj,.stl,.ply,.glb">
   <div class="history"><button id="undo" title="Undo · Ctrl+Z">↶ Undo</button><button id="redo" title="Redo · Ctrl+Y">↷ Redo</button></div>
   <button id="preferences" title="Input & accessibility" aria-haspopup="dialog">Input &amp; access</button>
@@ -81,6 +81,8 @@
   <aside id="builder" hidden aria-label="New sculpt">
     <div>
       <h2>New sculpt</h2>
+      <button id="duelExample" aria-describedby="duelHint">Open Dragon Duel</button>
+      <p id="duelHint">Heavy scene · 65k points. Opens immediately. Undo to return.</p>
       <nav id="shapes" aria-label="Base mesh">
         <button><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14"/><ellipse cx="18" cy="18" rx="7" ry="14"/><path d="M4 18q14 8 28 0"/></svg>Sphere</button>
         <button><svg viewBox="0 0 36 36"><path d="M18 3 32 10v16l-14 7-14-7V10z M4 10l14 7 14-7M18 17v16"/></svg>Box</button>
@@ -314,7 +316,7 @@
   <p>I haven’t tested ZBrush because I don’t support these companies. Try it out yourself and see!</p>
   <form method="dialog"><button>Back to sculpting</button></form>
 </dialog>
-<div id="dropHint" hidden><strong>Drop to open</strong>Project, OBJ, GLB, PLY or binary STL · 16 MB max</div>
+<div id="dropHint" hidden><strong>Drop to open</strong>Project, OBJ, GLB, PLY or STL · 16 MB max</div>
 <div id="notice" hidden role="status"></div>
 <dialog id="importDialog" aria-labelledby="importTitle">
   <h2 id="importFormat">Wavefront OBJ</h2>
@@ -323,7 +325,7 @@
   <div id="summary"><span><output id="vertexCount"></output>Vertices</span><span><output id="triangleCount"></output>Triangles</span></div>
   <label id="colorOption" hidden><input type="checkbox" id="keepColors" checked> Import vertex colors</label>
   <p id="plyNotes" hidden>Triangles and quads become one sculpt. RGB is imported as opaque paint. Alpha, UVs and custom normals are not retained.</p>
-  <p id="glbNotes" hidden>Static glTF mesh in meters. Node transforms are applied. Vertex RGB becomes opaque paint. Textures, materials, alpha and custom normals are not retained.</p>
+  <p id="glbNotes" hidden>Static glTF mesh in meters. Triangle primitives are combined without welding. Node transforms are applied. Vertex RGB becomes opaque paint. Textures, materials, alpha and custom normals are not retained.</p>
   <p id="repairNote" role="status" hidden></p>
   <p id="stlNotes" hidden>Matching corners are welded into shared vertices, even across touching shells. Normals are rebuilt. STL does not specify units or preserve paint.</p>
   <p id="objNotes">Import as one sculpt. Quads become triangles. Normalized RGB vertex colors are supported. UVs, materials, groups and custom normals are not retained.</p>
@@ -332,10 +334,10 @@
 </dialog>
 <div id="popup" popover="auto" aria-label="Quick brushes"><nav id="picker"></nav></div>
 <footer><span id="status" role="status"></span><span>Drag background to orbit　 Right drag to pan　 Scroll to zoom</span><span><kbd>Shift</kbd> Smooth　 <kbd>Alt</kbd> Invert　 <kbd>Ctrl</kbd> Mask</span></footer>
-<script src="mesh.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script>
+<script src="mesh.js"></script><script src="duel.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script>
 <script>
 if(location.search==='?test') {
-  const script=document.createElement('script');script.src='test.js';document.body.append(script);
+  const script=document.createElement('script');script.src=location.hash==='#duel'?'tests/duel.js':'test.js';document.body.append(script);
 }
 </script>
 </body></html>

@@ -347,6 +347,14 @@ function finishPreview(create){
   }
   if(saved.scope)$('transformPart').focus();
 }
+$('duelExample').onclick=()=>{
+  if(!preview||preview.transform||drag)return;
+  const scene=dragonDuel();
+  checkpoint('Example · Dragon Duel',preview.original);
+  preview=null;builderVisible(false);install(scene);frame();
+  $('brushes').firstElementChild.click();canvas.focus({preventScroll:true});
+  notify('Dragon Duel · Undo to return to your sculpt.');
+};
 $('createMesh').onclick=()=>finishPreview(true);
 $('cancelMesh').onclick=()=>finishPreview(false);
 $('frame').onclick=frame;
@@ -659,6 +667,7 @@ canvas.onpointerdown=e=>{
       const {groups,labels}=meshIslands(mesh),id=labels[selection.vertex];
       if(groups.length>1){
         drag.partPatch=islandPatch(mesh,id);
+        drag.surface={id,labels};
         const allLevels=tool==='Paint'||(tool==='Stamp'&&stampTarget==='Paint');
         const ids=allLevels?groups[id]:drag.partPatch.vertices;
         drag.partIds=ids;drag.indexForStroke=()=>ids;
@@ -730,8 +739,9 @@ function movePointer(e){
     const stride=steps===24?1/steps:spacing/distance;
     x=drag.x+dx*steps*stride;y=drag.y+dy*steps*stride;
     for(let i=1;i<=steps;i++){
-      const point=hit(drag.x+dx*i*stride,drag.y+dy*i*stride);
-      if(point) stamp(point,e,null,drag.pressure+(pressure-drag.pressure)*i*stride);
+      const surface=drag.surface;
+      const point=hit(drag.x+dx*i*stride,drag.y+dy*i*stride,surface);
+      if(point&&(!surface||surface.labels[surface.vertex]===surface.id))stamp(point,e,null,drag.pressure+(pressure-drag.pressure)*i*stride);
     }
     drag.pressure+=(pressure-drag.pressure)*steps*stride;
     drag.x=x;drag.y=y;
@@ -801,7 +811,7 @@ importDialog.onclose=()=>{pendingImport=null};
 const meshReaders={
   glb:{title:'Binary glTF 2.0',read:importGLB,binary:true},
   obj:{title:'Wavefront OBJ',read:importOBJ},
-  stl:{title:'Binary STL',read:importSTL,binary:true},
+  stl:{title:'STL',read:importSTL,binary:true},
   ply:{title:'PLY 1.0',read:importPLY,binary:true}
 };
 function reviewImport(data,format='obj'){
@@ -832,7 +842,7 @@ async function openModel(file){
     if(project){
       try{data=decode(text)}catch{throw Error('Invalid Claymaker project. Check the original file.')}
     }else{
-      if(!reader)throw Error('Choose a project, OBJ, GLB, binary STL or PLY file.');
+      if(!reader)throw Error('Choose a project, OBJ, GLB, STL or PLY file.');
       data=reader.read(bytes??text);
     }
     const name=file.name.replace(/(\.clay)?\.[^.]+$/i,'')||'Sculpt';
