@@ -180,6 +180,7 @@ async function runModels(){
   lines.push(`Additional generated Ink Dancer: ${figure.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${await exchange(figure,corners3)}`);
   await verifyFigure(figure,'Ink Dancer','ink-dancer.glb',lines);
   await verifyFigure(inkDancer(true),'Glance','glance.glb',lines);
+  await verifyFigure(inkDancer(true,false,true),'Atelier','atelier.glb',lines);
   await verifyFigure(inkDancer(true,true),'Kingfisher','kingfisher.glb',lines);
   await verifyTracks(figure,lines);
   lines.push(`${passed} models; ${5*passed} geometry comparisons; ${rejected} expected rejections. ${passed===files.length-3&&rejected===3?'PASS':'FAIL'}`);

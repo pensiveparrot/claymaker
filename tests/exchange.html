@@ -370,6 +370,10 @@ test('Smooth and Relax pin open rims, retain interior travel and reuse topology'
     dab(work,n,tool,[0,0,0],2,.7,symmetryGroup(),null,1,null,null,null,{pinBorder:true});
     assert(work.p.slice(0,12).every((v,i)=>v===m.p[i])&&work.p[12]<m.p[12]);
   }
+  const pulled=snapshot(m),state={before:m,pinBorder:true,core:.9},group=symmetryGroup(),center=[0,0,0];
+  state.ids=moveSelection(m.p,center,2,group,null,state);
+  dab(pulled,n,'Move',center,2,1,group,[0,0,.1],1,null,null,null,state);
+  assert(pulled.p.slice(0,12).every((v,i)=>v===m.p[i])&&pulled.p[14]>.09);
   const links=smoothLinks(m.faces,5);assert(borderFlags(links)===borderFlags(links)&&borderFlags(links).join()==='1,1,1,1,0');
   const ball=sphere(1);assert(!borderFlags(smoothLinks(ball.faces,ball.mask.length)).some(Boolean));
   const fork=new Uint32Array([0,1,2,1,0,3,0,1,4]);assert(borderFlags(smoothLinks(fork,5)).every(Boolean));

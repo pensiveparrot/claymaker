@@ -343,8 +343,8 @@ body:has(#motion[open]) :is(.viewportTools,#navBar,#inspector>*,#wire,#notice,fo
 #motion #playMotion,#motion #saveMotion{background:var(--accent);color:#241c18;font-weight:600}
 #animate{color:var(--accent)}
 @media(max-width:720px){#motion{padding:10px;width:min(198px,40vw);margin-right:4px}#motion button{padding:5px}#motion label{margin:7px 0 3px}#motion p{line-height:1.35}#motion #keyStrip button{padding:1px;min-width:0}}
-#expressionExample,#kingfisherExample{width:100%;min-height:38px;margin-top:5px;white-space:normal}
-#figureExample{width:100%;min-height:40px;padding:6px;color:var(--accent);border-color:#985f48;background:linear-gradient(105deg,#422621,#1c3443)}
+#figureExample,#expressionExample,#kingfisherExample{width:100%;min-height:38px;margin-top:5px;white-space:normal}
+#atelierExample{width:100%;min-height:40px;white-space:normal;padding:6px;color:var(--accent);border-color:#985f48;background:linear-gradient(105deg,#422621,#1c3443)}
 #builder #figureHint{margin-bottom:14px}
 #builder p{font-size:12px;line-height:1.5;color:#b9bec9;margin:10px 0 0}
 #builderActions,#transformActions{position:sticky;bottom:0;display:grid;grid-template-columns:2fr 3fr;gap:6px;background:var(--panel);box-shadow:0 -1px var(--line)}

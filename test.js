@@ -635,6 +635,9 @@ try {
   canvas.onpointercancel({...e,type:'pointercancel'});$('connectedMove').click();
   check($('edgeDistance').disabled&&$('edgeDistance').getAttribute('aria-pressed')==='false','disabling surface resets edge mode');
   check(!!$('moveCore'),'Move core control');
+  check(!$('pinBorder').hidden,'pin open rims during Move');$('pinBorder').click();
+  canvas.onpointerdown(e);check(drag?.pinBorder&&drag.tool==='Move','pin Move from contact');
+  canvas.onpointercancel({...e,type:'pointercancel'});$('pinBorder').click();
   $('moveCore').value=60;$('moveCore').dispatchEvent(new Event('input',{bubbles:true}));
   check($('moveCore').getAttribute('aria-valuetext')==='60% of radius','Move core accessible size');
   $('moveDepth').click();canvas.onpointerdown(depthPen);canvas.onpointermove({...depthPen,clientY:e.clientY-20});

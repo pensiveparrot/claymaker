@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
     if not models:
         (temp / 'porcelain.clay.obj').write_bytes((ROOT / 'porcelain.clay.obj').read_bytes())
     if models:
-        for clip in ('ink-dancer.glb','glance.glb','kingfisher.glb'):
+        for clip in ('ink-dancer.glb','glance.glb','kingfisher.glb','atelier.glb'):
             (temp / clip).write_bytes((ROOT / clip).read_bytes())
         files = []
         for record in (ROOT / 'tests/models.txt').read_text().splitlines():
@@ -109,7 +109,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             '--user-data-dir=' + str(Path(folder) / 'profile'), '--no-first-run', '--disable-extensions',
             origin + '/index.html'], stderr=subprocess.DEVNULL)
         try:
-            if not done.wait(80):
+            # The downloaded corpus also poses four complete rigs 120 times.
+            if not done.wait(180 if models else 80):
                 sys.exit('Timed out waiting for the browser report')
             print(server.report)
             if not server.report.endswith('PASS'):

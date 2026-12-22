@@ -21,9 +21,13 @@ Use an independent implementation and original artwork, icons, presets, and samp
 
 ### Border-aware smoothing and automation
 
-Pin borders defaults off. Snapshot the switch when Smooth (including Shift) or Relax begins. Pin a vertex if any undirected incident edge occurs once or more than twice. Read pinned neighbors normally. Reuse smoothLinks adjacency; count occurrences per vertex and clear only touched counters. First request O(V + F) time with 4V bytes temporary and V bytes retained per face buffer, then one indexed check per candidate. This is edge incidence, not a full manifold test.
+Pin borders defaults off. Snapshot the switch when Move, Smooth (including Shift) or Relax begins. For Move, skip pinned vertices before displacement without changing symmetry ownership or graph reachability. Pin a vertex if any undirected incident edge occurs once or more than twice. Read pinned neighbors normally. Reuse smoothLinks adjacency; count occurrences per vertex and clear only touched counters. First request O(V + F) time with 4V bytes temporary and V bytes retained per face buffer, then one indexed check per candidate. This is edge incidence, not a full manifold test.
 
 Automation accepts the editor’s Soft, Classic (default) and Firm profiles. Crease, Relax, Flatten and Polish update component normals between explicit centers; Steady and Layer freeze them. Pinch does not need normals. A path of K live-normal dabs pays O(K(Vpart + Fpart)) normal work. The Tide regression bounds displacement of 15 overlapping components independently of stroke order.
+
+### Atelier figurine
+
+The featured New example uses Glance topology plus appended trim, a new Crown curl track under Head and a fitted rest pose. Map the head and facial pivot coordinates together. Use only the linear portion for additive Smile and Blink vectors. Keep earlier model presets unchanged. Test projected iris bounds, rest clearance, timeline movement, cancellation and undo. Verify the animated GLB against independent Three.js playback, not against image similarity.
 
 ### Surface dabs
 

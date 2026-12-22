@@ -1624,10 +1624,10 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
       planeOffset=(x/sum-center[0])*plane[0]+(y/sum-center[1])*plane[1]+(z/sum-center[2])*plane[2];
     }
   }
-  const relax=tool==='Relax';let pinned;
+  const relax=tool==='Relax';
+  const pinned=stroke?.pinBorder&&(tool==='Move'||tool==='Smooth'||relax)?borderFlags(smoothLinks(faces,mask.length)):null;
   if(tool==='Smooth'||relax) {
     links=smoothLinks(faces,mask.length);
-    if(stroke?.pinBorder)pinned=borderFlags(links);
     links.original??=new Float32Array(p.length);
     // Facing is an edit filter, not an adjacency boundary: a silhouette
     // point may read a neighbor that is itself ineligible for editing.

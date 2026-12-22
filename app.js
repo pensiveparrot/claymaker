@@ -204,7 +204,7 @@ function controls(){
   $('reverseStroke').hidden=regionActive()||brush==='Move'||brush==='Smooth'||brush==='Relax';
   $('steady').hidden=brush!=='Standard'&&brush!=='Clay';
   $('relaxHelp').hidden=brush!=='Relax';
-  $('pinBorderHelp').hidden=$('pinBorder').hidden=brush!=='Smooth'&&brush!=='Relax';
+  $('pinBorderHelp').hidden=$('pinBorder').hidden=!['Move','Smooth','Relax'].includes(brush);
   $('polishHelp').hidden=brush!=='Polish';
   if(brush==='Polish')$('polishHelp').textContent=reversed({},brush)?'Fill valleys below the local plane. Turn Reverse off to trim peaks.':'Trim peaks above the local plane. Reverse to fill valleys.';
   $('stayOnPart').hidden=$('frontOnly').hidden=regionActive();
@@ -510,6 +510,7 @@ function openExample(make){
   $('brushes').firstElementChild.click();canvas.focus({preventScroll:true});
   notify(name+' · '+(scene.levels[0].rig?'Choose Animate to pose the figure.':'Undo to return to your sculpt.'));
 }
+$('atelierExample').onclick=()=>openExample(()=>inkDancer(true,false,true));
 $('figureExample').onclick=()=>openExample(inkDancer);
 $('expressionExample').onclick=()=>openExample(()=>inkDancer(true));
 $('kingfisherExample').onclick=()=>openExample(()=>inkDancer(true,true));
@@ -799,7 +800,7 @@ $('steady').onclick=()=>{
 $('pinBorder').onclick=()=>{
   const button=$('pinBorder'),enabled=button.getAttribute('aria-pressed')!=='true';
   button.setAttribute('aria-pressed',enabled);button.firstElementChild.textContent=enabled?'On':'Off';
-  controls();notify(enabled?'Smooth and Relax hold open borders in place.':'Smooth and Relax can move borders.');
+  controls();notify(enabled?'Move, Smooth and Relax hold open borders in place.':'Move, Smooth and Relax can move borders.');
 };
 $('surfaceStroke').onclick=()=>{
   const button=$('surfaceStroke'),enabled=button.getAttribute('aria-pressed')!=='true';
@@ -910,7 +911,7 @@ canvas.onpointerdown=e=>{
   const tool=center?(e.ctrlKey?'Mask':e.shiftKey&&!erase?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:reversed(e,tool)?-1:1};
   if(center){
-    if(tool==='Smooth'||tool==='Relax')drag.pinBorder=$('pinBorder').getAttribute('aria-pressed')==='true';
+    if(tool==='Move'||tool==='Smooth'||tool==='Relax')drag.pinBorder=$('pinBorder').getAttribute('aria-pressed')==='true';
     const target=tool==='Stamp'?stampTarget:tool,allLevels=target==='Paint';
     if(partLock||solo||locks){
       const {groups,labels}=meshIslands(mesh),id=labels[selection.vertex];
