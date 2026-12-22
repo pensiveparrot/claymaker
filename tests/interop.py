@@ -49,7 +49,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         return data
 
     if models:
-        (temp / 'ink-dancer.glb').write_bytes((ROOT / 'ink-dancer.glb').read_bytes())
+        for clip in ('ink-dancer.glb','glance.glb'):
+            (temp / clip).write_bytes((ROOT / clip).read_bytes())
         files = []
         for record in (ROOT / 'tests/models.txt').read_text().splitlines():
             digest, path = record.split()

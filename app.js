@@ -507,6 +507,7 @@ function openExample(make){
   notify(name+' · '+(scene.levels[0].rig?'Choose Animate to pose the figure.':'Undo to return to your sculpt.'));
 }
 $('figureExample').onclick=()=>openExample(inkDancer);
+$('expressionExample').onclick=()=>openExample(()=>inkDancer(true));
 $('createMesh').onclick=()=>finishPreview(true);
 $('cancelMesh').onclick=()=>finishPreview(false);
 $('frame').onclick=()=>solo?$('framePart').click():frame();
@@ -938,7 +939,7 @@ canvas.onpointermove=e=>{
   const samples=clearTap||freehand?e.getCoalescedEvents?.():null;
   // Preserve the sampled path but only recompute normals once per event.
   let changed=false;
-  if(samples?.length>1){
+  if(samples?.length>1||clearTap&&samples?.length){
     // Read layout once before cursor style writes; keep each pressure sample.
     const {left,top}=canvas.getBoundingClientRect();
     const viewport={left,top,clientWidth:canvas.clientWidth,clientHeight:canvas.clientHeight};
@@ -972,8 +973,8 @@ function movePointer(e,force=strokePressure(e),viewport){
   if(drag.center&&drag.tool!=='Move'&&drag.leash){
     const dx=x-drag.x,dy=y-drag.y,distance=Math.hypot(dx,dy);
     const length=Math.min(drag.leash,distance);
-    const angle=Math.atan2(dy,dx);
-    x-=length*Math.cos(angle);y-=length*Math.sin(angle);
+    const angle=Math.atan2(dy,dx),ratio=distance?length/distance:0;
+    x-=ratio*dx;y-=ratio*dy;
     const guide=$('guide');guide.hidden=false;
     guide.style.width=length+'px';guide.style.transform=`rotate(${angle}rad)`;
     guide.style.left=$('ring').style.left=x+'px';guide.style.top=$('ring').style.top=y+'px';

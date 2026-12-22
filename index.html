@@ -84,6 +84,7 @@
     <div>
       <h2>New sculpt</h2>
       <button id="figureExample" aria-describedby="figureHint">Open Ink Dancer</button>
+      <button id="expressionExample" aria-describedby="figureHint">Glance · facial animation</button>
       <p id="figureHint">Rigged figurine · Choose Animate to play or pose. Opens immediately. Undo to return.</p>
       <nav id="shapes" aria-label="Base mesh">
         <button><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14"/><ellipse cx="18" cy="18" rx="7" ry="14"/><path d="M4 18q14 8 28 0"/></svg>Sphere</button>
@@ -433,6 +434,8 @@
   <div id="keyStrip" role="group" aria-label="Jump to a keyframe"></div>
   <label for="swing"><span id="angleLabel">Swing</span> <output id="swingValue"></output></label>
   <input id="swing" type="range" min="-45" max="45" step="0.5">
+  <label for="exactAngle">Exact degrees</label>
+  <input id="exactAngle" type="number" min="-45" max="45" step="any" aria-describedby="angleLabel">
   <div id="retime" role="group" aria-label="Move selected keyframe" hidden>
     <button id="earlierKey" aria-label="Move key one frame earlier">−1 Earlier</button>
     <button id="laterKey" aria-label="Move key one frame later">Later +1</button>

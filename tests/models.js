@@ -178,38 +178,48 @@ async function runModels(){
   const figure=inkDancer(),corners3=new Float32Array(3*figure.faces.length);
   figure.faces.forEach((v,i)=>{for(let k=0;k<3;k++)corners3[3*i+k]=figure.p[3*v+k]});
   lines.push(`Additional generated Ink Dancer: ${figure.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${await exchange(figure,corners3)}`);
+  await verifyFigure(figure,'Ink Dancer','ink-dancer.glb',lines);
+  await verifyFigure(inkDancer(true),'Glance','glance.glb',lines);
+  await verifyTracks(figure,lines);
+  lines.push(`${passed} models; ${5*passed} geometry comparisons; ${rejected} expected rejections. ${passed===files.length-3&&rejected===3?'PASS':'FAIL'}`);
+  return lines.join('\n');
+}
+async function verifyFigure(figure,name,file,lines){
+  const actual=new THREE.Vector3();
   const rig=figure.levels[0].rig,clipFile=animatedGLB(figure,[.5,.5,.5],rig);
   if(new Set(rig.hinges?.map(h=>h[0])).size!==3)throw Error('Expected all three rotation axes');
   if(!rig.joints.some(j=>j[5]))throw Error('No keyframed motion exported');
   const reopened=importGLB(clipFile);
   if(JSON.stringify(reopened.levels[0].rig)!==JSON.stringify(rig)||!reopened.p.every((x,i)=>x===figure.p[i]))throw Error('Animated GLB controls or rest positions changed');
   lines.push('Animated GLB reopened with exact joint tree, keyframes, bindings and rest vertices.');
-  const bundled=new Uint8Array(await (await fetch('ink-dancer.glb')).arrayBuffer()),fresh=new Uint8Array(clipFile);
+  const bundled=new Uint8Array(await (await fetch(file)).arrayBuffer()),fresh=new Uint8Array(clipFile);
   if(bundled.length!==fresh.length||!fresh.every((value,i)=>value===bundled[i]))throw Error('Bundled GLB differs from current animation export');
-  lines.push(`Bundled Ink Dancer matches all ${fresh.length} bytes of the tested export.`);
+  lines.push(`Bundled ${name} matches all ${fresh.length} bytes of the tested export.`);
   const asset=await new Promise((ok,fail)=>new THREE.GLTFLoader().parse(clipFile,'',ok,fail));
   const skinned=asset.scene.getObjectByProperty('isSkinnedMesh',true),clip=asset.animations[0];
   if(!skinned||clip.duration!==4||clip.tracks.length!==rig.joints.length)throw Error('Missing rig or clip');
   const mixer=new THREE.AnimationMixer(asset.scene);mixer.clipAction(clip).play();
   let maxPoseError=0,blended=0;
   if(rig.hinges[4][2]!==.3)throw Error('Expected soft ribbon attachment');
-  const actual=new THREE.Vector3();
   for(let frame=0;frame<120;frame++){
     mixer.setTime(frame/30);asset.scene.updateMatrixWorld(true);
+    // Independent reference: compute each hinge once per frame, not per vertex.
+    const rotations=rig.joints.map(([,,,,amp,keys])=>{
+      let degrees=Math.sin(Math.PI*frame/60)*amp;
+      if(keys){
+        const [first,start]=keys.filter(k=>k[0]<=frame).at(-1)||[0,0];
+        const [last,end]=keys.find(k=>k[0]>frame)||[120,0];
+        const t=(frame-first)/(last-first);
+        degrees=start+(end-start)*(3*t*t-2*t*t*t);
+      }
+      const a=degrees*Math.PI/180;return [Math.cos(a),Math.sin(a)];
+    });
     let v=0;
     for(const [end,id] of rig.runs)for(;v<end;v++){
       skinned.boneTransform(v,actual);
       let x=figure.p[3*v],y=figure.p[3*v+1],z=figure.p[3*v+2];
       for(let i=id;i>=0;i=rig.joints[i][1]){
-        const [,,px,py,amp,keys]=rig.joints[i];
-        let degrees=Math.sin(Math.PI*frame/60)*amp;
-        if(keys){
-          const [first,start]=keys.filter(k=>k[0]<=frame).at(-1)||[0,0];
-          const [last,end]=keys.find(k=>k[0]>frame)||[120,0];
-          const t=(frame-first)/(last-first);
-          degrees=start+(end-start)*(3*t*t-2*t*t*t);
-        }
-        const [axis,pz]=rig.hinges[i],a=degrees*Math.PI/180,c=Math.cos(a),s=Math.sin(a);
+        const [,,px,py]=rig.joints[i],[axis,pz]=rig.hinges[i],[c,s]=rotations[i];
         const ox=x,oy=y,oz=z;
         if(axis===0)[y,z]=[py+c*(y-py)-s*(z-pz),pz+s*(y-py)+c*(z-pz)];
         else if(axis===1)[z,x]=[pz+c*(z-pz)-s*(x-px),px+s*(z-pz)+c*(x-px)];
@@ -226,7 +236,10 @@ async function runModels(){
   if(!blended)throw Error('No blended vertices');
   lines.push(`Two-weight ribbon vertices: ${blended}`);
   if(!(maxPoseError<1e-6))throw Error('GLB animated pose error '+maxPoseError);
-  lines.push(`Three.js animated Ink Dancer: ${clip.tracks.length} tracks; 120 poses x ${figure.mask.length} vertices; max error ${maxPoseError}`);
+  lines.push(`Three.js animated ${name}: ${clip.tracks.length} tracks; 120 poses x ${figure.mask.length} vertices; max error ${maxPoseError}`);
+}
+async function verifyTracks(figure,lines){
+  const actual=new THREE.Vector3();
   const patch=singleLevel(new Float32Array([1,0,0,0,1,0,-1,0,0]),new Float32Array(3),new Uint32Array([0,1,2]));
   const painted={joints:[['Base',-1,0,0,0],['Bend',0,0,0,30]],runs:[[3,1]]};
   captureWeights(painted,1,[0,.5,1]);
@@ -286,7 +299,5 @@ async function runModels(){
   duel.faces.forEach((v,i)=>{for(let k=0;k<3;k++)reference[3*i+k]=duel.p[3*v+k]});
   lines.push(`Additional generated Dragon Duel: ${duel.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${await exchange(duel,reference)}`);
   lines.push(`Assimp OFF cross-check: max AssJSON error ${assimpError.toPrecision(6)} vs raw OFF coordinates`);
-  lines.push(`${passed} models; ${5*passed} geometry comparisons; ${rejected} expected rejections. ${passed===files.length-3&&rejected===3?'PASS':'FAIL'}`);
-  return lines.join('\n');
 }
 runModels().catch(e=>'FAIL '+e.stack).then(body=>fetch('/report',{method:'POST',body}));

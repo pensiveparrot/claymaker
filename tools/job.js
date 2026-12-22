@@ -46,7 +46,7 @@ function transformPartJob(model,{part,move=[0,0,0],rotate=[0,0,0],scale=[1,1,1],
 }
 function loadModel(input=job){
   if(input.primitives)return assemble(input.primitives);
-  if(!input.source)return inkDancer();
+  if(!input.source)return inkDancer(input.expressive);
   const name=input.source.toLowerCase(),reader=meshReaders[name.split('.').pop()];
   const bytes=Uint8Array.from(atob(input.data),c=>c.charCodeAt(0));
   if(reader.binary)return reader.read(bytes.buffer);

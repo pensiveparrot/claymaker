@@ -712,6 +712,10 @@ try {
   canvas.onpointermove({...emptyTap,getCoalescedEvents:()=>[{...emptyTap,clientX:emptyTap.clientX+14},emptyTap]});
   canvas.onpointerup({...emptyTap,type:'pointerup'});
   check(past.length===maskSteps&&mesh.mask.every((v,i)=>v===protectedStroke[i]),'coalesced out-and-back is not a clear-mask tap');
+  canvas.onpointerdown(emptyTap);
+  canvas.onpointermove({...emptyTap,getCoalescedEvents:()=>[{...emptyTap,clientY:emptyTap.clientY+15}]});
+  canvas.onpointerup({...emptyTap,type:'pointerup'});
+  check(mesh.mask.every((v,i)=>v===protectedStroke[i]),'single historical sample prevents accidental mask deletion');
   canvas.onpointerdown(emptyTap);canvas.onpointerup({...emptyTap,type:'pointerup'});
   check(!mesh.mask.some(Boolean),'release confirms background mask clear');$('undo').click();
   check(encode(decode(encode(mesh)))===encode(mesh),'round trip');

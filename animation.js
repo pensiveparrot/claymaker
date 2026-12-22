@@ -327,7 +327,9 @@ function bindIsland(model,rig,id,parent,name){
     $('removeKey').disabled=!at;
     $('angleLabel').textContent=!keys.length?'Swing':at?'Key angle':'Between keys';
     swing.disabled=!!keys.length&&!at;
-    const angle=keys.length?Math.round(jointAngle(j,frame)*2)/2:j[4];
+    const angle=at?keys[i][1]:keys.length?Number(jointAngle(j,frame).toFixed(3)):j[4];
+    exact.disabled=swing.disabled;
+    exact.value=angle;exact.setAttribute('aria-label',keys.length?'Exact degrees · key angle':'Exact degrees · swing');
     swing.value=angle;swing.style.setProperty('--progress',(angle+45)/.9+'%');$('swingValue').value=angle+'°';
     swing.setAttribute('aria-valuetext',angle+' degrees');
   }
@@ -499,13 +501,21 @@ function bindIsland(model,rig,id,parent,name){
     joint.selectedIndex=current()[1];joint.onchange();joint.focus();
   };
   joint.onchange=()=>{updateJoint();keyControls(Number(time.value));if(preview.wide)refit();else updateOverlay()};
-  swing.oninput=()=>{
+  const exact=$('exactAngle');
+  exact.onfocus=pause;
+  exact.onchange=()=>{
+    if(!exact.value||!exact.validity.valid){keyControls(Number(time.value));$('pickHint').textContent='Enter an angle from −45° to 45°.';return}
+    changeAngle(exact.valueAsNumber);
+  };
+  exact.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();exact.blur()}};
+  swing.oninput=()=>changeAngle(Number(swing.value));
+  function changeAngle(value){
     const j=current(),frame=Number(time.value);
     if(j[5]){
-      pause();j[5][keyIndex(j[5],frame)][1]=Number(swing.value);
+      pause();j[5][keyIndex(j[5],frame)][1]=value;
     }else{
       if(request===null&&frame%60===0)time.value=30;
-      j[4]=Number(swing.value);
+      j[4]=value;
     }
     show();
   };

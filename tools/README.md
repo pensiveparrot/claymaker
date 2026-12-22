@@ -173,6 +173,24 @@ For example, after inspecting a robot with an unrigged, disconnected part 2:
 - `view`: `Front` (default), `Right`, `Left`, `Back`, `Top`, `Bottom` or `Isometric`. `frame` defaults to 0 and renders a single 768 × 768 image. Instead, `frames` takes 2–8 frame numbers in the requested order, inclusive range 0–120. Sheets use 384 × 384 tiles, up to four per row, left to right then down. By default one camera fit covers all requested poses; `follow:true` pans between them at constant scale. Separate jobs refit independently, so exported pixels are not a fixed-camera numerical comparison between jobs.
 - The PNG uses the active subdivision level. The GLB uses that level and the full animation if present. The project keeps editable rest geometry, levels and motion. The frame request never bakes a pose. MCP returns a JSON text content block and one PNG image block. CLI returns only the JSON report; the PNG is on disk either way.
 
+### Direct the Glance facial rig
+
+Set `expressive: true` on `clay_inspect`, `clay_pick` or `clay_build` to start with the 21-joint Glance variation. Do not combine it with `source` or `primitives`. This build creates the four-frame study below:
+
+```json
+{"expressive":true,"focusJoint":3,"frames":[0,30,65,95]}
+```
+
+![Glance: changing gaze and brow angles](../glance.png)
+
+Head is 3. The two gaze joints are 17 and 18 (Y); brows are 19 and 20 (Z). Use `changes` to replace tracks. A matched eye pair keeps the pupils moving together:
+
+```json
+{"expressive":true,"changes":[{"joint":17,"keys":[[30,-6.125],[65,7],[95,-3]]},{"joint":18,"copyFrom":17}],"focusJoint":3,"frames":[0,30,65,95]}
+```
+
+For subsequent edits or picking use the returned project as `source`, omit `expressive`, and keep the same camera and frames for matching pixel coordinates. These joints rotate mesh pieces; they are not blend shapes. The standard 17-joint rig remains the default.
+
 ### Add an independently keyed rotation
 
 This `clay_build` request adds a nod without replacing Ink Dancer’s head turn:

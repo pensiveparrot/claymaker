@@ -1,7 +1,7 @@
 'use strict';
 // Ink Dancer. Curves are laid out in the reference's 400 x 500 image plane;
 // each cross-section also has a depth radius and a position along Z.
-function inkDancer(){
+function inkDancer(expressive=false){
   const p=[],faces=[],colors=[],runs=[],joints=[];
   const X=x=>(x-197)/246,Y=y=>(250-y)/246;
   function joint(name,parent,x,y,swing){return joints.push([name,parent,X(x),Y(y),swing])-1}
@@ -28,6 +28,18 @@ function inkDancer(){
   joints[lower].push([[19,-2],[42,6],[68,-4],[94,5],[112,-1]]);
   joints[leftDrop].push([[12,-8],[31,-13],[48,6],[70,2],[94,12],[111,-4]]);
   joints[rightDrop].push([[15,-4],[36,-10],[50,5],[75,1],[90,11],[106,-2]]);
+  // Optional facial controllers reuse the same painted pieces and rest pose.
+  const gaze=[],brows=[];
+  if(expressive){
+    for(const s of [-1,1]){
+      const id=joint((s<0?'Left':'Right')+' gaze',head,226+s*12,69,0);
+      gaze.push(id);joints[id].push([[12,0],[19,-8],[30,-8],[39,1],[56,0],[62,8],[76,8],[84,0],[95,-4],[107,0]]);
+    }
+    for(const s of [-1,1]){
+      const id=joint((s<0?'Left':'Right')+' brow',head,226+s*18,59,0);
+      brows.push(id);joints[id].push([[14,0],[23,-s*(s<0?14:5)],[30,-s*8],[46,0],[65,s*8],[81,0],[95,-s*(s>0?14:5)],[110,0]]);
+    }
+  }
   const black=0x201c2c,hair=0x292333,silk=0x383044,shine=0x504458,gold=0xe6ac51,light=0xffda83,
     skin=0xffd5bd,cream=0xfff5d9,red=0xb41934,teal=0x28b7b5,jade=0x72e5da,plum=0x563962;
   let bone=stand;
@@ -184,7 +196,9 @@ function inkDancer(){
   for(const s of [-1,1]){
     const x=226+s*12;
     oval(skin,226+s*28,72,8,5,8,5);
-    oval(0xfff7f5,x,69,34,7.2,6.1,3,-s,24);oval(0x4b2a6c,x,69,37,5.6,6.1,2,0,24);
+    oval(0xfff7f5,x,69,34,7.2,6.1,3,-s,24);
+    if(expressive)bone=gaze[s<0?0:1];
+    oval(0x4b2a6c,x,69,37,5.6,6.1,2,0,24);
     const iris=p.length/3;
     oval(0xaa7eee,x,70.6,39,4.6,3.9,1,0,24);
     for(let v=iris;v<p.length/3;v++){
@@ -193,8 +207,11 @@ function inkDancer(){
     }
     oval(0x291838,x,68,40,2.6,3.9,1);
     oval(0xffffff,x-1.6,66,42,1.6,1.7,.7);oval(0xffffff,x+2,71,42,1,1,.6);
+    bone=head;
     flowing(black,[[x-s*7,68,0],[x-s*4,63,1],[x+s,62,1.35],[x+s*6,64,1.2],[x+s*9,62,0]],40,10);
+    if(expressive)bone=brows[s<0?0:1];
     flowing(hair,[[x-s*6,60,0],[x,57,.85],[x+s*4,58,.8],[x+s*6,59,0]],34,8);
+    bone=head;
     flowing(0x825268,[[x+s*3,74,0],[x+s*6,73,.42],[x+s*7,70,0]],36,8);
     oval(hair,226+s*32,55,8,8,32,15,-s*3);
     const ear=226+s*30;
@@ -374,10 +391,12 @@ function inkDancer(){
   }
   const result=singleLevel(new Float32Array(p),new Float32Array(p.length/3),new Uint32Array(faces));
   const hinges=joints.map(()=>[2,0]);
+  for(const id of gaze)hinges[id]=[1,29/246];
+  for(const id of brows)hinges[id]=[2,34/246];
   // Keep the twin tails close to the hair ornaments as the ends swing.
   hinges[left]=[2,-10/246,.3];hinges[right]=[2,-10/246,.3];
   hinges[middle]=[0,-57/246];hinges[lower]=[2,-57/246];
   hinges[panel]=[2,57/246];hinges[tuft]=[2,50/246];hinges[head]=[1,8/246];hinges[leg]=[0,10/246];hinges[hand]=[0,45/246];
-  result.paint.set(colors);Object.assign(result.levels[0],{name:'Ink Dancer',rig:{joints,runs,hinges}});
+  result.paint.set(colors);Object.assign(result.levels[0],{name:expressive?'Ink Dancer · Glance':'Ink Dancer',rig:{joints,runs,hinges}});
   return result;
 }
