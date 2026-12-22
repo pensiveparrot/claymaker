@@ -1,7 +1,8 @@
 'use strict';
 // Ink Dancer. Curves are laid out in the reference's 400 x 500 image plane;
 // each cross-section also has a depth radius and a position along Z.
-function inkDancer(expressive=false){
+function inkDancer(expressive=false,kingfisher=false){
+  expressive||=kingfisher;
   const p=[],faces=[],colors=[],runs=[],joints=[];
   const X=x=>(x-197)/246,Y=y=>(250-y)/246;
   function joint(name,parent,x,y,swing){return joints.push([name,parent,X(x),Y(y),swing])-1}
@@ -415,8 +416,28 @@ function inkDancer(expressive=false){
     flowing(0x805465,[[b,52,0],[b+s*10,91,2.2],[a-s*29,y-35,2.6],[a-s*4,y-12,2],[a-s*2,y+7,1.4],[a-s*16,y+22,0]],-7,10);
     flowing(hair,[[b,55,0],[b+s*19,103,3],[a-s*25,y-34,3],[a+s*4,y-15,2.5],[a+s*7,y+8,2],[a-s*20,y+32,1.2],[a-s*49,y+33,0]],-18,10);
   }
+  // Append rather than interleave: saved part numbers from Glance still apply.
+  if(kingfisher)for(const s of [-1,1]){
+    const x=226+s*36;
+    bone=joint((s<0?'Left':'Right')+' kingfisher',head,x,37,0);
+    const lag=s<0?0:6;
+    joints[bone].push([[10+lag,0],[26+lag,-s*12],[42+lag,s*5],[61+lag,-s*3],[86+lag,s*9],[108+lag,0]]);
+    // Three overlapping lacquer feathers turn about the gold rosette.
+    for(let i=0;i<3;i++){
+      const dx=s*(6+i*6),dy=-18+i*5;
+      const plume=(color,z,r)=>flowing(color,[[x,37,0],[x+dx*.45,37+dy*.35,r*.68],
+        [x+dx*.85,37+dy*.72,r],[x+dx,37+dy,0]],z,10);
+      plume(gold,27+i*.8,3.2);plume(i===1?teal:0x194651,28+i*.8,2.55);
+      plume(light,30.5+i*.8,.38);
+    }
+    oval(gold,x,37,32,4.5,4.5,2);enamel(x,37,34,3.2,3.2,2);
+    bone=head;
+    line(light,24,.48,x+s*12,48,x+s*15,57,x+s*14,63,x+s*11,68);
+    oval(teal,x+s*14,63,25,1.4,2,1,0,10);
+  }
   const result=singleLevel(new Float32Array(p),new Float32Array(p.length/3),new Uint32Array(faces));
   const hinges=joints.map(()=>[2,0]);
+  if(kingfisher)for(const id of [21,22])hinges[id]=[2,32/246];
   for(const id of gaze)hinges[id]=[1,29/246];
   for(const id of brows)hinges[id]=[2,34/246];
   // Keep the twin tails close to the hair ornaments as the ends swing.
@@ -425,6 +446,6 @@ function inkDancer(expressive=false){
   hinges[panel]=[2,57/246];hinges[tuft]=[2,50/246];hinges[head]=[1,8/246];hinges[leg]=[0,10/246];hinges[hand]=[0,45/246];
   if(expressive)result.levels[0].layers=[{name:'Smile',amount:0,delta:smile,pulse:[65,1]},
     {name:'Blink',amount:0,delta:blink,pulse:[45,1,39,51,[[55,0],[59,.85],[64,0]]]}];
-  result.paint.set(colors);Object.assign(result.levels[0],{name:expressive?'Ink Dancer · Glance':'Ink Dancer',rig:{joints,runs,hinges}});
+  result.paint.set(colors);Object.assign(result.levels[0],{name:kingfisher?'Ink Dancer · Kingfisher':expressive?'Ink Dancer · Glance':'Ink Dancer',rig:{joints,runs,hinges}});
   return result;
 }

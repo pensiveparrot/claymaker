@@ -173,6 +173,16 @@ For example, after inspecting a robot with an unrigged, disconnected part 2:
 - `view`: `Front` (default), `Right`, `Left`, `Back`, `Top`, `Bottom` or `Isometric`. `frame` defaults to 0 and renders a single 768 × 768 image. Instead, `frames` takes 2–8 frame numbers in the requested order, inclusive range 0–120. Sheets use 384 × 384 tiles, up to four per row, left to right then down. By default one camera fit covers all requested poses; `follow:true` pans between them at constant scale. Separate jobs refit independently, so exported pixels are not a fixed-camera numerical comparison between jobs.
 - The PNG uses the active subdivision level. The GLB uses that level and the full animation if present. The project keeps editable rest geometry, levels and motion. The frame request never bakes a pose. MCP returns a JSON text content block and one PNG image block. CLI returns only the JSON report; the PNG is on disk either way.
 
+### Kingfisher
+
+Use `kingfisher:true` with `clay_inspect`, `clay_pick` or `clay_build` instead of `expressive`, `source` or `primitives`. This builds Glance plus articulated ornaments. Reproduce the portrait and [bundled GLB](../kingfisher.glb) with `clay_build`:
+
+```json
+{"kingfisher":true,"focusJoint":3,"frames":[0,30,45,65]}
+```
+
+Expect 316 parts, 23 joints, 36,614 vertices, 71,964 triangles, Smile and Blink. Left kingfisher (21) peaks at +12° on frame 26; Right kingfisher (22) reaches −12° on frame 32. Both inherit Head (3). For an AI-directed edit, inspect the keys first, preserve the six-frame delay and supply complete replacement key lists through `changes`. Use `files.project` as `source` for follow-up jobs instead of restarting the example. Match the camera and frames for picking.
+
 ### Direct the Glance facial rig
 
 Set `expressive: true` on `clay_inspect`, `clay_pick` or `clay_build` to start with the 21-joint Glance variation. Do not combine it with `source` or `primitives`. This build creates the four-frame study below:

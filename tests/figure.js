@@ -23,8 +23,16 @@ async function testFigure(){
   const coarse=atLevel(mesh,0),coarseReturn=importGLB(animatedGLB(coarse,clay,mesh.levels[0].rig));
   verify(coarseReturn.mask.length===coarse.mask.length&&coarseReturn.levels[0].rig.runs.at(-1)[0]===coarse.mask.length,'active-level rig excludes fine vertices');
   $('undo').click();verify(start===encode(mesh),'fallback undo');
+  $('newMesh').click();verify(!!$('kingfisherExample'),'Kingfisher example');$('kingfisherExample').click();
+  const ornament=mesh.levels[0].rig,wingRest=mesh.p.slice();
+  verify(ornament.joints.length===23&&ornament.joints.slice(21).every(j=>j[1]===3&&j[5].length>=5),'keyed head ornaments');
+  verify(meshIslands(mesh).groups.length>310&&mesh.levels[0].layers.length===2,'ornament geometry and facial tracks');
+  $('animate').click();$('timeline').value=30;$('timeline').oninput();
+  verify(mesh.p.slice(33222*3).some((x,i)=>x!==wingRest[33222*3+i]),'ornament motion');
+  $('cancelMotion').click();$('undo').click();verify(start===encode(mesh),'undo Kingfisher');
   $('newMesh').click();verify(!!$('expressionExample'),'facial animation example');$('expressionExample').click();
   const expressiveRig=mesh.levels[0].rig,faceRest=mesh.p.slice();
+  verify(faceRest.every((x,i)=>x===wingRest[i]),'unchanged Glance rest points');
   verify(expressiveRig.joints.length===21&&expressiveRig.joints.slice(17).every(j=>j[1]===3&&j[5].length>=4),'four animated facial tracks');
   $('animate').click();$('joint').selectedIndex=17;$('joint').onchange();$('timeline').value=30;$('timeline').oninput();
   verify(!!$('pulseLayer'),'animate sculpt layer selector');

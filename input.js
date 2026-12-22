@@ -133,7 +133,11 @@ function keyPointer(e,type){
   return {clientX:rect.left+aim[0],clientY:rect.top+aim[1],button:0,pointerType:'keyboard',
     pointerId:-1,type,shiftKey:e.shiftKey,altKey:e.altKey,ctrlKey:e.ctrlKey,preventDefault(){}};
 }
-canvas.onfocus=()=>{aim=null;cursor(keyPointer({},'pointermove'))};
+canvas.onfocus=()=>{
+  aim=null;
+  const contact=keyPointer({},'pointermove');cursor(contact);
+  if(canvas.matches(':focus-visible'))showForce(contact);
+};
 canvas.onblur=()=>{
   if(drag?.id===-1){canvas.onpointercancel(keyPointer({},'pointercancel'));controls()}
   $('ring').style.removeProperty('--force');$('ring').hidden=true;aim=null;

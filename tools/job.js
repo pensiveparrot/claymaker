@@ -46,7 +46,7 @@ function transformPartJob(model,{part,move=[0,0,0],rotate=[0,0,0],scale=[1,1,1],
 }
 function loadModel(input=job){
   if(input.primitives)return assemble(input.primitives);
-  if(!input.source)return inkDancer(input.expressive);
+  if(!input.source)return inkDancer(input.expressive,input.kingfisher);
   const name=input.source.toLowerCase(),reader=meshReaders[name.split('.').pop()];
   const bytes=Uint8Array.from(atob(input.data),c=>c.charCodeAt(0));
   if(reader.binary)return reader.read(bytes.buffer);
@@ -130,7 +130,7 @@ function applyStroke(model,{part,brush,strength,radius,path,rgb,delta,core=0,con
     connectedMove(before.p,path[0],radius,group,ids,state,model.faces):
     moveSelection(before.p,path[0],radius,group,ids,state);
   const index=connected&&brush!=='Move'?
-    surfaceDabs(paint?model.positions:frozen?before.p:model.p,paint?model.levels.at(-1).faces:model.faces,ids):
+    surfaceDabs(paint?model.positions:frozen?before.p:model.p,paint?model.levels.at(-1).faces:model.faces,ids,null,null,paint||frozen||brush==='Mask'):
     (paint||mask||frozen)&&path.length>1&&gridWorthwhile(ids.length,radius,1)?strokeIndex(points,ids):()=>ids;
   for(const center of path){
     if(paint)paintDab(model,rgb,strength,center,radius,group,1,null,index,state);

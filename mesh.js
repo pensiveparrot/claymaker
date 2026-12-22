@@ -1442,7 +1442,7 @@ function connectedMove(p,center,radius,group,part,state,faces,contact=null){
 // One reusable flood per stroke. Only clear points touched on the previous dab.
 // contact is updated in place by pick. Coarse Paint uses the finest graph and
 // the hit island, since the displayed triangle need not exist at that level.
-function surfaceDabs(p,faces,part,contact=null,islands=null){
+function surfaceDabs(p,faces,part,contact=null,islands=null,stationary=false){
   const size=p.length/3,{offsets,neighbors}=smoothLinks(faces,size);
   const visit=new Uint8Array(size),owner=new Int8Array(size).fill(-1),queue=[],ids=[],corners=[];
   if(part)for(const v of part)visit[v]=1;
@@ -1451,7 +1451,10 @@ function surfaceDabs(p,faces,part,contact=null,islands=null){
     const i=v*3,x=p[i]-c[0],y=p[i+1]-c[1],z=p[i+2]-c[2];
     return x*x+y*y+z*z;
   }
+  let queries=0,rank;
+  const single=[null],count=part?part.length:size;
   function index(stamps,radius){
+    queries++;
     for(const v of ids){owner[v]=-1;visit[v]=1}
     ids.length=0;
     const r2=radius*radius;
@@ -1459,13 +1462,24 @@ function surfaceDabs(p,faces,part,contact=null,islands=null){
     for(let j=0;j<stamps.length;j++){
       const c=stamps[j],mark=j+2;
       if(j&&stamps.slice(0,j).some(s=>s.every((x,k)=>Math.abs(x-c[k])<1e-12)))continue;
-      const candidates=!j&&contact?(islands?islands.groups[islands.labels[contact.vertex]]:corners):part;
+      // Only stationary positions can share buckets across dabs. Never pay
+      // setup on a tap or replace the primary picked triangle with proximity.
+      let candidates=part,gridded=false;
+      if(!j&&contact)candidates=islands?islands.groups[islands.labels[contact.vertex]]:corners;
+      else if(stationary&&queries>1&&count>=2048&&gridWorthwhile(count,radius,1)){
+        if(!index.grid){
+          index.grid=strokeIndex(p,part);
+          if(part){rank=new Uint32Array(size);for(let k=0;k<count;k++)rank[part[k]]=k}
+        }
+        single[0]=c;candidates=index.grid(single,radius);gridded=true;
+      }
       let seed=-1,best=r2;
       for(let k=0;k<(candidates?candidates.length:size);k++){
         const v=candidates?candidates[k]:k;
         if(!visit[v])continue;
         const d=distance(v,c);
-        if(d<best){best=d;seed=v}
+        // Bucket traversal must break equal-distance ties in scan order.
+        if(d<best||(gridded&&d===best&&seed>=0&&(rank?rank[v]<rank[seed]:v<seed))){best=d;seed=v}
       }
       if(seed<0)continue;
       queue.length=0;queue.push(seed);visit[seed]=mark;

@@ -510,6 +510,7 @@ function openExample(make){
 }
 $('figureExample').onclick=()=>openExample(inkDancer);
 $('expressionExample').onclick=()=>openExample(()=>inkDancer(true));
+$('kingfisherExample').onclick=()=>openExample(()=>inkDancer(true,true));
 $('createMesh').onclick=()=>finishPreview(true);
 $('cancelMesh').onclick=()=>finishPreview(false);
 $('frame').onclick=()=>solo?$('framePart').click():frame();
@@ -956,7 +957,7 @@ canvas.onpointerdown=e=>{
       drag.surface=Object.assign(selection,drag.surface);
       const fine=allLevels&&mesh.level<mesh.levels.length-1;
       drag.indexForStroke=surfaceDabs(allLevels?mesh.positions:drag.base||mesh.p,
-        fine?mesh.levels.at(-1).faces:mesh.faces,drag.partIds,selection,fine?meshIslands(mesh):null);
+        fine?mesh.levels.at(-1).faces:mesh.faces,drag.partIds,selection,fine?meshIslands(mesh):null,allLevels||tool==='Mask'||!!drag.base);
     }
     if(tool!=='Move'&&drag.pressure>0){stamp(center,e);if(tool!=='Paint'&&tool!=='Mask')refresh(true,drag.partPatch)}
   }

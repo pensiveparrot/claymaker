@@ -22,4 +22,19 @@ for(let i=0;i<7;i++)for(const reuse of [i%2,1-i%2]){
 }
 const [fresh,cached]=runs.map(a=>a.sort((a,b)=>a-b)[3].toFixed(2));
 document.title=document.getElementById('result').textContent=`${p.length/3} points, 150 surface queries, ${expected} visits: fresh ${fresh} ms, reuse ${cached} ms.`;
+const mirrors=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4),0]);
+function radial(grid){
+  const start=performance.now(),query=surfaceDabs(p,faces,null,null,null,grid);
+  let visits=0,hash=0;
+  for(let i=0;i<150;i++)for(const v of query(mirrors,.05+.01*(i%5))){
+    visits++;hash=Math.imul(hash^v,31)+query.owner[v];
+  }
+  return [performance.now()-start,visits,hash];
+}
+const [,visits,hash]=radial(false),timings=[[],[]];radial(true);
+for(let i=0;i<7;i++)for(const mode of [i%2,1-i%2]){
+  const [ms,n,h]=radial(mode);if(n!==visits||hash!==h)throw Error('radial mismatch');timings[mode].push(ms);
+}
+const [scan,grid]=timings.map(a=>a.sort((a,b)=>a-b)[3].toFixed(2));
+document.title=document.getElementById('result').textContent+=` Eight stationary seeds: ${visits} visits, scan ${scan} ms, lazy grid ${grid} ms including setup.`;
 </script>

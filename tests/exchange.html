@@ -362,6 +362,22 @@ test('part subdivision persists across topology edits and does not multiply unre
     let bad=false;try{readProject({version:2,p:Array.from(local.p),mask:Array.from(local.mask),faces:Array.from(m.faces),level:1,depth:2,baseCount:7,splits})}catch{bad=true}assert(bad);
   }
 });
+test('stationary surface seeds use a lazy grid and match exhaustive overlap ownership',()=>{
+  const m=sphere(),stamps=[[.03,.01,.997],[-.03,.01,.997],[0,.1,.98]];
+  const scan=surfaceDabs(m.p,m.faces,null),fast=surfaceDabs(m.p,m.faces,null,null,null,true);
+  for(const r of [.09,.12,.11,2,.04]){
+    const a=scan(stamps,r),b=fast(stamps,r);
+    assert(a.length&&a.join()===b.join()&&a.every(v=>scan.owner[v]===fast.owner[v]));
+  }
+  assert(fast.grid&&!scan.grid);
+  // Equal-distance isolated points in different buckets: prefer part order,
+  // not ascending bucket or vertex order. A broad query must still fall back.
+  const p=new Float32Array(2048*3).fill(1),ids=Uint32Array.from({length:2048},(_,i)=>2047-i);
+  p.set([-.01,0,0,.01,0,0]);
+  const tied=surfaceDabs(p,new Uint32Array(),ids,null,null,true),origin=[[0,0,0]];
+  for(const r of [.05,.05,2])assert(tied(origin,r).join()==='1');
+  assert(tied.grid);
+});
 test('freehand surface dabs reseed on contact, preserve overlap ownership and read smoothing neighbors',()=>{
   const p=new Float32Array([0,0,0,.2,0,0,0,.2,0, 0,0,.04,.2,0,.04,0,.2,.04, 1,0,0,1,0,.04]);
   const faces=new Uint32Array([0,1,2,3,5,4,1,6,2,6,7,2,7,4,5]),contact={vertex:0,b:1,c:2};

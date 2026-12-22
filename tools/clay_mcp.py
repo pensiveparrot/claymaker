@@ -52,13 +52,14 @@ transform = obj(dict(part=integer(1,65538), move=triple(-20,20), rotate=triple(-
                      scale=triple(.001,20), pivot=change['properties']['pivot']), ['part'])
 source = dict(type='string', description='Workspace-relative model or previous project. Defaults to Ink Dancer unless primitives supplied.')
 expressive = dict(type='boolean',description='Use the 21-joint Glance demo with animated gaze and brows. Not valid with source or primitives.')
-camera = dict(source=source, expressive=expressive, follow=dict(type='boolean',description='Track focusJoint through movement at fixed magnification. Match for picking.'), focusJoint=dict(**integer(0,127), description='Fit only this joint’s directly bound points. Match this setting for pixel picking.'), frame=integer(0,120), view=dict(enum=['Front','Right','Left','Back','Top','Bottom','Isometric']),
+kingfisher = dict(type='boolean',description='Use the 23-joint facial demo with keyed hairpins instead of expressive, source or primitives.')
+camera = dict(source=source, expressive=expressive, kingfisher=kingfisher, follow=dict(type='boolean',description='Track focusJoint through movement at fixed magnification. Match for picking.'), focusJoint=dict(**integer(0,127), description='Fit only this joint’s directly bound points. Match this setting for pixel picking.'), frame=integer(0,120), view=dict(enum=['Front','Right','Left','Back','Top','Bottom','Isometric']),
               frames=dict(type='array', minItems=2, maxItems=8, items=integer(0,120)))
 morph_keys = dict(type='array',minItems=1,maxItems=118,description='Sorted [integer frame 1–119, fraction 0–1] pairs, distinct from start, peak and end.',
                   items=dict(type='array',minItems=2,maxItems=2,items=dict(type='number')))
 pulse = obj(dict(index=integer(0,7),keys=morph_keys,start=integer(0,118),frame=integer(1,119),end=integer(2,120),amount=dict(type='number',minimum=0,maximum=1)),['index','frame','amount'])
 schemas = {
-    'clay_inspect': obj(dict(source=source, expressive=expressive, firstPart=integer(1,65538))),
+    'clay_inspect': obj(dict(source=source, expressive=expressive, kingfisher=kingfisher, firstPart=integer(1,65538))),
     'clay_pick': obj(dict(**camera, pixels=dict(type='array', minItems=1, maxItems=128,
                           items=dict(type='array',minItems=2,maxItems=2,items=integer(0,1535)))), ['pixels']),
     'clay_build': obj(dict(**camera, insertAxis=obj(dict(joint=integer(0,127),axis=change['properties']['axis']),['joint','axis']),
@@ -146,6 +147,8 @@ def execute(config, tool, args):
     if tool not in schemas:
         raise ValueError('Unknown tool')
     validate(args, schemas[tool])
+    if args.get('kingfisher') and (args.get('expressive') or 'source' in args or 'primitives' in args):
+        raise ValueError('Choose Kingfisher without expressive, source or primitives')
     if args.get('expressive') and ('source' in args or 'primitives' in args):
         raise ValueError('Choose Glance without a source or primitives')
     if 'source' in args and 'primitives' in args:

@@ -51,7 +51,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
     if not models:
         (temp / 'porcelain.clay.obj').write_bytes((ROOT / 'porcelain.clay.obj').read_bytes())
     if models:
-        for clip in ('ink-dancer.glb','glance.glb'):
+        for clip in ('ink-dancer.glb','glance.glb','kingfisher.glb'):
             (temp / clip).write_bytes((ROOT / clip).read_bytes())
         files = []
         for record in (ROOT / 'tests/models.txt').read_text().splitlines():
