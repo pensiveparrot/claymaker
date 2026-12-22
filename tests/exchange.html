@@ -273,5 +273,18 @@ test('Polish levels peaks or fills valleys without moving the other side',()=>{
   assert(fill[2]===p[2]&&fill[5]>p[5]&&fill[5]<0&&fill[8]===p[8]);
   assert(Math.abs(run(.5)[2]-(cut[2]+p[2])/2)<1e-6);
 });
+test('OFF comments, source placement, quad and invalid counts',()=>{
+  const text='OFF 4 1 0 # counts\r\n10 0 0\n12 0 0\n12 2 0\n10 2 0\n4 0 1 2 3';
+  const m=importOFF(text);assert(m.faces.join()==='0,1,2,0,2,3'&&obj(m).startsWith('v 10 0 0'));
+  assert(obj(importOFF(off(m)))===obj(m));
+  for(const bad of [text+'\n0',text.replace('2 3','2 4'),text.replace('10','NaN'),text.replace('4 1','65539 1'),text.slice(0,-2)]){
+    let failed=false;try{importOFF(bad)}catch(e){failed=e.message.includes('OFF')}assert(failed);
+  }
+});
+test('front selection follows view and preserves original vertex IDs',()=>{
+  const n=new Float32Array([0,0,1,0,0,-1,1,0,0]);
+  assert(frontSelection(n,[1,0,0,0,1,0,0,0,1]).join()==='0');
+  assert(frontSelection(n,[-1,0,0,0,1,0,0,0,-1],[2,1]).join()==='1');
+});
 document.title=failures.join('; ')||'PASS';
 </script>

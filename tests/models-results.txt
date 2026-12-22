@@ -1,27 +1,37 @@
-content.glb: 5972 bytes; 208 vertices; 130 triangles; max errors project/GLB/PLY/STL: 4.3561e-8 / 4.3561e-8 / 4.3561e-8 / 4.3561e-8
-CornellBox.glb: 10212 bytes; 74 vertices; 36 triangles; max errors project/GLB/PLY/STL: 0.000022888 / 0.000022888 / 0.000022888 / 0.000022888
-teapot.obj: 152604 bytes; 1292 vertices; 2464 triangles; max errors project/GLB/PLY/STL: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7
-AnisotropyDiscTest.glb: 541360 bytes; 3279 vertices; 2788 triangles; max errors project/GLB/PLY/STL: 1.5219e-7 / 1.5219e-7 / 1.5219e-7 / 1.5219e-7
-cakeBirthday.glb: 99476 bytes; 2436 vertices; 1332 triangles; max errors project/GLB/PLY/STL: 1.9917e-8 / 1.9917e-8 / 1.9917e-8 / 1.9917e-8
-pirate.obj: 368962 bytes; 2889 vertices; 5010 triangles; max errors project/GLB/PLY/STL: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7
-RocketShip.glb: 58468 bytes; 1464 vertices; 732 triangles; max errors project/GLB/PLY/STL: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8
-mushroom.glb: 6080 bytes; 93 vertices; 80 triangles; max errors project/GLB/PLY/STL: 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 7.4506e-9
-rounded_cube.obj: 44150 bytes; 294 vertices; 584 triangles; max errors project/GLB/PLY/STL: 0.0000 / 0.0000 / 0.0000 / 0.0000
-temp_tower-step.stl: 129284 bytes; 1292 vertices; 2584 triangles; max errors project/GLB/PLY/STL: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073
-projection.stl: 732555 bytes; 2084 vertices; 4160 triangles; max errors project/GLB/PLY/STL: 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.5367e-7
-ceiling.glb: 1117612 bytes; 4 vertices; 2 triangles; max errors project/GLB/PLY/STL: 2.9802e-8 / 2.9802e-8 / 2.9802e-8 / 2.9802e-8
-Box.glb: 1664 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL: 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16
-BoxVertexColors.glb: 1924 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL: 0.0000 / 0.0000 / 0.0000 / 0.0000
-Duck.glb: 120484 bytes; 2399 vertices; 4212 triangles; max errors project/GLB/PLY/STL: 8.2782e-8 / 8.2782e-8 / 8.2782e-8 / 8.2782e-8
+decimated-knight.off: 40307 bytes; 502 vertices; 1000 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.3281e-8
+camelhead.off: 766702 bytes; 11381 vertices; 22704 triangles; max errors project/GLB/PLY/STL/OFF: 3.0437e-8 / 3.0437e-8 / 3.0437e-8 / 3.0437e-8 / 1.4896e-8
+3holes.off: 212841 bytes; 3596 vertices; 7200 triangles; max errors project/GLB/PLY/STL/OFF: 4.4601e-8 / 4.4601e-8 / 4.4601e-8 / 4.4601e-8 / 1.4896e-8
+bunny.off: 226247 bytes; 3485 vertices; 6966 triangles; max errors project/GLB/PLY/STL/OFF: 9.5739e-9 / 9.5739e-9 / 9.5739e-9 / 9.5739e-9 / 2.3208e-9
+fandisk.off: 477766 bytes; 6475 vertices; 12946 triangles; max errors project/GLB/PLY/STL/OFF: 5.9601e-8 / 5.9601e-8 / 5.9601e-8 / 5.9601e-8 / 2.9801e-8
+finger.off: 260287 bytes; 4033 vertices; 8062 triangles; max errors project/GLB/PLY/STL/OFF: 1.4795e-8 / 1.4795e-8 / 1.4795e-8 / 1.4795e-8 / 1.4795e-8
+casting.off: 326682 bytes; 5096 vertices; 10224 triangles; max errors project/GLB/PLY/STL/OFF: 1.4900e-8 / 1.4900e-8 / 1.4900e-8 / 1.4900e-8 / 1.4900e-8
+twirl.off: 318700 bytes; 5201 vertices; 10402 triangles; max errors project/GLB/PLY/STL/OFF: 8.9270e-7 / 8.9270e-7 / 8.9270e-7 / 8.9270e-7 / 4.1977e-7
+sharp_sphere.off: 648170 bytes; 10443 vertices; 20882 triangles; max errors project/GLB/PLY/STL/OFF: 7.8455e-7 / 7.8455e-7 / 7.8455e-7 / 7.8455e-7 / 3.1768e-7
+content.glb: 5972 bytes; 208 vertices; 130 triangles; max errors project/GLB/PLY/STL/OFF: 4.3561e-8 / 4.3561e-8 / 4.3561e-8 / 4.3561e-8 / 1.4901e-8
+CornellBox.glb: 10212 bytes; 74 vertices; 36 triangles; max errors project/GLB/PLY/STL/OFF: 0.000022888 / 0.000022888 / 0.000022888 / 0.000022888 / 0.0000082254
+teapot.obj: 152604 bytes; 1292 vertices; 2464 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 7.7454e-8
+AnisotropyDiscTest.glb: 541360 bytes; 3279 vertices; 2788 triangles; max errors project/GLB/PLY/STL/OFF: 1.5219e-7 / 1.5219e-7 / 1.5219e-7 / 1.5219e-7 / 9.3866e-8
+cakeBirthday.glb: 99476 bytes; 2436 vertices; 1332 triangles; max errors project/GLB/PLY/STL/OFF: 1.9917e-8 / 1.9917e-8 / 1.9917e-8 / 1.9917e-8 / 9.4872e-9
+pirate.obj: 368962 bytes; 2889 vertices; 5010 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 8.7080e-8
+RocketShip.glb: 58468 bytes; 1464 vertices; 732 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.1237e-8
+mushroom.glb: 6080 bytes; 93 vertices; 80 triangles; max errors project/GLB/PLY/STL/OFF: 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 7.4506e-9 / 1.3039e-8
+rounded_cube.obj: 44150 bytes; 294 vertices; 584 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+temp_tower-step.stl: 129284 bytes; 1292 vertices; 2584 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073 / 9.5367e-7
+projection.stl: 732555 bytes; 2084 vertices; 4160 triangles; max errors project/GLB/PLY/STL/OFF: 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 5.9605e-7
+ceiling.glb: 1117612 bytes; 4 vertices; 2 triangles; max errors project/GLB/PLY/STL/OFF: 2.9802e-8 / 2.9802e-8 / 2.9802e-8 / 2.9802e-8 / 1.4901e-8
+Box.glb: 1664 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16 / 1.1102e-16
+BoxVertexColors.glb: 1924 bytes; 24 vertices; 12 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+Duck.glb: 120484 bytes; 2399 vertices; 4212 triangles; max errors project/GLB/PLY/STL/OFF: 8.2782e-8 / 8.2782e-8 / 8.2782e-8 / 8.2782e-8 / 2.4651e-8
 CesiumMilkTruck.glb: expected rejection: GLB: use an uncompressed static glTF 2.0 mesh.
 Spider_binary.stl: 56 of 1368 triangles have repeated corners; compare remaining triangles only.
-Spider_binary.stl: 68484 bytes; 722 vertices; 1312 triangles; max errors project/GLB/PLY/STL: 0.0000 / 0.0000 / 0.0000 / 0.0000
-WaltHead.obj: 1071914 bytes; 8146 vertices; 16160 triangles; max errors project/GLB/PLY/STL: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073
-Lucy100k.ply: 1900227 bytes; 50002 vertices; 100000 triangles; max errors project/GLB/PLY/STL: 0.000030518 / 0.000030518 / 0.000030518 / 0.000030518
-featuretype.STL: 173884 bytes; 2010 vertices; 3476 triangles; max errors project/GLB/PLY/STL: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7
-bunny.ply: 658744 bytes; 8171 vertices; 16301 triangles; max errors project/GLB/PLY/STL: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8
-box.STL: 447784 bytes; 4455 vertices; 8954 triangles; max errors project/GLB/PLY/STL: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7
-armadillo.obj: 4036311 bytes; 43243 vertices; 86482 triangles; max errors project/GLB/PLY/STL: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8
-spot.obj: 330624 bytes; 2930 vertices; 5856 triangles; max errors project/GLB/PLY/STL: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7
-Additional generated Dragon Duel: 130464 triangles; max errors project/GLB/PLY/STL: 0.0000 / 0.0000 / 0.0000 / 0.0000
-23 models; 92 geometry comparisons; 1 expected rejection. PASS
+Spider_binary.stl: 68484 bytes; 722 vertices; 1312 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+WaltHead.obj: 1071914 bytes; 8146 vertices; 16160 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000019073 / 0.0000016643
+Lucy100k.ply: 1900227 bytes; 50002 vertices; 100000 triangles; max errors project/GLB/PLY/STL/OFF: 0.000030518 / 0.000030518 / 0.000030518 / 0.000030518 / 0.000023794
+featuretype.STL: 173884 bytes; 2010 vertices; 3476 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 5.9605e-8
+bunny.ply: 658744 bytes; 8171 vertices; 16301 triangles; max errors project/GLB/PLY/STL/OFF: 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 1.4901e-8 / 9.4315e-9
+box.STL: 447784 bytes; 4455 vertices; 8954 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.0702e-7
+armadillo.obj: 4036311 bytes; 43243 vertices; 86482 triangles; max errors project/GLB/PLY/STL/OFF: 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 5.9605e-8 / 4.3961e-8
+spot.obj: 330624 bytes; 2930 vertices; 5856 triangles; max errors project/GLB/PLY/STL/OFF: 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 1.1921e-7 / 7.5907e-8
+Additional generated Dragon Duel: 130464 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
+Assimp OFF cross-check: max AssJSON error 0.000522347 vs raw OFF coordinates
+32 models; 160 geometry comparisons; 1 expected rejection. PASS

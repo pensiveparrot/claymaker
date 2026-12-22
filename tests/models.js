@@ -1,6 +1,36 @@
 'use strict';
 // Independently expand triangle corners in source space, including GLB parents.
+let assimp,assimpError=0;
+function offCorners(text){
+  const files=new assimp.FileList();files.AddFile('model.off',new TextEncoder().encode(text));
+  const result=assimp.ConvertFileList(files,'assjson');
+  try{
+    if(!result.IsSuccess())throw Error('Assimp rejected OFF');
+    // Independent token-level reference for these triangle-only fixtures.
+    // Compare Assimp's expanded stream before using full precision numbers.
+    const [magic,...fields]=text.trim().split(/\s+/),values=fields.map(Number);
+    const [points,count]=values,start=3+points*3;
+    if(magic!=='OFF'||start+4*count!==values.length)throw Error('Unexpected OFF layout');
+    const scene=JSON.parse(new TextDecoder().decode(result.GetFile(0).GetContent()));
+    const corners=new Float64Array(count*9);let cursor=0,triangle=0;
+    for(const {vertices,faces} of scene.meshes)for(const face of faces){
+      const row=start+4*triangle++;
+      if(face.length!==3||values[row]!==3)throw Error('Expected OFF triangles');
+      for(let j=0;j<3;j++)for(let k=0;k<3;k++){
+        const x=values[3+3*values[row+1+j]+k],actual=vertices[3*face[j]+k];
+        // Half a unit in the sixth significant digit, plus float conversion.
+        const limit=.5*10**(Math.floor(Math.log10(Math.abs(x)))-5)+Math.abs(x)*2e-7;
+        const error=Math.abs(x-actual);
+        if(!(error<=limit))throw Error(`Assimp OFF corner ${cursor}: ${actual} vs ${x}`);
+        assimpError=Math.max(assimpError,error);corners[cursor++]=x;
+      }
+    }
+    if(cursor!==corners.length)throw Error('Assimp OFF corner count');
+    return corners;
+  }finally{result.delete();files.delete()}
+}
 async function corners(ext,bytes){
+  if(ext==='off')return offCorners(bytes);
   let root;
   if(ext==='glb')root=(await new Promise((resolve,reject)=>new THREE.GLTFLoader().parse(bytes,'',resolve,reject))).scene;
   else if(ext==='obj')root=new THREE.OBJLoader().parse(bytes);
@@ -30,18 +60,19 @@ async function exchange(model,reference){
   const project=encode(model),restored=decode(project);
   if(encode(restored)!==project)throw Error('project changed after reopening');
   const errors=[];
-  for(const [format,data] of [['obj',project],['glb',binaryGLB(restored,[.5,.5,.5])],['ply',binaryPLY(restored,[.5,.5,.5])],['stl',binarySTL(restored)]]){
+  for(const [format,data] of [['obj',project],['glb',binaryGLB(restored,[.5,.5,.5])],['ply',binaryPLY(restored,[.5,.5,.5])],['stl',binarySTL(restored)],['off',off(restored)]]){
     errors.push(compare(reference,await corners(format,data)));
   }
   return errors.join(' / ');
 }
 async function runModels(){
+  assimp=await assimpjs({wasmBinary});
   const files=await (await fetch('files.json')).json(),lines=[];
   let passed=0,rejected=0;
   for(const name of files){
     try{
       const bytes=await (await fetch(name)).arrayBuffer(),ext=name.split('.').pop().toLowerCase();
-      const input=ext==='obj'?new TextDecoder().decode(bytes):bytes;
+      const input=ext==='obj'||ext==='off'?new TextDecoder().decode(bytes):bytes;
       if(name==='CesiumMilkTruck.glb'){
         try{importGLB(bytes)}catch(e){
           if(!e.message.includes('static glTF'))throw e;
@@ -49,7 +80,7 @@ async function runModels(){
         }
         throw Error('animation silently discarded');
       }
-      const model=({obj:importOBJ,ply:importPLY,stl:importSTL,glb:importGLB})[ext](input);
+      const model=({obj:importOBJ,off:importOFF,ply:importPLY,stl:importSTL,glb:importGLB})[ext](input);
       if(ext==='glb'&&new Set(model.faces).size!==model.weights.length)throw Error(`${model.weights.length-new Set(model.faces).size} unreferenced GLB vertices`);
       let reference=await corners(ext,input);
       if(name==='Spider_binary.stl'){
@@ -65,14 +96,15 @@ async function runModels(){
         reference=valid;
       }
       const errors=await exchange(model,reference);
-      lines.push(`${name}: ${bytes.byteLength} bytes; ${model.weights.length} vertices; ${model.faces.length/3} triangles; max errors project/GLB/PLY/STL: ${errors}`);
+      lines.push(`${name}: ${bytes.byteLength} bytes; ${model.weights.length} vertices; ${model.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${errors}`);
       passed++;
     }catch(e){lines.push(`${name}: FAIL ${e.message}`)}
   }
   const duel=dragonDuel(),reference=new Float32Array(3*duel.faces.length);
   duel.faces.forEach((v,i)=>{for(let k=0;k<3;k++)reference[3*i+k]=duel.p[3*v+k]});
-  lines.push(`Additional generated Dragon Duel: ${duel.faces.length/3} triangles; max errors project/GLB/PLY/STL: ${await exchange(duel,reference)}`);
-  lines.push(`${passed} models; ${4*passed} geometry comparisons; ${rejected} expected rejection. ${passed===files.length-1&&rejected===1?'PASS':'FAIL'}`);
+  lines.push(`Additional generated Dragon Duel: ${duel.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${await exchange(duel,reference)}`);
+  lines.push(`Assimp OFF cross-check: max AssJSON error ${assimpError.toPrecision(6)} vs raw OFF coordinates`);
+  lines.push(`${passed} models; ${5*passed} geometry comparisons; ${rejected} expected rejection. ${passed===files.length-1&&rejected===1?'PASS':'FAIL'}`);
   return lines.join('\n');
 }
 runModels().catch(e=>'FAIL '+e.stack).then(body=>fetch('/report',{method:'POST',body}));

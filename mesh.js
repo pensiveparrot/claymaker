@@ -194,6 +194,50 @@ function importOBJ(text){
   return importedMesh(p,faces,lo,hi,colors);
 }
 const decimalField=/^[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[-+]?\d+)?$/i;
+// Geometry-only ASCII OFF. Keep one record at a time, with bounded counts
+// before allocation. Indices are absolute and zero-based (unlike OBJ).
+function importOFF(text){
+  const lines=text.matchAll(/[^\r\n]+/g);
+  function next(){
+    let item;
+    while(!(item=lines.next()).done){
+      const line=item.value[0].split('#',1)[0].trim();
+      if(line.length>4096)throw Error('OFF record too long.');
+      if(line)return line.split(/\s+/);
+    }
+    return [];
+  }
+  const header=next();
+  if(header.shift()!=='OFF')throw Error('Expected plain ASCII OFF.');
+  const counts=header.length?header:next();
+  const [vertices,polygons]=counts.map(Number);
+  if(counts.length!==3||!counts.every(x=>/^\d+$/.test(x))||vertices<3||vertices>65538||polygons<1||polygons>131072)throw Error('Invalid or oversized OFF counts.');
+  const p=[],faces=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(let i=0;i<vertices;i++){
+    const fields=next();
+    if(fields.length!==3)throw Error('Expected XYZ only in OFF vertex '+(i+1)+'.');
+    for(let k=0;k<3;k++){
+      const x=Number(fields[k]);
+      if(!decimalField.test(fields[k])||!Number.isFinite(x)||Math.abs(x)>1e12)throw Error('Invalid OFF coordinate.');
+      p.push(x);lo[k]=Math.min(lo[k],x);hi[k]=Math.max(hi[k],x);
+    }
+  }
+  for(let i=0;i<polygons;i++){
+    const fields=next(),[size,...ids]=fields.map(Number);
+    if((size!==3&&size!==4)||ids.length!==size||!fields.every(x=>/^\d+$/.test(x))||ids.some(id=>id>=vertices)||new Set(ids).size!==size)throw Error('Expected indexed OFF triangle or quad at face '+(i+1)+'.');
+    faces.push(ids[0],ids[1],ids[2]);
+    if(size===4)faces.push(ids[0],ids[2],ids[3]);
+    if(faces.length>393216)throw Error('OFF exceeds 131,072 triangles.');
+  }
+  if(next().length)throw Error('Unexpected trailing OFF data.');
+  return importedMesh(p,faces,lo,hi);
+}
+function off({p,faces,levels}){
+  const coord=sourceCoordinates(p,levels),lines=['OFF',`${p.length/3} ${faces.length/3} 0`];
+  for(let i=0;i<p.length;i+=3)lines.push(`${coord(i)} ${coord(i+1)} ${coord(i+2)}`);
+  for(let i=0;i<faces.length;i+=3)lines.push(`3 ${faces[i]} ${faces[i+1]} ${faces[i+2]}`);
+  return lines.join('\n')+'\n';
+}
 // Stream exactly one ASCII solid; never accept a partial last triangle.
 function* asciiFacets(bytes){
   const lines=new TextDecoder().decode(bytes).matchAll(/[^\r\n]+/g);
@@ -838,6 +882,16 @@ function rebuildParts(mesh,id,axis=-1,shift=0){
   });
   return atLevel({positions,weights,paint,levels},mesh.level);
 }
+// A positive view-space Z normal faces the orthographic camera. This is
+// independent of occlusion and uses the same column-major matrix as picking.
+function frontSelection(n,rotation,part=null){
+  const count=part?part.length:n.length/3,ids=[];
+  for(let j=0;j<count;j++){
+    const v=part?part[j]:j,i=3*v;
+    if(n[i]*rotation[2]+n[i+1]*rotation[5]+n[i+2]*rotation[8]>0)ids.push(v);
+  }
+  return ids;
+}
 // A Move drag always deforms the same points relative to its starting mesh.
 function moveSelection(p,center,radius,group,part=null){
   const stamps=group.matrices.map(m=>mapped(m,center)),ids=[];
@@ -876,8 +930,11 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   if(tool==='Smooth'||relax) {
     links=smoothLinks(faces,mask.length);
     links.original??=new Float32Array(p.length);
-    if(subset){
-      for(const a of subset)for(let k=0;k<3;k++)links.original[3*a+k]=p[3*a+k];
+    // Facing is an edit filter, not an adjacency boundary: a silhouette
+    // point may read a neighbor that is itself ineligible for editing.
+    const neighborhood=stroke?.frontOnly?stroke.partPatch?.vertices:subset;
+    if(neighborhood){
+      for(const a of neighborhood)for(let k=0;k<3;k++)links.original[3*a+k]=p[3*a+k];
     }else links.original.set(p);
   }
   const directions=(plane||delta)&&group.matrices.map(m=>mapped(m,plane||delta));

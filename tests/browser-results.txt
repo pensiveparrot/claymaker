@@ -4,6 +4,6 @@ Move bytes (partial/full): 29040/393264
 index.html?test 660,760 PASS
 Move bytes (partial/full): 48480/393264
 index.html?test#duel 1280,820 PASS
-59 checks / 65528 vertices / 130464 triangles / 148 parts / 10266861 project bytes
+74 checks / 65528 vertices / 130464 triangles / 148 parts / 10264211 project bytes
 index.html?test#duel 660,760 PASS
-59 checks / 65528 vertices / 130464 triangles / 148 parts / 10268739 project bytes
+74 checks / 65528 vertices / 130464 triangles / 148 parts / 10264951 project bytes

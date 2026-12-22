@@ -199,11 +199,11 @@ dialog form{display:flex;justify-content:flex-end;gap:8px;margin-top:20px}
 #capture p{color:#b9bec9;font-size:12px;line-height:1.5}
 #capture output{font-size:15px}
 #exportGLB{border-color:#89563f;background:#402f2b;color:var(--accent)}
-#openSheet,#exportSTL{margin-top:7px;border-color:#43464e}
+#openSheet,#exportOFF,#exportSTL{margin-top:7px;border-color:#43464e}
 #geometryTitle{border-top:1px solid var(--line);padding-top:16px;margin-top:18px}
-#stayOnPart,#reverseStroke{width:100%;margin-bottom:7px;padding:6px;font-size:12px}
-#stayOnPart:not([hidden]),#reverseStroke:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:34px}
-#stayOnPart span,#reverseStroke span{font-weight:600}
+#frontOnly,#stayOnPart,#reverseStroke{width:100%;margin-bottom:7px;padding:6px;font-size:12px}
+#frontOnly:not([hidden]),#stayOnPart:not([hidden]),#reverseStroke:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:34px}
+#frontOnly span,#stayOnPart span,#reverseStroke span{font-weight:600}
 #capture #stlCount{font-size:13px}
 #reverseStroke[aria-pressed=true]{border-color:#ea8888;color:#ffbaba;background:#512a32}
 #sheetDialog{width:fit-content;max-width:96vw;padding:0;overflow:auto}

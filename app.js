@@ -77,7 +77,7 @@ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
 let mesh,n,view,rotation,scale,panX,panY,yaw=0,pitch=0,zoom=1;
 // Bits follow the vertex attribute buffer order: position, normal, mask, RGBA.
 const GEOMETRY=3,MASK=4,PAINT=8;
-let brush='Standard',drag=null,queued=false,dirty=0,pendingRanges=null,partLock=false;
+let brush='Standard',drag=null,queued=false,dirty=0,pendingRanges=null,partLock=false,frontOnly=false;
 let mirrors=1,radial=false,radialAxis=2,symmetry=symmetryGroup(1);
 let maskShape='Brush',subtractMask=false,maskVisible=true;
 let stampTarget='Relief';
@@ -190,7 +190,7 @@ function controls(){
   $('relaxHelp').hidden=brush!=='Relax';
   $('polishHelp').hidden=brush!=='Polish';
   if(brush==='Polish')$('polishHelp').textContent=reversed({},brush)?'Fill valleys below the local plane. Turn Reverse off to trim peaks.':'Trim peaks above the local plane. Reverse to fill valleys.';
-  $('stayOnPart').hidden=regionActive();
+  $('stayOnPart').hidden=$('frontOnly').hidden=regionActive();
   for(const item of $('brushes').children)item.setAttribute('aria-pressed',item.textContent===brush);
   $('stampTools').hidden=brush!=='Stamp';
   $('paintTools').hidden=brush!=='Paint'&&!(brush==='Stamp'&&stampTarget==='Paint');
@@ -215,6 +215,7 @@ function controls(){
   if(island)mode='Island · '+$('partAction').selectedOptions[0].textContent;
   if(brush==='Move')mode='Move · '+$(moveMode).textContent+(fineMove?' · ¼ speed':'');
   if(!regionActive()&&partLock)mode+=' · One part';
+  if(!regionActive()&&frontOnly)mode+=' · Front';
   $('status').textContent=preview?'Preview  /  '+preview.kind:mode+(count>1&&!island?'  /  '+symLabel:'')+(maskVisible?'':'  /  Mask hidden');
 }
 function install(data){
@@ -603,6 +604,12 @@ function setPartLock(enabled){
   $('stayOnPart').setAttribute('aria-pressed',partLock);
   $('stayOnPart').firstElementChild.textContent=partLock?'On':'Off';
 }
+$('frontOnly').onclick=()=>{
+  frontOnly=!frontOnly;
+  $('frontOnly').setAttribute('aria-pressed',frontOnly);
+  $('frontOnly').firstElementChild.textContent=frontOnly?'On':'Off';
+  controls();notify(frontOnly?'Back-facing points protected. This does not hide overlapping parts.':'Strokes can reach both sides.');
+};
 $('stayOnPart').onclick=()=>{
   setPartLock(!partLock);
   controls();notify(partLock?'Strokes affect only the connected part where they start.':'Strokes can affect nearby parts.');
@@ -669,21 +676,31 @@ canvas.onpointerdown=e=>{
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:reversed(e,tool)?-1:1};
   if(center){
     drag.before=snapshot(mesh);drag.pressure=strokePressure(e);showForce(e);
+    const allLevels=tool==='Paint'||(tool==='Stamp'&&stampTarget==='Paint');
     if(selection){
       const {groups,labels}=meshIslands(mesh),id=labels[selection.vertex];
       if(groups.length>1){
         drag.partPatch=islandPatch(mesh,id);
         drag.surface={id,labels};
-        const allLevels=tool==='Paint'||(tool==='Stamp'&&stampTarget==='Paint');
-        const ids=allLevels?groups[id]:drag.partPatch.vertices;
-        drag.partIds=ids;drag.indexForStroke=()=>ids;
+        drag.partIds=allLevels?groups[id]:drag.partPatch.vertices;
       }
     }
+    if(frontOnly){
+      // Freeze facing once, so changing normals cannot switch sides mid-stroke.
+      let facing=n;
+      if(allLevels&&mesh.level!==mesh.levels.length-1){
+        const fine=atLevel(mesh,mesh.levels.length-1);
+        facing=new Float32Array(fine.p.length);
+        normals(fine,facing,drag.surface?islandPatch(fine,drag.surface.id):null);
+      }
+      drag.frontOnly=true;drag.partIds=frontSelection(facing,rotation,drag.partIds);
+    }
+    if(drag.partIds)drag.indexForStroke=()=>drag.partIds;
     if(tool==='Stamp'){beginStamp(e);return}
     if(tool==='Move'||tool==='Layer')drag.fixedRadius=radius()/scale;
     if(tool==='Move'){
       drag.mode=moveMode;drag.gain=fineMove ? .25 : 1;
-      drag.ids=moveSelection(mesh.p,center,drag.fixedRadius,symmetry,drag.partPatch?.vertices);
+      drag.ids=moveSelection(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds);
       drag.patch=drag.partPatch||normalPatch(mesh,drag.ids);
     }
     if(tool==='Layer'){
@@ -793,7 +810,7 @@ function notify(message,error=false){
 }
 // Writers consume the same mesh contract; project writers can use all levels.
 const geometryWriters=[['save','.clay.obj',encode],['exportObj','.obj',obj],
-  ['exportSTL','.stl',binarySTL],['exportPLY','.ply',data=>binaryPLY(data,clay)],
+  ['exportOFF','.off',off],['exportSTL','.stl',binarySTL],['exportPLY','.ply',data=>binaryPLY(data,clay)],
   ['exportGLB','.glb',data=>binaryGLB(data,clay)]];
 function exportGeometry(data,[,suffix,write]){
   const name=(data.levels[0].name||'Sculpt')+suffix;
@@ -817,6 +834,7 @@ importDialog.onclose=()=>{pendingImport=null};
 const meshReaders={
   glb:{title:'Binary glTF 2.0',read:importGLB,binary:true},
   obj:{title:'Wavefront OBJ',read:importOBJ},
+  off:{title:'Object File Format · OFF',read:importOFF},
   stl:{title:'STL',read:importSTL,binary:true},
   ply:{title:'PLY 1.0',read:importPLY,binary:true}
 };
@@ -849,7 +867,7 @@ async function openModel(file){
     if(project){
       try{data=decode(text)}catch{throw Error('Invalid Claymaker project. Check the original file.')}
     }else{
-      if(!reader)throw Error('Choose a project, OBJ, GLB, STL or PLY file.');
+      if(!reader)throw Error('Choose a project, OBJ, GLB, OFF, STL or PLY file.');
       data=reader.read(bytes??text);
     }
     const name=file.name.replace(/(\.clay)?\.[^.]+$/i,'')||'Sculpt';

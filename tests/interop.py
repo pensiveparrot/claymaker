@@ -50,7 +50,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             files.append(name)
         (temp / 'files.json').write_text(json.dumps(files))
     for package, digest in SCRIPTS.items():
-        if models and (not package.startswith('three@') or '/exporters/' in package):
+        if models and (package.startswith('babylon') or '/exporters/' in package):
             continue
         data = download('https://cdn.jsdelivr.net/npm/' + package, digest)
         path = temp / Path(package).name

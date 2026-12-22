@@ -203,7 +203,7 @@ try {
   check(separate.name.endsWith('-part-2.clay.obj')&&extracted.weights.length===6&&extracted.weights.every(Boolean)&&extracted.level===0,'export selected editable part');
   try{
     download=(name,data)=>separate={name,data};
-    for(const [suffix,read] of [['.obj',importOBJ],['.stl',importSTL],['.ply',importPLY],['.glb',importGLB]]){
+    for(const [suffix,read] of [['.obj',importOBJ],['.off',importOFF],['.stl',importSTL],['.ply',importPLY],['.glb',importGLB]]){
       $('partFormat').value=suffix;$('exportPart').click();
       check(separate.name.endsWith('-part-2'+suffix)&&obj(read(separate.data))===obj(extracted),'active part export '+suffix);
     }
@@ -229,6 +229,18 @@ try {
   $('islandShape').click();$('clearMask').click();stroke(scale*.48,{ctrlKey:true});
   check(mesh.mask.slice(9).some(Boolean)&&!mesh.mask.slice(0,9).some(Boolean),'temporary Ctrl mask brush respects part lock');
   $('stayOnPart').click();
+  $('maskShapes').firstElementChild.click();
+  const shell=subdivide(importOBJ('v -1 -1 0\nv 1 -1 0\nv 0 1 0\nv -1 -1 .02\nv 1 -1 .02\nv 0 1 .02\nf 1 3 2\nf 4 5 6'));
+  replace(shell,'Thin shell');selectRegion([[.48,0]]);
+  check(mesh.mask.slice(6,9).some(Boolean)&&mesh.mask.slice(9).some(Boolean),'through brush baseline');$('undo').click();
+  $('frontOnly').click();selectRegion([[.48,0]]);
+  check(mesh.mask.slice(9).some(Boolean)&&!mesh.mask.slice(0,9).some(Boolean),'front-only mask skips back surface');$('undo').click();
+  $('lower').click();$('paintBrush').click();selectRegion([[.48,0]]);
+  check(mesh.paint.slice(36).some(Boolean)&&!mesh.paint.slice(0,36).some(Boolean),'front paint includes detail on lowered cage');
+  $('undo').click();$('higher').click();$('moveBrush').click();
+  const frozenShell=mesh.positions.slice();stroke(.48*scale);
+  check(mesh.positions.slice(27).some((v,i)=>v!==frozenShell[i+27])&&mesh.positions.slice(0,27).every((v,i)=>v===frozenShell[i]),'front-only Move leaves thin back intact');
+  $('frontOnly').click();$('islandShape').click();
   $('partAction').value='add';jumpTo(0);check(!$('islandExample').hidden,'example offered on single part');
   check($('removePart').disabled,'last part protected');
   $('islandExample').click();check(meshIslands(mesh).groups.length===11&&$('islandExample').hidden,'multipart example');
@@ -529,6 +541,9 @@ try {
       $('undo').click();check(encode(mesh)===previous,'undo STL import');
       await openModel(new File(['solid empty'],'bad.stl'));
       check(!importDialog.open&&encode(mesh)===previous,'invalid STL keeps sculpt');
+      await openModel(new File([off(legacy)],'source.OFF'));
+      check(importDialog.open&&!$('offNotes').hidden&&$('colorOption').hidden,'OFF review');
+      $('confirmImport').click();check(obj(mesh)===obj(legacy),'OFF confirmation');$('undo').click();
       const plyFile=new File([binaryPLY(legacy,[1,0,0])],'painted.PLY');
       await openModel(plyFile);
       check(importDialog.open&&!$('plyNotes').hidden&&$('keepColors').checked,'PLY review');

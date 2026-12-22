@@ -41,20 +41,24 @@ async function liveDuel(report){
     touch('pointerdown',21);verify(!!drag?.partPatch,'touch started');touch('pointerdown',22);
     verify(drag?.tool==='Gesture','two-finger takeover');touch('pointerup',21);touch('pointerup',22);
     verify(!drag&&past.length===start&&encode(mesh)===baseline&&verifyGPU(),'touch rollback');
+    $('frontOnly').click();
+    verify($('frontOnly').getAttribute('aria-pressed')==='true','front filtering enabled');
     const brushes=Array.from($('brushes').children,b=>b.textContent).filter(name=>name!=='Mask');
     brushes.push('Mask');
     verify(brushes.includes('Polish'),'Polish available');
     for(const name of brushes){
       choose(name);report.textContent=`Dragon Duel · ${changed+1}/${brushes.length} · ${name}`;
       await new Promise(resolve=>setTimeout(resolve,220));
-      const before=snapshot(mesh);
+      const before=snapshot(mesh),startNormals=n.slice();
       const sample=(x,y,p)=>({...pointer(x,y,p),pointerType:name==='Stamp'?'mouse':'pen'});
       canvas.onpointerdown(sample(-.64,.13,.3));
       verify(!!drag?.partPatch,name+' locked start');
       const selected=drag.partPatch.vertices;
+      const front=new Set(selected.filter(v=>startNormals[3*v+2]>0));
+      verify(front.size>0&&front.size<selected.length,name+' tests both orientations');
       for(let i=1;i<=12;i++)canvas.onpointermove(sample(-.64+i*.009,.13+i*.002,.3+i*.05));
       canvas.onpointerup({...sample(-.532,.154,.9),type:'pointerup'});
-      const ids=new Set(selected),stride=name==='Paint'?4:name==='Mask'?1:3;
+      const ids=front,stride=name==='Paint'?4:name==='Mask'?1:3;
       const field=name==='Paint'?'paint':name==='Mask'?'weights':'positions';
       let edits=0;
       for(let i=0;i<mesh[field].length;i++)if(mesh[field][i]!==before[field][i]){
@@ -65,11 +69,11 @@ async function liveDuel(report){
       verify(verifyGPU(),name+' WebGL data');changed++;
     }
     verify(past.length===start+changed,'one undo step per stroke');
-    report.textContent='Dragon Duel · Checking project, GLB, PLY, STL and OBJ…';
+    report.textContent='Dragon Duel · Checking project, GLB, PLY, STL, OFF and OBJ…';
     await new Promise(resolve=>setTimeout(resolve,220));
     const edited=encode(mesh);
     verify(encode(decode(edited))===edited,'edited project');
-    for(const [name,write,read] of [['GLB',binaryGLB,importGLB],['PLY',binaryPLY,importPLY],['STL',binarySTL,importSTL],['OBJ',obj,importOBJ]]){
+    for(const [name,write,read] of [['GLB',binaryGLB,importGLB],['PLY',binaryPLY,importPLY],['STL',binarySTL,importSTL],['OBJ',obj,importOBJ],['OFF',off,importOFF]]){
       const file=write(mesh,name==='OBJ'?null:clay),back=read(file);
       const xyz=sourceCoordinates(back.p,back.levels);
       verify(back.faces.length===mesh.faces.length&&mesh.faces.every((v,i)=>{

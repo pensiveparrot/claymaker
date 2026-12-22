@@ -1,6 +1,6 @@
 # ClayMaker
 
-A digital sculpting prototype that runs locally in your browser. Start with a shape or import an OBJ, GLB, STL or PLY, sculpt with a mouse, pen, touch, or keyboard, and take the mesh into another 3D app.
+A digital sculpting prototype that runs locally in your browser. Start with a shape or import an OBJ, GLB, OFF, STL or PLY, sculpt with a mouse, pen, touch, or keyboard, and take the mesh into another 3D app.
 
 ## Why I made ClayMaker
 
@@ -30,13 +30,13 @@ ClayMaker is designed with interoperability in mind. ClayMaker clayfiles should 
 | Vertices | 65,528 of 65,538 allowed |
 | Triangles | 130,464 of 131,072 allowed |
 | Connected painted parts | 148 |
-| Desktop, 1280 × 820 | 59/59 checks passed |
-| Compact, 660 × 760 | 59/59 checks passed |
+| Desktop, 1280 × 820 | 74/74 checks passed |
+| Compact, 660 × 760 | 74/74 checks passed |
 | Edited project | About 10.27 MB; stroke footprint varies with viewport size |
 
-**What did those checks prove?** [The live test](tests/duel.js) opens the example through the New panel. It exercises **all 13 brushes** through the canvas handlers. Synthetic pen strokes vary pressure on Standard, Move, Clay, Layer, Crease, Smooth, Relax, Mask, Pinch, Flatten, Polish and Paint. Stamp uses mouse input. Before those strokes, the test starts a keyboard stroke and cancels it with Escape, then interrupts a touch stroke with a second finger. Both must restore the original project and GPU buffers without adding history. Every stroke must change its target without editing other parts. The test recomputes full normals and reads back the WebGL position, normal, mask and paint buffers after each stroke. It checks one undo step per stroke, exact undo/redo of the project text, and capacity guards for subdivision and an oversized duplicate.
+**What did those checks prove?** [The live test](tests/duel.js) opens the example through the New panel. It exercises **all 13 brushes** through the canvas handlers. Synthetic pen strokes vary pressure on Standard, Move, Clay, Layer, Crease, Smooth, Relax, Mask, Pinch, Flatten, Polish and Paint. Stamp uses mouse input. Before those strokes, the test starts a keyboard stroke and cancels it with Escape, then interrupts a touch stroke with a second finger. Both must restore the original project and GPU buffers without adding history. **Front faces only** and **Stay on part** run together. Before each stroke, the test independently checks that the target has points facing both toward and away from the camera. Every brush must change its target without editing other parts or any back-facing point. A separate [thin-shell regression](test.js) checks Mask, Paint and Move on two closely spaced sheets with opposite winding, including painting fine vertices from a coarse cage. The test recomputes full normals and reads back the WebGL position, normal, mask and paint buffers after each stroke. It checks one undo step per stroke, exact undo/redo of the project text, and capacity guards for subdivision and an oversized duplicate.
 
-The edited assembly returns through ClayMaker’s OBJ, GLB, PLY and STL readers with all triangle corners within `0.000001` model units. **Independently**, `python tests/interop.py --models` uses Three.js to read the original, unedited duel as `.clay.obj`, GLB, PLY and STL. All four streams matched the [generator](duel.js) with zero measured coordinate error ([raw results](tests/models-results.txt)). This is a correctness test, not a frame-rate guarantee or a physical tablet test.
+The edited assembly returns through ClayMaker’s OBJ, GLB, OFF, PLY and STL readers with all triangle corners within `0.000001` model units. **Independently**, `python tests/interop.py --models` uses Three.js to read the original, unedited duel as `.clay.obj`, GLB, PLY and STL, plus an OFF text reference checked against Assimp. All five full-precision streams matched the [generator](duel.js) with zero measured coordinate error ([raw results](tests/models-results.txt)). This is a correctness test, not a frame-rate guarantee or a physical tablet test.
 
 **Cost of a localized stroke:** open `tests/part-benchmark.html?duel`. On the 2,802-point skull, 80 Standard dabs plus normal recalculation took **239.30 ms** with a full scan and protective mask versus **12.30 ms** with a cached part. Final positions and normals matched exactly. These are Edge medians over seven runs after warmup, excluding picking, setup, rendering and history. The [benchmark](tests/part-benchmark.html) compares two current paths, not two application versions.
 
@@ -70,6 +70,7 @@ Open **Drafts** and click a thumbnail to restore its geometry, subdivision level
 - **Save project → `.clay.obj`** keeps subdivision levels, masks, and vertex paint for ClayMaker. Other OBJ readers see the highest-resolution mesh, even if you saved while working on a lower level.
 - **Export OBJ → `.obj`** exports only the visible subdivision level. Use this for a lighter mesh or if another app rejects the project file.
 - **Studio → Geometry → Export GLB** packages the active mesh, smooth normals and vertex colors in one binary glTF 2.0 file. Choose it for sharing a painted model without texture files. ClayMaker can reopen static single-mesh GLBs. glTF uses meters; ClayMaker writes the original coordinate values without guessing a conversion from unitless OBJ or STL.
+- **Studio → Geometry → Export OFF** writes plain ASCII OFF with zero-based triangle indices and source-space coordinates at the active subdivision level. This is geometry only. Use `.clay.obj` to keep masks, paint and subdivision levels.
 - **Studio → Geometry → Export binary STL** writes triangles and face normals at the active level in source coordinates. STL carries no units, paint, or editing data. Check scale and watertightness before printing.
 - **Paint → Export color PLY** writes active-level triangles and 8-bit vertex colors in binary little-endian PLY. Use this when your other app supports PLY vertex colors but ignores color OBJ. You can import it again as opaque paint.
 - **Paint → Export color OBJ** adds normalized RGB to each vertex of the active level. This is an optional OBJ extension. Use it only if your other app supports `v x y z r g b`.
@@ -82,6 +83,7 @@ Keep your original `.clay.obj`. ClayMaker stores editing data in OBJ comments th
 
 Drop a file onto the workspace or press **Ctrl+O**. Check the counts and select **Import mesh**. ClayMaker centers the model for sculpting and restores its scale and placement on export.
 
+- **OFF:** Plain text `OFF`, with counts on the header or next line, XYZ vertices and indexed triangles or convex quads. Blank lines and `#` comments are fine. One record per line (up to 4,096 characters before comments). No binary OFF, COFF, colors, normals or general polygons.
 - **OBJ:** Use triangles or convex quads. Quads are split into triangles. All objects become one mesh.
 - **GLB:** choose a static glTF 2.0 binary. The review reports how many mesh instances were found in its default scene. Multiple roots, nested assemblies and repeated references to the same mesh become **one sculpt** in world coordinates. Each triangle primitive contributes its own referenced vertices; coincident seams are not welded. Use **I → Select only** to pick a connected piece. Part numbers reflect connectivity, not original node names. ClayMaker applies the node transforms, including parent groups, and corrects face winding for mirrored transforms. Keep **Import vertex colors** checked to convert linear `COLOR_0` RGB to opaque paint. Materials, textures, alpha and custom normals are not imported.
 - **ASCII or binary PLY:** import indexed triangles or convex quads with optional 8-bit RGB. Leave **Import vertex colors** checked to keep the paint, or turn it off to sculpt bare geometry. Color OBJ offers the same choice. Importing is undoable.
@@ -101,10 +103,19 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 ### Downloaded models: what really came back?
 
-**24 files from 16 public repositories.** Twenty-three imported, reopened as editable projects and passed **92/92 geometry comparisons**. One unsupported animation was correctly rejected, not counted as a successful import. This suite is separate from the generated fixtures below. These are complete public sample files, not tests performed inside the original desktop software.
+**33 files from 20 public repositories.** Thirty-two imported, reopened as editable projects and passed **160/160 geometry comparisons**. One unsupported animation was correctly rejected, not counted as a successful import. This suite is separate from the generated fixtures below. These are complete public sample files, not tests performed inside the original desktop software.
 
 | Source and sample | Input | Triangles checked | Largest absolute coordinate difference¹ |
 |---|---|---:|---:|
+| [libigl decimated knight](https://github.com/libigl/libigl-tutorial-data) | OFF | 1,000 | 1.4901e−8 |
+| [libigl camel head](https://github.com/libigl/libigl-tutorial-data) | OFF | 22,704 | 3.0437e−8 |
+| [libigl three holes](https://github.com/libigl/libigl-tutorial-data) | OFF | 7,200 | 4.4601e−8 |
+| [fTetWild bunny](https://github.com/wildmeshing/fTetWild/tree/8118f810478e0e65a7bf2d8cecdc5e203a876e97/tests) | OFF | 6,966 | 9.5739e−9 |
+| [PMP fandisk](https://github.com/pmp-library/pmp-library/tree/2e24fdd5f7e178ae260b80b5496ce5073f65ef5c/data/off) | OFF | 12,946 | 5.9601e−8 |
+| [CGAL finger](https://github.com/CGAL/cgal/tree/02cfbbd49e01b7433fa6e666196a9f2df699d56e/AABB_tree/test/AABB_tree/data) | OFF | 8,062 | 1.4795e−8 |
+| [MeshLab casting](https://github.com/cnr-isti-vclab/meshlab/tree/71e7b0b53cd98f520f84cb17b31bac6f1ef947cc/sample) | OFF | 10,224 | 1.4900e−8 |
+| [MeshLab twirl](https://github.com/cnr-isti-vclab/meshlab/tree/71e7b0b53cd98f520f84cb17b31bac6f1ef947cc/sample) | OFF | 10,402 | 8.9270e−7 |
+| [MeshLab sharp sphere](https://github.com/cnr-isti-vclab/meshlab/tree/71e7b0b53cd98f520f84cb17b31bac6f1ef947cc/sample) | OFF | 20,882 | 7.8455e−7 |
 | [Cesium bounding-box content](https://github.com/CesiumGS/cesium/tree/b982cf73c94432673bc351dd681e7554687ff6e7/Apps/SampleData/Cesium3DTiles/BoundingBoxTests/tileset0000) | GLB, six meshes | 130 | 4.3561e−8 |
 | [Bevy Cornell Box](https://github.com/bevyengine/bevy/tree/10bb7712cb5ccf16070f49fc0795b0def5e97d86/assets/models/CornellBox) | GLB, four roots | 36 | 2.2888e−5 |
 | [Pixar OpenUSD example teapot](https://github.com/PixarAnimationStudios/OpenUSD/tree/e6b4ddd586c93d16bb55a1c14b5509191f72976d/extras/usd/examples/usdObj) | OBJ, not USD | 2,464 | 1.1921e−7 |
@@ -112,7 +123,7 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 | [Bevy birthday cake](https://github.com/bevyengine/bevy/tree/10bb7712cb5ccf16070f49fc0795b0def5e97d86/assets/models/AlienCake) | GLB, six meshes | 1,332 | 1.9917e−8 |
 | [meshoptimizer pirate](https://github.com/zeux/meshoptimizer/tree/67a14bf4845963b35b67f857234ab3baf62260d9/demo) | OBJ, quads and triangles | 5,010 | 1.1921e−7 |
 | [Google model-viewer rocket](https://github.com/google/model-viewer/tree/5bdb3e823c5883feeaef87c6a76646a4c176c80a/packages/shared-assets/models) | GLB, five meshes | 732 | 1.4901e−8 |
-| [Godot mushroom](https://github.com/godotengine/godot-demo-projects/tree/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/3d/kinematic_character/models) | GLB, three primitives | 80 | 7.4506e−9 |
+| [Godot mushroom](https://github.com/godotengine/godot-demo-projects/tree/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/3d/kinematic_character/models) | GLB, three primitives | 80 | 1.3039e−8 |
 | [Godot rounded cube](https://github.com/godotengine/godot-demo-projects/tree/64e8cd6dd1495acf1dfa1461d632b9b18abeab0e/3d/soft_body_physics) | OBJ, Blender 4.4.3 header | 584 | 0 |
 | [PrusaSlicer temperature tower step](https://github.com/Prusa3D/PrusaSlicer/tree/e45e1e9d08781ef3aac1bfaed6af4be1e14b23fb/resources/lua/com.prusa3d.slicer.calibration) | Binary STL | 2,584 | 1.9073e−6 |
 | [OpenSCAD projection](https://github.com/openscad/openscad/tree/d757afa924d37a3ae456c0899a3a5a373fd7a2da/examples/Basics) | ASCII STL | 4,160 | 9.5367e−7 |
@@ -135,12 +146,16 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 **Reproduce:** run `python tests/interop.py --models` from the repository root with Python 3, curl and Edge, or append a Chromium executable path. The runner downloads each model from `https://raw.githubusercontent.com/` plus its manifest path, verifies the exact bytes, and serves the temporary files only on localhost. If an upstream branch changes its sample, verification stops rather than silently testing a different file. Expected final line:
 
 ```text
-23 models; 92 geometry comparisons; 1 expected rejection. PASS
+32 models; 160 geometry comparisons; 1 expected rejection. PASS
 ```
 
-**What counts as passing?** Three.js r128 independently reads the original sample, applying GLB world transforms. ClayMaker imports the same bytes, saves a `.clay.obj`, reopens it and must reproduce identical project text. Three.js then reads that project as OBJ plus fresh GLB, PLY and STL exports from the reopened project. Each of the four paths must match the reference corner count, order and XYZ positions. That covers **262,679 triangles per path (1,050,716 across the four outputs, excluding Dragon Duel)**. The maximum absolute error must not exceed `0.000001 × max(1, largest absolute source coordinate)` for that model. This measures geometry, not textures, animation, vertex identity, colors or third-party preservation of editing metadata.
+**What counts as passing?** Three.js r128 reads OBJ, GLB, PLY and STL, applying GLB world transforms. OFF uses a separate text reference and Assimp as described below. ClayMaker imports the same source bytes, saves a `.clay.obj`, reopens it and must reproduce identical project text. The test reads that project as OBJ plus fresh GLB, OFF, PLY and STL exports from the reopened project. Each of the five paths must match the reference corner count, order and XYZ positions. That covers **363,065 triangles per path (1,815,325 across the five outputs, excluding Dragon Duel)**. The maximum absolute error must not exceed `0.000001 × max(1, largest absolute source coordinate)` for that model. This measures geometry, not textures, animation, vertex identity, colors or third-party preservation of editing metadata.
 
-**Why test real assemblies?** Five newly sampled GLBs failed the original single-mesh restriction. Once scene traversal worked, the Bevy birthday cake exposed another problem: the first implementation copied 14,616 vertices, but only 2,436 appeared in the triangle indices. Unused points can distort framing and waste brush work. The loader now skips those 12,180 unused points. All 1,332 triangles still matched through all four outputs. The [test](tests/models.js) now requires every imported GLB vertex to be referenced. The [offline tests](tests/exchange.html) also check a mirrored instance, a translated parent, repeated mesh references, an unused outlier, cycles and duplicate parentage.
+**How is OFF verified?** The nine downloaded OFF models contain 100,386 triangles. The [test reader](tests/models.js) independently expands the raw numbers and zero-based indices of these triangle-only fixtures and every exported OFF. Assimp via assimpjs 0.0.10 must also open each file and recover the same ordered triangle coordinates. The table above compares original and exported coordinates using the full text precision, not Assimp’s rounded JSON.
+
+The first comparison using Assimp JSON directly failed on eight models. Its six-significant-digit formatting can introduce more error than the geometry conversion. We kept the original geometry threshold and separately check each Assimp coordinate against its OFF text value: at most half a unit in the sixth significant digit plus `2e−7 × |value|` for float conversion. The largest observed JSON difference was **0.000522347** source units. The raw log records that separately. These checks do not establish that the MeshLab or CGAL desktop tools themselves opened a ClayMaker project.
+
+**Why test real assemblies?** Five newly sampled GLBs failed the original single-mesh restriction. Once scene traversal worked, the Bevy birthday cake exposed another problem: the first implementation copied 14,616 vertices, but only 2,436 appeared in the triangle indices. Unused points can distort framing and waste brush work. The loader now skips those 12,180 unused points. All 1,332 triangles still matched through all five outputs. The [test](tests/models.js) now requires every imported GLB vertex to be referenced. The [offline tests](tests/exchange.html) also check a mirrored instance, a translated parent, repeated mesh references, an unused outlier, cycles and duplicate parentage.
 
 **What else failed at first?** Godot’s mushroom had three primitives, OpenSCAD’s projection was text STL, and the Babylon ceiling declared a required texture transform. All three previously failed. The new geometry paths keep the original triangle order, not the materials. Duck’s sibling camera blocked a valid mesh. The bunny used text rather than binary PLY. Spider stopped at triangle 925. A separate scan of the expanded Spider input found 56 triangles with repeated corners. The test requires ClayMaker to report exactly 56 skips, and compares every remaining triangle. No other model receives that exception. CesiumMilkTruck still requires conversion to a static scene without animation.
 
@@ -255,6 +270,16 @@ ClayMaker centers the active subdivision level in each tile at a shared scale. P
 
 ![Model sheet preview with four views of a twisted column](sheet.png)
 
+## Protect the back of a thin surface
+
+Turn on **Front faces only** in the brush panel. Start on a thin fin, ear or plate. Only vertices whose normals face the camera at the beginning of that stroke are eligible, including for symmetry copies. Rotate and start another stroke to work on the other side. The switch works with a pen, mouse, touch or keyboard and does not write a mask.
+
+This is an orientation test, **not** an occlusion test. Two overlapping surfaces facing you can both be edited. Combine it with **Stay on part** to isolate one connected piece. Inverted face winding can make a surface appear protected. Region masks and whole-model actions have separate controls.
+
+![Front faces only and Stay on part enabled together in the compact workspace](front-only.png)
+
+**Performance test:** open `tests/part-benchmark.html?duel&front&polish`. For 80 Polish dabs on a 2,802-point skull, a pre-existing protective back mask took **20.00 ms** versus **16.90 ms** with a frozen list of 1,400 front-facing points. Edge medians over seven runs after warmup. Both paths recalculated the same part normals and produced identical positions and normals. The second timing includes building the list once. Neither includes rendering, picking or history. Selection is linear in candidate points; a single dab may not recover that cost. Painting from a lower level also computes fine normals at stroke start.
+
 ## Polish raised areas without filling the grooves
 
 Choose **Polish** beside Flatten, or press **Space** and select it from the palette. Start with low strength and a radius wide enough to cover the ridge and its surroundings. Each dab estimates a local plane from nearby positions and normals. Fully masked vertices do not contribute. Polish trims only points above that plane; **Reverse stroke** fills only the low side. Hold **Alt** to flip the mode temporarily. Use **Stay on part** near overlapping surfaces.
@@ -330,7 +355,7 @@ Press **I** and set **On selection → Select only**. Tap a surface, press **Ent
 Press **I** and choose a part number. Under **Export part**, choose a format and press **Save part**. You don't need to apply a mask first. Saving leaves the assembly open and does not add an undo step.
 
 - **Project · .clay.obj** keeps all subdivision levels, active level, mask and paint. Ordinary OBJ readers see the finest geometry.
-- **OBJ, STL, PLY or GLB** use the active level and the same format rules as whole-model export. All five options keep the part in its original coordinate system. The format menu comes from `geometryWriters` in `app.js`.
+- **OBJ, OFF, STL, PLY or GLB** use the active level and the same format rules as whole-model export. All six options keep the part in its original coordinate system. The format menu comes from `geometryWriters` in `app.js`.
 
 ![Woodland with the cap selected for separate project export](part-export.png)
 
