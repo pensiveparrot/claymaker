@@ -197,12 +197,24 @@ async function verifyFigure(figure,name,file,lines){
   lines.push(`Bundled ${name} matches all ${fresh.length} bytes of the tested export.`);
   const asset=await new Promise((ok,fail)=>new THREE.GLTFLoader().parse(clipFile,'',ok,fail));
   const skinned=asset.scene.getObjectByProperty('isSkinnedMesh',true),clip=asset.animations[0];
-  if(!skinned||clip.duration!==4||clip.tracks.length!==rig.joints.length)throw Error('Missing rig or clip');
+  const smile=figure.levels[0].layers?.[0],reference=figure.p.slice();
+  if(smile){
+    if(!skinned.morphTargetInfluences||skinned.morphTargetDictionary.Smile!==0)throw Error('Missing Smile target');
+    for(let i=0;i<smile.delta.length;i+=4)for(let k=0;k<3;k++)reference[3*smile.delta[i]+k]+=smile.delta[i+1+k];
+  }
+  if(!skinned||clip.duration!==4||clip.tracks.length!==rig.joints.length+Number(!!smile))throw Error('Missing rig or clip');
   const mixer=new THREE.AnimationMixer(asset.scene);mixer.clipAction(clip).play();
   let maxPoseError=0,blended=0;
   if(rig.hinges[4][2]!==.3)throw Error('Expected soft ribbon attachment');
   for(let frame=0;frame<120;frame++){
     mixer.setTime(frame/30);asset.scene.updateMatrixWorld(true);
+    // r128 boneTransform reads the base attribute, not shader-applied morphs.
+    const weight=smile?Math.min(frame/65,(120-frame)/55):0;
+    if(smile){
+      const influence=skinned.morphTargetInfluences[0],geometry=skinned.geometry;
+      if(Math.abs(influence-weight)>1e-6)throw Error('Smile timing mismatch');
+      for(let i=0;i<figure.p.length;i++)geometry.attributes.position.array[i]=figure.p[i]+influence*geometry.morphAttributes.position[0].array[i];
+    }
     // Independent reference: compute each hinge once per frame, not per vertex.
     const rotations=rig.joints.map(([,,,,amp,keys])=>{
       let degrees=Math.sin(Math.PI*frame/60)*amp;
@@ -218,6 +230,7 @@ async function verifyFigure(figure,name,file,lines){
     for(const [end,id] of rig.runs)for(;v<end;v++){
       skinned.boneTransform(v,actual);
       let x=figure.p[3*v],y=figure.p[3*v+1],z=figure.p[3*v+2];
+      if(smile){x+=weight*(reference[3*v]-x);y+=weight*(reference[3*v+1]-y);z+=weight*(reference[3*v+2]-z)}
       for(let i=id;i>=0;i=rig.joints[i][1]){
         const [,,px,py]=rig.joints[i],[axis,pz]=rig.hinges[i],[c,s]=rotations[i];
         const ox=x,oy=y,oz=z;

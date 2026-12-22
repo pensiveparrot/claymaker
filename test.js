@@ -440,6 +440,9 @@ try {
     }
     canvas.onpointerdown(pen);
     const tip=mesh.p.slice();
+    canvas.onpointermove({...pen,getCoalescedEvents:()=>[path[0]]});
+    check(mesh.p.some((v,i)=>v!==tip[i])&&drag.x===x,'preserve one historical pen excursion and final position');
+    canvas.onpointercancel({...pen,type:'pointercancel'});canvas.onpointerdown(pen);
     // A right angle with length 4 px, but a chord shorter than 3.2 px.
     canvas.onpointermove({...pen,clientX:pen.clientX+2});
     canvas.onpointermove({...pen,clientX:pen.clientX+2,clientY:pen.clientY+2});

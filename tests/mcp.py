@@ -45,6 +45,7 @@ with tempfile.TemporaryDirectory() as folder:
             pieces=[seed]+[dict(shape=s,name=s,center=[0,i+1,0],size=[.6,.8,.3])
                            for i,s in enumerate(['Sphere','Torus','Cylinder','Capsule'])]
             face,_=call('clay_build',expressive=True,focusJoint=3,frames=[0,30,65,95])
+            assert face['layers'][0]['pulse']==[65,1]
             assert len(face['joints'])==21 and face['joints'][17]['axis']=='Y'
             facial,_=call('clay_inspect',source=face['files']['glb']);assert facial['joints']==face['joints']
             gaze,_=call('clay_pick',expressive=True,focusJoint=3,frames=[0,30,65,95],pixels=[[192,192]])
@@ -139,6 +140,11 @@ with tempfile.TemporaryDirectory() as folder:
             baseline=vertices(original)
             study,_=call('clay_build',source='pair.obj',recordLayer='Relief',strokes=[stroke,stroke])
             assert study['layers']==[dict(name='Relief',amount=1,points=1)]
+            pulse,_=call('clay_build',source=study['files']['project'],layerPulse=dict(index=0,frame=30,amount=0),frames=[0,30,60])
+            assert pulse['layers'][0]['pulse']==[30,0]
+            pulse_return,_=call('clay_inspect',source=pulse['files']['glb']);assert pulse_return['layers']==pulse['layers']
+            for peak in [dict(index=0,frame=0,amount=1),dict(index=7,frame=10,amount=0)]:
+                call('clay_build',fail=True,source=study['files']['project'],layerPulse=peak)
             renamed,_=call('clay_build',source=study['files']['project'],layerEdit=dict(index=0,amount=.625,name='Brow · 眉'))
             assert renamed['layers']==[dict(name='Brow · 眉',amount=.625,points=1)]
             for bad in [dict(name=' '),dict(name='Lost',bake=True)]:
@@ -272,6 +278,6 @@ with tempfile.TemporaryDirectory() as folder:
             assert int.from_bytes(pixels[16:20],'big')==1536 and int.from_bytes(pixels[20:24],'big')==384
             assert (root/panel['files']['project']).read_bytes()==(root/dancer['files']['project']).read_bytes()
             call('clay_build',fail=True,frame=1,frames=[2,3])
-            print('PASS: stdio negotiation, tool discovery, 56 invalid jobs, facial rig and pick, compound rotation, layer visibility and resumption, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
+            print('PASS: stdio negotiation, tool discovery, 58 invalid jobs, editable layer morph, facial rig and pick, compound rotation, layer visibility and resumption, layer naming, direct stroke recording, topology-aware sculpt layers and selective bake, shape mixing, GLB weight recovery, painted and radial parent blending, mirrored tracks, curve and parent editing, tracked bristles and joint portrait pick and byte-equivalent GLB, Copperwing (43 parts / 5 joints), five primitive types, scoped transform, grouped bindings and animated assembly return, pixel-to-rest and guided paint, twelve scoped brushes including capped Layer, local before images, OBJ binding, PNG, project/GLB returns, Ink Dancer byte match, visible re-key, 15-part ink batch and 4-frame sheet')
         finally:
             proc.stdin.close()

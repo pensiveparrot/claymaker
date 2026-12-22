@@ -24,7 +24,7 @@ function binaryGLB(mesh,baseColor,rig=null){
   const source=levels[0].source;
   // Blended weights are regenerated from the rest positions on import.
   // Even a one-ULP world-space round trip can change the verified weight bytes.
-  const local=!!(rig&&source&&(rig.hinges?.some(h=>h[2])||source.center.some(v=>Math.abs(v)>64*source.scale)));
+  const local=!!(rig&&source&&(activePulse(mesh)||rig.hinges?.some(h=>h[2])||source.center.some(v=>Math.abs(v)>64*source.scale)));
   const coord=sourceCoordinates(p,local?null:levels),normal=new Float32Array(p.length);
   normals(mesh,normal);
   const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
@@ -115,6 +115,33 @@ function riggedClip(doc,geometry,model,{joints,runs,hinges,parentWeights},local=
     clip.samplers.push({input,output:append(q,'VEC4',4),interpolation:curve==='Hold'?'STEP':'LINEAR'});
     clip.channels.push({sampler:i,target:{node,path:'rotation'}});
   });
+  const layer=activePulse(model);
+  if(layer&&layer.delta[0]<count){
+    const {name,amount,pulse:[peak,target],delta}=layer;
+    const offset=new Float32Array(count*3),end=model.p.slice();
+    let length=0;
+    while(length<delta.length&&delta[length]<count){
+      const j=delta[length]*3;
+      for(let k=0;k<3;k++){
+        offset[j+k]=(target-amount)*delta[length+k+1];
+        end[j+k]+=offset[j+k];
+      }
+      length+=4;
+    }
+    const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+    const normal=new Float32Array(end.length),base=new Float32Array(end.length);
+    normals(model,base);normals({p:end,faces:model.faces},normal);
+    for(let i=0;i<offset.length;i++){
+      const k=i%3;min[k]=Math.min(min[k],offset[i]);max[k]=Math.max(max[k],offset[i]);
+      normal[i]-=base[i];
+    }
+    const mesh=doc.meshes[0];mesh.weights=[0];mesh.extras={targetNames:[name]};
+    mesh.primitives[0].targets=[{POSITION:append(offset,'VEC3',3,{min,max}),NORMAL:append(normal,'VEC3',3)}];
+    doc.extras.clayMotion.layer={name,amount,pulse:[peak,target],delta:delta.slice(0,length)};
+    const input=timeInput(new Float32Array([0,peak/30,4]));
+    clip.channels.push({sampler:clip.samplers.length,target:{node:0,path:'weights'}});
+    clip.samplers.push({input,output:append(new Float32Array([0,1,0]),'SCALAR',1),interpolation:'LINEAR'});
+  }
   doc.animations=[clip];doc.skins=[{skeleton:1,joints:joints.map((_,i)=>i+2),inverseBindMatrices:append(bind,'MAT4',16)}];
   const bytes=new Uint8Array(size);let offset=0;
   for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}

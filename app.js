@@ -939,7 +939,7 @@ canvas.onpointermove=e=>{
   const samples=clearTap||freehand?e.getCoalescedEvents?.():null;
   // Preserve the sampled path but only recompute normals once per event.
   let changed=false;
-  if(samples?.length>1||clearTap&&samples?.length){
+  if(samples?.length){
     // Read layout once before cursor style writes; keep each pressure sample.
     const {left,top}=canvas.getBoundingClientRect();
     const viewport={left,top,clientWidth:canvas.clientWidth,clientHeight:canvas.clientHeight};
@@ -947,7 +947,13 @@ canvas.onpointermove=e=>{
       // A pen can leave the tap radius and return in one browser event.
       drag.moved=samples.some(p=>Math.hypot(p.clientX-left-drag.x,p.clientY-top-drag.y)>6);
       movePointer(e,1,viewport);
-    }else for(const point of samples)if(movePointer(point,strokePressure(point),viewport))changed=true;
+    }else{
+      for(const point of samples)if(movePointer(point,strokePressure(point),viewport))changed=true;
+      const last=samples.at(-1);
+      if(last.clientX!==e.clientX||last.clientY!==e.clientY||last.pressure!==e.pressure){
+        if(movePointer(e,strokePressure(e),viewport))changed=true;
+      }
+    }
   }else changed=movePointer(e);
   if(changed)refresh(true,drag.partPatch);
 };

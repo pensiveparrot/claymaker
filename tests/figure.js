@@ -27,6 +27,21 @@ async function testFigure(){
   const expressiveRig=mesh.levels[0].rig,faceRest=mesh.p.slice();
   verify(expressiveRig.joints.length===21&&expressiveRig.joints.slice(17).every(j=>j[1]===3&&j[5].length>=4),'four animated facial tracks');
   $('animate').click();$('joint').selectedIndex=17;$('joint').onchange();$('timeline').value=30;$('timeline').oninput();
+  verify(!!$('pulseLayer'),'animate sculpt layer selector');
+  verify($('pulseLayer').value==='0'&&mesh.levels[0].layers[0].name==='Smile','Glance mouth animation');
+  const smiling=mesh.p.slice(),mouth=new Set(mesh.levels[0].layers[0].delta.filter((_,i)=>i%4===0));
+  $('pulseLayer').value='-1';$('pulseLayer').onchange();
+  verify(smiling.some((x,i)=>x!==mesh.p[i])&&smiling.every((x,i)=>x===mesh.p[i]||mouth.has(Math.floor(i/3))),'only mouth moves on pulse');
+  $('pulseLayer').value='0';$('pulseLayer').onchange();$('pulseFrame').value=30;$('pulseFrame').onchange();
+  verify($('pulseAmount').value==='100'&&mesh.p.some((x,i)=>x!==smiling[i]),'retime smile peak');
+  const originalNormals=normals;let globalRebuilds=0;
+  try{
+    normals=(m,out,patch)=>{if(!patch)globalRebuilds++;return originalNormals(m,out,patch)};
+    for(const frame of [23,30]){$('timeline').value=frame;$('timeline').oninput()}
+  }finally{normals=originalNormals}
+  verify(!globalRebuilds,'pulse reuses localized normals');
+  const faceNormals=new Float32Array(n.length);normals(mesh,faceNormals);
+  verify(n.every((v,i)=>Math.abs(v-faceNormals[i])<.001),'Smile normals match full rebuild');
   verify(!!$('exactAngle'),'numeric key angle');const glancePose=mesh.p.slice();
   $('exactAngle').value='7.125';$('exactAngle').onchange();
   verify($('swingValue').value==='7.125°'&&mesh.p.some((v,i)=>v!==glancePose[i]),'precise angle not rounded to slider step');
@@ -36,6 +51,7 @@ async function testFigure(){
   $('saveMotion').click();const editedFace=decode(encode(mesh));
   verify(jointAngle(editedFace.levels[0].rig.joints[17],30)===7.125&&editedFace.p.every((v,i)=>v===faceRest[i]),'facial project and rest');
   const faceClip=importGLB(animatedGLB(editedFace,clay,editedFace.levels[0].rig));
+  verify(faceClip.levels[0].layers[0].pulse.join()==='30,1','editable morph GLB return');
   verify(faceClip.levels[0].rig.joints.length===21&&jointAngle(faceClip.levels[0].rig.joints[17],30)===7.125,'facial GLB');
   $('undo').click();$('undo').click();verify(encode(mesh)===start,'undo face study');
   $('newMesh').click();$('figureExample').click();

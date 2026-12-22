@@ -4,14 +4,31 @@
 // Cache by immutable binding runs. Radius and pivot edits need no new patch
 // unless the set of softened joints changes.
 const blendPatches=new WeakMap();
-function blendPatch(rig,faces,p){
-  const selected=rig.hinges.map(h=>Number(!!h[2])),key=selected.join('');
+function blendPatch(rig,faces,p,delta){
+  const selected=rig.hinges?.map(h=>Number(!!h[2]))||[],key=selected.join('');
   const old=blendPatches.get(rig.runs);
-  if(old?.faces===faces&&old.key===key)return old.patch;
-  const patch=normalPatch({faces,p},jointVertices(rig.runs,p.length/3,selected));
-  blendPatches.set(rig.runs,{faces,key,patch});return patch;
+  if(old?.faces===faces&&old.key===key&&old.delta===delta)return old.patch;
+  const ids=jointVertices(rig.runs,p.length/3,selected);
+  if(delta)for(let i=0;i<delta.length&&delta[i]*3<p.length;i+=4)ids.push(delta[i]);
+  const patch=normalPatch({faces,p},ids);
+  blendPatches.set(rig.runs,{faces,key,delta,patch});return patch;
 }
-function poseRig(rig,frame,rest,out,restNormals,normalsOut,faces){
+function poseRig(rig,frame,rest,out,restNormals,normalsOut,faces,layer=null){
+  if(layer){
+    const {delta,amount,pulse:[peak,target]}=layer,scale=(target-amount)*pulseWeight(peak,frame);
+    if(scale){
+      out.set(rest);
+      for(let i=0;i<delta.length&&delta[i]*3<out.length;i+=4){
+        const j=delta[i]*3;
+        for(let k=0;k<3;k++)out[j+k]+=scale*delta[i+k+1];
+      }
+      // glTF applies offsets before skinning. Radial weights stay bound to rest.
+      return skinPose(rig,frame,out,out,restNormals,normalsOut,faces,rest,delta);
+    }
+  }
+  return skinPose(rig,frame,rest,out,restNormals,normalsOut,faces,rest);
+}
+function skinPose(rig,frame,rest,out,restNormals,normalsOut,faces,bind,delta){
   const world=[],identity=[1,0,0,0,0,1,0,0,0,0,1,0];
   let moving=false;
   for(const joint of rig.joints){
@@ -28,7 +45,7 @@ function poseRig(rig,frame,rest,out,restNormals,normalsOut,faces){
     }
     world.push(m);
   }
-  if(!moving){out.set(rest);normalsOut.set(restNormals);return world}
+  if(!moving&&!delta){out.set(rest);normalsOut.set(restNormals);return world}
   let i=0,soft=false;
   for(const [end,id] of rig.runs){
     const hinge=rig.hinges?.[id],joint=rig.joints[id];
@@ -36,7 +53,7 @@ function poseRig(rig,frame,rest,out,restNormals,normalsOut,faces){
       soft=true;
       const parent=world[joint[1]],child=world[id];
       for(;i<end*3;i+=3){
-        const w=hingeWeight(rest,i,joint,hinge,rig.parentWeights),x=rest[i],y=rest[i+1],z=rest[i+2];
+        const w=hingeWeight(bind,i,joint,hinge,rig.parentWeights),x=rest[i],y=rest[i+1],z=rest[i+2];
         for(let row=0;row<3;row++){
           const r=row*4;
           const a=parent[r]*x+parent[r+1]*y+parent[r+2]*z+parent[r+3];
@@ -56,9 +73,9 @@ function poseRig(rig,frame,rest,out,restNormals,normalsOut,faces){
       }
     }
   }
-  if(soft&&restNormals.length){
+  if((soft||delta)&&restNormals.length){
     const p=out.subarray(0,restNormals.length);
-    normals({p,faces},normalsOut,blendPatch(rig,faces,p));
+    normals({p,faces},normalsOut,blendPatch(rig,faces,p,delta));
   }
   return world;
 }
@@ -250,7 +267,7 @@ function bindIsland(model,rig,id,parent,name){
     keyControls(frame);
     time.style.setProperty('--progress',frame/1.2+'%');
     $('frameValue').value=frame+' / 120';time.setAttribute('aria-valuetext',frame+' of 120');
-    matrices=poseRig(rig,frame,preview.original.positions,mesh.positions,restNormals,n,mesh.faces);
+    matrices=poseRig(rig,frame,preview.original.positions,mesh.positions,restNormals,n,mesh.faces,activePulse(mesh));
     if(preview.tracking)track();
     updateOverlay();
     dirty|=GEOMETRY;pendingRanges=null;view.matrix=null;draw();
@@ -595,6 +612,19 @@ function bindIsland(model,rig,id,parent,name){
     [yaw,pitch]=id==='angle'?[-Math.PI/6,Math.PI/24]:views[id];
     if(preview.wide){rotation=viewMatrix(yaw,pitch);refit()}else{camera();updateOverlay()}
   };
+  const layerMenu=$('pulseLayer'),peak=$('pulseFrame'),target=$('pulseAmount');
+  function pulseFields(){
+    const layer=mesh.levels[0].layers?.[+layerMenu.value];
+    peak.disabled=target.disabled=!layer;
+    peak.value=layer?.pulse?.[0]??60;
+    target.value=(layer?.pulse?.[1]??(layer?.amount>=.5?0:1))*100;
+  }
+  layerMenu.onchange=()=>{pulseFields();peak.onchange()};
+  peak.onchange=target.onchange=()=>{
+    pause();
+    if(!peak.reportValidity()||!target.reportValidity())return;
+    setPulse(mesh.levels[0].layers,+layerMenu.value,+peak.value,+target.value/100);show();
+  };
   $('animate').onclick=()=>openMotion();
   $('inspectJoint').onclick=()=>{
     if(!$('inspectJoint').hidden)openMotion(Number($('inspectJoint').dataset.joint));
@@ -606,6 +636,12 @@ function bindIsland(model,rig,id,parent,name){
     preview={original:mesh,kind:'Animate',yaw,pitch,panX,panY,zoom,opener:inspecting?'inspectJoint':'animate'};
     rig=structuredClone(mesh.levels[0].rig||{joints:[['Whole sculpt',-1,0,0,12]],runs:[[mesh.weights.length,0]]});
     restNormals=n.slice();install(snapshot(mesh));
+    const layers=mesh.levels[0].layers?.map(l=>({...l}));
+    if(layers)storeLayers(mesh,layers);
+    $('pulseTools').hidden=!layers?.length;$('pulseTools').open=false;
+    layerMenu.replaceChildren(new Option('None',-1));
+    layers?.forEach((l,i)=>{if(l.restoreAmount===undefined)layerMenu.add(new Option(l.name,i))});
+    layerMenu.value=layers?.indexOf(activePulse(mesh))??-1;pulseFields();
     $('jointFocus').open=false;$('includeChildren').checked=false;
     closeUp.setAttribute('aria-pressed','false');
     $('followLabel').hidden=follow.hidden=true;follow.checked=false;
@@ -634,7 +670,8 @@ function bindIsland(model,rig,id,parent,name){
       if(mode==='weights')maskFromJoint(result,rig,joint.selectedIndex);
       const label=mode==='weights'?'Edit weights · '+current()[0]:mode==='lock'?'Lock · '+current()[0]:focus?'Sculpt · '+current()[0]:bake?'Bake pose':'Save motion';
       checkpoint(label,saved.original);
-      const levels=result.levels.slice();levels[0]={...levels[0],rig:bake?undefined:rig};
+      if(bake)setPulse(mesh.levels[0].layers,-1);
+      const levels=result.levels.slice();levels[0]={...levels[0],layers:mesh.levels[0].layers,rig:bake?undefined:rig};
       if(mode==='lock'){
         const {groups,labels}=meshIslands(result),selected=jointScope();
         const locks=levels[0].locks?.slice()||Array(groups.length).fill(false);
@@ -678,7 +715,7 @@ function bindIsland(model,rig,id,parent,name){
   }
   $('exportMotion').onclick=()=>{
     pause();
-    try{download((mesh.levels[0].name||'Sculpt')+'-motion.glb',animatedGLB(preview.original,clay,rig))}
+    try{download((mesh.levels[0].name||'Sculpt')+'-motion.glb',animatedGLB({...preview.original,levels:mesh.levels},clay,rig))}
     catch(error){$('rigTitle').textContent=error.message}
   };
   $('saveMotion').onclick=()=>finish('save');$('bakeMotion').onclick=()=>finish('bake');

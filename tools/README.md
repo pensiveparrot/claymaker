@@ -191,6 +191,22 @@ Head is 3. The two gaze joints are 17 and 18 (Y); brows are 19 and 20 (Z). Use `
 
 For subsequent edits or picking use the returned project as `source`, omit `expressive`, and keep the same camera and frames for matching pixel coordinates. These joints rotate mesh pieces; they are not blend shapes. The standard 17-joint rig remains the default.
 
+### Animate a sculpt layer
+
+`clay_build` accepts `layerPulse` after stroke recording. Glance already has a Smile layer with resting strength 0 and `pulse: [65,1]`. This changes the target to 75% at frame 30:
+
+```json
+{"expressive":true,"layerPulse":{"index":0,"frame":30,"amount":0.75},"focusJoint":3,"frames":[0,30,65,120]}
+```
+
+Or record a relief on a new sphere and fade it out, then back in:
+
+```json
+{"primitives":[{"shape":"Sphere","size":[1,1,1]}],"recordLayer":"Relief","strokes":[{"part":1,"brush":"Standard","strength":0.8,"radius":0.25,"path":[[0,0,0.5]]}],"layerPulse":{"index":0,"frame":60,"amount":0},"frames":[0,60,120],"view":"Right"}
+```
+
+The zero-based index refers to the resulting layer stack. Choose one visible layer, an integer frame 1–119 and an absolute strength 0–1. Scheduling another replaces the previous pulse. Unrigged models receive a stationary root. The reported `pulse` is `[frame,target]`; `amount` remains the resting value. The returned animated GLB includes one standard morph target at the exported level when that level contains affected points. The unmodified GLB restores the animated layer as index 0. Use the project for full editing. `clay_pick` returns the saved surface in `rest` and the morphed, skinned location in `posed`.
+
 ### Add an independently keyed rotation
 
 This `clay_build` request adds a nod without replacing Ink Dancer’s head turn:
@@ -271,7 +287,7 @@ To commit the earlier 80% strength, remove the slider and refine the mesh, use a
 
 Regression: two splits of two disconnected triangles yield 30 points and 32 faces. A single offset expands to ten entries; baking at zero returns the plane. A separate joint-binding plus layer-creation test catches stale rig metadata that previously caused the GLB to omit the new joint.
 
-`clay_inspect` and `clay_build` report `layers` in zero-based order with `name`, `amount` and `points`. `layerEdit` adjusts one existing layer from 0 to 1 without replacing the other layers. If used with `shapeMix`, the adjustment runs first. A locked point blocks an edit of its layer. Later masks do not change the stored offsets. Use up to eight layers, 48 UTF-16 units per name and 32,000 total point entries. The offsets are fixed in working space. Only the editable project stores layer controls. The GLB and PNG reflect the evaluated result. These layers are not animation tracks or the capped Layer brush.
+`clay_inspect` and `clay_build` report `layers` in zero-based order with `name`, `amount` and `points`. `layerEdit` adjusts one existing layer from 0 to 1 without replacing the other layers. If used with `shapeMix`, the adjustment runs first. A locked point blocks an edit of its layer. Later masks do not change the stored offsets. Use up to eight layers, 48 UTF-16 units per name and 32,000 total point entries. The offsets are fixed in working space. Only the editable project stores the whole stack. An animated GLB can restore the single pulsed layer. PNG reflects the requested pose. Sculpt layers are distinct from the capped Layer brush.
 
 ### Load an existing attachment for retouching
 
@@ -338,7 +354,7 @@ Use `clay_inspect` to look up zero-based joint IDs on the intended source. This 
 
 ### Construct and position pieces
 
-With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → optional maskFromJoint → optional layerVisibility → optional layerEdit → optional shapeMix → optional subdivisions → transforms → strokes (optional recordLayer or resumeLayer) → optional insertAxis → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
+With `clay_build`, choose **either** an existing `source` **or** `primitives` for a new single-level assembly. With neither, you get Ink Dancer. Execution order: **load or construct → optional maskFromJoint → optional layerVisibility → optional layerEdit → optional shapeMix → optional subdivisions → transforms → strokes (optional recordLayer or resumeLayer) → optional layerPulse → optional insertAxis → changes → render and export**. For example, this complete request makes a hinged two-piece pointer on a base:
 
 ```json
 {

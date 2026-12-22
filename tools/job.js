@@ -227,6 +227,11 @@ function runJob(){
   const scratch={bytes:prior?.byteLength||0};
   const effects=(job.strokes||[]).map(stroke=>applyStroke(model,stroke,scratch));
   if(prior)recordLayer(model,prior,append?.name??job.recordLayer,null,append);
+  if(job.layerPulse){
+    const {index,frame,amount}=job.layerPulse;
+    setPulse(model.levels[0].layers,index,frame,amount);
+    model.levels[0].rig??={joints:[['Root',-1,0,0,0]],runs:[[model.weights.length,0]]};
+  }
   if(job.insertAxis)insertAxis(model.levels[0].rig,job.insertAxis.joint,'XYZ'.indexOf(job.insertAxis.axis));
   if(job.changes?.length)changeRig(model,job.changes);
   // Layer and topology edits replace base metadata; read it only after binding.
@@ -243,7 +248,7 @@ function runJob(){
     while(rig&&points[0]>=rig.runs[run][0])run++;
     return {...describePart(model,points),locked:!!base.locks?.[first+i],part:first+i+1,name:base.partNames?.[first+i]||'',points:points.length,joint:rig?.runs[run][1]??null};
   });
-  const layers=(model.levels[0].layers||[]).map(({name,amount,delta,restoreAmount})=>({name,amount,points:delta.length/4,restoreAmount}));
+  const layers=(model.levels[0].layers||[]).map(({name,amount,delta,restoreAmount,pulse})=>({name,amount,points:delta.length/4,restoreAmount,pulse}));
   const report={layers,effects,mixedPoints,strokeBytes:scratch.bytes,vertices:model.mask.length,triangles:model.faces.length/3,parts:groups.length,components,joints};
   if(!job.build)return report;
   report.project=packBytes(encode(model));
@@ -267,7 +272,7 @@ function renderJob(model,rig,report){
   const normalsIn=job.build?n:new Float32Array();
   const poses=frames.map(frame=>{
     const p=model.p.slice(),norm=normalsIn.slice();
-    const world=active&&poseRig(active,frame,model.p,p,normalsIn,norm,model.faces);
+    const world=active&&poseRig(active,frame,model.p,p,normalsIn,norm,model.faces,activePulse(model));
     if(sphere){
       const [x,y]=trackedCenter(sphere,world[job.focusJoint],matrix),fit=1.8/sphere.span;
       return {p,norm,viewport:new Float32Array([fit,fit,-fit*x,-fit*y])};

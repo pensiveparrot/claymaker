@@ -291,6 +291,29 @@ test('OBJ projected fans and invalid turns',()=>{
     let failed=false;try{importOBJ(poly+face)}catch{failed=true}assert(failed);
   }
 });
+test('offset morph uses local positions, trims levels and rejects edited target bytes',()=>{
+  const m=importOBJ('v 123.67 0 0\nv 124 0 0\nv 123 1 0\nf 1 2 3'),base=m.p.slice();
+  m.p[2]+=.125;recordLayer(m,base,'Lift');setPulse(m.levels[0].layers,0,35,.25);
+  const fine=subdivide(m),coarse=atLevel(fine,0),rig={joints:[['Base',-1,0,0,0]],runs:[[fine.weights.length,0]]};
+  for(const model of [fine,coarse]){
+    const file=animatedGLB(model,[1,1,1],rig),back=importGLB(file);
+    assert(back.p.every((v,i)=>v===model.p[i])&&back.levels[0].layers[0].delta.length===(model===fine?12:4));
+    const jsonSize=new DataView(file).getUint32(12,true),doc=JSON.parse(new TextDecoder().decode(new Uint8Array(file,20,jsonSize)));
+    const id=doc.meshes[0].primitives[0].targets[0].POSITION;
+    new Uint8Array(file)[28+jsonSize+doc.bufferViews[doc.accessors[id].bufferView].byteOffset]^=1;
+    let refused=false;try{importGLB(file)}catch{refused=true}assert(refused);
+  }
+});
+test('layer pulse validation and visibility',()=>{
+  const m=sphere(1),before=m.p.slice();m.p[0]+=.1;recordLayer(m,before,'Dent');
+  setPulse(m.levels[0].layers,0,45,0);
+  assert(pulseWeight(45,45)===1&&pulseWeight(45,0)===0&&pulseWeight(45,120)===0);
+  setLayerVisible(m,0,false);setLayerVisible(m,0,true);
+  assert(m.levels[0].layers[0].pulse.join()==='45,0');
+  for(const pulse of [[0,1],[120,0],[1,-1],[1,2],[1],null]){
+    let bad=false;try{validateLayers([{...m.levels[0].layers[0],pulse}],m.weights.length)}catch{bad=true}assert(bad);
+  }
+});
 test('resume earlier slider without reordering and reject malformed visibility',()=>{
   const m=sphere(1),p=m.positions,base=p.slice();p[0]+=1;
   const one=recordLayer(m,base,'First'),after=p.slice();p[3]+=1;

@@ -2,7 +2,7 @@
 
 [Back to the user guide](README.md)
 
-The remaining sections describe targets, not current support. Animate supports compound rotations through independently keyed parent axes, precise numeric angles and a component-based gaze and eyebrow example, not inverse kinematics or facial morph targets. The prototype currently edits one mesh and supports vertex painting and up to eight sparse additive sculpt layers with direct single-stroke, multi-stroke or MCP batch recording, editable names, persistent visibility, resumed full-strength recording, individual baking, linear subdivision and part remapping but does not yet include remeshing, texture painting, or native ZBrush project support.
+The remaining sections describe targets, not current support. Animate supports compound rotations through independently keyed parent axes, precise numeric angles and a gaze and eyebrow example with one animated sculpt-layer morph target. Inverse kinematics and multiple simultaneous morph tracks remain targets. The prototype currently edits one mesh and supports vertex painting and up to eight sparse additive sculpt layers with direct single-stroke, multi-stroke or MCP batch recording, editable names, persistent visibility, resumed full-strength recording, individual baking, linear subdivision and part remapping but does not yet include remeshing, texture painting, or native ZBrush project support.
 
 ## What counts as parity?
 

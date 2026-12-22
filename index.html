@@ -389,6 +389,13 @@
     <button id="motionClose" aria-label="Cancel animation changes" title="Cancel · Escape">×</button>
   </div>
   <p id="rigTitle"></p>
+  <details id="pulseTools" hidden>
+    <summary>Animate sculpt layer</summary>
+    <label for="pulseLayer">Layer</label><select id="pulseLayer"></select>
+    <label for="pulseFrame">Target frame</label><input type="number" id="pulseFrame" min="1" max="119" required>
+    <label for="pulseAmount">Target strength (%)</label><input type="number" id="pulseAmount" min="0" max="100" step="any" required>
+    <p id="pulseHint" role="status">From saved strength to target and back. Save motion to keep.</p>
+  </details>
   <label for="timeline">Frame <output id="frameValue"></output></label>
   <input id="timeline" type="range" min="0" max="120" value="0">
   <div class="transport"><button id="prevFrame" aria-label="Previous frame">−1</button><button id="playMotion" aria-pressed="false">Play</button><button id="nextFrame" aria-label="Next frame">+1</button></div>

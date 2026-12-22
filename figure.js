@@ -242,7 +242,13 @@ function inkDancer(expressive=false){
     for(let k=0;k<3;k++)oval(k===2?jade:light,b+s*(12-k),55+9*k,19,1.5,2.8,1.5,0,8);
     line(gold,16,1.4,b+s*9,40,b+s*7,60,b+s*4,82);oval(light,b+s*4,84,16,2,7,2);
   }
+  const lipStart=p.length/3;
   flowing(0xb75d6b,[[222,83,0],[225,84.3,.6],[228,83.6,.55],[229,83,0]],34,8);
+  const smile=[];
+  if(expressive)for(let v=lipStart;v<p.length/3;v++){
+    const x=(p[3*v]*246+197-225.5)/3.5;
+    smile.push(v,1.6*x/246,2.1*x*x/246,-.25*x*x/246);
+  }
   oval(skin,225,76,34,1.35,2,1.75);
   for(let i=-3;i<=3;i++){
     const x=226+i*5,b=226+i*9;
@@ -397,6 +403,7 @@ function inkDancer(expressive=false){
   hinges[left]=[2,-10/246,.3];hinges[right]=[2,-10/246,.3];
   hinges[middle]=[0,-57/246];hinges[lower]=[2,-57/246];
   hinges[panel]=[2,57/246];hinges[tuft]=[2,50/246];hinges[head]=[1,8/246];hinges[leg]=[0,10/246];hinges[hand]=[0,45/246];
+  if(expressive)result.levels[0].layers=[{name:'Smile',amount:0,delta:smile,pulse:[65,1]}];
   result.paint.set(colors);Object.assign(result.levels[0],{name:expressive?'Ink Dancer · Glance':'Ink Dancer',rig:{joints,runs,hinges}});
   return result;
 }

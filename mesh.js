@@ -219,13 +219,25 @@ function shapeMixer(model,target){
 }
 // The project OBJ is always the evaluated surface. Sparse working-space
 // offsets let a layer change by (new amount - previous amount) after edits.
+function pulseWeight(peak,frame){
+  return frame<=peak?frame/peak:(120-frame)/(120-peak);
+}
+function setPulse(layers,index,frame,amount){
+  if(index!==-1&&(!layers?.[index]||layers[index].restoreAmount!==undefined||!Number.isInteger(frame)||frame<1||frame>119||!Number.isFinite(amount)||amount<0||amount>1))throw Error('Choose a visible layer, frame 1–119 and strength 0–100%.');
+  for(const layer of layers||[])delete layer.pulse;
+  if(index!==-1)layers[index].pulse=[frame,amount];
+}
+function activePulse(model){
+  return model.levels[0].layers?.find(l=>l.pulse&&l.restoreAmount===undefined&&l.delta[0]<model.weights.length);
+}
 function validateLayers(layers,count){
   const bad=()=>{throw Error('Invalid sculpt layer data.')};
   if(!Array.isArray(layers)||!layers.length||layers.length>8)bad();
-  let entries=0;
+  let entries=0,pulses=0;
   for(const layer of layers){
     if(!layer||typeof layer.name!=='string'||!layer.name.trim()||layer.name.length>48||/[\x00-\x1f]/.test(layer.name))bad();
-    const {amount,delta,restoreAmount}=layer;
+    const {amount,delta,restoreAmount,pulse}=layer;
+    if(pulse!==undefined&&(++pulses>1||!Array.isArray(pulse)||pulse.length!==2||!Number.isInteger(pulse[0])||pulse[0]<1||pulse[0]>119||!Number.isFinite(pulse[1])||pulse[1]<0||pulse[1]>1))bad();
     if(restoreAmount!==undefined&&(amount!==0||!Number.isFinite(restoreAmount)||restoreAmount<0||restoreAmount>1))bad();
     if(!Number.isFinite(amount)||amount<0||amount>1||!Array.isArray(delta)||!delta.length||delta.length%4)bad();
     entries+=delta.length/4;
@@ -304,6 +316,7 @@ function recordLayer(model,prior,name,ids=null,append=null){
     }
   }
   const layer=points.length?{name,amount:1,delta:points}:null;
+  if(layer&&append?.pulse)layer.pulse=append.pulse;
   if(layer)next[index]=layer;else next.splice(index,1);
   if(next.length)validateLayers(next,model.weights.length);
   storeLayers(model,next.length?next:undefined);
@@ -352,7 +365,7 @@ function setLayerVisible(model,index,visible){
   const mix=layerMixer(model,index,true),amount=visible?layer.restoreAmount:0;
   mix.apply(model,amount);
   const next=layers.slice();
-  next[index]={name:layer.name,amount,delta:layer.delta};
+  next[index]={...layer,amount};delete next[index].restoreAmount;
   if(!visible)next[index].restoreAmount=layer.amount;
   storeLayers(model,next);
   return mix.ids;
