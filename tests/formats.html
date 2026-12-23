@@ -150,7 +150,7 @@ try{
   check([...dyed.paint.slice(0,4)].join()==='255,0,0,255'&&[...dyed.paint.slice(12,16)].join()==='0,0,128,255','material file colors');
   // ---- USD as text ----
   {
-    const usd=m=>asText(writeUSDA(m,[.5,.5,.5])),open=text=>importUSDA(new TextEncoder().encode(text));
+    const usd=m=>asText(writeUSDA(m,[.5,.5,.5])),open=text=>importUSD(new TextEncoder().encode(text));
     // The simplest model: one mesh, exact numbers, the settings every reader looks for.
     const tri=importOBJ('v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3');tri.paint.set([255,128,0,255],0);
     const text=usd(tri);
@@ -285,7 +285,7 @@ def Xform "group1"
     check(world(turned)==='0,0,-1,0,1,0,1,0,0,0,0,8,-1,0,7,0,-1,7','a quaternion, a reset, and turns in order: '+world(turned));
     // What is switched off or only a stand-in is left out. Other files cannot be followed.
     const sparse=open('#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\nclass "_proto"\n{\n def Mesh "No"\n {\n  int[] faceVertexCounts = [3]\n  int[] faceVertexIndices = [0, 1, 2]\n  point3f[] points = [(9, 9, 9), (8, 9, 9), (9, 8, 9)]\n }\n}\ndef Xform "World"\n{\n def Mesh "Off" (\n  active = false\n )\n {\n  int[] faceVertexCounts = [3]\n  int[] faceVertexIndices = [0, 1, 2]\n  point3f[] points = [(9, 9, 9), (8, 9, 9), (9, 8, 9)]\n }\n def Mesh "Guide"\n {\n  uniform token purpose = "guide"\n  int[] faceVertexCounts = [3]\n  int[] faceVertexIndices = [0, 1, 2]\n  point3f[] points = [(9, 9, 9), (8, 9, 9), (9, 8, 9)]\n }\n def Xform "Hidden"\n {\n  token visibility = "invisible"\n  def Mesh "Inside"\n  {\n   int[] faceVertexCounts = [3]\n   int[] faceVertexIndices = [0, 1, 2]\n   point3f[] points = [(9, 9, 9), (8, 9, 9), (9, 8, 9)]\n  }\n }\n def "Chair" (\n  prepend references = @./chair.usd@</Chair>\n )\n {\n }\n def Mesh "Yes" (\n  doc = """A note with ) and } and "quotes" inside."""\n )\n {\n  # A comment with ( and [ inside.\n  int[] faceVertexCounts = [3]\n  int[] faceVertexIndices = [0, 1, 2]\n  point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]\n  string note = "] } )"\n }\n}\n');
-    check(world(sparse)==='0,0,0,1,0,0,0,1,0'&&sparse.levels[0].partNames.join()==='Yes'&&/1 part points to other files/.test(sparse.notes.join()),'inactive, guide, hidden and class prims are left out: '+[world(sparse),sparse.notes]);
+    check(world(sparse)==='0,0,0,1,0,0,0,1,0'&&sparse.levels[0].partNames.join()==='Yes'&&/builds on 1 other file that was not given: chair\.usd\./.test(sparse.notes.join()),'inactive, guide, hidden and class prims are left out, a missing file is named: '+[world(sparse),sparse.notes]);
     // A prim may build on another prim of the same file. Its own words are the strongest.
     const corner='int[] faceVertexCounts = [3]\n  int[] faceVertexIndices = [0, 1, 2]\n  point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]';
     const copies=open(`#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\nclass "_proto"\n{\n double3 xformOp:translate = (0, 0, 1)\n uniform token[] xformOpOrder = ["xformOp:translate"]\n def Mesh "Leaf"\n {\n  ${corner}\n }\n}\ndef Xform "Tree"\n{\n def "A" (\n  prepend references = </_proto>\n )\n {\n }\n def "B" (\n  prepend references = </_proto>\n )\n {\n  double3 xformOp:translate = (5, 0, 0)\n  over "Leaf"\n  {\n   float3 xformOp:scale = (2, 2, 2)\n   uniform token[] xformOpOrder = ["xformOp:scale"]\n  }\n }\n def Xform "C" (\n  inherits = </_proto>\n  instanceable = true\n )\n {\n  uniform token[] xformOpOrder = None\n }\n}\n`);
@@ -296,19 +296,122 @@ def Xform "group1"
     check(world(stack)==='0,0,0,3,0,0,0,1,0'&&stack.levels[0].partNames.join()==='shape'&&!stack.notes,'the stronger of two sources chooses the variant: '+[world(stack),stack.notes]);
     // A source that is missing is counted. Sources in a circle are refused.
     const gone=open(`#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\ndef Xform "A" (\n references = </Nowhere>\n)\n{\n def Mesh "M"\n {\n  ${corner}\n }\n}\n`);
-    check(world(gone)==='0,0,0,1,0,0,0,1,0'&&/1 part points to other files/.test(gone.notes.join()),'a source that is not there is named: '+gone.notes);
+    check(world(gone)==='0,0,0,1,0,0,0,1,0'&&/1 reference inside the scene leads nowhere/.test(gone.notes.join()),'a source that is not there is counted: '+gone.notes);
     refused(()=>open(`#usda 1.0\ndef Xform "A"\n{\n def Xform "B" (\n  references = </A>\n )\n {\n }\n def Mesh "M"\n {\n  ${corner}\n }\n}\n`),'in a circle','a prim that builds on its own parent');
     // A scene laid over layers kept in other files: what is here opens, and the import says that more exists.
     const under=open(`#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n subLayers = [\n  @./base.usda@,\n  @./lights.usda@\n ]\n)\ndef Mesh "M"\n{\n ${corner}\n}\n`);
-    check(world(under)==='0,0,0,1,0,0,0,1,0'&&/1 part points to other files/.test((under.notes??[]).join()),'layers kept in other files are named: '+under.notes);
-    refused(()=>open('#usda 1.0\n(\n subLayers = [@a.usda@]\n)\n'),'other files','a scene that is only layers of other files');
+    check(world(under)==='0,0,0,1,0,0,0,1,0'&&/builds on 2 other files that were not given: base\.usda, lights\.usda\. Open them together with it/.test((under.notes??[]).join()),'layers kept in other files are named: '+under.notes);
+    refused(()=>open('#usda 1.0\n(\n subLayers = [@a.usda@]\n)\n'),'It builds on a.usda: open that file together with it','a scene that is only layers of other files');
     check(open(`#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\ndef Xform "A" (hidden = true)\n{\n def Mesh "M" (active = true)\n {\n  ${corner}\n }\n}\n`).faces.length===3,'notes on one line');
+    // Decimals with more than fifteen digits, or a far exponent, go the slow way. A minus in front must survive it.
+    const longhand=open(`#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\ndef Xform "A"\n{\n double3 xformOp:translate = (-0.09403244778513908, 0.0021214708685874939, -1.5e-30)\n uniform token[] xformOpOrder = ["xformOp:translate"]\n def Mesh "M"\n {\n  int[] faceVertexCounts = [3]\n  int[] faceVertexIndices = [0, 1, 2]\n  point3d[] points = [(0, 0, 0), (-1.00000000000000000, 0, 0), (0, -2.5000000000000001e0, 0)]\n }\n}\n`);
+    check(world(longhand)==='-0.09403,0.00212,0,-1.09403,0.00212,0,-0.09403,-2.49788,0','long decimals keep their sign: '+world(longhand));
+    // A value that moves starts at its first moment, also where a resting value stands beside it. That is what every USD viewer shows on its first frame.
+    const restless=open(`#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\ndef Xform "A"\n{\n double3 xformOp:translate = (9, 9, 9)\n double3 xformOp:translate.timeSamples = {\n  1: (0, 0, 2),\n  5: (0, 0, 7),\n }\n uniform token[] xformOpOrder = ["xformOp:translate"]\n def Mesh "M"\n {\n  int[] faceVertexCounts = [3]\n  int[] faceVertexIndices = [0, 1, 2]\n  point3f[] points.timeSamples = {\n   1: [(0, 0, 0), (1, 0, 0), (0, 1, 0)],\n   5: [(0, 0, 0), (5, 0, 0), (0, 5, 0)],\n  }\n  point3f[] points = [(0, 0, 0), (3, 0, 0), (0, 3, 0)]\n }\n}\n`);
+    check(world(restless)==='0,0,2,1,0,2,0,1,2','a moving value starts at its first moment, not at its resting value: '+world(restless));
+    // ---- Binary USD (.usdc) and packages (.usdz). A real file first: written by Apple's Reality Converter,
+    // public domain (CC0), test_assets/USDZ/AnimatedTriangle of github.com/usd-wg/assets. One binary scene in a package.
+    const packed=Uint8Array.from(atob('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'),c=>c.charCodeAt(0));
+    const box=usdPackage(packed),crate=box.files[box.first].bytes;
+    check(box.first==='AnimatedTriangle.imported.usdc'&&box.files[box.first].stored&&crate.length===2164,'a package lists its files: '+[box.first,crate.length]);
+    const flown=importUSD(packed),bare=importUSD(crate);
+    check(world(flown)==='0,0,0,1,0,0,0,1,0'&&flown.levels[0].partNames.join()==='node_0'&&!flown.notes,'a binary scene inside a package opens: '+[world(flown),flown.levels[0].partNames,flown.notes]);
+    check(world(bare)===world(flown)&&bare.faces.length===3,'the binary scene opens on its own: '+world(bare));
+    check(MODEL_FORMATS.usd.read(packed).faces.length===3&&['usda','usdc','usdz'].every(ending=>MODEL_FORMATS.usd.also.includes(ending)),'the format table opens packages and binary scenes');
+    // A skinned character opens as its mesh stands in the file. The import says that bones and motion stayed behind.
+    const boned=open(`#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\ndef SkelRoot "R"\n{\n def Skeleton "S"\n {\n  uniform token[] joints = ["Hip", "Hip/Knee"]\n }\n def SkelAnimation "Walk"\n {\n }\n def Mesh "M"\n {\n  ${corner}\n }\n}\n`);
+    check(world(boned)==='0,0,0,1,0,0,0,1,0'&&/skeleton/i.test((boned.notes??[]).join())&&!/skeleton/i.test((flown.notes??[]).join()),'a skeleton is named as left out: '+boned.notes);
+    // ---- A scene in several files. What it builds on comes along as companions, or lies in the same package.
+    const enc=text=>new TextEncoder().encode(text);
+    const geo=`#usda 1.0\n(\n defaultPrim = "Geo"\n upAxis = "Z"\n metersPerUnit = 0.01\n)\ndef Xform "Geo"\n{\n def Mesh "M"\n {\n  ${corner}\n }\n}\ndef Xform "Other"\n{\n def Mesh "N"\n {\n  ${corner}\n  double3 xformOp:translate = (0, 0, 5)\n  uniform token[] xformOpOrder = ["xformOp:translate"]\n }\n}\n`;
+    const asset=`#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\ndef Xform "Asset" (\n references = @./geo/geo.usda@\n)\n{\n double3 xformOp:translate = (0, 2, 0)\n uniform token[] xformOpOrder = ["xformOp:translate"]\n}\ndef Xform "Second" (\n prepend payload = @geo.usda@</Other>\n)\n{\n}\n`;
+    // The first prim builds on the other file's default prim, the second on one named by its path. Up and unit are the scene's own: USD converts neither.
+    const whole=importUSD(enc(asset),{'geo.usda':enc(geo)});
+    check(world(whole)==='0,2,0,1,2,0,0,3,0,0,0,5,1,0,5,0,1,5'&&whole.levels[0].partNames.join()==='M,N'&&!whole.notes,'a scene follows its references into companion files: '+[world(whole),whole.levels[0].partNames,whole.notes]);
+    refused(()=>importUSD(enc(asset)),'It builds on geo.usda: open that file together with it','a scene without its companions names them');
+    const half=importUSD(enc(asset+`def Mesh "Own"\n{\n ${corner}\n}\n`));
+    check(half.faces.length===3&&/builds on 1 other file that was not given: geo\.usda\. Open it together with it/.test(half.notes.join()),'what is there opens, the missing file is named: '+half.notes);
+    // Pipelines hang prims on classes that nobody has written yet. That is no mistake and earns no note.
+    check(!open(`#usda 1.0\ndef Xform "A" (\n inherits = </_class_A>\n specializes = </_base>\n)\n{\n def Mesh "M"\n {\n  ${corner}\n }\n}\n`).notes,'a class that is not there is not a mistake');
+    // A file of another kind cannot be followed, and asking for it would not help.
+    const dressed=open(`#usda 1.0\ndef Xform "A" (\n references = @./look/wood.mtlx@</Materials>\n)\n{\n def Mesh "M"\n {\n  ${corner}\n }\n}\n`);
+    check(/wood\.mtlx/.test(dressed.notes.join())&&/reads USD files only/.test(dressed.notes.join())&&!/together/.test(dressed.notes.join()),'a file of another kind is named as left out: '+dressed.notes);
+    // USD has shapes that are not meshes. They are counted, not passed over in silence.
+    const shapes=open(`#usda 1.0\ndef Xform "A"\n{\n def Sphere "Ball"\n {\n }\n def Cube "Box"\n {\n }\n def Sphere "Hidden"\n {\n  token visibility = "invisible"\n }\n def Mesh "M"\n {\n  ${corner}\n }\n}\n`);
+    check(/2 shapes that are not meshes were left out \(Sphere, Cube\)/.test(shapes.notes.join()),'shapes that are not meshes are counted: '+shapes.notes);
+    refused(()=>open('#usda 1.0\ndef Sphere "Ball"\n{\n}\n'),'No USD mesh found. The scene holds 1 shape of another kind (Sphere)','a scene of built-in shapes only');
+    // Scattered copies: shapes kept once and placed many times, each with a position, a turn and a size.
+    // The first copy stands as it is, the second is the moved shape turned a quarter about Z, the third is twice the size.
+    const swarm=(extra='',home='World')=>`def PointInstancer "Copies"\n {\n  point3f[] positions = [(0, 0, 0), (5, 0, 0), (0, 5, 0)]\n  quath[] orientations = [(1, 0, 0, 0), (0.70710678, 0, 0, 0.70710678), (1, 0, 0, 0)]\n  float3[] scales = [(1, 1, 1), (1, 1, 1), (2, 2, 2)]\n  int[] protoIndices = [0, 1, 0]\n  rel prototypes = [</${home}/Copies/Protos/A>, </${home}/Copies/Protos/B>]\n${extra}  def Scope "Protos"\n  {\n   def Mesh "A"\n   {\n    ${corner}\n   }\n   def Xform "B"\n   {\n    double3 xformOp:translate = (1, 0, 0)\n    uniform token[] xformOpOrder = ["xformOp:translate"]\n    def Mesh "Inner"\n    {\n     ${corner}\n    }\n   }\n  }\n }\n`;
+    const far=body=>`#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\ndef Xform "World"\n{\n double3 xformOp:translate = (0, 0, 10)\n uniform token[] xformOpOrder = ["xformOp:translate"]\n ${body}}\n`;
+    const scatter=open(far(swarm()));
+    check(world(scatter)==='0,0,10,1,0,10,0,1,10,5,1,10,5,2,10,4,1,10,0,5,10,2,5,10,0,7,10'&&scatter.levels[0].partNames.join()==='A,Inner,A'&&!scatter.notes,'scattered copies stand where their list puts them: '+[world(scatter),scatter.levels[0].partNames,scatter.notes]);
+    // A copy that is switched off by its number is left out. The shapes themselves never stand in the scene.
+    check(world(open(far(swarm('  int64[] ids = [7, 8, 9]\n  int64[] invisibleIds = [8]\n'))))==='0,0,10,1,0,10,0,1,10,0,5,10,2,5,10,0,7,10','a copy switched off is left out');
+    // In a file that another builds on, the list names its shapes by that file's own paths.
+    const strewn=importUSD(enc('#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\ndef Xform "Asset" (\n references = @field.usda@</Field>\n)\n{\n}\n'),{'field.usda':enc(`#usda 1.0\ndef Xform "Field"\n{\n ${swarm('','Field')}}\n`)});
+    check(world(strewn)==='0,0,0,1,0,0,0,1,0,5,1,0,5,2,0,4,1,0,0,5,0,2,5,0,0,7,0'&&!strewn.notes,'scattered copies in a file that is built on: '+[world(strewn),strewn.notes]);
+    // Shapes kept somewhere else in the scene are not followed, and the import says so.
+    const astray=open(far(swarm().replace('</World/Copies/Protos/A>','</Elsewhere/A>'))+`def Mesh "Own"\n{\n ${corner}\n}\n`);
+    check(/1 set of scattered copies was left out/.test((astray.notes??[]).join())&&astray.levels[0].partNames.join()==='Inner,Own','copies of a shape kept elsewhere are named as left out, the others stand: '+[astray.notes,astray.levels[0].partNames]);
+    // Layers under a scene: the scene's words are laid over theirs.
+    const floor=`#usda 1.0\ndef Xform "World"\n{\n def Mesh "Floor"\n {\n  ${corner}\n }\n}\n`;
+    const shot=`#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n subLayers = [\n  @sets/floor.usda@\n ]\n)\nover "World"\n{\n over "Floor"\n {\n  double3 xformOp:translate = (0, 0, 3)\n  uniform token[] xformOpOrder = ["xformOp:translate"]\n }\n}\n`;
+    const laid=importUSD(enc(shot),{'floor.usda':enc(floor)});
+    check(world(laid)==='0,0,3,1,0,3,0,1,3'&&laid.levels[0].partNames.join()==='Floor'&&!laid.notes,'a scene is laid over its sub-layers: '+[world(laid),laid.notes]);
+    // Text may build on binary: the real file from above, moved up by two.
+    const lifted=importUSD(enc(`#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\ndef Xform "Lifted" (\n references = @AnimatedTriangle.imported.usdc@</AnimatedTriangle>\n)\n{\n double3 xformOp:translate = (0, 2, 0)\n uniform token[] xformOpOrder = ["xformOp:translate"]\n}\n`),{'AnimatedTriangle.imported.usdc':crate});
+    check(world(lifted)==='0,2,0,1,2,0,0,3,0','a text scene builds on a binary one: '+world(lifted));
+    // A package of several files: stored one after the other, the scene first.
+    const zipOf=files=>{
+      const parts=[],index=[];let at=0;
+      const put=(list,...numbers)=>{const b=[];for(const [value,size] of numbers)for(let k=0;k<size;k++)b.push(value>>>8*k&255);list.push(Uint8Array.from(b))};
+      for(const [name,data] of Object.entries(files)){
+        const label=enc(name);
+        put(index,[0x02014b50,4],[20,2],[20,2],[0,2],[0,2],[0,4],[0,4],[data.length,4],[data.length,4],[label.length,2],[0,2],[0,2],[0,2],[0,2],[0,4],[at,4]);index.push(label);
+        put(parts,[0x04034b50,4],[20,2],[0,2],[0,2],[0,4],[0,4],[data.length,4],[data.length,4],[label.length,2],[0,2]);parts.push(label,data);
+        at+=30+label.length+data.length;
+      }
+      const size=index.reduce((sum,b)=>sum+b.length,0);
+      put(index,[0x06054b50,4],[0,2],[0,2],[Object.keys(files).length,2],[Object.keys(files).length,2],[size,4],[at,4],[0,2]);
+      const all=[...parts,...index],out=new Uint8Array(all.reduce((sum,b)=>sum+b.length,0));let to=0;
+      for(const b of all){out.set(b,to);to+=b.length}
+      return out;
+    };
+    const bundle=importUSD(zipOf({'asset.usda':enc(asset),'geo/geo.usda':enc(geo)}));
+    check(world(bundle)===world(whole)&&!bundle.notes,'a package follows its own files: '+[world(bundle),bundle.notes]);
+    // Files that build on each other in a circle end in words, not in a hang.
+    const loopA='#usda 1.0\ndef "A" (\n references = @b.usda@</B>\n)\n{\n}\n',loopB=`#usda 1.0\ndef "B" (\n references = @a.usda@</A>\n)\n{\n def Mesh "M"\n {\n  ${corner}\n }\n}\n`;
+    check(importUSD(enc(loopA),{'a.usda':enc(loopA),'b.usda':enc(loopB)}).faces.length===3,'two files that build on each other still open');
+    // A broken companion is named, so its line number means something.
+    refused(()=>importUSD(enc(asset),{'geo.usda':enc('#usda 1.0\ndef Mesh "M"\n{\n')}),'geo.usda: ','a broken companion is named');
+    // Of several files dropped together, the scene is the one no other builds on.
+    check(usdRootOf({'geo.usda':enc(geo),'asset.usda':enc(asset)})==='asset.usda'&&usdRootOf({'floor.usda':enc(floor),'shot.usda':enc(shot)})==='shot.usda'&&usdRootOf({'AnimatedTriangle.imported.usdc':crate,'lifted.usda':enc('#usda 1.0\ndef "L" (\n references = @./AnimatedTriangle.imported.usdc@\n)\n{\n}\n')})==='lifted.usda'&&usdRootOf({'one.usda':enc(geo)})==='one.usda','the scene among several files is found');
+    // Converters from glTF and from game engines split points at seams, so joining is offered. ClayMaker's own scenes are left as they are.
+    check(MODEL_FORMATS.usd.seams===true&&importUSD(writeUSDA(tri,[.5,.5,.5])).own===true&&!flown.own&&!open('#usda 1.0\n(\n doc = "Written by hand"\n)\ndef Mesh "M"\n{\n '+corner+'\n}\n').own,'own scenes are known, others are offered joining');
+    // Cut short anywhere, a binary file is refused in words. It never opens half and never fails without a reason.
+    let worded=0,cuts=0;
+    for(let cut=0;cut<crate.length;cut+=3){cuts++;try{importUSD(crate.slice(0,cut))}catch(error){if(error.constructor===Error&&/USD/.test(error.message))worded++;else throw error}}
+    check(worded===cuts,`a binary file cut short is refused in words: ${worded} of ${cuts}`);
+    // Bytes changed at random: the file opens or is refused in words, and quickly.
+    let seed=12345,calm=0;const dice=()=>(seed=(seed*1103515245+12345)>>>0)/4294967296,began=performance.now();
+    for(let round=0;round<400;round++){
+      const hurt=crate.slice();
+      for(let k=1+round%4;k>0;k--)hurt[Math.floor(dice()*hurt.length)]=Math.floor(dice()*256);
+      try{importUSD(hurt);calm++}catch(error){if(error.constructor===Error&&error.message.length>10)calm++;else throw error}
+    }
+    check(calm===400&&performance.now()-began<8000,`damaged binary files are opened or refused in words: ${calm} of 400 in ${Math.round(performance.now()-began)} ms`);
+    // A package that squeezes its scene breaks the rules of the format, and is told so.
+    const squeezed=packed.slice();squeezed[8]=8;
+    for(let i=0;i+4<squeezed.length;i++)if(squeezed[i]===80&&squeezed[i+1]===75&&squeezed[i+2]===1&&squeezed[i+3]===2){squeezed[i+10]=8;break}
+    refused(()=>importUSD(squeezed),'compressed','a compressed package');
+    refused(()=>importUSD(packed.slice(0,packed.length-30)),'package','a package cut short');
     // Refusals say what is wrong and where.
-    refused(()=>importUSDA(new TextEncoder().encode('PXR-USDC\0\0\0\0')),'binary USD file','a binary file is named');
-    refused(()=>importUSDA(Uint8Array.of(80,75,3,4,0,0)),'.usdz','a package is named');
+    refused(()=>importUSD(new TextEncoder().encode('PXR-USDC\0\0\0\0')),'Binary USD','a binary file that is only a name');
+    refused(()=>importUSD(Uint8Array.of(80,75,3,4,0,0)),'package','a package that is only a name');
     refused(()=>open('v 0 0 0\n'),'#usda','not USD at all');
     refused(()=>open('#usda 1.0\ndef Xform "A"\n{\n}\n'),'No USD mesh','no mesh');
-    refused(()=>open('#usda 1.0\ndef "A" (\n references = @b.usd@\n)\n{\n}\n'),'other files','only links');
+    refused(()=>open('#usda 1.0\ndef "A" (\n references = @b.usd@\n)\n{\n}\n'),'holds no mesh of its own. It builds on b.usd: open that file together with it','only links');
     refused(()=>open('#usda 1.0\nover "A"\n{\n float size = 2\n}\n'),'only adjusts','a file that only adjusts another');
     // A layer that only adjusts another file still holds meshes: they open as they stand, and the import says so.
     const layer=open('#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\nover "Asset"\n{\n double3 xformOp:translate = (0, 0, 4)\n uniform token[] xformOpOrder = ["xformOp:translate"]\n over "geo"\n {\n  def Mesh "M"\n  {\n   int[] faceVertexCounts = [3]\n   int[] faceVertexIndices = [0, 1, 2]\n   float3[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]\n  }\n }\n}\n');
@@ -326,7 +429,7 @@ def Xform "group1"
     check(world(mixed)==='0,5,0,2,5,0,0,7,0,0,5,1,2,5,1,0,7,1'&&mixed.levels[0].partNames.join()==='Seat,Legs'&&/3 meshes were left out/.test(mixed.notes.join()),'the chosen variant opens, with what it moves, and broken meshes are only left out: '+[world(mixed),mixed.levels[0].partNames,mixed.notes]);
     // A large model writes and reads in good time.
     const dense=importOBJ(obj(ball));dense.paint.fill(200);
-    let t=performance.now();const wrote=writeUSDA(dense,[.5,.5,.5]),writing=performance.now()-t;t=performance.now();const read=importUSDA(wrote),reading=performance.now()-t;
+    let t=performance.now();const wrote=writeUSDA(dense,[.5,.5,.5]),writing=performance.now()-t;t=performance.now();const read=importUSD(wrote),reading=performance.now()-t;
     check(read.faces.length===dense.faces.length&&world(read)===world(dense),'a dense USD model returns exactly');
     usdNote=`USD ${(dense.faces.length/3).toLocaleString('en')} triangles: ${(wrote.length/1e6).toFixed(1)} MB written in ${writing.toFixed(0)} ms, read in ${reading.toFixed(0)} ms`;
   }

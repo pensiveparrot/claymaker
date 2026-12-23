@@ -1480,7 +1480,7 @@ async function openModel(file,others=[]){
     const own=openOwn(file.name,bytes),format=formatFor(file.name);
     let data=own;
     if(!own){
-      if(!format)throw Error('Choose a project, recipe, FBX, GLB, glTF, OBJ, OFF, STL or PLY file.');
+      if(!format)throw Error(OPENABLE);
       data=MODEL_FORMATS[format].read(bytes,companions);
       if(data.textures)await bakeTextures(data);
     }
@@ -1495,12 +1495,21 @@ async function openModel(file,others=[]){
   }catch(error){notify(error.message,true)}
   finally{loading=false}
 }
+const OPENABLE='Choose a project, recipe, FBX, GLB, glTF, USD, OBJ, OFF, STL or PLY file.';
 // One model at a time. Anything else in the drop belongs to it.
 function openFiles(files){
   const list=[...files];
   if(list.length===1&&extension(list[0].name)==='js'){reviewPlugin(list[0]);return}
   const models=list.filter(f=>isProject(f.name)||formatFor(f.name)||extension(f.name)==='json');
-  if(models.length!==1){notify(models.length?'Drop one model at a time. Its .mtl, .bin and pictures may come along.':'Choose a project, recipe, FBX, GLB, glTF, OBJ, OFF, STL or PLY file.',true);return}
+  if(models.length>1&&models.every(f=>formatFor(f.name)==='usd')){
+    // A USD scene may come as several files. The scene is the one no other builds on.
+    Promise.all(models.map(async f=>[f.name,new Uint8Array(await f.arrayBuffer())])).then(named=>{
+      const scene=usdRootOf(Object.fromEntries(named)),file=models.find(f=>f.name===scene);
+      openModel(file,list.filter(f=>f!==file));
+    }).catch(error=>notify(error.message,true));
+    return;
+  }
+  if(models.length!==1){notify(models.length?'Drop one model at a time. Its .mtl, .bin and pictures may come along, and the files a USD scene builds on.':OPENABLE,true);return}
   openModel(models[0],list.filter(f=>f!==models[0]));
 }
 $('openFile').onclick=()=>$('file').click();

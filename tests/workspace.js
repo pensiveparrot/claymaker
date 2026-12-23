@@ -55,6 +55,16 @@
     $('noticeAction').click();check(mesh.levels[0].partNames.join()==='Low bell,High bell'&&mesh.weights.length===2*low&&steps()===then+1,'both stand in one scene');$('undo').click();check(mesh.levels[0].name==='Low bell'&&mesh.weights.length===low,'undo parts them');
     openFiles([new File(['v 5 0 0\nv 6 0 0\nv 5 1 0\nf 1 2 3'],'Chip.obj')]);await until(()=>$('importDialog').open);check(seen($('bothOption'))&&!$('keepBoth').checked,'imports ask, and replace by default');$('keepBoth').click();$('confirmImport').click();
     check(mesh.weights.length===low+3&&currentEdit==='Add · Chip','and can join as well');while(mesh.levels[0].name!=='Sculpt'&&past.length)$('undo').click();
+    // A USD scene may come as several files. The one no other builds on is the scene, the others are followed.
+    const usdGeo='#usda 1.0\n(\n defaultPrim = "Geo"\n)\ndef Xform "Geo"\n{\n def Mesh "Wedge"\n {\n  int[] faceVertexCounts = [3]\n  int[] faceVertexIndices = [0, 1, 2]\n  point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]\n }\n}\n';
+    const usdStage='#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\ndef Xform "Stage" (\n references = @./geo.usda@\n)\n{\n}\n';
+    openFiles([new File([usdGeo],'geo.usda'),new File([usdStage],'stage.usda')]);await until(()=>$('importDialog').open);
+    check($('importName').textContent==='stage.usd'&&$('triangleCount').value==='1'&&$('importNotes').hidden,'a USD scene dropped with the file it builds on opens whole: '+[$('importName').textContent,$('triangleCount').value,$('importNotes').textContent]);
+    $('importDialog').close('cancel');
+    // Alone, the scene says which file it needs. Two unrelated models are still refused.
+    openFiles([new File([usdStage],'stage.usda')]);await until(()=>!$('notice').hidden&&$('noticeText').textContent.includes('geo.usda'));
+    openFiles([new File([usdGeo],'geo.usda'),new File(['v 5 0 0\nv 6 0 0\nv 5 1 0\nf 1 2 3'],'Chip.obj')]);check($('noticeText').textContent.startsWith('Drop one model at a time')&&$('noticeText').textContent.includes('USD'),'two models are refused, and the hint knows USD: '+$('noticeText').textContent);
+    openFiles([new File(['x'],'notes.txt')]);check($('noticeText').textContent.includes('USD'),'the list of what opens names USD: '+$('noticeText').textContent);
     // Animate docks beside the model, keeps the view, and orbits freely.
     $('newMesh').click();$('figurineExample').click();yaw=.5;pitch=.1;camera();
     $('animate').click();const dialog=$('motion'),dock=dialog.getBoundingClientRect(),bar=$('timelineBar').getBoundingClientRect(),stage=canvas.getBoundingClientRect();

@@ -10,7 +10,7 @@ surface: PASS
 strokes: PASS
     Pull drew a horn to y = 1.00. Elastic Move changed the volume by 0.15%, plain Move by 1.57%.
 files: PASS
-    OBJ with materials, glTF with a buffer, joined texture seams, links that leave the workspace refused.
+    OBJ with materials, glTF with a buffer, a USD package, a USD scene in two files, joined texture seams, links that leave the workspace refused.
 model: PASS
     Fox spirit: 28 parts, 26 joints, 3 clips and 121,300 points from 14 kB of JSON.
 animate: PASS
@@ -36,4 +36,4 @@ sheet: PASS
 dancer: PASS
     Ink Dancer frame 86, pixel (1266,300): part 201 joint 13 RGB [138, 130, 128] -> [31, 103, 184]
     Bristles: 751 changed points, 4648 before-image bytes vs 9966600 for full snapshots
-PASS: 17 scenarios over stdio, 156 bad requests refused with a reason
+PASS: 17 scenarios over stdio, 157 bad requests refused with a reason

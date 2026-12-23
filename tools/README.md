@@ -124,8 +124,8 @@ no joint called Nose. Known: Hips, Spine, Chest, Neck, Head, …
 
 Every tool takes its model the same way:
 
-- `source`: a file in the workspace. A project from an earlier job, or `.obj`, `.glb`, `.gltf`, `.fbx`, `.usda`, `.ply`, `.stl`, `.off` from any program. USD opens as text only.
-- `companions`: files that belong to it, such as the `.mtl` and pictures of an OBJ, or the `.bin` of a `.gltf`.
+- `source`: a file in the workspace. A project from an earlier job, or `.obj`, `.glb`, `.gltf`, `.fbx`, `.usda`, `.usdc`, `.usdz`, `.usd`, `.ply`, `.stl`, `.off` from any program.
+- `companions`: files that belong to it, such as the `.mtl` and pictures of an OBJ, the `.bin` of a `.gltf`, or the other files a USD scene builds on.
 - `demo`: a built-in character instead. `Ink Figurine` (47 joints, two clips, five face layers), `Ink Storm` (her and a dragon, 71 joints, 368 parts), `Ink Dancer`, `Glance`, `Kingfisher`, `Atelier`, `Bow`, `Filigree`.
 
 And every tool that shows a picture takes the same camera:
@@ -432,7 +432,7 @@ The server offers its method to the client, so a model does not have to guess.
 python tests/mcp.py
 ```
 
-Seventeen scenarios drive the server over standard input and output, like a client does, each with its own server, browser and empty folder. They build both example recipes, rig a one-piece figure, write clips, export nine formats and read each one back, and send 156 broken requests that must each be refused with a reason. One scenario runs every example on this page. The last recorded run is in [`tests/mcp-results.txt`](../tests/mcp-results.txt).
+Seventeen scenarios drive the server over standard input and output, like a client does, each with its own server, browser and empty folder. They build both example recipes, rig a one-piece figure, write clips, export ten formats and read each one back, open a USD package and a USD scene kept in two files, and send 157 broken requests that must each be refused with a reason. One scenario runs every example on this page. The last recorded run is in [`tests/mcp-results.txt`](../tests/mcp-results.txt).
 
 The files these tools write are also opened by Blender, Godot, Assimp, MeshLab and others on every push. See [the proof in the README](../README.md#proof-that-the-files-open-elsewhere).
 

@@ -349,10 +349,21 @@ def files(c):
         pass  # This Windows account may not create links.
     finally:
         outside.unlink()
+    # USD: a package with a binary scene inside, a real file written by Apple's Reality Converter (the test page holds it).
+    page = (Path(__file__).resolve().parent/'formats.html').read_text(encoding='utf8')
+    (c.root/'triangle.usdz').write_bytes(base64.b64decode(re.search(r"atob\('([A-Za-z0-9+/=]{2000,})'\)", page).group(1)))
+    flown = call('clay_inspect', source='triangle.usdz')[0]
+    assert flown['triangles'] == 1 and flown['components'][0]['name'] == 'node_0', flown
+    # A USD scene that builds on another file opens whole with that file, and names it without.
+    (c.root/'geo.usda').write_text('#usda 1.0\n(\n defaultPrim = "Geo"\n)\ndef Xform "Geo"\n{\n def Mesh "Wedge"\n {\n  int[] faceVertexCounts = [3]\n  int[] faceVertexIndices = [0, 1, 2]\n  point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]\n }\n}\n')
+    (c.root/'stage.usda').write_text('#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\ndef Xform "Stage" (\n references = @./geo.usda@\n)\n{\n}\n')
+    whole = call('clay_inspect', source='stage.usda', companions=['geo.usda'])[0]
+    assert whole['triangles'] == 1 and whole['components'][0]['name'] == 'Wedge', whole
+    call('clay_inspect', fail='geo.usda', source='stage.usda')
     (c.root/'broken.glb').write_bytes(b'glTF\x02\x00\x00\x00\xff\xff\xff\xff')
     call('clay_inspect', fail=True, source='broken.glb')
     assert call('clay_inspect', source='chair.obj')[0]['parts'] == 2, 'a bad file must not disturb the next job'
-    c.fact('OBJ with materials, glTF with a buffer, joined texture seams, links that leave the workspace refused.')
+    c.fact('OBJ with materials, glTF with a buffer, a USD package, a USD scene in two files, joined texture seams, links that leave the workspace refused.')
 
 
 @group

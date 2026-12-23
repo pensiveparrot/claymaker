@@ -188,7 +188,7 @@ And the way back, files **those programs wrote**, opened in ClayMaker:
 
 **Placed** is the hard version of the same scene: Z up, centimetres, the model inside a moved and turned group, with a pivot, a quaternion and an uneven scale of its own. ClayMaker has to undo all of it and land every corner where OpenUSD's own arithmetic puts it.
 
-**USD files from elsewhere.** Sixteen files from the [usd-wg asset library](https://github.com/usd-wg/assets), the reference collection of the USD working group. OpenUSD says where each corner stands. ClayMaker must agree, or refuse the file and say why:
+**USD files from elsewhere.** Files from the [usd-wg asset library](https://github.com/usd-wg/assets), the reference collection of the USD working group. OpenUSD says where each corner stands. ClayMaker must agree, or refuse the file and say why:
 
 | File | Written by, and what it tests | Triangles | Largest difference |
 |---|---|--:|--:|
@@ -201,8 +201,13 @@ And the way back, files **those programs wrote**, opened in ClayMaker:
 | `primvar_interpolation.usda` | Seven meshes: color for the whole mesh, per face, per point and per corner | 28 | 2.1e-08 |
 | `pointsTypes.usda`, `normalsTypes.usda` | Points and normals stored as each number type. Eight meshes have points no program can use: both leave them out | 96 and 204 | 1.0e-08 |
 | `NormalsTextureBiasAndScale.usda` | A normal-map test: three meshes among a camera and lights | 36 | 3.1e-17 |
-| `AlphaBlendSortTest.usda` | Three.js. Its meshes are in other files | refused | says so |
-| `Rook_geom.usd` | A binary file from the open chess set | refused | says how to turn it into text |
+| `AlphaBlendSortTest.usda` | Three.js. Its meshes are in other files | refused when alone | names the files it needs |
+
+**A scene of many files.** The [Open Chess Set](https://github.com/usd-wg/assets/tree/main/full_assets/OpenChessSet) is kept the way studios keep their work: one scene file that builds on 28 others, text and binary, with the sixteen pawns as scattered copies of one shape. Dropped together, the 29 files open as one sculpt of 1,429,632 triangles:
+
+![The Open Chess Set, opened from 29 USD files](docs/usd-chess.jpg)
+
+The set is by Moeen Sayed and Mujtaba Sayed, given to the MaterialX project by SideFX. It also found a mistake: a negative number written with more than fifteen digits lost its minus sign, and half the pieces stood on the wrong side. That is fixed, and a test keeps it so.
 
 One finding about another program came out of this. Blender 5.3.1 cannot write the Ink figurine as USD with its usual settings: its own writer gives up. With materials switched off it writes the file, and that file comes back whole. The run reports this under "Also seen in this run" each time.
 
@@ -276,7 +281,7 @@ Every one of these passed ClayMaker's own tests. Only another program showed the
 
 - **ZBrush, Maya, 3ds Max, Cinema 4D, Unity and Unreal were not run.** They cost money or have no command line a public test can use. What is proven: files they wrote open here (see the table above), and the FBX and glTF files ClayMaker writes are read by Blender, Godot, Assimp and Three.js.
 - Skeletons and animation **from other programs** are not imported. Their files open as shape, paint and named parts at rest. Fit a skeleton in ClayMaker.
-- There is no GoZ. Draco-compressed glTF is refused. Binary USD (`.usdc`, `.usdz`) is refused with the way to turn it into text.
+- There is no GoZ. Draco-compressed glTF is refused. A USD scene whose files are missing names them, so they can be dropped along.
 
 ### Repeat it yourself
 
@@ -461,7 +466,7 @@ The reference: [a review of SculptForge by InspirationTuts](https://www.youtube.
 | 5:38 | Sculpt layers that work like blend shapes | Yes. Layers export as shape keys and animate in clips |
 | 5:43 | Dynamic topology | **No.** Refine one part, or remesh |
 | 6:41 | One-click chains of lighter versions for a game | Reduce and subdivision levels, one at a time. **No one-click chain** |
-| 6:54 | FBX, glTF, USD, OBJ, PLY, STL | FBX, glTF, USD, OBJ, PLY, STL and OFF. USD as text (`.usda`), in and out |
+| 6:54 | FBX, glTF, USD, OBJ, PLY, STL | FBX, glTF, USD, OBJ, PLY, STL and OFF. USD opens as text, binary or package, and is written as text |
 | 6:14 | Exchange with ZBrush through GoZ | **No GoZ.** OBJ with polypaint and masks is read and written |
 | 8:24 | Pen support | Four pressure curves, pressure to size, the eraser end, a stabilizer |
 | 8:28 | A key map you can change | **No.** Single-key shortcuts can be turned off, and Ctrl+K runs any command |
@@ -518,7 +523,7 @@ Press **Export** for the list. Exports use the level on screen. **Save project**
 | **PLY** `.ply` | Shape and paint | Scanners, MeshLab |
 | **OFF** `.off` | Shape | Geometry tools |
 
-**Opening:** drop a file on the window, or press **Ctrl+O**. FBX (6.0 to 7.7, text or binary), GLB, glTF with its `.bin` and pictures, USD as text (`.usda`), OBJ with its `.mtl` and pictures, PLY, STL and OFF. Material colors and pictures become paint. Units and position are restored when you export again. **Add to the current sculpt** puts the file beside what is open.
+**Opening:** drop a file on the window, or press **Ctrl+O**. FBX (6.0 to 7.7, text or binary), GLB, glTF with its `.bin` and pictures, USD in all its forms (text `.usda`, binary `.usdc` and most `.usd`, packages `.usdz`) with the files a scene builds on, OBJ with its `.mtl` and pictures, PLY, STL and OFF. Material colors and pictures become paint. Units and position are restored when you export again. **Add to the current sculpt** puts the file beside what is open.
 
 ## Input and accessibility
 
@@ -538,7 +543,7 @@ Everything here was built test first. Python 3 and Edge or Chrome are enough for
 |---|---|---|
 | `python tests/browser.py` | 21 pages of checks: mesh kernel, formats, rig, auto-rig, recipes, FBX, brushes, lenses, workspace, plugins, the figurine | 2 min |
 | `python tests/access.py` | Accessibility audit of 37 screens: the app and the guide | 40 s |
-| `python tests/mcp.py` | 17 scenarios through the MCP server, 156 refused requests, every example of the tool guide | 1 min |
+| `python tests/mcp.py` | 17 scenarios through the MCP server, 157 refused requests, every example of the tool guide | 1 min |
 | `python tests/interop.py` | Assimp, Three.js and Babylon.js read ClayMaker's files, and write them back | 2 min |
 | `python tests/interop.py --models` | 625 files from other programs | 1 min |
 | `python tests/live.py` | The live test at 4.2 million points | 75 s |
@@ -555,7 +560,7 @@ Recorded results of the last runs are in [`tests/`](tests): `browser-results.txt
 - 4,200,000 points and 8,400,000 triangles in one sculpt. 12 subdivision levels. Files up to 480 MB.
 - Color lives on points. There are no UV maps, no texture pictures and no baking.
 - Triangles only. No quad remeshing, no dynamic topology.
-- Skeletons and clips from other programs are not imported. No GoZ, no Draco. USD is text only (`.usda`), without skeletons: a binary `.usdc` or `.usdz` has to be saved as text first.
+- Skeletons and clips from other programs are not imported. No GoZ, no Draco. USD is written as text (`.usda`). It is read as text, binary and package, with references into other files, variants and scattered copies, but without skeletons, materials and the built-in shapes (spheres, cubes): the import names what it left out.
 - A clip is 120 frames, four seconds, and loops.
 - Through a lens the eye's distance is measured when the lens is chosen, when a model opens and when it is framed, not while it is sculpted. The eye always looks at the middle of the model. Model sheets are flat.
 - Every frame draws every triangle. A weak graphics card will show it in the lit looks first.

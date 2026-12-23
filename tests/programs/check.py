@@ -313,6 +313,14 @@ def with_blender():
             if not code and target.exists() and target.stat().st_size > 2000:
                 if options:
                     note(f'Blender {version} could not write the {subject} as USD with its usual settings: its writer stops ("{failed}"). It could with {" and ".join(options)} switched off.')
+                # The same again in the forms Blender offers first: binary, and a package.
+                for ending in ('.usdc', '.usdz'):
+                    other = target.with_suffix(ending)
+                    code, said = alone('write', subject, str(other), json.dumps(options))
+                    print('Blender writes USD:', subject, ending, 'exit', code, '' if not code else said)
+                    if code or not other.exists() or other.stat().st_size < 2000:
+                        other.unlink(missing_ok=True)
+                        note(f'Blender {version} could not write the {subject} as {ending}: "{said}". So that file could not come back.')
                 break
             failed = failed or said
             target.unlink(missing_ok=True)
@@ -430,6 +438,13 @@ def with_usd():
                 if tint is not None:
                     UsdGeom.PrimvarsAPI(mesh.GetPrim()).CreatePrimvar('displayColor', Sdf.ValueTypeNames.Color3fArray, UsdGeom.Tokens.vertex).Set(Vt.Vec3fArray.FromNumpy(np.ascontiguousarray(tint, np.float32)))
             placed.GetRootLayer().Export(str(back('OpenUSD placed', subject)/'model.usda'))
+            # Both once more in the forms most programs write: packed in binary, and as a package of files.
+            placed.GetRootLayer().Export(str(back('OpenUSD placed', subject)/'model.usdc'))
+            binary = back('OpenUSD', subject)/'model.usdc'
+            stage.Export(str(binary))
+            if not UsdUtils.CreateNewUsdzPackage(Sdf.AssetPath(str(binary)), str(back('OpenUSD', subject)/'model.usdz')):
+                problems.append('the library could not pack the scene as .usdz')
+                facts.update(ok=False, why='OpenUSD: ' + '; '.join(str(p) for p in problems)[:260])
             return dict(facts, **named(names, subject), materials=bound, rules=rules)
         attempt('OpenUSD', version, subject, 'model.usda', work)
     samples(Usd, UsdGeom, version)
@@ -468,6 +483,7 @@ def samples(Usd, UsdGeom, version):
     axis and every placement applied. ClayMaker must put the same corners there.
     """
     import hashlib
+    import posixpath
     import shutil
     from urllib.request import urlopen
     jobs, kept = OUT/'jobs', OUT/'samples'
@@ -484,31 +500,21 @@ def samples(Usd, UsdGeom, version):
     def theirs(path):
         stage, when = Usd.Stage.Open(str(path)), Usd.TimeCode.EarliestTime()
         cache, unit, z_up, triangles = UsdGeom.XformCache(when), UsdGeom.GetStageMetersPerUnit(stage), UsdGeom.GetStageUpAxis(stage) == UsdGeom.Tokens.z, []
-        # What the scene shows: copies made by instancing count, shapes kept only to be scattered do not.
-        def scattered(prim):
-            parent = prim.GetParent()
-            while parent and not parent.IsPseudoRoot():
-                if parent.IsA(UsdGeom.PointInstancer):
-                    return True
-                parent = parent.GetParent()
-            return False
-        prims = [prim for prim in stage.Traverse(Usd.TraverseInstanceProxies()) if prim.IsA(UsdGeom.Mesh) and not scattered(prim)]
-        # A layer that only adjusts a scene kept elsewhere: ClayMaker then opens its meshes as they stand.
-        prims = prims or [prim for prim in Usd.PrimRange.AllPrims(stage.GetPseudoRoot()) if prim.IsA(UsdGeom.Mesh) and prim.IsActive() and not prim.IsAbstract()]
-        for prim in prims:
+
+        def shown(prim):
             look = UsdGeom.Imageable(prim)
-            if look.ComputeVisibility(when) == UsdGeom.Tokens.invisible or look.ComputePurpose() in (UsdGeom.Tokens.guide, UsdGeom.Tokens.proxy):
-                continue
+            return look.ComputeVisibility(when) != UsdGeom.Tokens.invisible and look.ComputePurpose() not in (UsdGeom.Tokens.guide, UsdGeom.Tokens.proxy)
+
+        def add(prim, matrix):
             mesh = UsdGeom.Mesh(prim)
             points, counts, ids = (attribute.Get(when) for attribute in (mesh.GetPointsAttr(), mesh.GetFaceVertexCountsAttr(), mesh.GetFaceVertexIndicesAttr()))
             points = np.array(points, float) if points is not None else np.zeros(0)
             # A mesh that cannot be drawn is left out on both sides.
             if points.ndim != 2 or len(points) < 3 or counts is None or ids is None:
-                continue
+                return
             counts, ids = np.array(counts), np.array(ids)
             if counts.sum() > len(ids) or (len(ids) and (ids.min() < 0 or ids.max() >= len(points))):
-                continue
-            matrix = np.array(cache.GetLocalToWorldTransform(prim))
+                return
             world = (points @ matrix[:3, :3] + matrix[3, :3])*unit
             if z_up:
                 world = np.stack([world[:, 0], world[:, 2], -world[:, 1]], axis=1)
@@ -516,30 +522,101 @@ def samples(Usd, UsdGeom, version):
             for count in counts:
                 ring = ids[start:start + count]
                 start += count
-                triangles += [world[[ring[0], ring[k], ring[k + 1]]] for k in range(1, count - 1)]
+                triangles.extend(world[[ring[0], ring[k], ring[k + 1]]] for k in range(1, count - 1))
+
+        def walk(top, base, depth=0):
+            """Every mesh from `top` down. `base` is where `top` itself is put: None for the scene as it stands."""
+            def place(prim):
+                if base is None:
+                    return np.array(cache.GetLocalToWorldTransform(prim))
+                return base if prim == top else np.array(cache.ComputeRelativeTransform(prim, top)[0]) @ base
+            walker = iter(Usd.PrimRange(top, Usd.TraverseInstanceProxies()))
+            for prim in walker:
+                if prim.IsA(UsdGeom.PointInstancer):
+                    # Scattered copies: the library works out where each one stands, its shape's own placement included.
+                    walker.PruneChildren()
+                    scatter = UsdGeom.PointInstancer(prim)
+                    picks, targets = scatter.GetProtoIndicesAttr().Get(when), scatter.GetPrototypesRel().GetForwardedTargets()
+                    if not shown(prim) or picks is None or depth > 8:
+                        continue
+                    places = scatter.ComputeInstanceTransformsAtTime(when, when, UsdGeom.PointInstancer.IncludeProtoXform, UsdGeom.PointInstancer.IgnoreMask)
+                    mask, here = scatter.ComputeMaskAtTime(when), place(prim)
+                    for at, (pick, matrix) in enumerate(zip(picks, places)):
+                        shape = stage.GetPrimAtPath(targets[pick]) if 0 <= pick < len(targets) else None
+                        if shape and (not mask or mask[at]):
+                            walk(shape, np.array(matrix) @ here, depth + 1)
+                elif prim.IsA(UsdGeom.Mesh) and shown(prim):
+                    add(prim, place(prim))
+        walk(stage.GetPseudoRoot(), None)
+        if not triangles:
+            # A layer that only adjusts a scene kept elsewhere: ClayMaker then opens its meshes as they stand.
+            for prim in Usd.PrimRange.AllPrims(stage.GetPseudoRoot()):
+                if prim.IsA(UsdGeom.Mesh) and prim.IsActive() and not prim.IsAbstract() and shown(prim):
+                    add(prim, np.array(cache.GetLocalToWorldTransform(prim)))
         return np.array(triangles)
     for line in (ROOT/'tests'/'usd-models.txt').read_text(encoding='utf8').splitlines():
-        entry, _, refusal = line.partition('\t')
+        entry, *more = line.split('\t')
         digest, path = entry.split()
-        name = digest[:8] + '-' + Path(path).name
+        # A sample may build on other files, each marked with +. One that has to be refused names the reason.
+        others = [field[1:].split() for field in more if field.startswith('+')]
+        refusal = next((field for field in more if field and not field.startswith('+')), '')
+        fetched, failure = [], None
+        try:
+            for want, where in [(digest, path), *others]:
+                data = urlopen('https://raw.githubusercontent.com/' + where, timeout=120).read()
+                if hashlib.sha256(data).hexdigest() != want:
+                    raise ValueError(f'the download of {Path(where).name} is not the file that was listed')
+                fetched.append((where, data))
+        except Exception as error:  # noqa: BLE001 - recorded below as a check that failed
+            failure = error
+        first = fetched[0][1][:8] if fetched else b''
+        kind = 'model.usdz' if first[:2] == b'PK' else 'model.usdc' if first == b'PXR-USDC' else 'model.usda'
 
         def work():
-            data = urlopen('https://raw.githubusercontent.com/' + path, timeout=60).read()
-            if hashlib.sha256(data).hexdigest() != digest:
-                raise ValueError('the download is not the file that was listed')
-            (kept/name).write_bytes(data)
-            shutil.copyfile(kept/name, jobs/name)
+            if failure:
+                raise failure
+            # For the library the files lie as they do in their repository. ClayMaker takes them side by side, by name.
+            top = posixpath.commonpath([posixpath.dirname(where) for where, _ in fetched])
+            folder = kept/(digest[:8] + ('-all' if others else ''))
+            for where, data in fetched:
+                target = folder/posixpath.relpath(where, top)
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_bytes(data)
+            scene = folder/posixpath.relpath(path, top)
+            if others:
+                (jobs/f'job-{digest[:8]}').mkdir(exist_ok=True)
+                names = [f'job-{digest[:8]}/{Path(where).name}' for where, _ in fetched]
+                for name, (_, data) in zip(names, fetched):
+                    (jobs/name).write_bytes(data)
+                request = dict(source=names[0], companions=names[1:])
+            else:
+                request = dict(source=digest[:8] + '-' + Path(path).name)
+                (jobs/request['source']).write_bytes(fetched[0][1])
             if refusal:
                 try:
-                    call('clay_export', source=name, formats=['clay'])
+                    call('clay_export', formats=['clay'], **request)
                 except ValueError as said:
-                    return dict(ok=refusal in str(said), refused=str(said)[:200], why='' if refusal in str(said) else f'refused for another reason: {said}'[:200])
+                    return dict(ok=refusal in str(said), files=len(others), refused=str(said)[:200], why='' if refusal in str(said) else f'refused for another reason: {said}'[:200])
                 return dict(ok=False, why='opened, but should have been refused: ' + refusal)
-            made = call('clay_export', source=name, formats=['clay'], joinSeams=False)['files']['model.clay.obj']
+            made = call('clay_export', formats=['clay'], joinSeams=False, **request)['files']['model.clay.obj']
             (OUT/'back').mkdir(exist_ok=True)
             shutil.copyfile(jobs/made, OUT/'back'/'model.clay.obj')
-            return same_surface(ours('back')[0], theirs(kept/name))
-        attempt('usd-wg samples → ClayMaker', version, Path(path).name, 'model.usda', work)
+            return dict(same_surface(ours('back')[0], theirs(scene)), files=len(others))
+        attempt('usd-wg samples → ClayMaker', version, Path(path).name, kind, work)
+        if kind != 'model.usda' or others or refusal or failure:
+            continue
+
+        def repacked():
+            # The same text, packed in binary by the library itself: what it says there must open the same.
+            from pxr import Sdf
+            packed = kept/(digest[:8] + '-packed.usdc')
+            if not Sdf.Layer.FindOrOpen(str(kept/digest[:8]/Path(path).name)).Export(str(packed)):
+                raise RuntimeError('the library could not pack the file')
+            shutil.copyfile(packed, jobs/packed.name)
+            made = call('clay_export', formats=['clay'], joinSeams=False, source=packed.name)['files']['model.clay.obj']
+            shutil.copyfile(jobs/made, OUT/'back'/'model.clay.obj')
+            return same_surface(ours('back')[0], theirs(packed))
+        attempt('usd-wg samples → ClayMaker', version, Path(path).name + ', packed in binary by OpenUSD', 'model.usdc', repacked)
     server.stdin.close()
     server.wait(30)
 

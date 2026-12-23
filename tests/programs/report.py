@@ -13,7 +13,8 @@ if not (OUT/'results.jsonl').exists():
     sys.exit('No results')
 rows = [json.loads(line) for line in (OUT/'results.jsonl').read_text(encoding='utf8').splitlines()]
 order = ['Khronos glTF Validator', 'Blender', 'OpenUSD', 'Godot', 'Assimp', 'MeshLab', 'Open3D', 'ParaView (VTK)', 'trimesh', 'Manifold (3D printing)']
-RETURNS = ('model.glb', 'model.fbx', 'model.usda', 'model.obj', 'model.ply', 'model.stl', 'model.off')
+# On the way back USD comes in its three forms: text, binary, and a package of files.
+RETURNS = {'model.glb': 'GLB', 'model.fbx': 'FBX', 'model.usda': 'USD text', 'model.usdc': 'USD binary', 'model.usdz': 'USD package', 'model.obj': 'OBJ', 'model.ply': 'PLY', 'model.stl': 'STL', 'model.off': 'OFF'}
 titles = {'model.glb': 'GLB', 'model-motion.glb': 'Animated GLB', 'model.fbx': 'FBX', 'model.usda': 'USD', 'model.obj': 'OBJ', 'model-color.obj': 'OBJ + color', 'model.ply': 'PLY', 'model.stl': 'STL', 'model.off': 'OFF'}
 opened, returned = [r for r in rows if '→' not in r['program']], [r for r in rows if '→' in r['program']]
 corners = 3*sum(r.get('triangles', 0) for r in rows if r['ok'])
@@ -34,7 +35,7 @@ lines = [f'**{good} of {total} checks pass.** {corners:,} triangle corners compa
 for program in [p for p in order if any(r['program'] == p for r in opened)]:
     own = [r for r in opened if r['program'] == program]
     lines.append(f"| {program} {own[0]['version']} | " + ' | '.join(cell([r for r in own if r['file'] == f]) for f in titles) + ' |')
-lines += ['', '| Written by, opened in ClayMaker | ' + ' | '.join(t for f, t in titles.items() if f in RETURNS) + ' |', '|---|' + ':-:|'*len(RETURNS)]
+lines += ['', '| Written by, opened in ClayMaker | ' + ' | '.join(RETURNS.values()) + ' |', '|---|' + ':-:|'*len(RETURNS)]
 for program in sorted({r['program'] for r in returned}):
     own = [r for r in returned if r['program'] == program]
     lines.append(f"| {program.split(' →')[0]} | " + ' | '.join(cell([r for r in own if r['file'] == f]) for f in RETURNS) + ' |')
@@ -44,7 +45,7 @@ if ruled:
 foreign = [r for r in returned if r['program'].startswith('usd-wg samples')]
 if foreign:
     lines += ['', f'USD files that other programs wrote, from the [usd-wg asset library](https://github.com/usd-wg/assets). OpenUSD {foreign[0]["version"]} says where each corner stands. ClayMaker must agree, or refuse the file with the right reason:', '']
-    lines += [f"- {'✅' if r['ok'] else '❌'} `{r['subject']}`: " + (f"refused: {r['refused']}" if r.get('refused') else f"{r.get('triangles', 0):,} triangles, largest difference {r.get('relative', 0):.1e}" if r['ok'] else r.get('why', '')) for r in foreign]
+    lines += [f"- {'✅' if r['ok'] else '❌'} `{r['subject']}`{' with ' + str(r['files']) + ' files it builds on' if r.get('files') else ''}: " + (f"refused: {r['refused']}" if r.get('refused') else f"{r.get('triangles', 0):,} triangles, largest difference {r.get('relative', 0):.1e}" if r['ok'] else r.get('why', '')) for r in foreign]
 motion = [r for r in opened if r['file'] in ('model-motion.glb', 'model.fbx') and r['program'] == 'Blender']
 if motion:
     lines += ['', 'Blender plays the animation and lands every corner where ClayMaker does:', '']
