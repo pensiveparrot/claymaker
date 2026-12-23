@@ -32,6 +32,22 @@ function syncRest(live,ids,width){
   const rest=rests.get(live);if(!rest?.fresh)return;
   for(let j=0;j<ids.length;j++)for(let k=ids[j]*width,end=k+width;k<end;k++)rest.copy[k]=live[k];
 }
+// Build what the next stroke needs while the user is still aiming. Every step
+// returns at once when its table is current, so any idle frame may ask.
+let idle=window.requestIdleCallback??(work=>setTimeout(work,40));
+let warming='';
+function warmUp(){
+  if(warming){warming='again';return}
+  warming='once';
+  const steps=[surface,()=>faceIncidence(mesh.faces,mesh.mask.length),()=>restOf(mesh.positions),()=>restOf(n)];
+  const next=()=>{
+    if(steps.length&&!drag&&!preview){steps.shift()();idle(next);return}
+    // The model may have changed between two steps.
+    const again=warming==='again'&&!drag&&!preview;
+    warming='';if(again)warmUp();
+  };
+  idle(next);
+}
 // Bits follow the vertex attribute buffer order: position, normal, mask, RGBA.
 const GEOMETRY=3,MASK=4,PAINT=8;
 // Full-channel dirtiness always overrides pending freehand spans.
@@ -54,7 +70,7 @@ function draw(){
     // A saved picture waits for every Studio sample. The screen refines.
     renderModel(rotation,[2*scale/w,2*scale/h,2*panX/w,-2*panY/h],true,snapshotName?STUDIO_SAMPLES:4);
     if(look==='Studio'&&studioCount<STUDIO_SAMPLES)draw();
-    if(!drag&&!preview)window.recovery?.capture();
+    if(!drag&&!preview){window.recovery?.capture();warmUp()}
     // Read the drawing buffer before WebGL discards it after compositing.
     if(snapshotName){
       const name=snapshotName;snapshotName=null;
@@ -112,6 +128,7 @@ function resize(){
   camera();
 }
 function refresh(keepProjection=false,patch=null){
+  if(!drag)staleRests();
   if(!keepProjection){if(patch?.vertices)movedPoints(patch.vertices);else view.stale=true}
   normals(mesh,n,patch);queueGeometry(patch?.ranges??null);
 }
@@ -122,8 +139,16 @@ function queueGeometry(ranges){
 }
 function refreshStroke(){
   queueGeometry(drag.edits.flush(n,pendingRanges));
-  // Widen boxes only: steady strokes still pick on the starting surface.
-  if(view.tree&&!view.stale)growTree(view.tree,mesh.p,drag.edits.recent);
+  // Steady strokes aim at the surface they started on, which the tree already
+  // bounds. Others search a little wider, and widen the boxes only when that
+  // slack becomes noticeable against the brush.
+  if(!view.tree||view.stale)return;
+  (drag.waiting??=growing(Uint32Array,1024)).append(drag.edits.recent);
+  if(view.tree.slack>.05*radius()/scale)catchUp();
+}
+function catchUp(){
+  const waiting=drag?.waiting;
+  if(waiting?.length){growTree(view.tree,mesh.p,waiting.data.subarray(0,waiting.length));waiting.clear()}
 }
 // Points of one channel changed outside a brush: undo, redo or a cancel.
 function refreshPoints(channel,ids){
@@ -740,7 +765,7 @@ $('fillPaint').onclick=()=>fillPaint(false);
 $('clearPaint').onclick=()=>fillPaint(true);
 $('colorOBJ').onclick=()=>{
   const name=(mesh.levels[0].name||'Sculpt')+'-color.obj';
-  download(name,obj(mesh,clay));notify('Color OBJ · Requires vertex RGB support');
+  download(name,writeOBJ(mesh,clay,true));notify('Color OBJ · Requires vertex RGB support');
 };
 let falloff=1;
 for(const button of $('falloff').children){
@@ -809,6 +834,7 @@ $('settings').oninput=e=>{
 function hit(x,y,selection,reference=null,viewport=canvas){
   // Steady strokes aim at the surface they started on, not the raised one.
   const p=reference?.before.p||mesh.p,faces=solo?.faces||mesh.faces;
+  if(!reference&&drag?.load)catchUp();
   return pick({p,faces},rotation,(x-viewport.clientWidth/2-panX)/scale,(viewport.clientHeight/2+panY-y)/scale,surface(),selection);
 }
 // Project secondary brush centers once per frame instead of per pen sample.
@@ -818,7 +844,7 @@ function showCopies(){
   const layer=$('echoes'),ring=$('ring');
   layer.hidden=true;
   if(ring.hidden||!pointer||symmetry.matrices.length<2||(regionActive()&&maskShape==='Island'))return;
-  const center=hit(parseFloat(ring.style.left),parseFloat(ring.style.top));
+  const center=hit(parseFloat(ring.style.left),parseFloat(ring.style.top),null,drag?.load?drag:null);
   if(!center)return;
   layer.hidden=false;
   for(let j=1;j<symmetry.matrices.length;j++){
@@ -900,7 +926,7 @@ function stamp(center,e,delta,pressure=strokePressure(e)){
   else{
     const farthest=dab(mesh,drag.baseNormals||n,drag.tool,center,drag.fixedRadius||radius()/scale,power*drag.sign,symmetry,delta,falloff,null,drag.indexForStroke,drag);
     // The next dab may come before the boxes catch up. Search a little wider.
-    if(drag.edits&&view.tree)view.tree.slack+=farthest;
+    if(drag.edits&&!drag.load&&view.tree)view.tree.slack+=farthest;
   }
   // Geometry uploads are queued by refresh after normal reconstruction.
   if(drag.attribute)draw();
@@ -1257,68 +1283,65 @@ function notify(message,error=false){
   notice.classList.toggle('error',error);
   noticeTimer=setTimeout(()=>notice.hidden=true,error?6500:3000);
 }
-// Writers consume the same mesh contract; project writers can use all levels.
-const geometryWriters=[['save','.clay.obj',encode],['exportObj','.obj',obj],
-  ['exportOFF','.off',off],['exportSTL','.stl',binarySTL],['exportPLY','.ply',data=>binaryPLY(data,clay)],
-  ['exportGLB','.glb',data=>binaryGLB(data,clay)]];
-function exportGeometry(data,[,suffix,write]){
-  const name=(data.levels[0].name||'Sculpt')+suffix;
-  try{download(name,write(data));notify('Download requested · '+name)}
+// Every export button and the part menu come from the format table.
+function exportGeometry(data,format){
+  const name=(data.levels[0].name||'Sculpt')+format.suffix;
+  try{download(name,format.write(data,{base:clay}));notify('Download requested · '+name)}
   catch(error){notify('Export failed · '+error.message,true)}
 }
-for(const writer of geometryWriters){
-  const [id,suffix]=writer;
-  $(id).onclick=()=>exportGeometry(mesh,writer);
-  $('partFormat').add(new Option(suffix==='.clay.obj'?'Project · .clay.obj':suffix.slice(1).toUpperCase(),suffix));
+for(const format of Object.values(MODEL_FORMATS)){
+  $(format.button).onclick=()=>exportGeometry(mesh,format);
+  $('partFormat').add(new Option(format.whole?'Project · '+format.suffix:format.suffix.slice(1).toUpperCase(),format.suffix));
 }
 const importDialog=$('importDialog');
-let pendingImport=null,loading=false;
+let pendingImport=null,sewnImport=null,loading=false;
 importDialog.onsubmit=e=>{
   if(e.submitter?.value==='import'&&pendingImport){
-    if(!$('keepColors').checked)pendingImport.paint.fill(0);
-    replace(pendingImport,'Import · '+pendingImport.levels[0].name);notify('Mesh imported · '+mesh.levels[0].name);
+    const data=sewnImport&&$('joinPoints').checked?sewnImport:pendingImport;
+    if(!$('keepColors').checked)data.paint.fill(0);
+    delete data.owners;
+    replace(data,'Import · '+data.levels[0].name);notify('Mesh imported · '+mesh.levels[0].name);
   }
 };
-importDialog.onclose=()=>{pendingImport=null};
-const meshReaders={
-  glb:{title:'Binary glTF 2.0',read:importGLB,binary:true},
-  obj:{title:'Wavefront OBJ',read:importOBJ},
-  off:{title:'Object File Format · OFF',read:importOFF},
-  stl:{title:'STL',read:importSTL,binary:true},
-  ply:{title:'PLY 1.0',read:importPLY,binary:true}
-};
+importDialog.onclose=()=>{pendingImport=sewnImport=null};
 function reviewImport(data,format='obj'){
-  pendingImport=data;
+  const {title,about,seams}=MODEL_FORMATS[format],{joined,model}=data.levels[0].rig?{joined:0}:joinSeams(data);
+  pendingImport=data;sewnImport=joined?model:null;
+  $('importFormat').textContent=title;$('importAbout').textContent=about;
   $('repairNote').hidden=!data.skippedFaces;
-  $('repairNote').textContent=data.skippedFaces?`Skipped ${data.skippedFaces.toLocaleString()} STL ${data.skippedFaces===1?'triangle':'triangles'} with repeated corners. Cancel to keep the original sculpt.`:'';
-  $('importFormat').textContent=meshReaders[format].title;
-  const rig=data.levels[0].rig;
-  $('glbCount').textContent=rig?`Editable animation · ${rig.joints.length} joints. Open Animate after import.`:format==='glb'?`${data.instances} mesh instance${data.instances===1?'':'s'} in the default scene.`:'';
-  for(const id of Object.keys(meshReaders))$(id+'Notes').hidden=id!==format;
-  $('colorOption').hidden=!data.paint.some(Boolean);
-  $('keepColors').checked=true;
+  $('repairNote').textContent=data.skippedFaces?`Skipped ${data.skippedFaces.toLocaleString()} ${data.skippedFaces===1?'face':'faces'} with repeated corners. Cancel to keep the original sculpt.`:'';
+  const rig=data.levels[0].rig,notes=[...(rig?[`Editable animation · ${rig.joints.length} joints. Open Animate after import.`]:data.instances>1?[`${data.instances} objects in the scene.`]:[]),...(data.notes??[])];
+  $('importNotes').replaceChildren(...notes.map(text=>{const item=document.createElement('li');item.textContent=text;return item}));$('importNotes').hidden=!notes.length;
+  $('colorOption').hidden=!data.paint.some(Boolean);$('keepColors').checked=true;
+  $('joinOption').hidden=!joined;$('joinPoints').checked=!!seams&&!data.own;$('joinCount').textContent=joined.toLocaleString();
+  $('joinPoints').onchange=()=>{$('vertexCount').value=(joined&&$('joinPoints').checked?model:data).mask.length.toLocaleString()};
   $('importName').textContent=data.levels[0].name+'.'+format;
-  $('vertexCount').value=data.mask.length.toLocaleString();
+  $('joinPoints').onchange();
   $('triangleCount').value=(data.faces.length/3).toLocaleString();
   importDialog.showModal();
 }
-async function openModel(file){
+const extension=name=>name.split('.').pop().toLowerCase();
+const formatFor=name=>Object.keys(MODEL_FORMATS).find(key=>key!=='clay'&&(key===extension(name)||MODEL_FORMATS[key].also?.includes(extension(name))));
+const isProject=name=>/\.clay(\.obj)?$/i.test(name);
+// `others` are files dropped along with it: materials, pictures and .bin data.
+async function openModel(file,others=[]){
   if(!file||loading||drag||preview||document.querySelector('dialog[open]'))return;
   loading=true;
   try{
-    if(file.size>MAX_FILE_BYTES) throw Error('File exceeds the 32 MB limit.');
-    const format=file.name.split('.').pop().toLowerCase();
-    const reader=Object.hasOwn(meshReaders,format)?meshReaders[format]:null;
-    const bytes=reader?.binary?await file.arrayBuffer():null;
-    const text=bytes?'':(await file.text()).trim();
+    if(file.size>MAX_FILE_BYTES)throw Error(`File exceeds the ${Math.round(MAX_FILE_BYTES/1e6)} MB limit.`);
+    if(file.size>2e7)notify(`Opening ${file.name}…`);
+    const bytes=new Uint8Array(await file.arrayBuffer()),companions={};
+    for(const other of others)companions[other.name]=new Uint8Array(await other.arrayBuffer());
     if(preview||drag){notify('Finish the current edit, then reopen the file.',true);return}
-    const project=text.startsWith('{')||text.startsWith('# Claymaker')||/\.clay(\.obj)?$/i.test(file.name);
+    const format=formatFor(file.name),start=asText(bytes.subarray(0,64)).trim();
+    const project=isProject(file.name)||start.startsWith('# Claymaker')||start.startsWith('{')&&format!=='glb';
     let data;
     if(project){
-      try{data=decode(text)}catch{throw Error('Invalid Claymaker project. Check the original file.')}
+      try{data=decode(bytes)}catch{throw Error('Invalid Claymaker project. Check the original file.')}
     }else{
-      if(!reader)throw Error('Choose a project, OBJ, GLB, OFF, STL or PLY file.');
-      data=reader.read(bytes??text);
+      if(!format)throw Error('Choose a project, OBJ, GLB, glTF, OFF, STL or PLY file.');
+      data=MODEL_FORMATS[format].read(bytes,companions);
+      if(data.textures)await bakeTextures(data);
     }
     const name=file.name.replace(/(\.clay)?\.[^.]+$/i,'')||'Sculpt';
     data.levels[0].name=name;
@@ -1327,8 +1350,14 @@ async function openModel(file){
   }catch(error){notify(error.message,true)}
   finally{loading=false}
 }
+// One model at a time. Anything else in the drop belongs to it.
+function openFiles(files){
+  const list=[...files],models=list.filter(f=>isProject(f.name)||formatFor(f.name));
+  if(models.length!==1){notify(models.length?'Drop one model at a time. Its .mtl, .bin and pictures may come along.':'Choose a project, OBJ, GLB, glTF, OFF, STL or PLY file.',true);return}
+  openModel(models[0],list.filter(f=>f!==models[0]));
+}
 $('openFile').onclick=()=>$('file').click();
-$('file').onchange=e=>{openModel(e.target.files[0]);e.target.value=''};
+$('file').onchange=e=>{const files=[...e.target.files];e.target.value='';openFiles(files)};
 window.ondragover=e=>{
   if(!e.dataTransfer.types.includes('Files'))return;
   e.preventDefault();
@@ -1339,9 +1368,7 @@ window.ondragover=e=>{
 window.ondragleave=e=>{if(!e.relatedTarget)$('dropHint').hidden=true};
 window.ondrop=e=>{
   e.preventDefault();$('dropHint').hidden=true;
-  const files=e.dataTransfer.files;
-  if(files.length!==1){notify('Drop one file at a time.',true);return}
-  openModel(files[0]);
+  openFiles(e.dataTransfer.files);
 };
 window.onkeydown=e=>{
   const key=e.key.toLowerCase();

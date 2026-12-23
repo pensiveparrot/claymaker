@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Stay on part: cheek normals</title><pre></pre>
-<script src="../mesh.js"></script><script src="../figure.js"></script><script>
+<script src="../mesh.js"></script><script src="../formats.js"></script><script src="../figure.js"></script><script>
 const model=subdivide(atelierTurn()),part=islandPatch(model,86),p=model.p;
 const ids=moveSelection(p,[.12,.713,.154],.035,symmetryGroup(),part.vertices);
 const out=new Float32Array(p.length),reference=out.slice(),rest=p.slice();

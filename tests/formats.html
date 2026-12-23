@@ -1,0 +1,132 @@
+<!doctype html><meta charset="utf-8"><title>Running</title>
+<script src="../mesh.js"></script><script src="../tree.js"></script><script src="../formats.js"></script><script src="../glb.js"></script><script src="../glb-import.js"></script>
+<script>
+'use strict';
+// File reading and writing at the edges: exact numbers, large counts, real
+// exporter habits, and damaged input that must be refused with a reason.
+let checks=0;
+function check(ok,label){if(!ok)throw Error(label);checks++}
+function refused(work,words,label){let text='';try{work()}catch(e){text=e.message}check(text.includes(words),`${label}: expected "${words}", got "${text}"`)}
+let seed=5;const random=()=>(seed=seed*16807%2147483647)/2147483647;
+const bits=new Float32Array(1),raw=new Uint32Array(bits.buffer);
+try{
+  // Numbers: every float written comes back as the same float, and every
+  // decimal is read exactly as the browser's own parser reads it.
+  const odd=[0,1,-1,.1,1/3,1e-7,-1e-7,1.17549435e-38,3.4028235e38,16777217,123456.789,-.00012207031,1e-20,9.999999e-5];
+  for(let i=0;i<20000;i++){do raw[0]=(random()*4294967296)>>>0;while(!Number.isFinite(bits[0]));odd.push(bits[0])}
+  for(let i=0;i<20000;i++)odd.push(2*random()-1);
+  const floats=Float32Array.from(odd),w=textWriter();
+  for(const v of floats){w.decimal(v,1,0);w.text('\n')}
+  const back=textReader(w.done());let wrong=0,longest=0;
+  for(const v of floats){back.next();const start=back.at;const got=back.number();longest=Math.max(longest,back.at-start);if(Math.fround(got)!==v)wrong++}
+  check(!wrong,'floats survive as text, wrong: '+wrong);check(longest<26,'text stays short: '+longest);
+  const samples=['0','-0','1','+7','.5','5.','1e3','1E-3','-1.25e+2','123456789012345678','0.1234567890123456789','1e-300','1e300','9007199254740993','4.35','0.000001','179769313486231570000','2.2250738585072014e-308'];
+  for(let i=0;i<4000;i++)samples.push(String((2*random()-1)*10**Math.floor(40*random()-20)));
+  const line=textReader(samples.join(' '));line.next();
+  for(const s of samples){const v=line.number();check(Object.is(v,Number(s))||v===Number(s),'reads '+s+' as '+v)}
+  for(const bad of ['','x','1x','--1','1e','1e+','.','1..2','0x10','NaN','Infinity']){const r=textReader(bad+' ');r.next();check(Number.isNaN(r.number()),'refuses '+bad)}
+  // Off-center models keep their local floats exactly. Only values far below
+  // the rounding of the file's own coordinates may move, by less than that.
+  for(const [scale,center] of [[1,0],[.0127,1234.5],[987.654,-3e5],[1e-6,2],[3e6,7e8]]){
+    const out=textWriter(),values=floats.slice(20014);for(const v of values){out.decimal(v,scale,center);out.text(' ')}
+    const r=textReader(out.done()),slack=4*Number.EPSILON*(Math.abs(center)/scale+1);r.next();check(values.every(v=>{const got=Math.fround((r.number()-center)/scale);return got===v||Math.abs(got-v)<=slack}),'exact through scale '+scale);
+  }
+  // Projects: deep subdivision, masks, paint, compact and readable elsewhere.
+  let deep=importOBJ('v 0 0 1\nv 1 0 -1\nv -1 1 -1\nv -1 -1 -1\nf 1 2 3\nf 1 3 4\nf 1 4 2\nf 2 4 3');
+  for(let i=0;i<7;i++)deep=subdivide(deep);
+  check(deep.levels.length===8,'eight levels');
+  for(let v=0;v<deep.weights.length;v+=3)deep.weights[v]=random();
+  for(let v=0;v<deep.paint.length;v+=8)deep.paint.set([10,200,30,255],v);
+  const text=encode(deep),opened=decode(text);
+  check(encode(opened)===text&&opened.levels.length===8,'eight-level project returns exactly');
+  check(opened.positions.every((v,i)=>v===deep.positions[i])&&opened.weights.every((v,i)=>v===deep.weights[i])&&opened.paint.every((v,i)=>v===deep.paint[i]),'every channel is exact');
+  check(text.split('\n').every(l=>l.length<=110),'short lines for strict importers');check(/^[\x00-\x7f]*$/.test(text),'plain ASCII');
+  const plain=importOBJ(text);check(plain.faces.length===deep.faces.length&&plain.mask.length===deep.positions.length/3,'a project is also an ordinary OBJ');
+  const bare=sphere(),blank=encode(bare);check(blank.length<bare.positions.length/3*85,'unpainted projects stay compact: '+(blank.length/(bare.positions.length/3)).toFixed(1)+' bytes per point');
+  const bytes=writeProject(deep);check(bytes instanceof Uint8Array&&encode(decode(bytes))===text&&encode(decode(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.length)))===text,'projects open from bytes');
+  refused(()=>decode(text.replace(/\nf \d+ /,'\nf 77 ')),'topology','edited faces');refused(()=>decode(text.slice(0,text.length/2)),'','cut project');
+  // Files saved by earlier versions keep opening.
+  const old=['# Claymaker 3',obj(tetra()),'# clay '+JSON.stringify({version:2,level:0,depth:1,baseCount:4,mask:[0,.5,0,1],faces:[0,1,2,0,2,3,0,3,1,1,3,2],colors:[1,2,3,255,0,0,0,0,0,0,0,0,0,0,0,0]}),''].join('\n');
+  const before=decode(old);check(before.weights[1]===.5&&before.paint[2]===3&&encode(decode(encode(before)))===encode(before),'version 3 projects open');
+  function tetra(){const m=importOBJ('v 0 0 1\nv 1 0 -1\nv -1 1 -1\nv -1 -1 -1\nf 1 2 3\nf 1 3 4\nf 1 4 2\nf 2 4 3');delete m.levels[0].source;return m}
+  // OBJ as other programs write it.
+  const block=importOBJ('# Blender 4.1\nmtllib a.mtl\no Cube\nv 1.000000 1.000000 -1.000000\r\nv 1 -1 -1\nv 1 1 1\nv 1 -1 1\nv -1 1 -1\nv -1 -1 -1\nv -1 1 1\nv -1 -1 1\nvn 0 1 0\nvt 0.5 0.5\ns off\nusemtl M\nf 1/1/1 5/1/1 7/1/1 3/1/1\nf 4//1 3//1 7//1 8//1\nf 8 7 5 6\nf 6 2 4 8\nf 2 1 3 4\nf 6 5 1 \\\n 2\n');
+  check(block.faces.length===36&&block.mask.length===8&&block.levels[0].partNames?.join()==='Cube','slashes, continued lines, CRLF and object names');
+  const L=importOBJ('v 0 0 0\nv 2 0 0\nv 2 1 0\nv 1 1 0\nv 1 2 0\nv 0 2 0\nf 1 2 3 4 5 6');
+  const area=m=>{let s=0;for(let i=0;i<m.faces.length;i+=3){const [a,b,c]=[0,1,2].map(k=>3*m.faces[i+k]);s+=(m.p[b]-m.p[a])*(m.p[c+1]-m.p[a+1])-(m.p[b+1]-m.p[a+1])*(m.p[c]-m.p[a])}return s/2};
+  check(L.faces.length===12&&Math.abs(area(L)-3)<1e-6,'concave polygons fill their own outline');
+  const dart=importOBJ('v 0 0 0\nv 1 .2 0\nv 2 0 0\nv 1 2 0\nf 2 3 4 1');check(Math.abs(area(dart)-1.8)<1e-6,'a concave quad is cut along the inner diagonal');
+  const worn=importOBJ('v 0 0 0\nv 1 0 0\nv 1 1 0\nv 0 1 0\nf 1 2 2\nf 1 2 3 3\nf 1 3 4');check(worn.faces.join()==='0,1,2,0,2,3'&&worn.skippedFaces===2,'collapsed corners are dropped and counted');
+  refused(()=>importOBJ('v 0 0 0\nv 1 0 0\nv 1 1 0\nf 1 2 9'),'line 4','missing point');refused(()=>importOBJ('v 0 0 0\nv 1 0 zero\n'),'line 2','bad number');refused(()=>importOBJ('v 0 0 0\nv 1 1 0\nv 1 0 0\nv 0 1 0\nv .5 2 0\nf 1 2 3 4 5'),'line 6','crossing outline');
+  // ZBrush keeps polypaint and masks in comment blocks.
+  const zb=importOBJ('v 0 0 0\nv 1 0 0\nv 0 1 0\n#MRGB ff102030800a0b0c00ffffff\nf 1 2 3');
+  check([...zb.paint].join()==='16,32,48,255,10,11,12,255,255,255,255,255'&&Math.abs(zb.weights[1]-127/255)<1e-6&&zb.weights[2]===1&&zb.weights[0]===0,'ZBrush polypaint and mask');
+  const again=importOBJ(asText(writeOBJ(zb,[.8,.8,.8],true)));check(again.paint.join()===zb.paint.join()&&again.weights.every((v,i)=>Math.abs(v-zb.weights[i])<1/255),'polypaint returns');
+  // PLY variants from MeshLab, Blender, CloudCompare and scanners.
+  const ply=(head,rows)=>['ply','format ascii 1.0',...head,'end_header',...rows,''].join('\n'),xyz=['property float x','property float y','property float z'];
+  const lab=importPLY(ply(['comment VCGLIB generated','element vertex 4',...xyz,'property uchar red','property uchar green','property uchar blue','property uchar alpha','element face 1','property list uchar int vertex_indices','property uchar red','property uchar green','property uchar blue','property uchar alpha'],['0 0 0 1 2 3 255','1 0 0 1 2 3 255','1 1 0 1 2 3 255','0 1 0 1 2 3 255','4 0 1 2 3 9 9 9 255']));
+  check(lab.faces.length===6&&lab.paint[1]===2,'MeshLab face colors are skipped');
+  const five=importPLY(ply(['element vertex 5',...xyz,'element face 1','property list uint8 uint32 vertex_index','element edge 1','property int vertex1','property int vertex2'],['0 0 0','2 0 0','2 1 0','1 2 0','0 1 0','5 0 1 2 3 4','0 1']));
+  check(five.faces.length===9,'polygons and extra elements');
+  const floatRGB=importPLY(ply(['element vertex 3',...xyz,'property float red','property float green','property float blue','element face 1','property list uchar int vertex_indices'],['0 0 0 1 .5 0','1 0 0 0 0 1','0 1 0 0 0 0','3 0 1 2']));check([...floatRGB.paint.slice(0,4)].join()==='255,128,0,255','float colors');
+  refused(()=>importPLY(ply(['element vertex 3',...xyz],['0 0 0','1 0 0','0 1 0'])),'PLY','point clouds have no surface');
+  const head=new TextEncoder().encode('ply\nformat binary_big_endian 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nproperty float quality\nelement face 1\nproperty int flags\nproperty list uchar int vertex_indices\nend_header\n'),big=new DataView(new ArrayBuffer(head.length+48+17));
+  new Uint8Array(big.buffer).set(head);[0,0,0,9,2,0,0,9,0,2,0,9].forEach((v,i)=>big.setFloat32(head.length+4*i,v));let at=head.length+48;big.setInt32(at,7);big.setUint8(at+4,3);[0,1,2].forEach((v,i)=>big.setInt32(at+5+4*i,v));
+  check(importPLY(big.buffer).faces.join()==='0,1,2','big endian with extra fields on both elements');
+  // OFF variants.
+  check(importOFF('OFF\n4 1 6\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n4 0 1 2 3 255 0 0\n').faces.length===6,'face colors after the corners');
+  const coff=importOFF('COFF\n3 1 0\n0 0 0 255 0 0 255\n1 0 0 0 255 0 255\n0 1 0 0 0 255 255\n3 0 1 2\n');check([...coff.paint.slice(4,8)].join()==='0,255,0,255','COFF point colors');
+  check(importOFF('OFF\n5 1 0\n0 0 0\n2 0 0\n2 1 0\n1 2 0\n0 1 0\n5 0 1 2 3 4').faces.length===9,'OFF polygons');
+  // STL welding is exact, whatever the triangle order.
+  const ball=subdivide(sphere()),stl=binarySTL(ball),t=performance.now(),joined=importSTL(stl),ms=performance.now()-t;
+  check(joined.mask.length===ball.mask.length&&joined.faces.length===ball.faces.length&&faceIncidence(joined.faces,joined.mask.length).starts.every((v,i,a)=>!i||v-a[i-1]>=4),'every seam closes');
+  const zero=importSTL(new TextEncoder().encode('solid a\nfacet normal 0 0 1\nouter loop\nvertex 0 0 0\nvertex 1 0 0\nvertex 0 1 0\nendloop\nendfacet\nfacet normal 0 0 1\nouter loop\nvertex -0 -0.0 0\nvertex 0 1 0\nvertex -1 0 0\nendloop\nendfacet\nendsolid a\n'));check(zero.mask.length===4,'minus zero is zero');
+  // glTF from other programs: build small files by hand, one habit each.
+  function gltf(change,arrays){
+    const chunks=[];let size=0;const doc={asset:{version:'2.0'},scene:0,scenes:[{nodes:[0]}],nodes:[{mesh:0}],meshes:[{primitives:[{attributes:{POSITION:0}}]}],accessors:[],bufferViews:[]};
+    const kinds=new Map([[Float32Array,5126],[Uint8Array,5121],[Int8Array,5120],[Uint16Array,5123],[Int16Array,5122],[Uint32Array,5125]]);
+    for(const [array,type,extra] of arrays){
+      const width={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}[type],pad=(4-size%4)%4;if(pad){chunks.push(new Uint8Array(pad));size+=pad}
+      doc.bufferViews.push({buffer:0,byteOffset:size,byteLength:array.byteLength});doc.accessors.push({bufferView:doc.bufferViews.length-1,componentType:kinds.get(array.constructor),type,count:array.length/width,...extra});
+      chunks.push(new Uint8Array(array.buffer));size+=array.byteLength;
+    }
+    change(doc);const bin=new Uint8Array(Math.ceil(size/4)*4);let at=0;for(const c of chunks){bin.set(c,at);at+=c.length}
+    doc.buffers=[{byteLength:bin.length}];return {doc,bin,glb:()=>packGLB(doc,bin.buffer),text:()=>JSON.stringify({...doc,buffers:[{byteLength:bin.length,uri:'data:application/octet-stream;base64,'+toBase64(bin)}]})};
+  }
+  const square=Float32Array.from([0,0,0,2,0,0,2,2,0,0,2,0]),two=Uint16Array.from([0,1,2,0,2,3]),world=m=>{const c=sourceCoordinates(m.p,m.levels);return Array.from(m.p,(_,i)=>+c(i).toFixed(5)).join()};
+  const basic=gltf(d=>{d.meshes[0].primitives[0].indices=1;d.materials=[{pbrMetallicRoughness:{baseColorFactor:[1,.2158605,0,1]}}];d.meshes[0].primitives[0].material=0;d.nodes[0].name='Panel'},[[square,'VEC3'],[two,'SCALAR']]);
+  const flat=importGLB(basic.glb());check([...flat.paint.slice(0,4)].join()==='255,128,0,255'&&flat.levels[0].partNames?.join()==='Panel','material color and node name '+[flat.paint,flat.levels[0].partNames]);
+  check(world(importGLB(new TextEncoder().encode(basic.text())))===world(flat),'.gltf with embedded data');
+  const strip=importGLB(gltf(d=>{d.meshes[0].primitives[0].mode=5;d.meshes[0].primitives.push({attributes:{POSITION:0},mode:1})},[[Float32Array.from([0,0,0,1,0,0,0,1,0,1,1,0,0,2,0]),'VEC3']]).glb());
+  const facing=m=>{const f=[];for(let i=0;i<m.faces.length;i+=3){const [a,b,c]=[0,1,2].map(k=>3*m.faces[i+k]);f.push(Math.sign((m.p[b]-m.p[a])*(m.p[c+1]-m.p[a+1])-(m.p[b+1]-m.p[a+1])*(m.p[c]-m.p[a])))}return f.join()};
+  check(facing(strip)==='1,1,1'&&strip.notes.some(n=>n.includes('line')),'strips alternate, lines are skipped with a note');
+  check(facing(importGLB(gltf(d=>{d.meshes[0].primitives[0].mode=6},[[square,'VEC3']]).glb()))==='1,1','fans');
+  const packed=importGLB(gltf(d=>{d.extensionsUsed=d.extensionsRequired=['KHR_mesh_quantization'];d.nodes[0].scale=[4,4,4];d.meshes[0].primitives[0].indices=1},[[Int16Array.from([0,0,0,16384,0,0,16384,16384,0,0,16384,0]),'VEC3',{normalized:true}],[two,'SCALAR']]).glb());
+  check(Math.max(...sourceValues(packed))>1.99&&Math.max(...sourceValues(packed))<2.01,'quantized positions');function sourceValues(m){const c=sourceCoordinates(m.p,m.levels);return Array.from(m.p,(_,i)=>c(i))}
+  // A skinned, animated export from another program opens in its rest pose.
+  const posed=gltf(d=>{
+    d.scenes[0].nodes=[0,1];d.nodes=[{mesh:0,skin:0,translation:[50,0,0]},{children:[2],scale:[2,2,2]},{translation:[0,1,0]}];
+    Object.assign(d.meshes[0].primitives[0],{indices:1});Object.assign(d.meshes[0].primitives[0].attributes,{JOINTS_0:2,WEIGHTS_0:3});
+    d.skins=[{joints:[1,2],inverseBindMatrices:4}];d.animations=[{channels:[],samplers:[]}];d.meshes[0].primitives[0].targets=[{POSITION:0}];
+  },[[square,'VEC3'],[two,'SCALAR'],[Uint8Array.from([0,0,0,0,0,0,0,0,1,0,0,0,1,0,0,0]),'VEC4'],[Float32Array.from([1,0,0,0,1,0,0,0,1,0,0,0,1,0,0,0]),'VEC4'],[Float32Array.from([1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1, 1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]),'MAT4']]);
+  const rest=importGLB(posed.glb());check(world(rest)==='0,0,0,4,0,0,4,6,0,0,6,0','skin places the rest pose, its own node does not');
+  check(rest.notes.some(n=>n.includes('rest pose')),'says that motion was left out');
+  // UV seams split points. Joining them is exact and stays inside one object.
+  const seam=gltf(d=>{d.meshes[0].primitives[0].indices=1;d.scenes[0].nodes=[0,1];d.nodes=[{mesh:0},{mesh:0,name:'Copy'}]},[[Float32Array.from([0,0,0,1,0,0,1,1,0, 0,0,0,1,1,0,0,1,0]),'VEC3'],[Uint16Array.from([0,1,2,3,4,5]),'SCALAR']]);
+  const loose=importGLB(seam.glb()),sewn=joinSeams(loose);
+  check(loose.mask.length===12&&sewn.joined===4&&sewn.model.mask.length===8&&meshIslands(sewn.model).groups.length===2&&world(sewn.model).startsWith('0,0,0,1,0,0,1,1,0,0,1,0'),'seams join within an object only');
+  refused(()=>importGLB(gltf(d=>{d.extensionsRequired=['KHR_draco_mesh_compression']},[[square,'VEC3']]).glb()),'Draco','compressed files say what to change');
+  refused(()=>importGLB(new TextEncoder().encode(JSON.stringify({asset:{version:'2.0'},buffers:[{uri:'x.bin',byteLength:4}],scenes:[{nodes:[0]}],nodes:[{mesh:0}],meshes:[{primitives:[{attributes:{POSITION:0}}]}]}))),'x.bin','missing companion file is named');
+  const partner=importGLB(new TextEncoder().encode(JSON.stringify({...basic.doc,buffers:[{uri:'x%20y.bin',byteLength:basic.bin.length}]})),{'x y.bin':basic.bin});check(world(partner)===world(flat),'a .bin dropped alongside is used');
+  // OBJ colors from a material file dropped alongside.
+  const dyed=importOBJ('mtllib box.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nv 1 1 0\nusemtl red\nf 1 2 3\nusemtl blue\nf 2 4 3',{'box.mtl':new TextEncoder().encode('newmtl red\nKd 1 0 0\n\nnewmtl blue\r\nKd 0 0 0.5\r\n')});
+  check([...dyed.paint.slice(0,4)].join()==='255,0,0,255'&&[...dyed.paint.slice(12,16)].join()==='0,0,128,255','material file colors');
+  // The format table drives the app, so every entry must round trip.
+  const small=importOBJ('v 0 0 0\nv 2 0 0\nv 0 2 0\nv 0 0 2\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4');small.paint.set([200,30,40,255],0);
+  for(const [name,f] of Object.entries(MODEL_FORMATS))if(f.read&&f.write){
+    const copy=f.read(f.write(small,{base:[.5,.5,.5]}));check(copy.faces.length===12&&copy.mask.length===4,name+' round trip');
+  }
+  document.documentElement.dataset.formats=`${checks} checks / STL weld ${(ball.faces.length/3).toLocaleString('en')} triangles in ${ms.toFixed(0)} ms / ${(blank.length/(bare.positions.length/3)).toFixed(1)} bytes per point in a plain project`;
+  document.title='PASS';
+}catch(e){document.title='FAIL: '+e.message+' '+(e.stack||'').split('\n').slice(1,4).join(' ')}
+</script>

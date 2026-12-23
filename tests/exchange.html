@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Running</title>
-<script src="../mesh.js"></script><script src="../tree.js"></script><script src="../glb.js"></script><script src="../glb-import.js"></script>
+<script src="../mesh.js"></script><script src="../formats.js"></script><script src="../tree.js"></script><script src="../glb.js"></script><script src="../glb-import.js"></script>
 <script>
 const failures=[];
 function test(name,run){try{run()}catch(e){failures.push(name+': '+e.message)}}
@@ -134,7 +134,7 @@ test('GLB chunks, accessors and source bounds',()=>{
 test('project decoding accepts CRLF and rejects invalid triangle numbers before integer conversion',()=>{
   const text=encode(tri);
   assert(encode(decode(text.replaceAll('\n','\r\n')))===text);
-  for(const bad of ['1.9','4294967297','NaN','0','1  ']){
+  for(const bad of ['1.9','4294967297','NaN','0','-1','1/1']){
     let rejected=false;try{decode(text.replace('\nf 1 ',`\nf ${bad} `))}catch{rejected=true}
     assert(rejected);
   }
@@ -235,7 +235,7 @@ test('GLB import colors, node transforms and validation',()=>{
   assert(obj(nested).startsWith('v -1 1 0'));
   const shifted=importGLB(edited(j=>{j.nodes[0].translation=[1,2,3];j.nodes[0].scale=[-1,1,1]}));
   assert(obj(shifted).startsWith('v -1 2 3')&&shifted.faces.join()==='0,2,1');
-  for(const bad of [edited(j=>j.extensionsRequired='KHR_texture_transform'),edited(j=>j.extensionsRequired=['UNKNOWN']),edited(j=>j.nodes[0].children=[0]),bytes.slice(0,-2),edited(j=>j.accessors[0].count=1e8),edited(j=>j.bufferViews[0].byteOffset=-1),edited(j=>j.meshes[0].primitives.push({...j.meshes[0].primitives[0],mode:1})),edited(j=>j.buffers[0].uri='outside.bin')]){
+  for(const bad of [edited(j=>j.extensionsRequired='KHR_texture_transform'),edited(j=>j.extensionsRequired=['UNKNOWN']),edited(j=>j.nodes[0].children=[0]),bytes.slice(0,-2),edited(j=>j.accessors[0].count=1e8),edited(j=>j.bufferViews[0].byteOffset=-1),edited(j=>j.meshes[0].primitives[0].mode=9),edited(j=>j.meshes[0].primitives[0].mode=1),edited(j=>j.buffers[0].uri='outside.bin')]){
     let rejected=false;try{importGLB(bad)}catch(e){rejected=e.message.includes('GLB')}assert(rejected);
   }
 });

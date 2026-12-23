@@ -85,10 +85,11 @@ try {
   check(obj(imported).startsWith(quad.split('f ')[0]),'source coordinates');
   const split=subdivide(imported);
   check(obj(decode(encode(split)))===obj(split),'source transform retained after subdivision and reopen');
-  for(const invalid of ['',quad.replace('-4/','-5/'),quad.replace('100 50','NaN 50'),quad.replace('-3/','-4/')]){
+  for(const invalid of ['',quad.replace('-4/','-5/'),quad.replace('100 50','NaN 50')]){
     let failed=false;try{importOBJ(invalid)}catch{failed=true}
     check(failed,'invalid OBJ rejected');
   }
+  const folded=importOBJ(quad.replace('-3/','-4/'));check(folded.faces.length===3&&folded.skippedFaces===1,'a repeated corner drops out of its polygon');
   imported.levels[0].name='Quad';reviewImport(imported);
   check(importDialog.open&&encode(mesh)===initial,'non-destructive review');
   $('confirmImport').click();check(!importDialog.open&&mesh===imported,'confirm OBJ');
@@ -1133,23 +1134,23 @@ try {
       importDialog.close();
       await openModel(new File([binarySTL(legacy)],'sample.STL'));
       check($('repairNote').hidden,'cleanup message resets');
-      check(importDialog.open&&!$('stlNotes').hidden&&$('objNotes').hidden&&encode(mesh)===previous,'STL review before changes');
+      check(importDialog.open&&$('importFormat').textContent==='STL'&&$('importAbout').textContent.includes('no units')&&encode(mesh)===previous,'STL review before changes');
       $('confirmImport').click();check(mesh.mask.length===3&&mesh.levels[0].name==='sample','confirm STL');
       $('undo').click();check(encode(mesh)===previous,'undo STL import');
       await openModel(new File(['solid empty'],'bad.stl'));
       check(!importDialog.open&&encode(mesh)===previous,'invalid STL keeps sculpt');
       await openModel(new File([off(legacy)],'source.OFF'));
-      check(importDialog.open&&!$('offNotes').hidden&&$('colorOption').hidden,'OFF review');
+      check(importDialog.open&&$('importFormat').textContent.includes('OFF')&&$('colorOption').hidden,'OFF review');
       $('confirmImport').click();check(obj(mesh)===obj(legacy),'OFF confirmation');$('undo').click();
       const plyFile=new File([binaryPLY(legacy,[1,0,0])],'painted.PLY');
       await openModel(plyFile);
-      check(importDialog.open&&!$('plyNotes').hidden&&$('keepColors').checked,'PLY review');
+      check(importDialog.open&&$('importFormat').textContent.includes('PLY')&&$('keepColors').checked,'PLY review');
       $('keepColors').click();$('confirmImport').click();check(!mesh.paint.some(Boolean),'geometry-only import');
       $('undo').click();await openModel(plyFile);$('confirmImport').click();
       check(mesh.paint[0]===255&&mesh.paint[3]===255,'PLY color import resets option');
       $('undo').click();check(encode(mesh)===previous,'undo PLY');
       await openModel(new File([binaryGLB(legacy,[1,0,0])],'painted.GLB'));
-      check(importDialog.open&&!$('glbNotes').hidden&&$('keepColors').checked&&$('glbCount').textContent.includes('1 mesh'),'GLB preview');
+      check(importDialog.open&&$('importFormat').textContent.includes('glTF')&&$('keepColors').checked&&$('importAbout').textContent.includes('meters'),'GLB preview');
       $('confirmImport').click();check(mesh.paint[0]===255&&mesh.paint[1]===0,'GLB paint import');
       $('undo').click();check(encode(mesh)===previous,'undo GLB');
       document.title='PASS';

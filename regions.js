@@ -222,7 +222,7 @@ $('partFormat').onchange=()=>{
 $('exportPart').onclick=()=>{
   const id=partNumber.valueAsNumber-1;
   if(!meshIslands(mesh).groups[id])return;
-  exportGeometry(extractPart(mesh,id),geometryWriters[$('partFormat').selectedIndex]);
+  exportGeometry(extractPart(mesh,id),Object.values(MODEL_FORMATS)[$('partFormat').selectedIndex]);
 };
 partNumber.oninput=showPartSize;
 $('prevPart').onclick=()=>{partNumber.stepDown();showPartSize()};

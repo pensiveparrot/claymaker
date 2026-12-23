@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Project reopen benchmark</title>
-<pre id="result"></pre><script src="../mesh.js"></script><script src="../figure.js"></script><script>
+<pre id="result"></pre><script src="../mesh.js"></script><script src="../formats.js"></script><script src="../figure.js"></script><script>
 const text=encode(refinePart(refinePart(atelierBow(),86),86)),times=[];
 for(let i=0;i<8;i++){
   const start=performance.now(),model=decode(text),elapsed=performance.now()-start;

@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Stamp footprint benchmark</title>
-<pre></pre><script src="../mesh.js"></script><script src="../figure.js"></script><script>
+<pre></pre><script src="../mesh.js"></script><script src="../formats.js"></script><script src="../figure.js"></script><script>
 const m=subdivide(atelierTurn()),group=symmetryGroup(),center=[.12,.713,.154],r=.035;
 const base=m.weights.slice(),ids=moveSelection(m.p,center,r,group),subset=()=>ids;
 const mask=(index,x,y,z,d)=>(1-d)**2;

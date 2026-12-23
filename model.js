@@ -216,7 +216,7 @@ function surfaceNets(f,[nx,ny,nz],lo,cell){
     if(flip){const t=b;b=d;d=t}
     // Split along the shorter diagonal.
     const q=p.data,l=(i,j)=>(q[3*i]-q[3*j])**2+(q[3*i+1]-q[3*j+1])**2+(q[3*i+2]-q[3*j+2])**2;
-    if(l(a,c)<=l(b,d))faces.push(a,b,c,a,c,d);else faces.push(a,b,d,b,c,d);
+    if(l(a,c)<=l(b,d)){faces.add(a,b,c);faces.add(a,c,d)}else{faces.add(a,b,d);faces.add(b,c,d)}
   }
   for(let z=0;z<nz-1;z++){
     codeHere.fill(0);
@@ -233,7 +233,7 @@ function surfaceNets(f,[nx,ny,nz],lo,cell){
         hits[sheet]++;
       }
       here[y*width+x]=p.length/3;codeHere[y*width+x]=code;
-      for(let s=0;s<sheets;s++)p.push(lo[0]+cell*(x+sum[3*s]/hits[s]),lo[1]+cell*(y+sum[3*s+1]/hits[s]),lo[2]+cell*(z+sum[3*s+2]/hits[s]));
+      for(let s=0;s<sheets;s++)p.add(lo[0]+cell*(x+sum[3*s]/hits[s]),lo[1]+cell*(y+sum[3*s+1]/hits[s]),lo[2]+cell*(z+sum[3*s+2]/hits[s]));
     }
     for(let y=0;y<ny;y++)for(let x=0,i=(z*ny+y)*nx;x<nx;x++,i++){
       const inside=f[i]<0;
@@ -363,23 +363,6 @@ function lathe(profile,origin,axis,sides=32,shape=()=>1){
   if(rings[0].length>1)rings.unshift([place(0,profile[0][1],0)]);
   if(rings.at(-1).length>1)rings.push([place(0,profile.at(-1)[1],0)]);
   return stitch(rings);
-}
-// Ear clipping, O(n^2) on the outline only. Outlines are short; the plate
-// surface itself is not resampled.
-function triangulate(points){
-  const ids=points.map((_,i)=>i),out=[];
-  const turn=(a,b,c)=>(b[0]-a[0])*(c[1]-a[1])-(b[1]-a[1])*(c[0]-a[0]);
-  let guard=ids.length*ids.length;
-  while(ids.length>3&&guard-->0){
-    for(let i=0;i<ids.length;i++){
-      const a=ids[(i+ids.length-1)%ids.length],b=ids[i],c=ids[(i+1)%ids.length],[A,B,C]=[a,b,c].map(k=>points[k]);
-      if(turn(A,B,C)<=1e-14)continue;
-      if(ids.some(k=>k!==a&&k!==b&&k!==c&&turn(A,B,points[k])>=0&&turn(B,C,points[k])>=0&&turn(C,A,points[k])>=0))continue;
-      out.push(a,b,c);ids.splice(i,1);break;
-    }
-  }
-  if(ids.length!==3)throw Error('This outline crosses itself.');
-  return out.concat(ids);
 }
 function plate(outline,depth,{bevel=0,at=[0,0,0],right=[1,0,0],up=[0,1,0]}={}){
   let points=outline.slice();

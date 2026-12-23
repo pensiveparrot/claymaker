@@ -49,11 +49,9 @@ function loadModel(input=job){
   if(input.filigree)return atelierTurn(true);
   if(input.bow)return atelierBow();
   if(!input.source)return inkDancer(input.expressive,input.kingfisher,input.atelier);
-  const name=input.source.toLowerCase(),reader=meshReaders[name.split('.').pop()];
-  const bytes=Uint8Array.from(atob(input.data),c=>c.charCodeAt(0));
-  if(reader.binary)return reader.read(bytes.buffer);
-  const text=new TextDecoder().decode(bytes);
-  return name.endsWith('.clay.obj')||text.startsWith('# Claymaker 3')?decode(text):reader.read(text);
+  const bytes=fromBase64(input.data,Uint8Array),name=input.source.toLowerCase();
+  if(isProject(name)||asText(bytes.subarray(0,16)).startsWith('# Claymaker'))return decode(bytes);
+  return MODEL_FORMATS[formatFor(name)].read(bytes);
 }
 function changeRig(model,changes){
   const base=model.levels[0];
@@ -93,11 +91,9 @@ function changeRig(model,changes){
   batch.commit();validateRig(rig,model.weights.length);
 }
 function packBytes(data){
-  const bytes=typeof data==='string'?new TextEncoder().encode(data):new Uint8Array(data);
-  if(bytes.length>MAX_FILE_BYTES)throw Error('Output exceeds ClayMaker’s 32 MB input limit');
-  let s='';
-  for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
-  return btoa(s);
+  const bytes=asBytes(data);
+  if(bytes.length>MAX_FILE_BYTES)throw Error(`Output exceeds ClayMaker’s ${Math.round(MAX_FILE_BYTES/1e6)} MB limit`);
+  return toBase64(bytes);
 }
 function applyStroke(model,{part,brush,strength,radius,path,pressure,rgb,delta,core=0,connected=false,edgeDistance=false,height=.15,pinBorder=false,falloff='Classic',pattern,target='Relief',angle=0,projection='Front'},scratch){
   const curve={Soft:2,Classic:1,Firm:.5}[falloff];
@@ -289,7 +285,7 @@ function runJob(){
   const layers=(model.levels[0].layers||[]).map(({name,amount,delta,restoreAmount,pulse})=>({name,amount,points:delta.length/4,restoreAmount,pulse}));
   const report={layers,effects,mixedPoints,strokeBytes:scratch.bytes,remaining:remainingCapacity(model),vertices:model.mask.length,triangles:model.faces.length/3,parts:groups.length,components,joints};
   if(!job.build)return report;
-  report.project=packBytes(encode(model));
+  report.project=packBytes(writeProject(model));
   report.glb=packBytes(rig?animatedGLB(model,clay,rig):binaryGLB(model,clay));
   install(model);
   return renderJob(model,rig,report);

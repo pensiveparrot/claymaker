@@ -1048,7 +1048,7 @@ async function testFigure(){
   const broken=file.slice(0);new Uint8Array(broken)[broken.byteLength-1]^=1;
   let invalidClip=false;try{importGLB(broken)}catch{invalidClip=true}
   verify(invalidClip,'stale animation data refused');
-  await openModel(new File([file],'dancer.glb'));verify(importDialog.open&&$('glbCount').textContent.includes(jointCount+' joints'),'animation review');
+  await openModel(new File([file],'dancer.glb'));verify(importDialog.open&&$('importNotes').textContent.includes(jointCount+' joints'),'animation review');
   importDialog.querySelector('[value="import"]').click();verify(mesh.levels[0].rig?.joints.length===jointCount,'rig installed');$('undo').click();
   $('animate').click();$('swing').value=13;$('swing').dispatchEvent(new Event('input'));$('saveMotion').click();
   verify(encode(mesh)!==text&&mesh.p.every((v,i)=>v===rest[i]),'save motion without pose');
