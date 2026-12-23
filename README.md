@@ -1,4 +1,4 @@
-**205 of 205 checks pass.** 124,712,055 triangle corners compared, largest difference 2.9e-06 of the model size.
+**248 of 248 checks pass.** 139,236,561 triangle corners compared, largest difference 2.9e-06 of the model size.
 
 | Opened in | GLB | Animated GLB | FBX | USD | OBJ | OBJ + color | PLY | STL | OFF |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -13,36 +13,64 @@
 | trimesh 5.2.6 | ✅ |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
 | Manifold (3D printing) 4.0.0 |  |  |  |  |  |  |  | ✅ |  |
 
-| Written by, opened in ClayMaker | GLB | FBX | USD | OBJ | PLY | STL | OFF |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Blender | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
-| MeshLab |  |  |  | ✅ | ✅ | ✅ | ✅ |
-| Open3D | ✅ |  |  | ✅ | ✅ |  | ✅ |
-| OpenUSD placed |  |  | ✅ |  |  |  |  |
-| OpenUSD |  |  | ✅ |  |  |  |  |
-| trimesh | ✅ |  |  | ✅ | ✅ | ✅ | ✅ |
-| usd-wg samples |  |  | ✅ |  |  |  |  |
+| Written by, opened in ClayMaker | GLB | FBX | USD text | USD binary | USD package | OBJ | PLY | STL | OFF |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Blender | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
+| MeshLab |  |  |  |  |  | ✅ | ✅ | ✅ | ✅ |
+| Open3D | ✅ |  |  |  |  | ✅ | ✅ |  | ✅ |
+| OpenUSD placed |  |  | ✅ | ✅ |  |  |  |  |  |
+| OpenUSD |  |  | ✅ | ✅ | ✅ |  |  |  |  |
+| trimesh | ✅ |  |  |  |  | ✅ | ✅ | ✅ | ✅ |
+| usd-wg samples |  |  | ✅ | ✅ | ✅ |  |  |  |  |
 
 OpenUSD 26.11 also held each of ClayMaker's USD scenes to its own rules (30 OpenUSD validators): no errors.
 
 USD files that other programs wrote, from the [usd-wg asset library](https://github.com/usd-wg/assets). OpenUSD 26.11 says where each corner stands. ClayMaker must agree, or refuse the file with the right reason:
 
 - ✅ `primvar_interpolation.usda`: 28 triangles, largest difference 2.1e-08
+- ✅ `primvar_interpolation.usda, packed in binary by OpenUSD`: 28 triangles, largest difference 2.1e-08
 - ✅ `McUsd.usda`: 880 triangles, largest difference 1.3e-08
+- ✅ `McUsd.usda, packed in binary by OpenUSD`: 880 triangles, largest difference 1.3e-08
 - ✅ `McUsd_10cm.usda`: 880 triangles, largest difference 1.3e-08
+- ✅ `McUsd_10cm.usda, packed in binary by OpenUSD`: 880 triangles, largest difference 1.3e-08
 - ✅ `subdiv.usda`: 11,676 triangles, largest difference 4.6e-08
+- ✅ `subdiv.usda, packed in binary by OpenUSD`: 11,676 triangles, largest difference 3.4e-08
 - ✅ `UtahTeapot.usd`: 2,472 triangles, largest difference 3.1e-08
+- ✅ `UtahTeapot.usd, packed in binary by OpenUSD`: 2,472 triangles, largest difference 2.4e-08
 - ✅ `formulaGeo.usda`: 268 triangles, largest difference 3.6e-08
+- ✅ `formulaGeo.usda, packed in binary by OpenUSD`: 268 triangles, largest difference 3.1e-08
 - ✅ `sedanGeo.usda`: 415 triangles, largest difference 2.9e-08
+- ✅ `sedanGeo.usda, packed in binary by OpenUSD`: 415 triangles, largest difference 2.2e-08
 - ✅ `wheelNormalGeo.usda`: 236 triangles, largest difference 3.8e-08
+- ✅ `wheelNormalGeo.usda, packed in binary by OpenUSD`: 236 triangles, largest difference 2.1e-08
 - ✅ `NormalsTextureBiasAndScale.usda`: 36 triangles, largest difference 3.1e-17
+- ✅ `NormalsTextureBiasAndScale.usda, packed in binary by OpenUSD`: 36 triangles, largest difference 3.1e-17
 - ✅ `TextureCoordinateTest.usda`: 10 triangles, largest difference 2.1e-08
+- ✅ `TextureCoordinateTest.usda, packed in binary by OpenUSD`: 10 triangles, largest difference 2.0e-08
 - ✅ `teapot.usda`: 25,200 triangles, largest difference 2.8e-08
+- ✅ `teapot.usda, packed in binary by OpenUSD`: 25,200 triangles, largest difference 2.9e-08
 - ✅ `normalsTypes.usda`: 204 triangles, largest difference 1.7e-16
+- ✅ `normalsTypes.usda, packed in binary by OpenUSD`: 204 triangles, largest difference 1.7e-16
 - ✅ `pointsTypes.usda`: 96 triangles, largest difference 1.0e-08
-- ✅ `Rook_geom.usd`: refused: This is a binary USD file (.usdc). Save it as text (.usda), for example with Blender or usdcat, and open that.
-- ✅ `AlphaBlendSortTest.usda`: refused: This USD file holds no mesh of its own. It points to other files, or only adjusts them.
+- ✅ `pointsTypes.usda, packed in binary by OpenUSD`: 96 triangles, largest difference 1.0e-08
+- ✅ `Rook_geom.usd`: 30,528 triangles, largest difference 3.1e-08
+- ✅ `AlphaBlendSortTest.usda`: refused: This USD file holds no mesh of its own. It builds on Geometry_7.usd, Geometry_8.usd: open those files together with it.
 - ✅ `geo.usda`: 28 triangles, largest difference 2.0e-08
+- ✅ `geo.usda, packed in binary by OpenUSD`: 28 triangles, largest difference 2.0e-08
+- ✅ `AnimatedTriangle.usdz`: 1 triangles, largest difference 0.0e+00
+- ✅ `BoxAnimated.usdz`: 254 triangles, largest difference 1.8e-08
+- ✅ `RiggedSimple.usdz`: 188 triangles, largest difference 8.1e-09
+- ✅ `RiggedFigure.usdz`: 256 triangles, largest difference 1.5e-08
+- ✅ `InterpolationTest.usdz`: 110 triangles, largest difference 1.8e-08
+- ✅ `CesiumMan.usdz`: 4,672 triangles, largest difference 2.9e-08
+- ✅ `RoughnessTest.usdz`: 504 triangles, largest difference 2.7e-08
+- ✅ `SoC-ElephantWithMonochord.usdc`: 2,762 triangles, largest difference 3.2e-08
+- ✅ `Rook.usd` with 3 files it builds on: 30,528 triangles, largest difference 3.1e-08
+- ✅ `Pyramid.usd` with 3 files it builds on: 48 triangles, largest difference 2.6e-08
+- ✅ `Teapot.usd` with 5 files it builds on: 2,472 triangles, largest difference 3.1e-08
+- ✅ `AlphaBlendSortTest.usda` with 2 files it builds on: 6 triangles, largest difference 2.0e-08
+- ✅ `simpleAsset.usd` with 3 files it builds on: refused: No USD mesh found. The scene holds 1 shape of another kind (Sphere), which ClayMaker does not read.
+- ✅ `chess_set.usda` with 28 files it builds on: 1,430,784 triangles, largest difference 3.6e-08
 
 Blender plays the animation and lands every corner where ClayMaker does:
 

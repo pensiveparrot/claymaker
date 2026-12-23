@@ -1,3 +1,23 @@
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </Rook/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/f0bd4b2f-all/Rook_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/f0bd4b2f-all/Rook_look.usd@</Rook/Materials>. (instantiating stage on stage @out/samples/f0bd4b2f-all/Rook.usd@ <0x5609ae7bad20>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/White/Pawns/Pawn/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Pawn/Pawn_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Pawn/Pawn_look.usd@</Pawn/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/Chessboard/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Chessboard/Chessboard_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Chessboard/Chessboard_look.usd@</Chessboard/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/Black/King/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/King/King_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/King/King_look.usd@</King/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/Black/Pawns/Pawn/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Pawn/Pawn_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Pawn/Pawn_look.usd@</Pawn/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/White/Queen/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Queen/Queen_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Queen/Queen_look.usd@</Queen/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/White/RookR/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Rook/Rook_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Rook/Rook_look.usd@</Rook/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/White/RookL/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Rook/Rook_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Rook/Rook_look.usd@</Rook/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/White/King/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/King/King_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/King/King_look.usd@</King/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/Black/Queen/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Queen/Queen_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Queen/Queen_look.usd@</Queen/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/Black/RookR/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Rook/Rook_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Rook/Rook_look.usd@</Rook/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/Black/RookL/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Rook/Rook_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Rook/Rook_look.usd@</Rook/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/White/BishopL/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Bishop/Bishop_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Bishop/Bishop_look.usd@</Bishop/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/Black/BishopR/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Bishop/Bishop_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Bishop/Bishop_look.usd@</Bishop/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/Black/BishopL/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Bishop/Bishop_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Bishop/Bishop_look.usd@</Bishop/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/White/BishopR/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Bishop/Bishop_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Bishop/Bishop_look.usd@</Bishop/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/White/KnightR/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Knight/Knight_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Knight/Knight_look.usd@</Knight/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/Black/KnightR/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Knight/Knight_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Knight/Knight_look.usd@</Knight/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/Black/KnightL/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Knight/Knight_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Knight/Knight_look.usd@</Knight/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
+Warning: in _ReportErrors at line 3326 of /opt/USD/pxr/usd/usd/stage.cpp -- In </ChessSet/White/KnightL/Materials>: Could not open asset @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Knight/Knight_mat.mtlx@ for reference introduced by @/home/runner/work/claymaker/claymaker/out/samples/30afeb2c-all/assets/Knight/Knight_look.usd@</Knight/Materials>. (instantiating stage on stage @out/samples/30afeb2c-all/chess_set.usda@ <0x5609ae8f1520>)
 fox 30 OpenUSD validators []
 ok   OpenUSD fox model.usda  242,500 triangles, error 6.1e-08
 figurine 30 OpenUSD validators []
@@ -5,18 +25,46 @@ ok   OpenUSD figurine model.usda  341,360 triangles, error 5.9e-08
 snow 30 OpenUSD validators []
 ok   OpenUSD snow model.usda  75,332 triangles, error 5.1e-08
 ok   usd-wg samples → ClayMaker primvar_interpolation.usda model.usda  28 triangles, error 1.1e-09
+ok   usd-wg samples → ClayMaker primvar_interpolation.usda, packed in binary by OpenUSD model.usdc  28 triangles, error 1.1e-09
 ok   usd-wg samples → ClayMaker McUsd.usda model.usda  880 triangles, error 1.7e-07
+ok   usd-wg samples → ClayMaker McUsd.usda, packed in binary by OpenUSD model.usdc  880 triangles, error 1.7e-07
 ok   usd-wg samples → ClayMaker McUsd_10cm.usda model.usda  880 triangles, error 1.7e-08
+ok   usd-wg samples → ClayMaker McUsd_10cm.usda, packed in binary by OpenUSD model.usdc  880 triangles, error 1.7e-08
 ok   usd-wg samples → ClayMaker subdiv.usda model.usda  11,676 triangles, error 4.1e-09
+ok   usd-wg samples → ClayMaker subdiv.usda, packed in binary by OpenUSD model.usdc  11,676 triangles, error 3.1e-09
 ok   usd-wg samples → ClayMaker UtahTeapot.usd model.usda  2,472 triangles, error 1.5e-08
+ok   usd-wg samples → ClayMaker UtahTeapot.usd, packed in binary by OpenUSD model.usdc  2,472 triangles, error 1.2e-08
 ok   usd-wg samples → ClayMaker formulaGeo.usda model.usda  268 triangles, error 4.6e-07
+ok   usd-wg samples → ClayMaker formulaGeo.usda, packed in binary by OpenUSD model.usdc  268 triangles, error 3.9e-07
 ok   usd-wg samples → ClayMaker sedanGeo.usda model.usda  415 triangles, error 3.4e-07
+ok   usd-wg samples → ClayMaker sedanGeo.usda, packed in binary by OpenUSD model.usdc  415 triangles, error 2.6e-07
 ok   usd-wg samples → ClayMaker wheelNormalGeo.usda model.usda  236 triangles, error 1.1e-07
+ok   usd-wg samples → ClayMaker wheelNormalGeo.usda, packed in binary by OpenUSD model.usdc  236 triangles, error 6e-08
 ok   usd-wg samples → ClayMaker NormalsTextureBiasAndScale.usda model.usda  36 triangles, error 9.8e-18
+ok   usd-wg samples → ClayMaker NormalsTextureBiasAndScale.usda, packed in binary by OpenUSD model.usdc  36 triangles, error 9.8e-18
 ok   usd-wg samples → ClayMaker TextureCoordinateTest.usda model.usda  10 triangles, error 5e-08
+ok   usd-wg samples → ClayMaker TextureCoordinateTest.usda, packed in binary by OpenUSD model.usdc  10 triangles, error 4.8e-08
 ok   usd-wg samples → ClayMaker teapot.usda model.usda  25,200 triangles, error 6.1e-10
+ok   usd-wg samples → ClayMaker teapot.usda, packed in binary by OpenUSD model.usdc  25,200 triangles, error 6.2e-10
 ok   usd-wg samples → ClayMaker normalsTypes.usda model.usda  204 triangles, error 5.6e-17
+ok   usd-wg samples → ClayMaker normalsTypes.usda, packed in binary by OpenUSD model.usdc  204 triangles, error 5.6e-17
 ok   usd-wg samples → ClayMaker pointsTypes.usda model.usda  96 triangles, error 3e-09
-ok   usd-wg samples → ClayMaker Rook_geom.usd model.usda  0 triangles, error 0
+ok   usd-wg samples → ClayMaker pointsTypes.usda, packed in binary by OpenUSD model.usdc  96 triangles, error 3e-09
+ok   usd-wg samples → ClayMaker Rook_geom.usd model.usdc  30,528 triangles, error 3e-09
 ok   usd-wg samples → ClayMaker AlphaBlendSortTest.usda model.usda  0 triangles, error 0
 ok   usd-wg samples → ClayMaker geo.usda model.usda  28 triangles, error 3.2e-08
+ok   usd-wg samples → ClayMaker geo.usda, packed in binary by OpenUSD model.usdc  28 triangles, error 3.2e-08
+ok   usd-wg samples → ClayMaker AnimatedTriangle.usdz model.usdz  1 triangles, error 0
+ok   usd-wg samples → ClayMaker BoxAnimated.usdz model.usdz  254 triangles, error 1.8e-08
+ok   usd-wg samples → ClayMaker RiggedSimple.usdz model.usdz  188 triangles, error 7.4e-08
+ok   usd-wg samples → ClayMaker RiggedFigure.usdz model.usdz  256 triangles, error 2.2e-08
+ok   usd-wg samples → ClayMaker InterpolationTest.usdz model.usdz  110 triangles, error 1.7e-07
+ok   usd-wg samples → ClayMaker CesiumMan.usdz model.usdz  4,672 triangles, error 4.3e-08
+ok   usd-wg samples → ClayMaker RoughnessTest.usdz model.usdz  504 triangles, error 3.6e-07
+ok   usd-wg samples → ClayMaker SoC-ElephantWithMonochord.usdc model.usdc  2,762 triangles, error 4e-11
+ok   usd-wg samples → ClayMaker Rook.usd model.usda  30,528 triangles, error 3e-09
+ok   usd-wg samples → ClayMaker Pyramid.usd model.usda  48 triangles, error 4.3e-08
+ok   usd-wg samples → ClayMaker Teapot.usd model.usda  2,472 triangles, error 1.5e-08
+ok   usd-wg samples → ClayMaker AlphaBlendSortTest.usda model.usda  6 triangles, error 4.3e-08
+ok   usd-wg samples → ClayMaker simpleAsset.usd model.usda  0 triangles, error 0
+ok   usd-wg samples → ClayMaker chess_set.usda model.usda  1,430,784 triangles, error 2.5e-08
