@@ -21,12 +21,14 @@
 
 Blender plays the animation and lands every corner where ClayMaker does:
 
-- fox, GLB: 26 bones, 3 clips, 2 shape keys, 3 frames compared, largest difference 4.7e-07
-- fox, FBX: 26 bones, 5 clips, 2 shape keys, 3 frames compared, largest difference 6.8e-07
-- figurine, GLB: 47 bones, 2 clips, 5 shape keys, 3 frames compared, largest difference 3.2e-07
-- figurine, FBX: 47 bones, 4 clips, 5 shape keys, 3 frames compared, largest difference 3.8e-07
-- snow, GLB: 4 bones, 1 clips, 0 shape keys, 3 frames compared, largest difference 2.3e-07
-- snow, FBX: 4 bones, 1 clips, 0 shape keys, 3 frames compared, largest difference 3.0e-07
+- fox, GLB: 26 bones, 3 actions, 2 shape keys, 3 frames compared, largest difference 4.7e-07
+- fox, FBX: 26 bones, 5 actions, 2 shape keys, 3 frames compared, largest difference 6.8e-07
+- figurine, GLB: 47 bones, 2 actions, 5 shape keys, 3 frames compared, largest difference 3.2e-07
+- figurine, FBX: 47 bones, 4 actions, 5 shape keys, 3 frames compared, largest difference 3.8e-07
+- snow, GLB: 4 bones, 1 actions, 0 shape keys, 3 frames compared, largest difference 2.3e-07
+- snow, FBX: 4 bones, 1 actions, 0 shape keys, 3 frames compared, largest difference 3.0e-07
+
+Blender counts actions. From an FBX it makes one for the bones and one for the shape keys of each clip.
 
 One animated GLB, drawn by ClayMaker (left) and by Blender (right):
 
