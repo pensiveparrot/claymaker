@@ -81,6 +81,8 @@ if __name__ == '__main__':
     browser = paths[0] if paths else r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
     pages = [('tests/' + p.name, '1280,820') for p in sorted(Path(__file__).parent.glob('*-benchmark.html'))] if bench else PAGES
     jobs = [job for job in pages if only in ' '.join(job)]
+    if not jobs:
+        sys.exit('No page matches ' + only)
     # Leave half the free processors to everyone else; one page mostly uses one.
     with ThreadPoolExecutor(max(1, min(len(jobs), int(free_processors() // 2)))) as pool:
         results = list(pool.map(run, jobs))

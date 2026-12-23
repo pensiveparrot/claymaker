@@ -66,7 +66,7 @@ joint = integer(0, 127)
 axis = dict(enum=['X', 'Y', 'Z'])
 pair = array(dict(type='number'), 2, 2)
 
-DEMOS = ['Ink Figurine', 'Ink Dancer', 'Glance', 'Kingfisher', 'Atelier', 'Bow', 'Filigree']
+DEMOS = ['Ink Figurine', 'Ink Storm', 'Ink Dancer', 'Glance', 'Kingfisher', 'Atelier', 'Bow', 'Filigree']
 VIEWS = ['Front', 'Right', 'Left', 'Back', 'Top', 'Bottom', 'Isometric', 'Left ¾', 'Right ¾', 'Rear ¾']
 LOOKS = ['Clay', 'Anime', 'Studio']
 BRUSHES = ['Standard', 'Move', 'Pull', 'Clay', 'Layer', 'Pinch', 'Crease', 'Flatten', 'Polish', 'Smooth', 'Relax', 'Paint', 'Mask', 'Stamp']
@@ -76,7 +76,7 @@ model = dict(
     source=text(240, 'Workspace-relative model or a project from an earlier job. Without it, clay_build starts from primitives or a demo.'),
     companions=array(text(240), 1, 32, 'Files that belong to source: .mtl and pictures of an OBJ, buffers and images of a .gltf.'),
     joinSeams=flag('Join points that a glTF exporter split at texture seams, so brushes do not tear them. Default true. Animated ClayMaker files are never joined.'),
-    demo=dict(enum=DEMOS, description='A built-in character instead of source. Ink Figurine has 47 joints, two clips and five face layers.'))
+    demo=dict(enum=DEMOS, description='A built-in character instead of source. Ink Figurine has 47 joints, two clips and five face layers. Ink Storm adds her dragon: 71 joints, 368 parts.'))
 
 # ---- The camera. Give clay_pick the same values as the picture it reads. ----
 camera = dict(

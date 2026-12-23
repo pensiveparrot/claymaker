@@ -182,8 +182,10 @@ def camera(c):
     assert picture(demo='Ink Dancer', angle=[0, 0])[1] == base and picture(demo='Ink Dancer', angle=[90, 0])[1] == picture(demo='Ink Dancer', view='Left')[1]
     looks = {picture(demo='Ink Dancer', look=look)[1] for look in ['Clay', 'Anime', 'Studio']}
     assert len(looks) == 3 and base in looks
-    own, _ = picture(demo='Ink Figurine', size=512)
+    own, alone = picture(demo='Ink Figurine', size=512)
     assert own['look'] == 'Anime' and own['picture'] == [512, 512], 'a project opens in its own look'
+    storm, _ = call('clay_inspect', demo='Ink Storm')
+    assert len(storm['joints']) == 71 and [storm['clip'], *storm['clips']] == ['Idle', 'Flourish'] and picture(demo='Ink Storm', size=512)[1] != alone, storm['clips']
     around, _ = picture(demo='Ink Dancer', turntable=6)
     assert around['sides'] == 6 and around['uniquePoses'] == 1 and around['picture'] == [1536, 768]
     assert picture(demo='Ink Dancer', turntable=2, size=512, background='Dark')[1] != picture(demo='Ink Dancer', turntable=2, size=512)[1]
@@ -957,6 +959,8 @@ if __name__ == '__main__':
     args = sys.argv[1:]
     only = args[args.index('--only') + 1] if '--only' in args else ''
     groups = [g for g in GROUPS if only in g.__name__]
+    if not groups:
+        sys.exit('No scenario matches ' + only)
     # Three browsers at once leave most of an ordinary computer free.
     with ThreadPoolExecutor(min(3, max(1, (os.cpu_count() or 2) // 3))) as pool:
         results = list(pool.map(run, groups))

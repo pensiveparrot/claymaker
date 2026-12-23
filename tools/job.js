@@ -6,7 +6,7 @@ let job;
 const reach=async(path,options)=>{const r=await fetch(path,options);if(!r.ok)throw Error('Lost contact with the server.');return r};
 const bytesOf=async index=>new Uint8Array(await (await reach('input/'+index)).arrayBuffer());
 const send=(name,body)=>reach(name,{method:'POST',body});
-const demos={'Ink Figurine':()=>inkFigurine(),'Ink Dancer':()=>inkDancer(),Glance:()=>inkDancer(true),Kingfisher:()=>inkDancer(true,true),
+const demos={'Ink Figurine':()=>inkFigurine(),'Ink Storm':()=>inkStorm(),'Ink Dancer':()=>inkDancer(),Glance:()=>inkDancer(true),Kingfisher:()=>inkDancer(true,true),
   Atelier:()=>inkDancer(true,false,true),Bow:()=>atelierBow(),Filigree:()=>atelierTurn(true)};
 // Generate only the requested resolution. Repeated shapes share a template,
 // never their final indices: touching pieces must remain independently riggable.
