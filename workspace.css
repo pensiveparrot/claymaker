@@ -479,6 +479,15 @@ button.primary:enabled:hover{background:#ffbb98}
 #olderStudies summary{cursor:pointer;color:#c7ccd6;padding:8px 0}
 #exportDialog{width:min(520px,94vw)}
 #closeExport{padding:2px 9px;font-size:18px;margin-left:auto}
+#pluginDialog{width:min(455px,94vw)}
+#pluginDialog a{color:var(--accent)}
+#pluginList{list-style:none;margin:14px 0;padding:0;display:grid;gap:8px}
+#pluginList li{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;border:1px solid #3a3f49;border-radius:9px;padding:11px 14px}
+#pluginList p{margin:0;grid-column:1/-1}
+#pluginList small{grid-column:1/-1;color:#b9bfca;font-size:12px}
+#pluginReview{background:none;border:1px solid var(--accent);border-radius:9px;padding:14px;margin:0 0 14px}
+#pluginHint{white-space:pre-line}
+#pluginReview div{display:flex;justify-content:flex-end;gap:8px}
 #exportList{display:grid;gap:6px;margin:14px 0}
 #exportList button{display:grid;grid-template-columns:1fr auto;gap:3px 12px;text-align:left;padding:11px 14px;border-color:#3a3f49}
 #exportList button[hidden]{display:none}

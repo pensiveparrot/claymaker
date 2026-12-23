@@ -22,7 +22,7 @@ function commandList(){
   const add=(name,group,run,{disabled=false,hint=''}={})=>{const key=group+name;if(!name||seen.has(key))return;seen.add(key);list.push({name,group,run,disabled,hint})};
   const shortcut=el=>/ · ((?:Ctrl|Shift|Alt)\+\S+|[A-Z0-9])$/.exec(el.title||'')?.[1]??'';
   for(const button of $('brushes').children)add(button.textContent,'Brush',()=>button.click(),{hint:(BRUSHES[button.textContent].key??'').toUpperCase()});
-  for(const format of Object.values(MODEL_FORMATS)){const button=$(format.button);if(!format.whole)add('Export '+format.title,'File',()=>button.click(),{disabled:!!format.needs&&!mesh.levels[0][format.needs],hint:format.suffix})}
+  for(const format of Object.values(MODEL_FORMATS)){const button=$(format.button);if(!format.whole&&format.write)add('Export '+format.title,'File',()=>button.click(),{disabled:!!format.needs&&!mesh.levels[0][format.needs],hint:format.suffix})}
   const groups=[['header button:not(#commands,#exportMenu)','File'],['.viewportTools button,.views button,#cameraMenu button,#navBar button,#lookSwitch button,#wire','View'],['#modes button','Panel'],['#dock button,#inspector>div button','Panel']];
   for(const [selector,group] of groups)for(const el of document.querySelectorAll(selector)){
     if(el.closest('#steps,#pins,#sculptLayers,.fineControl')||el.hidden)continue;
@@ -31,6 +31,8 @@ function commandList(){
     if(home&&el.closest('[hidden]'))continue;
     add(label(el),group==='Panel'&&home?home.querySelector('h2')?.firstChild?.textContent.trim()||'Panel':group,()=>{if(home)reveal(home);el.click()},{disabled:el.disabled,hint:shortcut(el)});
   }
+  for(const {name,run} of pluginCommands)add(name,'Plugin',run);
+  add('Plugins','Setting',openPlugins);
   for(const el of document.querySelectorAll('#accessDialog label')){
     const field=el.control;if(!field)continue;
     add(label(el).replace(/\s*\d+.*$/,''),'Setting',()=>{$('preferences').click();field.focus();field.scrollIntoView({block:'center'})});

@@ -387,7 +387,7 @@
   <p id="keyboardHelp">Focus the canvas. Page Up and Page Down cycle brushes. Home lowers keyboard pressure and End raises it by 10 percentage points. Hold Shift for one-point adjustments. Arrows move the cursor by the selected distance. Alt + arrows always move one pixel. Enter starts or finishes a stroke. Escape cancels. Q switches Move between full and adjustable precision travel. R and Shift + R cycle Move directions. Shift + arrows orbit. Plus and minus zoom. Over the canvas, Shift + wheel adjusts radius and Alt + wheel adjusts strength between strokes. Shift + Alt + wheel or Alt + brackets adjusts Move core or Layer height. Add Shift to the bracket shortcut for 1% steps. Alt + comma or period changes the stabilizer by 5 pixels for the next freehand stroke. Add Shift for 1 pixel.</p>
   <p>Gamepads and adaptive controllers: left stick aims, right trigger sculpts with its own pressure, left trigger digs, right stick orbits. A holds Smooth, B undoes, Y redoes. Left and right on the D-pad change the brush, up and down its size. Bumpers zoom.</p>
   <p>Drag with two fingers to pan, pinch to zoom. Tap two fingers to undo, three to redo. Choose Orbit or Pan to navigate with one pointer. Use Draw to resume sculpting.</p>
-  <form method="dialog"><button type="button" id="resetAccess">Reset settings</button><button id="doneAccess">Done</button></form>
+  <form method="dialog"><button type="button" id="openPlugins">Plugins…</button><button type="button" id="resetAccess">Reset settings</button><button id="doneAccess">Done</button></form>
 </dialog>
 <dialog id="sheetDialog" aria-labelledby="sheetTitle">
   <div id="sheetLayout">
@@ -445,6 +445,19 @@
   <p id="exportSize"></p>
   <div id="exportList"></div>
   <p>Exports use the level on screen. Save project keeps everything editable.</p>
+</dialog>
+<dialog id="pluginDialog" aria-labelledby="pluginTitle">
+  <h2>Extend <button id="closePlugins" aria-label="Close plugins">×</button></h2>
+  <h1 id="pluginTitle">Plugins</h1>
+  <p>Small files that add brushes, shapes, file formats and commands. They run on this computer and nothing is downloaded. <a href="guide.html#plugins" target="_blank" rel="noopener">How to write one</a></p>
+  <ul id="pluginList" aria-label="Installed plugins"></ul>
+  <section id="pluginReview" aria-labelledby="pluginFileName" hidden>
+    <h2 id="pluginFileName"></h2>
+    <p id="pluginHint"></p>
+    <p id="pluginTrust">A plugin can read and change everything you open here. Add only files from people you trust.</p>
+    <div><button id="refusePlugin">Do not add</button><button id="trustPlugin" aria-describedby="pluginTrust">Add plugin</button></div>
+  </section>
+  <button id="addPlugin">Add a plugin file…</button><input hidden type="file" id="pluginFile" accept=".js" aria-label="Plugin file">
 </dialog>
 <dialog id="commandDialog" aria-label="Search commands">
   <input id="commandText" type="text" role="combobox" aria-expanded="true" aria-controls="commandList" aria-autocomplete="list" aria-label="Search commands" placeholder="Search commands, brushes and settings" autocomplete="off" spellcheck="false">
@@ -635,11 +648,11 @@
   <button id="saveMotion">Save motion</button>
   </div>
 </dialog>
-<script src="mesh.js"></script><script src="formats.js"></script><script src="tree.js"></script><script src="rig.js"></script><script src="model.js"></script><script src="render.js"></script><script src="remesh.js"></script><script src="autorig.js"></script><script src="recipe.js"></script><script src="brushes.js"></script><script src="figurine.js"></script><script src="figure.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="workspace.js"></script><script src="animation.js"></script>
+<script src="mesh.js"></script><script src="formats.js"></script><script src="tree.js"></script><script src="rig.js"></script><script src="model.js"></script><script src="render.js"></script><script src="remesh.js"></script><script src="autorig.js"></script><script src="recipe.js"></script><script src="brushes.js"></script><script src="figurine.js"></script><script src="figure.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="workspace.js"></script><script src="animation.js"></script><script src="plugins.js"></script>
 <script>
 if(location.search==='?test') {
   const script=document.createElement('script');
-  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#ridges':'tests/ridges.js','#studio':'tests/studio.js','#dense':'tests/dense.js','#brushes':'tests/brushes.js','#workspace':'tests/workspace.js','#rigging':'tests/rigging.js'})[location.hash]||'test.js';
+  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#ridges':'tests/ridges.js','#studio':'tests/studio.js','#dense':'tests/dense.js','#brushes':'tests/brushes.js','#workspace':'tests/workspace.js','#rigging':'tests/rigging.js','#plugins':'tests/plugins.js'})[location.hash]||'test.js';
   document.body.append(script);
 }
 </script>

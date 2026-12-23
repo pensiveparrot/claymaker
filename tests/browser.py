@@ -16,7 +16,7 @@ import sys
 import tempfile
 
 root = Path(__file__).resolve().parents[1].as_uri()
-PAGES = [('tests/model.html', '900,700'), ('tests/rig.html', '900,700'), ('tests/tree.html', '900,700'), ('tests/formats.html', '900,700'), ('tests/remesh.html', '900,700'), ('tests/autorig.html', '900,700'), ('tests/recipe.html', '900,700'), ('index.html?test#studio', '1280,820'), ('index.html?test#dense', '1280,820'), ('index.html?test#brushes', '1280,820'), ('index.html?test#workspace', '1280,820'), ('index.html?test#rigging', '1280,820'), ('index.html?test#figure', '1280,820'), ('index.html?test#figure', '660,760'),
+PAGES = [('tests/model.html', '900,700'), ('tests/rig.html', '900,700'), ('tests/tree.html', '900,700'), ('tests/formats.html', '900,700'), ('tests/remesh.html', '900,700'), ('tests/autorig.html', '900,700'), ('tests/recipe.html', '900,700'), ('index.html?test#studio', '1280,820'), ('index.html?test#dense', '1280,820'), ('index.html?test#brushes', '1280,820'), ('index.html?test#workspace', '1280,820'), ('index.html?test#rigging', '1280,820'), ('index.html?test#plugins', '1280,820'), ('index.html?test#figure', '1280,820'), ('index.html?test#figure', '660,760'),
          ('tests/exchange.html', '1280,820'), ('index.html?test', '1280,820'),
          ('index.html?test', '660,760'), ('index.html?test#ridges', '1280,820')]
 # Each page reports measurements as data attributes on the document.

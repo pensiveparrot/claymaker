@@ -26,6 +26,7 @@ SCREENS += [
     ('New sculpt', "$('newMesh').click();" + OPEN, WIDE), ('Transform', "$('transform').click();" + OPEN, WIDE),
     ('Export', "$('exportMenu').click()", WIDE), ('Command search', "$('commands').click()", WIDE), ('Command search, no match', "$('commands').click();commandText.value='zzz';commandText.oninput()", WIDE),
     ('Input and access', "$('preferences').click()", WIDE), ('Drafts', "$('drafts').click()", WIDE), ('About', "$('about').click()", WIDE), ('Model sheet', "$('openSheet').click()", WIDE),
+    ('Plugins, asking first', "ClayMaker.plugin({name:'Bells',about:'One bell',setup:clay=>clay.command('Ring',()=>{})});reviewPlugin(new File(['// Makes bells.'],'bells.js'))", WIDE), ('Plugins, phone', "openPlugins()", PHONE),
     ('Import review', "reviewImport(importOBJ('v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nf 1 2 3'))", WIDE),
     ('Animate', "$('newMesh').click();$('figurineExample').click();$('animate').click();" + OPEN, WIDE),
     ('Animate, phone', "$('newMesh').click();$('figurineExample').click();$('animate').click();" + OPEN, PHONE),

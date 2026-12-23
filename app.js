@@ -491,10 +491,20 @@ function previewScale(){
   for(let i=0;i<mesh.positions.length;i++) mesh.positions[i]=preview.base.positions[i]*factors[i%3];
   refresh();
 }
+// Shapes that plugins added, by the name on their button.
+const shapeBuilders=new Map();
+function addShape(name,build,icon){
+  if([...$('shapes').children].some(b=>b.textContent===name))throw Error(`A shape named ${name} already exists.`);
+  const button=document.createElement('button'),svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS('http://www.w3.org/2000/svg','path');
+  svg.setAttribute('viewBox','0 0 36 36');path.setAttribute('d',icon);svg.append(path);button.append(svg,name);
+  button.onclick=()=>{try{chooseShape(button)}catch(error){notify(error.message,true)}};
+  shapeBuilders.set(name,build);$('shapes').append(button);
+  return ()=>{shapeBuilders.delete(name);button.remove()};
+}
 function chooseShape(button){
+  const base=shapeBuilders.get(button.textContent)?.()??primitive(button.textContent);
   for(const item of $('shapes').children) item.setAttribute('aria-pressed',item===button);
-  preview.kind=button.textContent;
-  preview.base=primitive(preview.kind);
+  preview.kind=button.textContent;preview.base=base;
   install(snapshot(preview.base));previewScale();
   panX=panY=0;yaw=-.52;pitch=.32;zoom=.86;camera();
 }
@@ -1346,14 +1356,25 @@ function exportGeometry(data,format){
   try{download(name,format.write(data,{base:clay}));notify('Download requested · '+name)}
   catch(error){notify('Export failed · '+error.message,true)}
 }
-for(const format of Object.values(MODEL_FORMATS)){
-  if(!format.whole){
+function offerFormat(format){
+  const list=[];
+  if(!format.whole&&format.write){
     const button=document.createElement('button'),name=document.createElement('strong'),use=document.createElement('span'),suffix=document.createElement('small');
     button.id=format.button;name.textContent=format.title;use.textContent=format.use??'';suffix.textContent=format.suffix;
-    button.append(name,use,suffix);$('exportList').append(button);
+    button.append(name,use,suffix);$('exportList').append(button);list.push(button);
   }
+  if(!format.write)return list;
   $(format.button).onclick=()=>exportGeometry(mesh,format);
-  $('partFormat').add(new Option(format.whole?'Project · '+format.suffix:format.suffix.slice(1).toUpperCase(),format.suffix));
+  const option=new Option(format.whole?'Project · '+format.suffix:format.suffix.slice(1).toUpperCase(),format.suffix);
+  $('partFormat').add(option);list.push(option);return list;
+}
+for(const format of Object.values(MODEL_FORMATS))offerFormat(format);
+// One more row in the table, with everything that lists formats. Returns the way out.
+function addFormat(key,format){
+  MODEL_FORMATS[key]=format;
+  const list=offerFormat(format),accept=$('file').accept;
+  if(format.read)$('file').accept=accept+',.'+key;
+  return ()=>{delete MODEL_FORMATS[key];for(const item of list)item.remove();$('file').accept=$('file').accept.replace(new RegExp(`,\\.${key}(?=,|$)`),'')};
 }
 const importDialog=$('importDialog');
 let pendingImport=null,sewnImport=null,loading=false;
@@ -1383,7 +1404,7 @@ function reviewImport(data,format='obj'){
   importDialog.showModal();
 }
 const extension=name=>name.split('.').pop().toLowerCase();
-const formatFor=name=>Object.keys(MODEL_FORMATS).find(key=>key!=='clay'&&(key===extension(name)||MODEL_FORMATS[key].also?.includes(extension(name))));
+const formatFor=name=>Object.keys(MODEL_FORMATS).find(key=>key!=='clay'&&MODEL_FORMATS[key].read&&(key===extension(name)||MODEL_FORMATS[key].also?.includes(extension(name))));
 const isProject=name=>/\.clay(\.obj)?$/i.test(name);
 // ClayMaker's own files, projects and recipes, open straight away. Null means
 // the file came from another program and is reviewed first.
@@ -1419,7 +1440,9 @@ async function openModel(file,others=[]){
 }
 // One model at a time. Anything else in the drop belongs to it.
 function openFiles(files){
-  const list=[...files],models=list.filter(f=>isProject(f.name)||formatFor(f.name)||extension(f.name)==='json');
+  const list=[...files];
+  if(list.length===1&&extension(list[0].name)==='js'){reviewPlugin(list[0]);return}
+  const models=list.filter(f=>isProject(f.name)||formatFor(f.name)||extension(f.name)==='json');
   if(models.length!==1){notify(models.length?'Drop one model at a time. Its .mtl, .bin and pictures may come along.':'Choose a project, recipe, OBJ, GLB, glTF, OFF, STL or PLY file.',true);return}
   openModel(models[0],list.filter(f=>f!==models[0]));
 }
