@@ -1,0 +1,123 @@
+{"program": "Khronos glTF Validator", "version": "2.0.0-dev.3.10", "subject": "fox", "file": "model.glb", "ok": false, "why": "[Errno 2] No such file or directory: 'out/fox/model.report.json'"}
+{"program": "Khronos glTF Validator", "version": "2.0.0-dev.3.10", "subject": "fox", "file": "model-motion.glb", "ok": false, "why": "[Errno 2] No such file or directory: 'out/fox/model-motion.report.json'"}
+{"program": "Khronos glTF Validator", "version": "2.0.0-dev.3.10", "subject": "figurine", "file": "model.glb", "ok": false, "why": "[Errno 2] No such file or directory: 'out/figurine/model.report.json'"}
+{"program": "trimesh", "version": "5.2.6", "subject": "fox", "file": "model.glb", "ok": true, "triangles": 242580, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08, "names": 11, "of": 28}
+{"program": "trimesh", "version": "5.2.6", "subject": "fox", "file": "model.obj", "ok": true, "triangles": 242580, "error": 0.0, "relative": 0.0}
+{"program": "Blender", "version": "5.3.1", "subject": "fox", "file": "model.glb", "ok": true, "triangles": 242580, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08, "names": 11, "of": 28, "materials": 7, "metal": 1}
+{"program": "Khronos glTF Validator", "version": "2.0.0-dev.3.10", "subject": "figurine", "file": "model-motion.glb", "ok": false, "why": "[Errno 2] No such file or directory: 'out/figurine/model-motion.report.json'"}
+{"program": "Godot", "version": "4.8.stable", "subject": "fox", "file": "model.glb", "ok": true, "triangles": 242580, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
+{"program": "trimesh", "version": "5.2.6", "subject": "fox", "file": "model.ply", "ok": true, "triangles": 242580, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08, "color": 4.9019607843203694e-05}
+{"program": "trimesh", "version": "5.2.6", "subject": "fox", "file": "model.stl", "ok": true, "triangles": 242580, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
+{"program": "Blender", "version": "5.3.1", "subject": "fox", "file": "model.obj", "ok": true, "triangles": 242580, "error": 1.5456231117205732e-07, "relative": 7.290813649526325e-08, "names": 28, "of": 28}
+{"program": "Khronos glTF Validator", "version": "2.0.0-dev.3.10", "subject": "snow", "file": "model.glb", "ok": false, "why": "[Errno 2] No such file or directory: 'out/snow/model.report.json'"}
+{"program": "Blender", "version": "5.3.1", "subject": "fox", "file": "model-color.obj", "ok": true, "triangles": 242580, "error": 1.5456231117205732e-07, "relative": 7.290813649526325e-08, "color": 4.9155126142008676e-05}
+{"program": "Khronos glTF Validator", "version": "2.0.0-dev.3.10", "subject": "snow", "file": "model-motion.glb", "ok": false, "why": "[Errno 2] No such file or directory: 'out/snow/model-motion.report.json'"}
+{"program": "trimesh", "version": "5.2.6", "subject": "fox", "file": "model.off", "ok": true, "triangles": 242580, "error": 0.0, "relative": 0.0}
+{"program": "Blender", "version": "5.3.1", "subject": "fox", "file": "model.ply", "ok": true, "triangles": 242580, "error": 1.7756958003989354e-07, "relative": 8.376082811380497e-08, "color": 4.9155126142008676e-05}
+{"program": "Blender", "version": "5.3.1", "subject": "fox", "file": "model.stl", "ok": false, "why": "242,540 triangles instead of 242,580"}
+{"program": "trimesh", "version": "5.2.6", "subject": "figurine", "file": "model.glb", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.070334320419765e-08, "names": 9, "of": 177}
+{"program": "Blender", "version": "5.3.1", "subject": "fox", "file": "model-motion.glb", "ok": false, "triangles": 0, "error": 0, "why": "frame 88: 242,660 triangles instead of 242,580", "bones": 26, "clips": 3, "frames": 3, "keys": 2}
+{"program": "trimesh", "version": "5.2.6", "subject": "figurine", "file": "model.obj", "ok": true, "triangles": 341360, "error": 0.0, "relative": 0.0}
+{"program": "trimesh", "version": "5.2.6", "subject": "figurine", "file": "model.ply", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.070334320419765e-08, "color": 4.9019607843203694e-05}
+{"program": "trimesh", "version": "5.2.6", "subject": "figurine", "file": "model.stl", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.070334320419765e-08}
+{"program": "trimesh", "version": "5.2.6", "subject": "figurine", "file": "model.off", "ok": true, "triangles": 341360, "error": 0.0, "relative": 0.0}
+{"program": "trimesh", "version": "5.2.6", "subject": "snow", "file": "model.glb", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08, "names": 4, "of": 8}
+{"program": "Blender", "version": "5.3.1", "subject": "figurine", "file": "model.glb", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.070334320419765e-08, "names": 7, "of": 177, "materials": 8, "metal": 1}
+{"program": "trimesh", "version": "5.2.6", "subject": "snow", "file": "model.obj", "ok": true, "triangles": 75332, "error": 0.0, "relative": 0.0}
+{"program": "trimesh", "version": "5.2.6", "subject": "snow", "file": "model.ply", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08, "color": 4.9019607843203694e-05}
+{"program": "trimesh", "version": "5.2.6", "subject": "snow", "file": "model.stl", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08}
+{"program": "trimesh", "version": "5.2.6", "subject": "snow", "file": "model.off", "ok": true, "triangles": 75332, "error": 0.0, "relative": 0.0}
+{"program": "Blender", "version": "5.3.1", "subject": "figurine", "file": "model.obj", "ok": true, "triangles": 341360, "error": 8.903579706842635e-08, "relative": 4.6251592294758034e-08, "names": 177, "of": 177}
+{"program": "Blender", "version": "5.3.1", "subject": "figurine", "file": "model-color.obj", "ok": true, "triangles": 341360, "error": 8.903579706842635e-08, "relative": 4.6251592294758034e-08, "color": 4.9155126142008676e-05}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "fox", "file": "model.obj", "ok": false, "why": "PyMeshLabException: Unknown format for load: obj"}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "fox", "file": "model-color.obj", "ok": false, "why": "PyMeshLabException: Unknown format for load: obj"}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "fox", "file": "model.ply", "ok": false, "why": "PyMeshLabException: Unknown format for load: ply"}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "fox", "file": "model.stl", "ok": false, "why": "PyMeshLabException: Unknown format for load: stl"}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "fox", "file": "model.off", "ok": false, "why": "PyMeshLabException: Unknown format for load: off"}
+{"program": "Blender", "version": "5.3.1", "subject": "figurine", "file": "model.ply", "ok": true, "triangles": 341360, "error": 8.903579706842635e-08, "relative": 4.6251592294758034e-08, "color": 4.9155126142008676e-05}
+{"program": "Blender", "version": "5.3.1", "subject": "figurine", "file": "model.stl", "ok": false, "why": "341,220 triangles instead of 341,360"}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "fox", "file": "model.glb", "ok": true, "triangles": 242580, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "figurine", "file": "model.obj", "ok": false, "why": "PyMeshLabException: Unknown format for load: obj"}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "figurine", "file": "model-color.obj", "ok": false, "why": "PyMeshLabException: Unknown format for load: obj"}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "figurine", "file": "model.ply", "ok": false, "why": "PyMeshLabException: Unknown format for load: ply"}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "figurine", "file": "model.stl", "ok": false, "why": "PyMeshLabException: Unknown format for load: stl"}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "figurine", "file": "model.off", "ok": false, "why": "PyMeshLabException: Unknown format for load: off"}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "figurine", "file": "model.glb", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.070334320419765e-08}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "snow", "file": "model.obj", "ok": false, "why": "PyMeshLabException: Unknown format for load: obj"}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "snow", "file": "model-color.obj", "ok": false, "why": "PyMeshLabException: Unknown format for load: obj"}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "snow", "file": "model.ply", "ok": false, "why": "PyMeshLabException: Unknown format for load: ply"}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "snow", "file": "model.stl", "ok": false, "why": "PyMeshLabException: Unknown format for load: stl"}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "snow", "file": "model.off", "ok": false, "why": "PyMeshLabException: Unknown format for load: off"}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "snow", "file": "model.glb", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08}
+{"program": "Blender", "version": "5.3.1", "subject": "figurine", "file": "model-motion.glb", "ok": false, "triangles": 0, "error": 0, "why": "frame 88: 341,440 triangles instead of 341,360", "bones": 47, "clips": 2, "frames": 3, "keys": 5}
+{"program": "Blender", "version": "5.3.1", "subject": "snow", "file": "model.glb", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08, "names": 4, "of": 8, "materials": 3, "metal": 0}
+{"program": "Blender", "version": "5.3.1", "subject": "snow", "file": "model.obj", "ok": true, "triangles": 75332, "error": 1.4042881010811747e-07, "relative": 8.07077206414457e-08, "names": 8, "of": 8}
+{"program": "ParaView (VTK)", "version": "9.7.3", "subject": "fox", "file": "model.obj", "ok": true, "triangles": 242580, "error": 0.0, "relative": 0.0}
+{"program": "Blender", "version": "5.3.1", "subject": "snow", "file": "model-color.obj", "ok": true, "triangles": 75332, "error": 1.4042881010811747e-07, "relative": 8.07077206414457e-08, "color": 4.9155126142008676e-05}
+{"program": "Blender", "version": "5.3.1", "subject": "snow", "file": "model.ply", "ok": true, "triangles": 75332, "error": 1.4042881010811747e-07, "relative": 8.07077206414457e-08, "color": 4.9155126142008676e-05}
+{"program": "ParaView (VTK)", "version": "9.7.3", "subject": "fox", "file": "model.ply", "ok": true, "triangles": 242580, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
+{"program": "Blender", "version": "5.3.1", "subject": "snow", "file": "model.stl", "ok": true, "triangles": 75332, "error": 1.4042881010811747e-07, "relative": 8.07077206414457e-08}
+{"program": "ParaView (VTK)", "version": "9.7.3", "subject": "fox", "file": "model.stl", "ok": true, "triangles": 242580, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
+{"program": "ParaView (VTK)", "version": "9.7.3", "subject": "fox", "file": "model.off", "ok": true, "triangles": 242580, "error": 0.0, "relative": 0.0}
+{"program": "Blender", "version": "5.3.1", "subject": "snow", "file": "model-motion.glb", "ok": false, "triangles": 0, "error": 0, "why": "frame 88: 75,412 triangles instead of 75,332", "bones": 4, "clips": 1, "frames": 3, "keys": 0}
+{"program": "ParaView (VTK)", "version": "9.7.3", "subject": "fox", "file": "model.glb", "ok": true, "triangles": 242580, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
+{"program": "ParaView (VTK)", "version": "9.7.3", "subject": "figurine", "file": "model.obj", "ok": true, "triangles": 341360, "error": 0.0, "relative": 0.0}
+{"program": "ParaView (VTK)", "version": "9.7.3", "subject": "figurine", "file": "model.ply", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.070334320419765e-08}
+{"program": "ParaView (VTK)", "version": "9.7.3", "subject": "figurine", "file": "model.stl", "ok": false, "why": "341,220 triangles instead of 341,360"}
+{"program": "ParaView (VTK)", "version": "9.7.3", "subject": "figurine", "file": "model.off", "ok": true, "triangles": 341360, "error": 0.0, "relative": 0.0}
+{"program": "ParaView (VTK)", "version": "9.7.3", "subject": "figurine", "file": "model.glb", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.070334320419765e-08}
+{"program": "ParaView (VTK)", "version": "9.7.3", "subject": "snow", "file": "model.obj", "ok": true, "triangles": 75332, "error": 0.0, "relative": 0.0}
+{"program": "ParaView (VTK)", "version": "9.7.3", "subject": "snow", "file": "model.ply", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08}
+{"program": "ParaView (VTK)", "version": "9.7.3", "subject": "snow", "file": "model.stl", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08}
+{"program": "ParaView (VTK)", "version": "9.7.3", "subject": "snow", "file": "model.off", "ok": true, "triangles": 75332, "error": 0.0, "relative": 0.0}
+{"program": "ParaView (VTK)", "version": "9.7.3", "subject": "snow", "file": "model.glb", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08}
+{"program": "Assimp", "version": "1.2.0", "subject": "fox", "file": "model.glb", "ok": true, "triangles": 242580, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08, "names": 5, "of": 28}
+{"program": "Assimp", "version": "1.2.0", "subject": "fox", "file": "model.obj", "ok": true, "triangles": 242580, "error": 8.940429685466711e-08, "relative": 4.217263981700554e-08, "names": 1, "of": 28}
+{"program": "Assimp", "version": "1.2.0", "subject": "fox", "file": "model.ply", "ok": true, "triangles": 242580, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
+{"program": "Assimp", "version": "1.2.0", "subject": "fox", "file": "model.stl", "ok": true, "triangles": 242580, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
+{"program": "Assimp", "version": "1.2.0", "subject": "fox", "file": "model.off", "ok": true, "triangles": 242580, "error": 8.940429685466711e-08, "relative": 4.217263981700554e-08}
+{"program": "Godot", "version": "4.8.stable", "subject": "fox", "file": "model-motion.glb", "ok": false, "triangles": 242580, "error": 1.0202038262872315, "relative": 0.48123736799677447, "why": "a corner is off by 1.02 at size 2.12", "bones": 26, "clips": 3}
+{"program": "Assimp", "version": "1.2.0", "subject": "figurine", "file": "model.glb", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.070334320419765e-08, "names": 2, "of": 177}
+{"program": "Assimp", "version": "1.2.0", "subject": "figurine", "file": "model.obj", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.070334320419765e-08, "names": 1, "of": 177}
+{"program": "Assimp", "version": "1.2.0", "subject": "figurine", "file": "model.ply", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.070334320419765e-08}
+{"program": "Assimp", "version": "1.2.0", "subject": "figurine", "file": "model.stl", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.070334320419765e-08}
+{"program": "Assimp", "version": "1.2.0", "subject": "figurine", "file": "model.off", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.070334320419765e-08}
+{"program": "Assimp", "version": "1.2.0", "subject": "snow", "file": "model.glb", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08, "names": 1, "of": 8}
+{"program": "Assimp", "version": "1.2.0", "subject": "snow", "file": "model.obj", "ok": true, "triangles": 75332, "error": 8.852844235462953e-08, "relative": 5.087936577173033e-08, "names": 1, "of": 8}
+{"program": "Assimp", "version": "1.2.0", "subject": "snow", "file": "model.ply", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08}
+{"program": "Assimp", "version": "1.2.0", "subject": "snow", "file": "model.stl", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08}
+{"program": "Assimp", "version": "1.2.0", "subject": "snow", "file": "model.off", "ok": true, "triangles": 75332, "error": 8.852844235462953e-08, "relative": 5.087936577173033e-08}
+{"program": "Manifold (3D printing)", "version": "4.0.0", "subject": "fox", "file": "model.stl", "ok": true, "triangles": 242580, "shells": 108, "solid": 27, "volume": 0.4104515044534249, "error": 0}
+{"program": "Manifold (3D printing)", "version": "4.0.0", "subject": "figurine", "file": "model.stl", "ok": true, "triangles": 341360, "shells": 307, "solid": 154, "volume": 0.13915853023358535, "error": 0}
+{"program": "Godot", "version": "4.8.stable", "subject": "figurine", "file": "model.glb", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.070334320419765e-08}
+{"program": "Manifold (3D printing)", "version": "4.0.0", "subject": "snow", "file": "model.stl", "ok": true, "triangles": 75332, "shells": 8, "solid": 8, "volume": 0.6853402569850184, "error": 0}
+{"program": "Godot", "version": "4.8.stable", "subject": "figurine", "file": "model-motion.glb", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.070334320419765e-08, "bones": 47, "clips": 2}
+{"program": "Godot", "version": "4.8.stable", "subject": "snow", "file": "model.glb", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08}
+{"program": "Godot", "version": "4.8.stable", "subject": "snow", "file": "model-motion.glb", "ok": false, "triangles": 75332, "error": 0.78, "relative": 0.4482842377704425, "why": "a corner is off by 0.78 at size 1.74", "bones": 4, "clips": 1}
+{"program": "Blender \u2192 ClayMaker", "version": "", "subject": "figurine", "file": "model.glb", "ok": true, "triangles": 341360, "error": 1.0000000005838672e-07, "relative": 5.1947187361300605e-08}
+{"program": "Blender \u2192 ClayMaker", "version": "", "subject": "figurine", "file": "model.obj", "ok": true, "triangles": 341360, "error": 5.100000000091143e-07, "relative": 2.649306553926834e-07}
+{"program": "Blender \u2192 ClayMaker", "version": "", "subject": "figurine", "file": "model.ply", "ok": true, "triangles": 341360, "error": 1.0000000005838672e-07, "relative": 5.1947187361300605e-08}
+{"program": "Blender \u2192 ClayMaker", "version": "", "subject": "figurine", "file": "model.stl", "ok": false, "why": "341,220 triangles instead of 341,360"}
+{"program": "Blender \u2192 ClayMaker", "version": "", "subject": "fox", "file": "model.glb", "ok": true, "triangles": 242580, "error": 1.0000000005838672e-07, "relative": 4.7170708036755e-08}
+{"program": "Blender \u2192 ClayMaker", "version": "", "subject": "fox", "file": "model.obj", "ok": true, "triangles": 242580, "error": 5.300000000003219e-07, "relative": 2.5000475244898376e-07}
+{"program": "Blender \u2192 ClayMaker", "version": "", "subject": "fox", "file": "model.ply", "ok": true, "triangles": 242580, "error": 1.0000000005838672e-07, "relative": 4.7170708036755e-08}
+{"program": "Blender \u2192 ClayMaker", "version": "", "subject": "fox", "file": "model.stl", "ok": true, "triangles": 242580, "error": 1.0000000005838672e-07, "relative": 4.7170708036755e-08}
+{"program": "Blender \u2192 ClayMaker", "version": "", "subject": "snow", "file": "model.glb", "ok": true, "triangles": 75332, "error": 6.00000000239298e-08, "relative": 3.448340291917167e-08}
+{"program": "Blender \u2192 ClayMaker", "version": "", "subject": "snow", "file": "model.obj", "ok": true, "triangles": 75332, "error": 5.100000000091143e-07, "relative": 2.931089247012967e-07}
+{"program": "Blender \u2192 ClayMaker", "version": "", "subject": "snow", "file": "model.ply", "ok": true, "triangles": 75332, "error": 6.00000000239298e-08, "relative": 3.448340291917167e-08}
+{"program": "Blender \u2192 ClayMaker", "version": "", "subject": "snow", "file": "model.stl", "ok": true, "triangles": 75332, "error": 6.00000000239298e-08, "relative": 3.448340291917167e-08}
+{"program": "trimesh \u2192 ClayMaker", "version": "", "subject": "figurine", "file": "model.glb", "ok": true, "triangles": 341360, "error": 1.0000000005838672e-07, "relative": 5.1947187361300605e-08}
+{"program": "trimesh \u2192 ClayMaker", "version": "", "subject": "figurine", "file": "model.obj", "ok": true, "triangles": 341360, "error": 1.0000000005838672e-07, "relative": 5.1947187361300605e-08}
+{"program": "trimesh \u2192 ClayMaker", "version": "", "subject": "figurine", "file": "model.off", "ok": true, "triangles": 341360, "error": 1.0000000005838672e-07, "relative": 5.1947187361300605e-08}
+{"program": "trimesh \u2192 ClayMaker", "version": "", "subject": "figurine", "file": "model.ply", "ok": true, "triangles": 341360, "error": 1.0000000005838672e-07, "relative": 5.1947187361300605e-08}
+{"program": "trimesh \u2192 ClayMaker", "version": "", "subject": "figurine", "file": "model.stl", "ok": false, "why": "341,220 triangles instead of 341,360"}
+{"program": "trimesh \u2192 ClayMaker", "version": "", "subject": "fox", "file": "model.glb", "ok": true, "triangles": 242580, "error": 1.0000000005838672e-07, "relative": 4.7170708036755e-08}
+{"program": "trimesh \u2192 ClayMaker", "version": "", "subject": "fox", "file": "model.obj", "ok": true, "triangles": 242580, "error": 1.0000000005838672e-07, "relative": 4.7170708036755e-08}
+{"program": "trimesh \u2192 ClayMaker", "version": "", "subject": "fox", "file": "model.off", "ok": true, "triangles": 242580, "error": 1.0000000005838672e-07, "relative": 4.7170708036755e-08}
+{"program": "trimesh \u2192 ClayMaker", "version": "", "subject": "fox", "file": "model.ply", "ok": true, "triangles": 242580, "error": 1.0000000005838672e-07, "relative": 4.7170708036755e-08}
+{"program": "trimesh \u2192 ClayMaker", "version": "", "subject": "fox", "file": "model.stl", "ok": true, "triangles": 242580, "error": 1.0000000005838672e-07, "relative": 4.7170708036755e-08}
+{"program": "trimesh \u2192 ClayMaker", "version": "", "subject": "snow", "file": "model.glb", "ok": true, "triangles": 75332, "error": 6.00000000239298e-08, "relative": 3.448340291917167e-08}
+{"program": "trimesh \u2192 ClayMaker", "version": "", "subject": "snow", "file": "model.obj", "ok": true, "triangles": 75332, "error": 1.0000000005838672e-07, "relative": 5.7472338209253966e-08}
+{"program": "trimesh \u2192 ClayMaker", "version": "", "subject": "snow", "file": "model.off", "ok": true, "triangles": 75332, "error": 6.00000000239298e-08, "relative": 3.448340291917167e-08}
+{"program": "trimesh \u2192 ClayMaker", "version": "", "subject": "snow", "file": "model.ply", "ok": true, "triangles": 75332, "error": 6.00000000239298e-08, "relative": 3.448340291917167e-08}
+{"program": "trimesh \u2192 ClayMaker", "version": "", "subject": "snow", "file": "model.stl", "ok": true, "triangles": 75332, "error": 6.00000000239298e-08, "relative": 3.448340291917167e-08}

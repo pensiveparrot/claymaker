@@ -1,0 +1,6 @@
+FAIL Khronos glTF Validator fox model.glb [Errno 2] No such file or directory: 'out/fox/model.report.json' 0 triangles, error 0
+FAIL Khronos glTF Validator fox model-motion.glb [Errno 2] No such file or directory: 'out/fox/model-motion.report.json' 0 triangles, error 0
+FAIL Khronos glTF Validator figurine model.glb [Errno 2] No such file or directory: 'out/figurine/model.report.json' 0 triangles, error 0
+FAIL Khronos glTF Validator figurine model-motion.glb [Errno 2] No such file or directory: 'out/figurine/model-motion.report.json' 0 triangles, error 0
+FAIL Khronos glTF Validator snow model.glb [Errno 2] No such file or directory: 'out/snow/model.report.json' 0 triangles, error 0
+FAIL Khronos glTF Validator snow model-motion.glb [Errno 2] No such file or directory: 'out/snow/model-motion.report.json' 0 triangles, error 0

@@ -1,0 +1,5 @@
+/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/trimesh/triangles.py:313: RuntimeWarning: invalid value encountered in divide
+  center_mass = integrated[1:4] / volume
+ok   Manifold (3D printing) fox model.stl  242,580 triangles, error 0
+ok   Manifold (3D printing) figurine model.stl  341,360 triangles, error 0
+ok   Manifold (3D printing) snow model.stl  75,332 triangles, error 0

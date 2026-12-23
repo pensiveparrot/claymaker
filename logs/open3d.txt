@@ -1,0 +1,12 @@
+Traceback (most recent call last):
+  File "/home/runner/work/claymaker/claymaker/tests/programs/check.py", line 332, in <module>
+    globals()['with_' + sys.argv[1]]()
+    ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^
+  File "/home/runner/work/claymaker/claymaker/tests/programs/check.py", line 93, in with_open3d
+    import open3d as o3d
+  File "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/open3d/__init__.py", line 79, in <module>
+    from open3d.pybind import (
+    ...<8 lines>...
+    )
+ImportError: libEGL.so.1: cannot open shared object file: No such file or directory
+exit 1
