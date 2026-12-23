@@ -2,6 +2,7 @@
 function check(condition,label){if(!condition)throw Error(label)}
 try {
   const x=canvas.clientWidth/2,y=canvas.clientHeight/2;
+  $('roundSplit').checked=false; // These checks compare flat splits exactly.
   const initial=encode(mesh);
   $('symY').click();$('symZ').click();
   check(symmetry.matrices.length===8,'eight mirror combinations');
@@ -348,7 +349,7 @@ try {
   $('focusMode').click();check(canvas.clientWidth>rect.width,'expand viewport');
   showQuick([innerWidth,innerHeight]);
   check(popup.contains($('settings'))&&popup.getBoundingClientRect().right<=innerWidth,'quick settings');
-  $('picker').children[2].click();check(brush==='Clay','quick select');
+  [...$('picker').children].find(b=>b.textContent==='Clay').click();check(brush==='Clay','quick select');
   $('picker').firstElementChild.click();popup.hidePopover();$('focusMode').click();
   check($('dock').contains($('settings'))&&canvas.clientWidth===rect.width,'restore workspace');
   const dial=(deltaY,options={})=>canvas.onwheel({preventDefault(){},offsetX:x,offsetY:y,deltaY,...options});

@@ -1,5 +1,5 @@
 'use strict';
-const inputOptions=['pressureMode','pressureMin','pressureMax','precisionGain','contactForce','keyStep','spacing','touchNav','leftHand','largeUI','contrastUI','hotkeys'];
+const inputOptions=['pressureMode','pressureMin','pressureMax','pressureSize','speedForce','wheelMode','precisionGain','contactForce','keyStep','spacing','touchNav','leftHand','largeUI','contrastUI','hotkeys'];
 const settingsKey='ClayMaker:input:'+location.pathname;
 function applyInputOptions(save){
   for(const id of ['leftHand','largeUI','contrastUI'])document.body.classList.toggle(id,$(id).checked);
@@ -49,7 +49,7 @@ $('resetAccess').onclick=()=>{
     const input=$(id);
     if(input.type==='checkbox')input.checked=input.defaultChecked;
     else if(input.type==='range')input.value=input.defaultValue;
-    else input.value='linear';
+    else input.value=input.querySelector('option[selected]').value;
   }
   applyInputOptions(true);
 };
@@ -92,9 +92,27 @@ $('strokePreset').onchange=e=>{
     (values.length===6?` · Move core ${values[4]}% · Layer height ${values[5]}%`:'');
 };
 let keyForce=100;
+// Speed can stand in for the pressure a mouse or finger lacks: slow lines dig
+// in, quick ones skim, and every stroke tapers in. Asking twice about the same
+// event gives the same answer.
+const pace={x:0,y:0,time:NaN,share:1};
+function paceShare(e){
+  if(!$('speedForce').checked||e.timeStamp===undefined)return 1;
+  if(e.type==='pointerdown'||!drag||Number.isNaN(pace.time)){
+    if(pace.time!==e.timeStamp)Object.assign(pace,{x:e.clientX,y:e.clientY,time:e.timeStamp,share:.45});
+    return pace.share;
+  }
+  const passed=e.timeStamp-pace.time;
+  if(passed>0){
+    const speed=Math.hypot(e.clientX-pace.x,e.clientY-pace.y)/passed,goal=Math.max(.35,Math.min(1,1.15-.3*speed));
+    pace.share+=(goal-pace.share)*(1-Math.exp(-passed/60));
+    pace.x=e.clientX;pace.y=e.clientY;pace.time=e.timeStamp;
+  }
+  return pace.share;
+}
 function strokePressure(e){
   if(e.pointerType==='keyboard')return keyForce/100;
-  if(e.pointerType==='mouse'||e.pointerType==='touch')return Number($('contactForce').value)/100;
+  if(e.pointerType==='mouse'||e.pointerType==='touch')return paceShare(e)*Number($('contactForce').value)/100;
   if(e.pointerType!=='pen')return 1;
   // Calibrate first so soft and firm still cover the entire usable range.
   const min=Number($('pressureMin').value)/100,max=Number($('pressureMax').value)/100;
@@ -123,7 +141,7 @@ $('zoomOut').onclick=()=>zoomStep(false);
 // A second contact turns a tentative finger stroke into pure navigation.
 // While a pen is drawing, ignore touch contacts instead of stealing its stroke.
 const contacts=new Map();
-let gesture=null;
+let gesture=null,tap=null;
 function pair(){
   const [a,b]=contacts.values();
   return {x:(a.x+b.x-canvas.clientWidth)/2,y:(a.y+b.y-canvas.clientHeight)/2,
@@ -133,6 +151,8 @@ function touchInput(e){
   if(e.pointerType!=='touch')return;
   const id=e.pointerId;
   if(e.type==='pointerdown'){
+    if(!contacts.size)tap={fingers:0,time:e.timeStamp,x:e.offsetX,y:e.offsetY,still:true};
+    if(tap)tap.fingers++;
     if((drag&&!contacts.size)||contacts.size>=2){e.stopImmediatePropagation();return}
     canvas.setPointerCapture(id);
     contacts.set(id,{x:e.offsetX,y:e.offsetY});
@@ -142,6 +162,7 @@ function touchInput(e){
   }else if(!contacts.has(id))return;
   else if(e.type==='pointermove'||(gesture&&e.type==='pointerup')){
     const previous=contacts.get(id);
+    if(tap&&Math.hypot(e.offsetX-previous.x,e.offsetY-previous.y)>6)tap.still=false;
     contacts.set(id,{x:e.offsetX,y:e.offsetY});
     if(!gesture)return;
     if(contacts.size===2&&(previous.x!==e.offsetX||previous.y!==e.offsetY)){
@@ -154,7 +175,12 @@ function touchInput(e){
   if(e.type!=='pointerdown'&&e.type!=='pointermove'){
     contacts.delete(id);
     if(!gesture)return;
-    if(!contacts.size){gesture=null;drag=null;draw()}
+    if(!contacts.size){
+      gesture=null;drag=null;draw();
+      // A quick tap without travel: two fingers undo, three redo.
+      if(tap?.still&&e.type==='pointerup'&&e.timeStamp-tap.time<350)$(tap.fingers>2?'redo':'undo').click();
+      tap=null;
+    }
   }
   e.stopImmediatePropagation();
 }
@@ -203,11 +229,7 @@ function canvasKey(e){
     }
     $('status').textContent=`Keyboard pressure · ${keyForce}%`;
   }else if(!drag&&!preview&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&['PageUp','PageDown'].includes(e.key)){
-    const buttons=$('brushes').children,count=buttons.length;
-    const current=Array.from(buttons).findIndex(b=>b.textContent===brush);
-    const next=(current+count+(e.key==='PageDown'?1:-1))%count;
-    buttons[next].click();canvas.focus({preventScroll:true});
-    $('status').textContent=`${brush} · Brush ${next+1} of ${count}`;
+    cycleBrush(e.key==='PageDown'?1:-1);
   }else if(e.key==='Enter'){
     if(!e.repeat){
       if(drag)canvas.onpointerup(keyPointer(e,'pointerup'));
@@ -226,3 +248,48 @@ function canvasKey(e){
   else return false;
   e.preventDefault();return true;
 }
+function cycleBrush(step){
+  const buttons=[...$('brushes').children],count=buttons.length,next=(buttons.findIndex(b=>b.textContent===brush)+count+step)%count;
+  buttons[next].click();canvas.focus({preventScroll:true});
+  $('status').textContent=`${brush} · Brush ${next+1} of ${count}`;
+}
+// Gamepads and adaptive controllers drive the same keyboard cursor. Triggers
+// are analog, so they sculpt with real pressure.
+const padHeld=[];
+function gamepadStep(pad,ms){
+  if(document.querySelector('dialog[open]:modal')||popup.matches(':popover-open'))return;
+  // A small dead zone, then a gentle curve for fine aim near the center.
+  const axis=i=>{const v=pad.axes[i]??0,size=Math.min(1,(Math.abs(v)-.15)/.85);return size>0?Math.sign(v)*size**1.6:0};
+  const force=i=>pad.buttons[i]?.value??0,held=i=>!!pad.buttons[i]?.pressed,hit=i=>held(i)&&!padHeld[i];
+  const dig=force(6)>force(7),pull=Math.max(force(6),force(7)),active=drag?.id===-1&&drag.pad;
+  const contact=type=>keyPointer({altKey:dig,shiftKey:held(0),ctrlKey:held(2)},type);
+  if(pull>.08)keyForce=Math.max(5,Math.round(100*pull));
+  const x=axis(0),y=axis(1);
+  if((x||y)&&(!drag||active)){
+    aim??=[canvas.clientWidth/2,canvas.clientHeight/2];
+    const speed=(active?.32:.6)*ms;
+    aim[0]=Math.max(0,Math.min(canvas.clientWidth-1,aim[0]+x*speed));aim[1]=Math.max(0,Math.min(canvas.clientHeight-1,aim[1]+y*speed));
+    canvas.onpointermove(contact('pointermove'));
+  }else if(active&&pull>.08){if(drag.tool==='Move'||drag.imprint)canvas.onpointermove(contact('pointermove'));else{drag.pressure=keyForce/100;showForce(contact('pointermove'))}}
+  if(!drag&&!preview&&pull>.08){canvas.onpointerdown(contact('pointerdown'));if(drag)drag.pad=true}
+  else if(active&&pull<=.08){canvas.onpointerup(contact('pointerup'));keyForce=100;controls()}
+  if(!drag){
+    const u=axis(2),v=axis(3);
+    if(u||v){yaw+=u*ms*.0028;pitch+=v*ms*.0028;camera()}
+    if(held(4)!==held(5))zoomAt(Math.exp((held(5)?1:-1)*ms*.0014));
+    if(hit(1))$('undo').click();
+    if(hit(3))$('redo').click();
+    if(hit(8))$('frame').click();
+    if(!preview&&(hit(14)||hit(15)))cycleBrush(hit(15)?1:-1);
+    if(hit(12)||hit(13)){const field=$('radius');field.value=Number(field.value)+(hit(12)?8:-8);field.dispatchEvent(new Event('input',{bubbles:true}));announceBrushField(field)}
+  }
+  pad.buttons.forEach((b,i)=>padHeld[i]=b.pressed);
+}
+let padClock=0;
+function gamepadLoop(now){
+  const pad=[...navigator.getGamepads()].find(p=>p?.connected);
+  if(!pad){padClock=0;return}
+  if(padClock)gamepadStep(pad,Math.min(50,now-padClock));
+  padClock=now;requestAnimationFrame(gamepadLoop);
+}
+addEventListener('gamepadconnected',e=>{notify('Controller connected · Left stick aims, right trigger sculpts.');if(!padClock)requestAnimationFrame(gamepadLoop)});

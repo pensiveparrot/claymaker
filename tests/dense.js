@@ -62,6 +62,15 @@
     coherent('after undoing everything');
     for(let i=1;i<states.length;i++){$('redo').click();if(random()<.3)await settled();check(shape(hash())===shape(states[i]),'redo reaches state '+i)}
     coherent('after redoing everything');
+    // Rebuilding the surface from the panel: forecast, result, undo.
+    install(sphere());frame();$('surfaceTools').open=true;surfaceForecast();
+    const forecast=()=>Number($('remeshCount').value.replace(/\D/g,'')),round=hash();
+    $('remeshCells').value=96;$('remeshCells').oninput();const promised=forecast();$('remesh').click();
+    check(Math.abs(mesh.faces.length/3/promised-1)<.12&&mesh.levels.length===1,'the forecast is honest: '+[promised,mesh.faces.length/3]);
+    $('undo').click();check(hash()===round,'undo remesh');
+    $('reduceShare').value=25;$('reduceShare').oninput();$('reduce').click();check(mesh.faces.length/3===8192,'reduce to a quarter');coherent('after reducing');
+    drawStroke('Clay',[[-30,0],[30,0]]);$('undo').click();$('undo').click();check(hash()===round,'undo reduce');
+    $('roundSplit').checked=false;$('divide').click();const flatSplit=mesh.p.slice();$('undo').click();$('roundSplit').checked=true;$('divide').click();check(mesh.p.length===flatSplit.length&&mesh.p.some((v,i)=>v!==flatSplit[i]),'round split is a choice');$('undo').click();
     document.body.dataset.dense=checks+' checks';document.title='PASS';
   }catch(e){document.title='FAIL: '+e.message+' '+(e.stack||'').split('\n').slice(1,3).join(' ')}
 })();

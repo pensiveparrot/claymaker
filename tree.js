@@ -7,7 +7,7 @@
 //   pick(mesh, view, x, y)   O(log F)
 //   nearPoints(tree, ...)    O(log F + points found)
 //   growTree / refitTree     O(points moved x log F)
-const LEAF=24,FAN=8;
+const LEAF=8,FAN=4;
 function plantTree(p,faces,old=null){
   if(old?.faces===faces){fillBoxes(old,p);old.slack=0;return old}
   const count=faces.length/3,levels=[];
@@ -135,6 +135,73 @@ function pick(mesh,m,x,y,tree,selection=null){
     if(selection.sample){selection.b=faces[best+1];selection.c=faces[best+2];selection.r=bestR;selection.q=bestQ}
   }
   return unrotate(m,x,y,depth);
+}
+// Nearest spot of one triangle to (x,y,z). Corners are offsets into p. Returns
+// the squared distance; `out` gets the spot and the shares s, t of b and c.
+function nearestOnTriangle(p,a,b,c,x,y,z,out){
+  const ax=p[a],ay=p[a+1],az=p[a+2],ux=p[b]-ax,uy=p[b+1]-ay,uz=p[b+2]-az,vx=p[c]-ax,vy=p[c+1]-ay,vz=p[c+2]-az,wx=x-ax,wy=y-ay,wz=z-az;
+  const d1=ux*wx+uy*wy+uz*wz,d2=vx*wx+vy*wy+vz*wz;let s=0,t=0;
+  if(d1>0||d2>0){
+    const uu=ux*ux+uy*uy+uz*uz,uv=ux*vx+uy*vy+uz*vz,vv=vx*vx+vy*vy+vz*vz,d3=d1-uu,d4=d2-uv,d5=d1-uv,d6=d2-vv;
+    if(d3>=0&&d4<=d3)s=1;
+    else if(d6>=0&&d5<=d6)t=1;
+    else{
+      const vc=d1*d4-d3*d2,vb=d5*d2-d1*d6,va=d3*d6-d5*d4,sum=va+vb+vc;
+      if(vc<=0&&d1>=0&&d3<=0)s=d1/(d1-d3||1);
+      else if(vb<=0&&d2>=0&&d6<=0)t=d2/(d2-d6||1);
+      else if(va<=0&&d4-d3>=0&&d5-d6>=0){t=(d4-d3)/(d4-d3+d5-d6||1);s=1-t}
+      else if(sum>0){s=vb/sum;t=vc/sum}
+    }
+  }
+  const qx=ax+s*ux+t*vx,qy=ay+s*uy+t*vy,qz=az+s*uz+t*vz;
+  out.x=qx;out.y=qy;out.z=qz;out.s=s;out.t=t;
+  return (x-qx)**2+(y-qy)**2+(z-qz)**2;
+}
+// Nearest spot of the whole surface within `limit`: O(log F). hit.offset is
+// the triangle's place in the face list, or -1 when nothing is close enough.
+// `guess` is a triangle likely to be near, such as a neighbor's answer. It
+// sets a tight bound at once, so most boxes are never opened.
+const trial={x:0,y:0,z:0,s:0,t:0};
+function closestPoint(tree,p,x,y,z,limit,hit,guess=-1){
+  const {boxes,levels,order,count,faces}=tree,root=levels.length-1;
+  let best=limit*limit,top=1;
+  hit.offset=-1;tree.visited=1;tree.tested=0;
+  if(guess>=0){
+    const d=nearestOnTriangle(p,3*faces[guess],3*faces[guess+1],3*faces[guess+2],x,y,z,trial);
+    if(d<best){best=d;hit.offset=guess;hit.x=trial.x;hit.y=trial.y;hit.z=trial.z;hit.s=trial.s;hit.t=trial.t}
+  }
+  stackNodes[0]=0;stackLevels[0]=root;stackDepths[0]=0;
+  while(top){
+    top--;
+    if(stackDepths[top]>=best)continue;
+    const index=stackNodes[top],level=stackLevels[top];
+    if(level){
+      const below=levels[level-1],from=index*FAN,to=Math.min(below.count,from+FAN),base=top;
+      for(let c=from;c<to;c++){
+        tree.visited++;
+        const i=6*(below.start+c),dx=Math.max(boxes[i]-x,x-boxes[i+3],0),dy=Math.max(boxes[i+1]-y,y-boxes[i+4],0),dz=Math.max(boxes[i+2]-z,z-boxes[i+5],0),d=dx*dx+dy*dy+dz*dz;
+        if(d>=best)continue;
+        // Nearest child last, so it is opened first and prunes the others.
+        let at=top++;
+        while(at>base&&stackDepths[at-1]<d){stackDepths[at]=stackDepths[at-1];stackNodes[at]=stackNodes[at-1];stackLevels[at]=stackLevels[at-1];at--}
+        stackDepths[at]=d;stackNodes[at]=c;stackLevels[at]=level-1;
+      }
+      continue;
+    }
+    for(let j=index*LEAF,end=Math.min(count,j+LEAF);j<end;j++){
+      const i=3*(order?order[j]:j),a=3*faces[i],b=3*faces[i+1],c=3*faces[i+2];
+      // The triangle's own box rules most of them out for a few comparisons.
+      const ax=p[a]-x,bx=p[b]-x,cx=p[c]-x,dx=ax>0?Math.max(0,Math.min(ax,bx,cx)):Math.min(0,Math.max(ax,bx,cx));
+      const ay=p[a+1]-y,by=p[b+1]-y,cy=p[c+1]-y,dy=ay>0?Math.max(0,Math.min(ay,by,cy)):Math.min(0,Math.max(ay,by,cy));
+      const az=p[a+2]-z,bz=p[b+2]-z,cz=p[c+2]-z,dz=az>0?Math.max(0,Math.min(az,bz,cz)):Math.min(0,Math.max(az,bz,cz));
+      if(dx*dx+dy*dy+dz*dz>=best)continue;
+      tree.tested++;
+      const d=nearestOnTriangle(p,a,b,c,x,y,z,trial);
+      if(d<best){best=d;hit.offset=i;hit.x=trial.x;hit.y=trial.y;hit.z=trial.z;hit.s=trial.s;hit.t=trial.t}
+    }
+  }
+  hit.distance=Math.sqrt(best);
+  return hit.offset>=0;
 }
 // Points of every triangle whose leaf touches a brush sphere, each listed
 // once. A few lie just outside; the brush tests exact distance anyway.

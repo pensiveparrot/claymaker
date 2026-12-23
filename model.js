@@ -139,7 +139,7 @@ function skin(parts,{cell=.02,relax=3}={}){
       }
     }
   }
-  const mesh=surfaceNets(f,size,lo,cell);
+  const mesh=surfaceNets(z=>f.subarray(z*nx*ny,(z+1)*nx*ny),size,lo,cell);
   if(!mesh.faces.length)throw Error('This body has no surface at the chosen cell size.');
   settle(mesh,field,gradient,cell,relax);
   mesh.field=field;
@@ -203,9 +203,12 @@ const cellSheets=(()=>{
   }
   return table;
 })();
-function surfaceNets(f,[nx,ny,nz],lo,cell){
+// slice(z) returns one layer of field values, negative inside. Only two layers
+// are read at a time, in order, so the caller never needs the whole volume.
+function surfaceNets(slice,[nx,ny,nz],lo,cell){
   const p=growing(Float32Array,1<<14),faces=growing(Uint32Array,1<<15);
-  const step=[1,nx,nx*ny],corner=[0,1,2,3,4,5,6,7].map(c=>(c&1)*step[0]+(c>>1&1)*step[1]+(c>>2&1)*step[2]);
+  const corner=[0,1,2,3].map(c=>(c&1)+(c>>1)*nx),value=(i,c)=>(c<4?low:high)[i+corner[c&3]];
+  let low,high=slice(0);
   const width=nx-1,rows=ny-1;
   // Two slices of cells are enough to close every edge quad.
   let below=new Int32Array(width*rows),here=new Int32Array(width*rows);
@@ -219,29 +222,30 @@ function surfaceNets(f,[nx,ny,nz],lo,cell){
     if(l(a,c)<=l(b,d)){faces.add(a,b,c);faces.add(a,c,d)}else{faces.add(a,b,d);faces.add(b,c,d)}
   }
   for(let z=0;z<nz-1;z++){
+    low=high;high=slice(z+1);
     codeHere.fill(0);
-    for(let y=0;y<rows;y++)for(let x=0,i=(z*ny+y)*nx;x<width;x++,i++){
+    for(let y=0;y<rows;y++)for(let x=0,i=y*nx;x<width;x++,i++){
       let code=0;
-      for(let c=0;c<8;c++)if(f[i+corner[c]]<0)code|=1<<c;
+      for(let c=0;c<4;c++){const j=i+corner[c];if(low[j]<0)code|=1<<c;if(high[j]<0)code|=16<<c}
       if(code===0||code===255)continue;
       const sheets=cellSheets[13*code+12];
       sum.fill(0);hits.fill(0);
       for(let e=0;e<12;e++){
         const sheet=cellSheets[13*code+e];if(sheet<0)continue;
-        const [a,b]=cellEdges[e],u=f[i+corner[a]],t=u/(u-f[i+corner[b]]);
+        const [a,b]=cellEdges[e],u=value(i,a),t=u/(u-value(i,b));
         for(let k=0;k<3;k++)sum[3*sheet+k]+=mix(a>>k&1,b>>k&1,t);
         hits[sheet]++;
       }
       here[y*width+x]=p.length/3;codeHere[y*width+x]=code;
       for(let s=0;s<sheets;s++)p.add(lo[0]+cell*(x+sum[3*s]/hits[s]),lo[1]+cell*(y+sum[3*s+1]/hits[s]),lo[2]+cell*(z+sum[3*s+2]/hits[s]));
     }
-    for(let y=0;y<ny;y++)for(let x=0,i=(z*ny+y)*nx;x<nx;x++,i++){
-      const inside=f[i]<0;
-      if(z&&y&&x<width&&y<rows&&f[i+1]<0!==inside)
+    for(let y=0;y<ny;y++)for(let x=0,i=y*nx;x<nx;x++,i++){
+      const inside=low[i]<0;
+      if(z&&y&&x<width&&y<rows&&low[i+1]<0!==inside)
         quad(id(below,codeBelow,x,y-1,3),id(below,codeBelow,x,y,2),id(here,codeHere,x,y,0),id(here,codeHere,x,y-1,1),!inside);
-      if(z&&x&&y<rows&&x<width&&f[i+nx]<0!==inside)
+      if(z&&x&&y<rows&&x<width&&low[i+nx]<0!==inside)
         quad(id(below,codeBelow,x-1,y,7),id(here,codeHere,x-1,y,5),id(here,codeHere,x,y,4),id(below,codeBelow,x,y,6),!inside);
-      if(x&&y&&x<width&&y<rows&&f[i+step[2]]<0!==inside)
+      if(x&&y&&x<width&&y<rows&&high[i]<0!==inside)
         quad(id(here,codeHere,x-1,y-1,11),id(here,codeHere,x,y-1,10),id(here,codeHere,x,y,8),id(here,codeHere,x-1,y,9),!inside);
     }
     [below,here]=[here,below];[codeBelow,codeHere]=[codeHere,codeBelow];

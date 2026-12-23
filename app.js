@@ -175,7 +175,8 @@ function controls(){
   $('lower').disabled=mesh.level===0;
   $('higher').disabled=mesh.level===mesh.levels.length-1;
   const {points:room,triangles:trianglesLeft,levels}=remainingCapacity(mesh);
-  const reason=!$('higher').disabled?'Switch to the highest level.':!levels?'Four levels in use.':
+  surfaceForecast();
+  const reason=!$('higher').disabled?'Switch to the highest level.':!levels?`All ${MAX_LEVELS} levels in use.`:
     !room?'Point limit. Export a part to work separately.':trianglesLeft<3?'Triangle limit. Export a part to work separately.':
     mesh.faces.length>trianglesLeft?'Triangle limit. Try Refine part.':!splitFitsPoints(mesh)?'Point limit. Try Refine part.':'';
   $('divide').disabled=!!reason;
@@ -192,14 +193,15 @@ function controls(){
   $('radialMode').setAttribute('aria-pressed',radial);
   Array.from($('symAxes').children).forEach((button,k)=>button.setAttribute('aria-pressed',radial?radialAxis===k:!!(mirrors&(1<<k))));
   $('currentBrush').textContent=brush;
-  $('reverseStroke').hidden=regionActive()||brush==='Move'||brush==='Smooth'||brush==='Relax';
-  $('steady').hidden=brush!=='Standard'&&brush!=='Clay';
-  $('relaxHelp').hidden=brush!=='Relax';
-  $('pinBorderHelp').hidden=$('pinBorder').hidden=!['Move','Smooth','Relax'].includes(brush);
+  const rules=BRUSHES[brush];
+  $('reverseStroke').hidden=regionActive()||!rules.reverse;
+  $('steady').hidden=!rules.steady;
+  $('brushHelp').hidden=!rules.help;$('brushHelp').textContent=rules.help??'';
+  $('pinBorderHelp').hidden=$('pinBorder').hidden=!rules.pins;
   $('polishHelp').hidden=brush!=='Polish';
   if(brush==='Polish')$('polishHelp').textContent=reversed({},brush)?'Fill valleys below the local plane. Turn Reverse off to trim peaks.':'Trim peaks above the local plane. Reverse to fill valleys.';
   $('stayOnPart').hidden=$('frontOnly').hidden=regionActive();
-  $('surfaceStroke').hidden=regionActive()||brush==='Move'||brush==='Stamp';
+  $('surfaceStroke').hidden=regionActive()||!rules.linked;
   for(const item of $('brushes').children)item.setAttribute('aria-pressed',item.textContent===brush);
   $('stampTools').hidden=brush!=='Stamp';
   $('paintTools').hidden=brush!=='Paint'&&!(brush==='Stamp'&&stampTarget==='Paint');
@@ -640,9 +642,53 @@ $('lower').onclick=()=>changeLevel(-1);
 $('higher').onclick=()=>changeLevel(1);
 $('divide').onclick=()=>{
   let next;
-  try{next=subdivide(mesh)}catch(error){notify(error.message,true);return}
+  try{next=subdivide(mesh);if($('roundSplit').checked)smoothSplit(next)}catch(error){notify(error.message,true);return}
   checkpoint('Subdivide · Level '+(next.level+1));install(next);
 };
+// Remeshing and reducing start from the finest level and return one level.
+const finest=()=>atLevel(mesh,mesh.levels.length-1);
+// Surface area from at most 50,000 triangles, enough to predict a count.
+function surfaceArea({p,faces}){
+  const total=faces.length/3,step=Math.max(1,Math.floor(total/50000));let area=0,seen=0;
+  for(let t=0;t<total;t+=step,seen++){
+    const a=3*faces[3*t],b=3*faces[3*t+1],c=3*faces[3*t+2],ux=p[b]-p[a],uy=p[b+1]-p[a+1],uz=p[b+2]-p[a+2],vx=p[c]-p[a],vy=p[c+1]-p[a+1],vz=p[c+2]-p[a+2];
+    area+=Math.hypot(uy*vz-uz*vy,uz*vx-ux*vz,ux*vy-uy*vx)/2;
+  }
+  return area*total/seen;
+}
+function surfaceForecast(){
+  if(!$('surfaceTools').open)return;
+  const model=finest(),total=model.faces.length/3,cells=Number($('remeshCells').value),parts=meshIslands(mesh).groups.length,fuse=$('fuseParts').checked||parts<2,{rig,locks,layers}=mesh.levels[0];
+  // A grid cell on the surface averages three triangles.
+  const expected=Math.round(3*surfaceArea(model)/(meshSpan(model.p)/cells)**2/1000)*1000;
+  $('remeshCount').value=`≈ ${expected.toLocaleString()} triangles`;$('remeshCells').setAttribute('aria-valuetext',`${cells} cells across, about ${expected.toLocaleString()} triangles`);
+  $('fuseLabel').hidden=parts<2;
+  $('remesh').disabled=expected>MAX_TRIANGLES||fuse&&!!locks;
+  $('remeshHelp').textContent=expected>MAX_TRIANGLES?'Too fine for this model. Choose fewer cells.':fuse&&locks?'Unlock every part before fusing them.':
+    fuse&&parts>1&&(rig||layers)?'Fusing makes one shell and removes joints, part names and sculpt layers. Undo restores them.':
+    layers?'Even triangles everywhere. Sculpt layers are baked in. Undo restores them.':parts>1&&!fuse?'Even triangles on every part. Names, joints and paint stay. Sheets without an inside stay as they are.':'Even triangles everywhere, on the same shape. Paint and masks stay.';
+  const share=Number($('reduceShare').value),goal=Math.max(4,Math.round(total*share/100));
+  $('reduceCount').value=`${share}% · ${goal.toLocaleString()} triangles`;$('reduceShare').setAttribute('aria-valuetext',$('reduceCount').value);
+  for(const id of ['remeshCells','reduceShare']){const input=$(id);input.style.setProperty('--progress',100*(input.value-input.min)/(input.max-input.min)+'%')}
+}
+$('surfaceTools').ontoggle=surfaceForecast;
+for(const id of ['remeshCells','fuseParts','reduceShare'])$(id).oninput=surfaceForecast;
+function rebuildSurface(label,work){
+  if(drag||preview||loading)return;
+  const model=finest(),run=()=>{
+    try{
+      const next=work(model);leaveSolo();checkpoint(label);install(next);
+      notify(`${label} · ${(model.faces.length/3).toLocaleString()} → ${(next.faces.length/3).toLocaleString()} triangles`);
+    }catch(error){notify(error.message,true)}
+    loading=false;surfaceForecast();
+  };
+  loading=true;
+  // Large jobs block for a moment. Let the notice appear first.
+  if(model.faces.length<600000&&Number($('remeshCells').value)<200)run();
+  else{notify(label+'…');requestAnimationFrame(()=>setTimeout(run,0))}
+}
+$('remesh').onclick=()=>rebuildSurface('Remesh',model=>voxelRemesh(model,{cells:Number($('remeshCells').value),fuse:$('fuseParts').checked||meshIslands(mesh).groups.length<2}));
+$('reduce').onclick=()=>rebuildSurface('Reduce',model=>reduceMesh(model,Math.max(4,Math.round(model.faces.length/3*$('reduceShare').value/100))));
 // Keep a second pointer from changing the active cage mid-stroke.
 document.addEventListener('click',e=>{if(drag&&e.target.closest('button')) e.stopPropagation()},true);
 let moveMode='moveFree',fineMove=false,followSurface=false,edgeMode=false;
@@ -654,7 +700,7 @@ $('edgeDistance').onclick=()=>{
 $('connectedMove').onclick=()=>{
   followSurface=!followSurface;
   $('connectedMove').setAttribute('aria-pressed',followSurface);
-  $('edgeDistance').disabled=!followSurface;
+  $('edgeDistance').disabled=!followSurface;$('elasticMove').disabled=followSurface;
   if(!followSurface){edgeMode=false;$('edgeDistance').setAttribute('aria-pressed',false)}
   controls();notify(followSurface?'Move follows connected points inside the brush.':'Move reaches all eligible points in range.');
 };
@@ -669,6 +715,10 @@ function toggleMovePrecision(){
   controls();notify(fineMove?'Move precision · '+$('precisionGain').value+'% travel':'Move precision off · full speed');
 }
 $('movePrecision').onclick=toggleMovePrecision;
+$('elasticMove').onclick=()=>{
+  const button=$('elasticMove'),enabled=button.getAttribute('aria-pressed')!=='true';button.setAttribute('aria-pressed',enabled);
+  controls();notify(enabled?'Elastic Move · Clay squeezes and stretches like flesh, keeping its volume.':'Move stretches only what the brush touches.');
+};
 function selectMoveMode(button){
   $(moveMode).setAttribute('aria-pressed',false);
   moveMode=button.id;button.setAttribute('aria-pressed',true);
@@ -680,44 +730,7 @@ function selectMoveMode(button){
   controls();
 }
 for(const button of $('moveModes').children)button.onclick=()=>selectMoveMode(button);
-const brushIcons={
-  Standard:'M4 20l5-1L21 7l-4-4L5 15z M5 15l4 4 M14 6l4 4',
-  Move:'M12 2v20M2 12h20M9 5l3-3 3 3M9 19l3 3 3-3M5 9l-3 3 3 3M19 9l3 3-3 3',
-  Clay:'M2 9l10-5 10 5-10 5z M2 13l10 5 10-5 M2 17l10 5 10-5',
-  Layer:'M2 17h4V9h12v8h4 M2 21h20 M6 5h12 M12 2v6',
-  Crease:'M2 6h5l5 14 5-14h5 M12 3v8',
-  Smooth:'M2 8q5-5 10 0t10 0 M2 13q5-5 10 0t10 0 M2 18q5-5 10 0t10 0',
-  Relax:'M2 17Q12 6 22 17M3 8h18M7 4 3 8l4 4m10-8 4 4-4 4',
-  Mask:'M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18 M12 3v18 M5 7h7M3 11h9M4 15h8M7 19h5',
-  Pinch:'M2 12h7l-4-4m4 4-4 4M22 12h-7l4-4m-4 4 4 4M12 4v16',
-  Flatten:'M3 18h18M5 14h14M12 3v8m-4-4 4 4 4-4',
-  Polish:'M2 19l5-6h10l5 6M2 10h20M9 7l3-4 3 4',
-  Stamp:'M4 18v-3q0-2 3-2h3V9a4 4 0 1 1 4 0v4h3q3 0 3 2v3zM5 21h14',
-  Paint:'M12 2C6 2 2 6 2 12s4 10 10 10c3 0 4-2 2-4s0-4 2-4h2c6 0 5-12-6-12z M7 11h1M10 7h1M15 7h1M18 10h1'
-};
-for(const [name,path] of Object.entries(brushIcons)){
-  const button=document.createElement('button');
-  button.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>${name}`;
-  if(name==='Stamp'){button.id='stampBrush';button.title='Stamp · A'}
-  if(name==='Paint'){button.id='paintBrush';button.title='Vertex paint · P'}
-  if(name==='Mask'){button.id='maskBrush';button.title='Mask tools · M'}
-  if(name==='Move'){button.id='moveBrush';button.title='Move · Free or constrained drag'}
-  if(name==='Polish'){button.id='polishBrush';button.title='Polish · Trim peaks or fill valleys';button.setAttribute('aria-describedby','polishHelp')}
-  if(name==='Smooth')button.id='smoothBrush';
-  if(name==='Relax'){button.id='relaxBrush';button.title='Relax · Even out spacing along the surface';button.setAttribute('aria-describedby','relaxHelp')}
-  if(name==='Layer'){button.id='layerBrush';button.title='Layer · Limit buildup within each stroke · B';button.setAttribute('aria-describedby','layerHelp')}
-  button.classList.toggle('active',name===brush);
-  button.onclick=()=>{
-    $('brushes').querySelector('.active').classList.remove('active');button.classList.add('active');brush=name;controls();
-    button.scrollIntoView({block:'nearest',inline:'nearest'});
-    $('navDraw').click();
-    if(['Stamp','Paint','Mask','Layer','Move','Relax','Polish'].includes(brush))$('sculptMode').click();
-  };
-  $('brushes').append(button);
-  const shortcut=button.cloneNode(true);shortcut.removeAttribute('id');
-  shortcut.onclick=()=>button.click();
-  $('picker').append(shortcut);
-}
+for(const [name,rules] of Object.entries(BRUSHES))addBrush(name,rules);
 let pigment;
 const sampling=()=>$('sampleColor').getAttribute('aria-pressed')==='true';
 function armSample(on){
@@ -894,11 +907,11 @@ reverseStroke.onclick=()=>{
 };
 // Pointer Events button 5 is the inverted pen tip; mouse side buttons stay navigation.
 function penEraser(e){return e.pointerType==='pen'&&(e.button===5||!!(e.buttons&32))}
-function erasable(tool){return tool==='Paint'||tool==='Mask'||tool==='Stamp'||tool==='Standard'||tool==='Clay'||tool==='Layer'||tool==='Crease'||tool==='Pinch'}
+const erasable=tool=>trait(tool,'erases');
 function reversed(e,tool){
   if(penEraser(e)&&erasable(tool))return true;
   const latched=!e.ctrlKey&&!reverseStroke.hidden&&reverseStroke.getAttribute('aria-pressed')==='true';
-  return tool!=='Move'&&tool!=='Smooth'&&tool!=='Relax'&&!!e.altKey!==latched;
+  return trait(tool,'reverse')&&!!e.altKey!==latched;
 }
 function cursor(e,rect=canvas.getBoundingClientRect()){
   pointer=[e.clientX,e.clientY];
@@ -916,15 +929,33 @@ function cursor(e,rect=canvas.getBoundingClientRect()){
 function showForce(e){
   $('ring').style.setProperty('--force',strokePressure(e)*Number($('power').value)/100);
 }
+// Even a gentle Pull should hold on; full strength never lets go.
+const pullGrip=power=>1-(1-Math.min(1,power))**3;
 function stamp(center,e,delta,pressure=strokePressure(e)){
   const power=pressure*Number($('power').value)/100;
   if(drag.log){
     const slot=drag.tool==='Paint'?3:2;
     drag.attribute=pendingAttributes[slot]??=attributeEdits(mesh.mask.length);
   }
-  if(drag.tool==='Paint')paintDab(mesh,pigment,power*drag.sign,center,radius()/scale,symmetry,falloff,null,drag.indexForStroke,drag);
+  // With force on size, light contact narrows the footprint, not the height.
+  const size=$('pressureSize').checked&&e.pointerType==='pen'&&!drag.grabbed?.35+.65*pressure:1,reach=radius()/scale*size;
+  if(drag.tool==='Paint')paintDab(mesh,pigment,power*drag.sign,center,reach,symmetry,falloff,null,drag.indexForStroke,drag);
   else{
-    const farthest=dab(mesh,drag.baseNormals||n,drag.tool,center,drag.fixedRadius||radius()/scale,power*drag.sign,symmetry,delta,falloff,null,drag.indexForStroke,drag);
+    const width=drag.fixedRadius||reach;drag.reach=drag.fixedRadius&&!drag.grabbed?width*size:width;
+    let farthest=0;
+    if(trait(drag.tool,'settles')){
+      // One pass moves a bump by a share of one edge, so finer meshes need
+      // more passes for the same result under the brush.
+      const stamps=symmetry.matrices.map(m=>mapped(m,center)),near=drag.indexForStroke(stamps,width).slice(),lookup=()=>near;
+      lookup.owner=drag.indexForStroke.owner;
+      const across=Math.sqrt(near.length/(Math.PI*stamps.length)),passes=Math.max(1,Math.min(near.length>60000?4:12,Math.round((across/11)**1.5)));
+      for(let i=0;i<passes;i++)farthest+=dab(mesh,n,drag.tool,center,width,power,symmetry,null,falloff,null,lookup,drag);
+    }else if(drag.tool==='Pull'){
+      farthest=dab(mesh,n,'Pull',center,width,pullGrip(power),symmetry,delta,falloff,null,drag.indexForStroke,drag);
+      // Even out what the pull stretched, or a long strand runs out of points.
+      const passed=center.map((v,k)=>v+delta[k]*pullGrip(power));
+      for(let i=0;i<2;i++)farthest+=dab(mesh,n,'Relax',passed,1.15*width,.6,symmetry,null,falloff,null,drag.indexForStroke,drag);
+    }else farthest=dab(mesh,drag.baseNormals||n,drag.tool,center,width,power*drag.sign,symmetry,delta,falloff,null,drag.indexForStroke,drag);
     // The next dab may come before the boxes catch up. Search a little wider.
     if(drag.edits&&!drag.load&&view.tree)view.tree.slack+=farthest;
   }
@@ -969,7 +1000,8 @@ canvas.onpointerdown=e=>{
   const tool=center?(e.ctrlKey?'Mask':e.shiftKey&&!erase?'Smooth':brush):(e.button||e.altKey?'Pan':'Orbit');
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:reversed(e,tool)?-1:1};
   if(center){
-    if(tool==='Move'||tool==='Smooth'||tool==='Relax')drag.pinBorder=$('pinBorder').getAttribute('aria-pressed')==='true';
+    if(trait(tool,'pins'))drag.pinBorder=$('pinBorder').getAttribute('aria-pressed')==='true';
+    drag.shift=BRUSHES[tool]?.shift;
     // Paint reaches hidden finer levels too, so it searches the finest cage.
     const target=tool==='Stamp'?stampTarget:tool,hidden=target==='Paint'&&mesh.level<mesh.levels.length-1;
     const geometry=target!=='Paint'&&target!=='Mask',points=hidden?mesh.weights.length:mesh.mask.length;
@@ -1010,11 +1042,12 @@ canvas.onpointerdown=e=>{
     drag.indexForStroke=(stamps,reach)=>nearPoints(tree,stamps,reach,keep);
     if(!geometry)drag.log=pointLog(points);
     if(tool==='Stamp'){beginStamp();return}
-    if((tool==='Standard'||tool==='Clay')&&$('steady').getAttribute('aria-pressed')==='true'){
+    if(trait(tool,'steady')&&$('steady').getAttribute('aria-pressed')==='true'){
       drag.load=new Float32Array(mesh.mask.length);
       drag.spacing=Math.max(1,radius()*Math.min(14,Number($('spacing').value))/100);
     }
     if(tool==='Move'||tool==='Layer'||drag.load)drag.fixedRadius=radius()/scale;
+    drag.grabbed=tool==='Move'||undefined;
     if(tool==='Move'){
       drag.mode=moveMode;drag.gain=moveGain();drag.core=Number($('moveCore').value)/100;
       if(normalMove){
@@ -1023,9 +1056,11 @@ canvas.onpointerdown=e=>{
         if(moveMode==='moveNormal')drag.normal=drag.contactNormal;
       }
       drag.edgeDistance=edgeMode;
+      drag.elastic=!followSurface&&$('elasticMove').getAttribute('aria-pressed')==='true';
+      const caught=drag.fixedRadius*(drag.elastic?ELASTIC_REACH:1);
       drag.ids=followSurface?
         connectedMove(mesh.p,center,drag.fixedRadius,symmetry,listed(),drag,mesh.faces,[selection.vertex,selection.b,selection.c]):
-        moveSelection(mesh.p,center,drag.fixedRadius,symmetry,nearPoints(tree,symmetry.matrices.map(m=>mapped(m,center)),drag.fixedRadius,keep).slice().sort(),drag);
+        moveSelection(mesh.p,center,caught,symmetry,nearPoints(tree,symmetry.matrices.map(m=>mapped(m,center)),caught,keep).slice().sort(),drag);
       // Bound shading to the frozen selection's one-ring where that is smaller.
       drag.patch=normalPatch(mesh,drag.ids)??drag.partPatch??null;
     }
@@ -1039,7 +1074,7 @@ canvas.onpointerdown=e=>{
         hidden?mesh.levels.at(-1).faces:mesh.faces,listed(),selection,hidden?meshIslands(mesh):null,tree);
     }
     if(geometry&&tool!=='Move')drag.edits=normalEdits(mesh,drag.partPatch);
-    if(tool!=='Move'&&drag.pressure>0){stamp(center,e);if(drag.edits)refreshStroke()}
+    if(tool!=='Move'&&tool!=='Pull'&&drag.pressure>0){stamp(center,e);if(drag.edits)refreshStroke()}
   }
 };
 canvas.onpointermove=e=>{
@@ -1122,6 +1157,17 @@ function movePointer(e,force=strokePressure(e),viewport,historical=false){
     const u=depth||drag.mode==='moveVertical'?0:dx*drag.gain/scale,v=drag.mode==='moveHorizontal'?0:-dy*drag.gain/scale;
     drag.pressure=force;drag.lastX=e.clientX;drag.lastY=e.clientY;
     stamp(drag.center,e,drag.normal?drag.normal.map(x=>x*v):unrotate(rotation,u,depth?0:v,depth?v:0),force);refresh(false,drag.patch);return;
+  }else if(drag.tool==='Pull'){
+    // The grip moves with the pointer, so clay can leave the body behind it.
+    const length=Math.hypot(dx,dy),steps=Math.min(48,Math.ceil(length/Math.max(2,.2*radius())));
+    for(let i=1;i<=steps;i++){
+      const pressure=drag.pressure+(force-drag.pressure)*i/steps,step=unrotate(rotation,dx/steps/scale,-dy/steps/scale,0);
+      if(pressure>0)stamp(drag.center,e,step,pressure);
+      const grip=pullGrip(pressure*Number($('power').value)/100);
+      drag.center=drag.center.map((v,k)=>v+step[k]*grip);
+    }
+    drag.x=x;drag.y=y;drag.pressure=force;
+    return steps>0;
   } else {
     const distance=Math.hypot(dx,dy),spacing=drag.spacing||Math.max(2,radius()*Number($('spacing').value)/100);
     const pressure=force;
@@ -1226,7 +1272,7 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
     edit=`Record · ${name}`;
     if(!multiple)notify(`Recorded ${name} at 100% · Adjust in History`);
   }
-  settle();checkpoint(edit,step);controls();
+  settle();checkpoint(edit,step);controls();warmUp();
 };
 function zoomAt(factor,x=0,y=0){
   if(drag)return;
@@ -1242,6 +1288,11 @@ function announceBrushField(slider,deferred=false){
 let wheelField='',wheelRemainder=0,wheelTime=0;
 canvas.onwheel=e=>{
   e.preventDefault();
+  // Trackpads send pinches as Ctrl + wheel, so plain scrolling can orbit.
+  if($('wheelMode').value==='orbit'&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey){
+    if(!drag){yaw-=e.deltaX*.005;pitch-=e.deltaY*.005;camera()}
+    return;
+  }
   const units=e.deltaMode===1?16:e.deltaMode===2?canvas.clientHeight:1;
   const detail=e.shiftKey&&e.altKey&&brushDetail();
   const field=!preview&&!e.ctrlKey&&!e.metaKey&&(detail||(e.shiftKey?'radius':e.altKey?'power':''));
@@ -1413,7 +1464,9 @@ window.onkeydown=e=>{
   if(key===' '&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('select,button:focus-visible')){
     e.preventDefault();if(!e.repeat) showQuick(pointer);return;
   }
-  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',b:'layerBrush',i:'islandShape',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',k:'nextLook',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
+  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({i:'islandShape',v:'maskVisibility',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',k:'nextLook',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
+  const wanted=!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&Object.keys(BRUSHES).find(name=>BRUSHES[name].key===key);
+  if(wanted){e.preventDefault();if(!drag&&!e.repeat)[...$('brushes').children].find(b=>b.textContent===wanted).click();return}
   if(action==='nextLook'){e.preventDefault();if(!e.repeat)$('lookSwitch').children[(LOOKS.indexOf(look)+1)%3].click();return}
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   if(key==='r'&&e.target===canvas&&brush==='Stamp'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){

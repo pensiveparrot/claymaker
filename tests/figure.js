@@ -1,5 +1,6 @@
 'use strict';
 async function testFigure(){
+  $('roundSplit').checked=false; // These checks compare flat splits exactly.
   let checks=0;
   function verify(ok,label){if(!ok)throw Error(label);checks++}
   const start=encode(mesh);

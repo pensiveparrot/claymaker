@@ -142,10 +142,10 @@
     <div id="dock">
      <div id="settings">
       <h2>Brush <span id="currentBrush"></span></h2>
+      <p id="brushHelp" hidden></p>
       <p id="polishHelp" role="status" hidden></p>
       <button id="pinBorder" hidden aria-pressed="false" aria-describedby="pinBorderHelp">Pin borders <span aria-hidden="true">Off</span></button>
-      <p id="pinBorderHelp" hidden>Hold open edges and multi-face seams still during Move, Smooth and Relax, including Shift smoothing.</p>
-      <p id="relaxHelp" hidden>Slide points along the surface to even out spacing. Use low strength to keep ridges sharp.</p>
+      <p id="pinBorderHelp" hidden>Hold open edges and multi-face seams still, including during Shift smoothing.</p>
       <button id="steady" aria-pressed="true" aria-describedby="steadyHelp" title="Limit buildup. Lift to build higher. Turn off for classic behavior.">Steady buildup <span aria-hidden="true">On</span></button>
       <button id="surfaceStroke" aria-pressed="false" title="Each freehand dab follows linked points inside the brush. Move has its own Follow surface switch.">Surface dabs <span aria-hidden="true">Off</span></button>
       <button id="frontOnly" aria-pressed="false" title="Protect points facing away from the camera at stroke start. Not an occlusion test.">Front faces only <span aria-hidden="true">Off</span></button>
@@ -173,6 +173,8 @@
         <p id="moveHelp">Drag in any direction.</p>
         <button id="movePrecision" aria-keyshortcuts="Q" aria-pressed="false" aria-describedby="precisionHelp">Precision · ¼ speed</button>
         <p id="precisionHelp">Drag farther for finer adjustments. With canvas focus, Q changes speed. R cycles directions, Shift + R reverses. Try both during a keyboard pull.</p>
+        <button id="elasticMove" aria-pressed="false" aria-describedby="elasticHelp">Elastic · keeps volume</button>
+        <p id="elasticHelp">Clay squeezes and bulges around the pull like flesh. Good for faces, bellies and muscle.</p>
         <button id="connectedMove" aria-pressed="false" aria-describedby="connectedHelp">Follow surface</button>
         <p id="connectedHelp">Only pull points linked inside the radius. Useful for folds and thin shells.</p>
         <button id="edgeDistance" disabled aria-pressed="false" aria-describedby="edgeHelp">Edge distance</button>
@@ -291,7 +293,20 @@
       <h2>Subdivision <output id="level"></output></h2>
       <nav><button id="lower" title="Shift+D">− Lower</button><button id="higher" title="D">+ Higher</button></nav>
       <button id="divide" aria-describedby="capacity" title="Ctrl+D at highest level">Subdivide</button>
+      <label id="roundLabel"><input type="checkbox" id="roundSplit" checked> Round the new points</label>
       <p id="capacity" role="status"></p>
+      <details id="surfaceTools">
+        <summary>Remesh and reduce</summary>
+        <label for="remeshCells">Even grid <output id="remeshCount"></output></label>
+        <input type="range" id="remeshCells" min="32" max="512" step="8" value="128" aria-describedby="remeshHelp">
+        <label id="fuseLabel"><input type="checkbox" id="fuseParts" checked> Fuse overlapping parts</label>
+        <button id="remesh" aria-describedby="remeshHelp">Remesh</button>
+        <p id="remeshHelp"></p>
+        <label for="reduceShare">Keep <output id="reduceCount"></output></label>
+        <input type="range" id="reduceShare" min="2" max="95" step="1" value="50" aria-describedby="reduceHelp">
+        <button id="reduce" aria-describedby="reduceHelp">Reduce triangles</button>
+        <p id="reduceHelp">Flat areas give up triangles first. Masked areas and locked parts keep theirs. Names, joints, paint and layers stay.</p>
+      </details>
     </div>
     <div>
       <h2>Mask <button id="maskVisibility" title="Toggle mask shading · V" aria-pressed="true">Visible</button></h2>
@@ -348,6 +363,7 @@
   <label for="pressureMax">Full strength at <output id="pressureMaxText" for="pressureMax"></output></label>
   <input type="range" id="pressureMax" min="25" max="100" step="1" value="100" aria-describedby="pressureMaxHelp">
   <p id="pressureMaxHelp">Lower this if pressing firmly is uncomfortable. At 50%, half pen pressure reaches your selected brush strength. Constant ignores this setting.</p>
+  <label>Pen force also changes size<input type="checkbox" id="pressureSize"></label>
   <label for="spacing">Stroke spacing <output id="spacingText"></output></label>
   <input id="spacing" type="range" min="5" max="60" value="14" aria-describedby="steadyHelp">
   <p id="steadyHelp">Steady buildup limits Standard and Clay to 14% spacing (minimum 1 px). Lift to build higher. Turn it off for classic strokes.</p>
@@ -357,6 +373,8 @@
   <label for="contactForce">Mouse &amp; touch force <output id="contactForceText" for="contactForce"></output></label>
   <input id="contactForce" type="range" min="10" max="100" value="100" aria-describedby="contactForceHelp">
   <p id="contactForceHelp">Lighten mouse, trackpad and finger strokes without changing your brush or pen settings. At 50%, use half the selected brush strength.</p>
+  <label>Mouse and touch: fast strokes press lighter<input type="checkbox" id="speedForce"></label>
+  <label for="wheelMode">Scrolling<select id="wheelMode"><option value="zoom" selected>Zooms · mouse wheel</option><option value="orbit">Orbits · trackpad, pinch to zoom</option></select></label>
   <label>Finger input navigates only<input type="checkbox" id="touchNav"></label>
   <label>Left-handed layout<input type="checkbox" id="leftHand"></label>
   <label>Larger controls<input type="checkbox" id="largeUI"></label>
@@ -366,7 +384,8 @@
   <label for="keyStep">Arrow travel <output id="keyStepText" for="keyStep"></output></label>
   <input type="range" id="keyStep" min="1" max="40" step="1" value="10" aria-describedby="keyboardHelp">
   <p id="keyboardHelp">Focus the canvas. Page Up and Page Down cycle brushes. Home lowers keyboard pressure and End raises it by 10 percentage points. Hold Shift for one-point adjustments. Arrows move the cursor by the selected distance. Alt + arrows always move one pixel. Enter starts or finishes a stroke. Escape cancels. Q switches Move between full and adjustable precision travel. R and Shift + R cycle Move directions. Shift + arrows orbit. Plus and minus zoom. Over the canvas, Shift + wheel adjusts radius and Alt + wheel adjusts strength between strokes. Shift + Alt + wheel or Alt + brackets adjusts Move core or Layer height. Add Shift to the bracket shortcut for 1% steps. Alt + comma or period changes the stabilizer by 5 pixels for the next freehand stroke. Add Shift for 1 pixel.</p>
-  <p>Drag with two fingers to pan, pinch to zoom. Choose Orbit or Pan to navigate with one pointer. Use Draw to resume sculpting.</p>
+  <p>Gamepads and adaptive controllers: left stick aims, right trigger sculpts with its own pressure, left trigger digs, right stick orbits. A holds Smooth, B undoes, Y redoes. Left and right on the D-pad change the brush, up and down its size. Bumpers zoom.</p>
+  <p>Drag with two fingers to pan, pinch to zoom. Tap two fingers to undo, three to redo. Choose Orbit or Pan to navigate with one pointer. Use Draw to resume sculpting.</p>
   <form method="dialog"><button type="button" id="resetAccess">Reset settings</button><button id="doneAccess">Done</button></form>
 </dialog>
 <dialog id="sheetDialog" aria-labelledby="sheetTitle">
@@ -573,11 +592,11 @@
   <p id="bakeHint">Bake freezes this frame and removes the rig. Undo restores it.</p>
   <button id="cancelMotion">Cancel</button>
 </dialog>
-<script src="mesh.js"></script><script src="formats.js"></script><script src="tree.js"></script><script src="rig.js"></script><script src="model.js"></script><script src="render.js"></script><script src="figurine.js"></script><script src="figure.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="animation.js"></script>
+<script src="mesh.js"></script><script src="formats.js"></script><script src="tree.js"></script><script src="rig.js"></script><script src="model.js"></script><script src="render.js"></script><script src="remesh.js"></script><script src="brushes.js"></script><script src="figurine.js"></script><script src="figure.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="animation.js"></script>
 <script>
 if(location.search==='?test') {
   const script=document.createElement('script');
-  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#ridges':'tests/ridges.js','#studio':'tests/studio.js','#dense':'tests/dense.js'})[location.hash]||'test.js';
+  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#ridges':'tests/ridges.js','#studio':'tests/studio.js','#dense':'tests/dense.js','#brushes':'tests/brushes.js'})[location.hash]||'test.js';
   document.body.append(script);
 }
 </script>

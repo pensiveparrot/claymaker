@@ -61,7 +61,10 @@ canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crossha
 #lockPart,#unlockParts,#soloPart,#refinePart{width:100%;min-height:36px;margin-top:6px}
 #lockPart[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:#442c20}
 #soloHint,#lockHint{font-size:12px;color:#c7cbd5;margin:5px 0}
-#partBrowser summary{color:var(--accent);cursor:pointer;padding:6px 0}
+:is(#partBrowser,#surfaceTools) summary{color:var(--accent);cursor:pointer;padding:8px 0}
+#surfaceTools label,#roundLabel{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+:is(#roundLabel,#fuseLabel){justify-content:flex-start;align-items:center}
+#surfaceTools button{width:100%;margin-top:8px}
 #partBrowser input,#partBrowser select{width:100%;min-width:0;border:1px solid var(--line);border-radius:6px;background:#17191e;color:inherit;padding:6px;font-size:12px}
 #partBrowser select{height:112px;padding:2px;appearance:auto}
 #partBrowser option{padding:5px 2px}

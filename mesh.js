@@ -1328,6 +1328,25 @@ function edgeMove(p,center,radius,group,part,state,faces,contact){
   state.pathLengths=Float64Array.from(ids,v=>dist[v]);
   return ids;
 }
+// Elastic Move solves a grab inside a soft solid that cannot be compressed, so
+// clay pushed in one place bulges out in another. Three regularized Kelvinlets
+// of nearby sizes cancel each other far away (de Goes and James, 2017): volume
+// holds and the pull stays local. Two numbers per point: how much of the pull
+// it follows directly, and how much it flows along its offset from the grip.
+const ELASTIC_REACH=3;
+function elasticField(stroke,radius){
+  if(stroke.flow)return stroke.flow;
+  const {ids,owners,moveStamps,before:{p}}=stroke,flow=stroke.flow=new Float64Array(2*ids.length),edge=(ELASTIC_REACH*radius)**2;
+  const sizes=[.95,1.12,1.33].map(s=>(s*radius)**2),[a,b,c]=sizes,shares=[1,-(c-a)/(c-b),(b-a)/(c-b)];
+  const scale=1/shares.reduce((sum,w,k)=>sum+w/Math.sqrt(sizes[k]),0);
+  for(let j=0;j<ids.length;j++){
+    const i=3*ids[j],o=moveStamps[owners[j]],d=(p[i]-o[0])**2+(p[i+1]-o[1])**2+(p[i+2]-o[2])**2,rim=Math.max(0,1-(d/edge)**3);
+    let direct=0,along=0;
+    for(let k=0;k<3;k++){const e=d+sizes[k],r=Math.sqrt(e);direct+=shares[k]*(.5+sizes[k]/(2*e))/r;along+=shares[k]*.5/(e*r)}
+    flow[2*j]=rim*scale*direct;flow[2*j+1]=rim*scale*along;
+  }
+  return flow;
+}
 // Move already freezes the contact geometry. Cache only the spatial factor:
 // pressure, masks and direction remain independent on every sample.
 function moveFalloff(stroke,radius,falloff){
@@ -1363,7 +1382,7 @@ function moveAxes(stroke,center,group,centered){
   }
   return axes;
 }
-const stage={ids:new Uint32Array(1024),p:new Float32Array(3072)};
+const stage={ids:new Uint32Array(1024),p:new Float32Array(3072)},spare={x:0,y:0,z:0,q:{}};
 // Returns the largest coordinate change, so a bounding tree can stay
 // conservative until it is updated.
 function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,alpha=null,indexForStroke=null,stroke=null) {
@@ -1371,7 +1390,9 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   // Owners index the symmetry copies at contact, even if the next stroke's settings change.
   if(stroke?.moveGroup)group=stroke.moveGroup;
   const stamps=stroke?.moveStamps??group.matrices.map(m=>mapped(m,center));
-  const subset=tool==='Move'?stroke?.ids:indexForStroke?.(stamps,radius);
+  // Pressure may narrow the footprint while height still follows the radius.
+  const reach=stroke?.reach??radius,custom=stroke?.shift;
+  const subset=tool==='Move'?stroke?.ids:indexForStroke?.(stamps,reach);
   const total=subset?subset.length:mask.length;
   const polish=tool==='Polish';let planeOffset=0;
   const steady=stroke?.load;
@@ -1381,9 +1402,9 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
     for(let point=0;point<total;point++){
       const i=3*(subset?subset[point]:point);
       const dist=(p[i]-center[0])**2+(p[i+1]-center[1])**2+(p[i+2]-center[2])**2;
-      if(dist>=radius*radius)continue;
+      if(dist>=reach*reach)continue;
       // A protected neighbor must not steer the shared brush plane.
-      const weight=(1-dist/(radius*radius))*(1-mask[i/3]);
+      const weight=(1-dist/(reach*reach))*(1-mask[i/3]);
       for(let k=0;k<3;k++)plane[k]+=n[i+k]*weight;
       if(polish){sum+=weight;x+=p[i]*weight;y+=p[i+1]*weight;z+=p[i+2]*weight}
     }
@@ -1395,7 +1416,7 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
     }
   }
   const relax=tool==='Relax';
-  const pinned=stroke?.pinBorder&&(tool==='Move'||tool==='Smooth'||relax)?borderFlags(faces,mask.length):null;
+  const pinned=stroke?.pinBorder&&(tool==='Move'||tool==='Pull'||tool==='Smooth'||relax)?borderFlags(faces,mask.length):null;
   // Write only after every average is taken, so point order cannot matter.
   if(tool==='Smooth'||relax){
     rings=faceIncidence(faces,mask.length);
@@ -1406,6 +1427,18 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   const centered=axis>=0&&Math.hypot(center[u],center[v])<1e-7;
   const layer=tool==='Layer',owners=tool==='Move'&&stroke?.owners;
   const source=owners?stroke.before.p:layer||steady?stroke.base:p;
+  if(owners&&stroke.elastic){
+    const flow=elasticField(stroke,radius),axes=stroke.moveAxes??=moveAxes(stroke,center,group,centered);
+    for(let j=0;j<total;j++){
+      const a=subset[j];if(pinned?.[a])continue;
+      const i=3*a,bits=axes[j],k=owners[j],dir=directions[k],c=stamps[k],amount=strength*(1-mask[a]),x=source[i]-c[0],y=source[i+1]-c[1],z=source[i+2]-c[2];
+      const direct=flow[2*j]*amount,along=flow[2*j+1]*(x*dir[0]+y*dir[1]+z*dir[2])*amount;
+      if(bits&1)p[i]=source[i]+dir[0]*direct+x*along;
+      if(bits&2)p[i+1]=source[i+1]+dir[1]*direct+y*along;
+      if(bits&4)p[i+2]=source[i+2]+dir[2]*direct+z*along;
+    }
+    return 0;
+  }
   const weights=owners&&!alpha?moveFalloff(stroke,radius,falloff):null;
   if(weights){
     const axes=stroke.moveAxes??=moveAxes(stroke,center,group,centered);
@@ -1421,15 +1454,15 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   for(let point=0;point<total;point++) {
     const a=subset?subset[point]:point;
     if(pinned?.[a])continue;
-    const i=a*3,j=owners?owners[point]:indexForStroke?.owner?.[a]??nearestStamp(source,i,stamps,radius*radius);
+    const i=a*3,j=owners?owners[point]:indexForStroke?.owner?.[a]??nearestStamp(source,i,stamps,reach*reach);
     if(j<0)continue;
     const c=stamps[j],direction=directions?.[j];
     let dx,dy,dz,d,w;
     if(weights)w=strength*weights[point];
     else{
       dx=c[0]-source[i];dy=c[1]-source[i+1];dz=c[2]-source[i+2];
-      d=(dx*dx+dy*dy+dz*dz)/(radius*radius);
-      w=strength*(alpha?alpha(j,-dx,-dy,-dz,d):(tool==='Clay'?1-d*d:1-d)**(2*falloff));
+      d=(dx*dx+dy*dy+dz*dz)/(reach*reach);if(d>=1)continue;
+      w=strength*(alpha?alpha(j,-dx,-dy,-dz,d):(tool==='Clay'||tool==='Pull'?1-d*d:1-d)**(2*falloff));
     }
     if(tool==='Mask'){
       const old=mask[a];mask[a]=Math.max(0,Math.min(1,old+w));
@@ -1469,13 +1502,19 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
     if(polish&&height*strength>=0)continue;
     stroke?.edits?.add(a);
     const onAxis=axis>=0&&Math.abs(source[i+u])+Math.abs(source[i+v])<1e-7;
+    if(custom&&!rings){
+      const q=spare.q;q.x=p[i];q.y=p[i+1];q.z=p[i+2];q.nx=n[i];q.ny=n[i+1];q.nz=n[i+2];q.dx=dx;q.dy=dy;q.dz=dz;q.distance=Math.sqrt(d);q.radius=radius;q.delta=direction;
+      spare.x=spare.y=spare.z=0;custom(spare,q);
+      if(!(Number.isFinite(spare.x)&&Number.isFinite(spare.y)&&Number.isFinite(spare.z)))throw Error('This brush returned a broken offset.');
+    }
     if(rings){stage.ids[staged]=a;stage.p[3*staged]=p[i];stage.p[3*staged+1]=p[i+1];stage.p[3*staged+2]=p[i+2]}
     for(let k=0;k<3;k++) {
       const mirror=group.mirrors&(1<<k);
       if((mirror&&Math.abs(source[i+k])<1e-7)||(onAxis&&k!==axis))continue;
       let shift;
       if(rings)shift=k===0?sx:k===1?sy:sz;
-      else if(tool==='Move')shift=((mirror&&Math.abs(center[k])<1e-7)||(centered&&k!==axis))?0:direction[k];
+      else if(custom)shift=k===0?spare.x:k===1?spare.y:spare.z;
+      else if(tool==='Move'||tool==='Pull')shift=((mirror&&Math.abs(center[k])<1e-7)||(centered&&k!==axis))?0:direction[k];
       else if(tool==='Pinch')shift=(k===0?dx:k===1?dy:dz)*.25;
       else if(tool==='Crease')shift=(k===0?dx:k===1?dy:dz)*.22-n[i+k]*radius*.11*(1-d)**4;
       else if(plane){
@@ -1490,6 +1529,41 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   }
   for(let j=0;j<staged;j++){const i=3*stage.ids[j];p[i]=stage.p[3*j];p[i+1]=stage.p[3*j+1];p[i+2]=stage.p[3*j+2]}
   return farthest;
+}
+// Round off a fresh split with Loop's weights, so new points follow the curve
+// the coarse polygons only suggest. Open rims curve along themselves. Masked
+// points, locked parts and edges shared by more than two faces stay put.
+function smoothSplit(model){
+  const {levels,level,positions:p,weights}=model,{faces:fine,parents}=levels[level],count=levels[level-1].count,added=levels[level].count-count;
+  const {locks}=levels[0],labels=locks&&meshIslands(model).labels,from=p.slice(0,3*count);
+  const across=new Float64Array(3*added),uses=new Uint8Array(added),ring=new Float64Array(3*count),links=new Uint16Array(count),rim=new Float64Array(3*count),rims=new Uint8Array(count);
+  const sum=(to,i,v)=>{to[3*i]+=from[3*v];to[3*i+1]+=from[3*v+1];to[3*i+2]+=from[3*v+2]};
+  // A split triangle became four, listed as (a,d,f) (d,b,e) (f,e,c) (d,e,f).
+  for(let j=0;j<fine.length;){
+    if(fine[j+1]<count){j+=3;continue}
+    const a=fine[j],b=fine[j+4],c=fine[j+8];
+    for(const [mid,far] of [[fine[j+1],c],[fine[j+5],a],[fine[j+2],b]]){const e=mid-count;sum(across,e,far);if(uses[e]<3)uses[e]++}
+    j+=12;
+  }
+  for(let e=0;e<added;e++){
+    const a=parents[2*e],b=parents[2*e+1];
+    if(uses[e]===2){sum(ring,a,b);sum(ring,b,a);links[a]++;links[b]++}
+    else{sum(rim,a,b);sum(rim,b,a);rims[a]=Math.min(9,rims[a]+(uses[e]===1?1:9));rims[b]=Math.min(9,rims[b]+(uses[e]===1?1:9))}
+  }
+  const move=(v,x,y,z)=>{
+    if(locks?.[labels[v]])return;
+    const free=1-weights[v],i=3*v;p[i]+=free*(x-p[i]);p[i+1]+=free*(y-p[i+1]);p[i+2]+=free*(z-p[i+2]);
+  };
+  for(let v=0;v<count;v++){
+    const n=links[v],i=3*v;
+    if(rims[v]===2)move(v,.75*from[i]+.125*rim[i],.75*from[i+1]+.125*rim[i+1],.75*from[i+2]+.125*rim[i+2]);
+    else if(!rims[v]&&n>2){const w=n===3?3/16:3/(8*n),own=1-n*w;move(v,own*from[i]+w*ring[i],own*from[i+1]+w*ring[i+1],own*from[i+2]+w*ring[i+2])}
+  }
+  for(let e=0;e<added;e++)if(uses[e]===2){
+    const a=3*parents[2*e],b=3*parents[2*e+1],i=3*e;
+    move(count+e,.375*(from[a]+from[b])+.125*across[i],.375*(from[a+1]+from[b+1])+.125*across[i+1],.375*(from[a+2]+from[b+2])+.125*across[i+2]);
+  }
+  return model;
 }
 // Ear clipping for one outline of [x,y] corners, counterclockwise. O(n^2) on
 // the outline only, which is short; the mesh around it is never scanned.
