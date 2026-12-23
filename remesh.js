@@ -53,6 +53,21 @@ function insideSlices(p,faces,[nx,ny,nz],lo,cell){
     return out;
   };
 }
+function enclosedVolume(p,faces){
+  let volume=0;
+  for(let i=0;i<faces.length;i+=3){
+    const a=3*faces[i],b=3*faces[i+1],c=3*faces[i+2];
+    volume+=p[a]*(p[b+1]*p[c+2]-p[b+2]*p[c+1])+p[a+1]*(p[b+2]*p[c]-p[b]*p[c+2])+p[a+2]*(p[b]*p[c+1]-p[b+1]*p[c]);
+  }
+  return volume/6;
+}
+// An inside-out surface encloses negative volume. Read it the other way.
+function outward(faces,volume){
+  if(!(volume<0))return faces;
+  faces=faces.slice();
+  for(let i=0;i<faces.length;i+=3){const t=faces[i];faces[i]=faces[i+1];faces[i+1]=t}
+  return faces;
+}
 // One closed surface through every place where inside meets outside.
 function voxelShell(p,faces,cell,relax=3){
   const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
@@ -61,13 +76,8 @@ function voxelShell(p,faces,cell,relax=3){
   for(let k=0;k<3;k++)lo[k]=(lo[k]+hi[k]-(size[k]-1)*cell)/2;
   const [nx,ny,nz]=size,area=nx*ny;
   if(area*nz>1.2e9)throw Error('This resolution needs too much memory. Choose fewer cells.');
-  // An inside-out surface encloses negative volume. Read it the other way.
-  let volume=0;
-  for(let i=0;i<faces.length;i+=3){
-    const a=3*faces[i],b=3*faces[i+1],c=3*faces[i+2];
-    volume+=p[a]*(p[b+1]*p[c+2]-p[b+2]*p[c+1])+p[a+1]*(p[b+2]*p[c]-p[b]*p[c+2])+p[a+2]*(p[b]*p[c+1]-p[b+1]*p[c]);
-  }
-  if(volume<0){faces=faces.slice();for(let i=0;i<faces.length;i+=3){const t=faces[i];faces[i]=faces[i+1];faces[i+1]=t}}
+  const volume=enclosedVolume(p,faces);
+  faces=outward(faces,volume);
   const tree=plantTree(p,faces),inside=insideSlices(p,faces,size,lo,cell),hit={x:0,y:0,z:0,s:0,t:0,offset:-1,distance:0},far=2*cell;
   let before=new Uint8Array(area),here=new Uint8Array(area),after=inside(0,new Uint8Array(area)),asked=-1;
   const slices=[new Float32Array(area),new Float32Array(area)];

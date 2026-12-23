@@ -478,6 +478,20 @@
     <p>Every clip shares one skeleton. GLB export writes each clip as its own animation.</p>
     <p id="clipStatus" role="status"></p>
   </details>
+  <details id="skeletonTools">
+    <summary>Skeleton and skin</summary>
+    <div class="pair"><button id="fitPerson" aria-describedby="fitHelp">Fit a person</button><button id="fitChain" aria-describedby="fitHelp">Fit a chain</button></div>
+    <label for="chainJoints">Joints in the chain</label><input id="chainJoints" type="number" min="2" max="32" step="1" value="6" required>
+    <p id="fitHelp">Person: one standing figure facing the front view. Chain: a tail, snake or strand. Either replaces the current skeleton.</p>
+    <label for="skinSoftness">Softness of bends <output id="softnessValue" for="skinSoftness">100%</output></label>
+    <input id="skinSoftness" type="range" min="0" max="200" step="10" value="100">
+    <button id="skinJoints" aria-describedby="skinHelp">Skin to joints</button>
+    <p id="skinHelp">Every point follows the joints around it. Skin again after you move a dot or add a joint.</p>
+    <div class="pair"><button id="addJointHere">Add child joint</button><button id="removeJoint">Remove joint</button></div>
+    <label for="motionPreset">Ready-made motion</label><select id="motionPreset"><option>Idle</option><option>Walk</option><option>Run</option><option>Wave</option></select>
+    <button id="addPreset">Add as a clip</button>
+    <p id="skinStatus" role="status"></p>
+  </details>
   <h3>Pose</h3>
   <label for="joint">Joint</label><select id="joint" aria-describedby="pickHint"></select>
   <p id="pickHint" role="status">Tap a surface to pause and select its joint.</p>
@@ -618,11 +632,11 @@
   <button id="saveMotion">Save motion</button>
   </div>
 </dialog>
-<script src="mesh.js"></script><script src="formats.js"></script><script src="tree.js"></script><script src="rig.js"></script><script src="model.js"></script><script src="render.js"></script><script src="remesh.js"></script><script src="brushes.js"></script><script src="figurine.js"></script><script src="figure.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="workspace.js"></script><script src="animation.js"></script>
+<script src="mesh.js"></script><script src="formats.js"></script><script src="tree.js"></script><script src="rig.js"></script><script src="model.js"></script><script src="render.js"></script><script src="remesh.js"></script><script src="autorig.js"></script><script src="brushes.js"></script><script src="figurine.js"></script><script src="figure.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="workspace.js"></script><script src="animation.js"></script>
 <script>
 if(location.search==='?test') {
   const script=document.createElement('script');
-  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#ridges':'tests/ridges.js','#studio':'tests/studio.js','#dense':'tests/dense.js','#brushes':'tests/brushes.js','#workspace':'tests/workspace.js'})[location.hash]||'test.js';
+  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#ridges':'tests/ridges.js','#studio':'tests/studio.js','#dense':'tests/dense.js','#brushes':'tests/brushes.js','#workspace':'tests/workspace.js','#rigging':'tests/rigging.js'})[location.hash]||'test.js';
   document.body.append(script);
 }
 </script>

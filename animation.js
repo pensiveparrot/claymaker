@@ -373,7 +373,9 @@
     if($('editJoint').open)editFields();
     const menu=$('motionSource'),to=joint.selectedIndex;
     $('copyResult').textContent='';$('copyMotion').disabled=rig.joints.length<2;
-    if(menu.options.length!==rig.joints.length)menu.replaceChildren(...rig.joints.map(([name],i)=>new Option(`${i} · ${name}`,i)));
+    if([...menu.options].some((o,i)=>o.textContent!==`${i} · ${rig.joints[i]?.[0]}`)||menu.options.length!==rig.joints.length){
+      menu.replaceChildren(...rig.joints.map(([name],i)=>new Option(`${i} · ${name}`,i)));delete menu.dataset.previous;
+    }
     if(menu.dataset.previous!==undefined)menu.options[+menu.dataset.previous].disabled=false;
     menu.options[to].disabled=true;menu.dataset.previous=to;
     if(menu.selectedIndex===to||menu.selectedIndex<0)menu.selectedIndex=rig.joints.length===1?-1:to===0?1:0;
@@ -626,6 +628,49 @@
     rebuildKeys();updateCurve();show();
     $('swayStatus').textContent=`${count} joint${count===1?'':'s'} swaying on ${'XYZ'[editAxis]}. Press Play, then Save motion to keep it.`;
   };
+  // ---- Skeleton and skin ----
+  const skinStatus=$('skinStatus'),softness=$('skinSoftness');
+  softness.oninput=()=>{
+    const value=Number(softness.value);softness.style.setProperty('--progress',value/2+'%');
+    $('softnessValue').value=value?value+'%':'Rigid';softness.setAttribute('aria-valuetext',$('softnessValue').value);
+  };
+  // Work on a copy, so a refusal leaves the skeleton as it was.
+  function editSkeleton(work,select=()=>joint.selectedIndex){
+    pause();const next=structuredClone(rig);
+    let message;
+    try{message=work(next)}catch(error){skinStatus.textContent=error.message;return}
+    const id=select();rig=next;overlay.replaceChildren();toggle.setAttribute('aria-pressed','true');
+    listJoints(Math.min(id,rig.joints.length-1));listClips();show();refit();skinStatus.textContent=message;
+  }
+  const skinNow=next=>skinToJoints(preview.original,next,{softness:Number(softness.value)/100});
+  const replaceSkeleton=fitted=>editSkeleton(next=>{
+    const found=fitted();
+    for(const key of Object.keys(next))delete next[key];
+    Object.assign(next,found);skinNow(next);
+    return `${next.joints.length} joints fitted and skinned. Drag any dot that is off, then skin again.`;
+  },()=>0);
+  $('fitPerson').onclick=()=>replaceSkeleton(()=>fitPerson(preview.original));
+  $('fitChain').onclick=()=>{if($('chainJoints').reportValidity())replaceSkeleton(()=>fitChain(preview.original,$('chainJoints').valueAsNumber))};
+  $('skinJoints').onclick=()=>editSkeleton(next=>{
+    const {shared,loose}=skinNow(next);
+    return `${shared.toLocaleString()} points share two joints.${loose?` ${loose.toLocaleString()} have no body around them and follow the nearest piece.`:''}`;
+  });
+  $('addJointHere').onclick=()=>editSkeleton(next=>{
+    const id=joint.selectedIndex,[name,parent,x,y]=next.joints[id],z=next.hinges?.[id][1]??0,from=next.joints[parent],back=from?[from[2],from[3],next.hinges[parent][1]]:[x,y-.2/zoom,z];
+    addJoint(next,id,[x+.4*(x-back[0]),y+.4*(y-back[1]),z+.4*(z-back[2])],name.slice(0,42)+' tip');
+    return 'Drag the new dot into place, then skin to joints.';
+  },()=>rig.joints.length);
+  $('removeJoint').onclick=()=>{
+    const id=joint.selectedIndex,[name,parent]=current();
+    editSkeleton(next=>{removeJoint(next,id);return `${name} removed. Its points follow ${parent<0?'the next joint':rig.joints[parent][0]}.`},()=>Math.max(0,parent));
+  };
+  $('addPreset').onclick=()=>editSkeleton(next=>{
+    const name=$('motionPreset').value,layers=mesh.levels[0].layers,still=!captureClip(next,layers).motion.length;
+    // An empty clip becomes the motion. Anything else is kept beside it.
+    if(!still)addClip(next,layers,'New motion '+(next.clips?.length??0));
+    const count=applyMotion(next,name);preview.pulses=activePulses(mesh);
+    return `${next.clip} moves ${count} joints. Press Play.`;
+  });
   $('animate').onclick=()=>openMotion();
   $('inspectJoint').onclick=()=>{
     if(!$('inspectJoint').hidden)openMotion(Number($('inspectJoint').dataset.joint));
@@ -665,7 +710,9 @@
     $('alsoBind').value='';$('alsoBind').removeAttribute('aria-invalid');
     $('bindPart').value=$('partNumber').value||1;$('jointName').value=$('bindStatus').textContent='';
     listJoints(bound??Math.min(1,rig.joints.length-1));
-    listClips();$('clipTools').open=$('swayTools').open=false;clipTitle.value=$('swayStatus').textContent='';
+    listClips();$('clipTools').open=$('swayTools').open=false;skinStatus.textContent='';
+    // Without joints of its own, a model needs a skeleton before anything else.
+    $('skeletonTools').open=rig.joints.length<2&&!rig.joints[0][5];softness.oninput();clipTitle.value=$('swayStatus').textContent='';
     direction.value='forward';time.value=0;setLoop(0,119);$('motionView').value='current';dock();dialog.showModal();dialog.scrollTop=0;glide=null;
     camera();show();baseline=edits();
     if(inspecting)joint.focus({preventScroll:true});

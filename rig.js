@@ -192,6 +192,33 @@ function transferTrack(rig,to,from,invert=false,offset=0){
     rig.turns[to]=extras.map(t=>[t[0],...shiftTrack(t,1,sign,offset)]);
   }
 }
+// A joint without points of its own yet. Skinning or binding fills it.
+function addJoint(rig,parent,[x,y,z],name=''){
+  if(rig.joints.length>=128)throw Error('Limit: 128 joints.');
+  if(parent!==-1&&!rig.joints[parent])throw Error('Choose an existing joint.');
+  rig.hinges??=rig.joints.map(()=>[2,0]);rig.hinges.push([parent<0?2:rig.hinges[parent][0],z]);rig.turns?.push(null);
+  return rig.joints.push([name.trim().slice(0,48)||'Joint '+(rig.joints.length+1),parent,x,y,0])-1;
+}
+// Children, points and later numbers all close the gap. The parent inherits,
+// or the first child when a root goes.
+function removeJoint(rig,id){
+  if(!rig.joints[id])throw Error('Choose an existing joint.');
+  if(rig.joints.length<2)throw Error('Keep at least one joint.');
+  const parent=rig.joints[id][1],child=rig.joints.findIndex(j=>j[1]===id),heir=parent>=0?parent:child>=0?child:id?0:1,next=i=>i-Number(i>id);
+  rig.joints.forEach((j,i)=>{if(j[1]===id)j[1]=parent>=0?parent:i===heir?-1:heir});
+  const runs=[],weights=rig.parentWeights;let start=0;
+  for(const [end,j] of rig.runs){
+    // What the lost joint shared with its parent is the parent's alone now.
+    if(weights&&(j===id||parent<0&&j===heir))weights.fill(0,start,end);
+    const to=next(j===id?heir:j);
+    if(runs.at(-1)?.[1]===to)runs.at(-1)[0]=end;else runs.push([end,to]);start=end;
+  }
+  rig.runs=runs;if(parent<0&&rig.hinges?.[heir])rig.hinges[heir].length=2;
+  rig.joints.splice(id,1);rig.hinges?.splice(id,1);rig.turns?.splice(id,1);
+  for(const j of rig.joints)if(j[1]>=0)j[1]=next(j[1]);
+  for(const clip of rig.clips||[])clip.motion=clip.motion.filter(row=>row[0]!==id).map(([i,...rest])=>[next(i),...rest]);
+  if(weights&&!rig.hinges.some(h=>h[2]==='mask'))delete rig.parentWeights;
+}
 function bindIsland(model,rig,id,parent,name){
   const batch=bindingBatch(model,rig);
   if(!batch.add(Array.isArray(id)?id:[id],parent,name))return false;

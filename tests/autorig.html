@@ -1,0 +1,121 @@
+<!doctype html><meta charset="utf-8"><title>Running</title>
+<script src="../mesh.js"></script><script src="../formats.js"></script><script src="../tree.js"></script><script src="../rig.js"></script><script src="../model.js"></script><script src="../remesh.js"></script><script src="../autorig.js"></script><script src="mannequin.js"></script>
+<script>
+'use strict';
+// Skeletons for one-piece sculpts: where joints go, and which points follow.
+let checks=0;const facts=[];
+function check(ok,label){if(!ok)throw Error(label);checks++}
+function refuses(work,label){let threw=false;try{work()}catch{threw=true}check(threw,label)}
+const wrap=({p,faces})=>singleLevel(Float32Array.from(p),new Float32Array(p.length/3),Uint32Array.from(faces));
+const joints=(...rows)=>({joints:rows.map(([name,parent,x,y])=>[name,parent,x,y,0]),hinges:rows.map(r=>[0,r[4]??0]),runs:[]});
+// Share of joint `id` (1 fully, 0 not at all) at every point.
+function shares(model,rig,id){
+  const out=new Float32Array(model.weights.length);let v=0;
+  for(const [end,j] of rig.runs)for(;v<end;v++){const w=rig.hinges[j][2]==='mask'?1-rig.parentWeights[v]/255:1;out[v]=j===id?w:rig.joints[j][1]===id?1-w:0}
+  return out;
+}
+function pose(model,rig,frame=30){const p=model.positions.slice(),n=new Float32Array(p.length);poseRig(rig,frame,model.positions,p,n,n.slice(),model.faces);return p}
+// Longest stretch of any edge. A torn seam shows up as a huge ratio.
+function stretch(model,p){
+  let worst=0;const a=model.positions,f=model.faces;
+  for(let i=0;i<f.length;i++){const u=3*f[i],v=3*f[i%3===2?i-2:i+1],was=Math.hypot(a[u]-a[v],a[u+1]-a[v+1],a[u+2]-a[v+2]);if(was>1e-4)worst=Math.max(worst,Math.hypot(p[u]-p[v],p[u+1]-p[v+1],p[u+2]-p[v+2])/was)}
+  return worst;
+}
+try{
+  // ---- One bend ----
+  const rod=wrap(skin([{shape:'limb',path:[[0,0,0,.1],[0,.5,0,.1],[0,1,0,.1]]}],{cell:.02}));
+  const bent=joints(['Lower',-1,0,0],['Upper',0,0,.5]);
+  const made=skinToJoints(rod,bent);validateRig(bent,rod.weights.length);
+  const w=shares(rod,bent,1),y=v=>rod.positions[3*v+1];
+  check(w.every((x,v)=>y(v)<.38?x===0:y(v)>.62?x===1:true),'only the bend is shared');
+  check(w.every((x,v)=>Math.abs(y(v)-.5)>.012||Math.abs(x-.5)<.12),'half and half at the pivot');
+  check(made.shared>50&&made.shared<rod.weights.length*.4&&made.loose===0,'counts');
+  // Weights only depend on height here, and rise with it.
+  const steps=Array.from({length:21},()=>[0,0]);w.forEach((x,v)=>{const s=steps[Math.round((y(v)-.35)/.015)];if(s){s[0]+=x;s[1]++}});
+  const mean=steps.filter(s=>s[1]).map(s=>s[0]/s[1]);check(mean.every((x,i)=>!i||x>=mean[i-1]-.01),'steady ramp');
+  bent.joints[1][5]=[[30,90]];check(stretch(rod,pose(rod,bent))<4,'a 90 degree bend stays in one piece');
+  // Rigid on request.
+  const stiff=joints(['Lower',-1,0,0],['Upper',0,0,.5]);skinToJoints(rod,stiff,{softness:0});
+  check(!stiff.parentWeights&&stiff.hinges.every(h=>h.length===2)&&stiff.runs.at(-1)[0]===rod.weights.length,'softness 0 is rigid');
+  // The answer belongs to the shape, not to its triangles.
+  const fine=wrap(skin([{shape:'limb',path:[[0,0,0,.1],[0,.5,0,.1],[0,1,0,.1]]}],{cell:.008})),same=joints(['Lower',-1,0,0],['Upper',0,0,.5]);
+  const work=skinToJoints(fine,same);const wf=shares(fine,same,1);
+  check(wf.every((x,v)=>{const t=(fine.positions[3*v+1]-.5)/.1,e=t<-1?0:t>1?1:.5+.75*t-.25*t**3;return Math.abs(x-e)<.12}),'same ramp on a finer mesh');
+  check(work.steps<1.3*made.steps,`search cost follows the shape, not the points (${made.steps} → ${work.steps})`);
+  // ---- Through the body, not through the air ----
+  const {model:man,truth}=person({arm:78});
+  const names=Object.keys(truth),parent={Chest:'Hips',Neck:'Chest',Head:'Neck','Left arm':'Chest','Left forearm':'Left arm','Left hand':'Left forearm','Left thigh':'Hips','Left shin':'Left thigh','Left foot':'Left shin'};
+  for(const k of Object.keys(parent))if(k.startsWith('Left'))parent[k.replace('Left','Right')]=parent[k].replace('Left','Right');
+  const order=['Hips','Chest','Neck','Head',...['Left','Right'].flatMap(s=>['arm','forearm','hand','thigh','shin','foot'].map(b=>`${s} ${b}`))];
+  const body=joints(...order.map(n=>[n,n==='Hips'?-1:order.indexOf(parent[n]),truth[n][0],truth[n][1],truth[n][2]]));
+  const id=n=>order.indexOf(n);
+  skinToJoints(man,body);validateRig(body,man.weights.length);
+  const moved=(joint,axis,degrees)=>{const r=structuredClone(body);r.hinges[id(joint)][0]=axis;r.joints[id(joint)][5]=[[30,degrees]];const p=pose(man,r);return {p,far:v=>Math.hypot(p[3*v]-man.positions[3*v],p[3*v+1]-man.positions[3*v+1],p[3*v+2]-man.positions[3*v+2]),stretch:stretch(man,p)}};
+  const all=[...man.weights.keys()],pos=v=>man.positions.subarray(3*v,3*v+3);
+  // The hanging arm almost touches the ribs. They must not follow it.
+  const lift=moved('Left arm',0,-60),ribs=all.filter(v=>{const q=pos(v);return q[1]>.55&&q[1]<.68&&Math.abs(q[0])<.084});
+  check(ribs.length>100&&Math.max(...ribs.map(lift.far))<1e-6,'ribs stay when the arm swings');
+  const hand=all.filter(v=>pos(v)[0]>.18&&pos(v)[1]<.5&&pos(v)[1]>.42);check(hand.length>5&&hand.every(v=>lift.far(v)>.25),'the hand goes along');
+  check(lift.stretch<6,'shoulder stays closed '+lift.stretch.toFixed(1));
+  const kick=moved('Left thigh',0,-70),other=all.filter(v=>pos(v)[0]<-.03&&pos(v)[1]<.42);
+  check(Math.max(...other.map(kick.far))<1e-6,'the other leg stays');check(kick.stretch<7,'hip stays closed '+kick.stretch.toFixed(1));
+  const nod=moved('Head',0,25),chin=all.filter(v=>pos(v)[1]>.93);check(chin.every(v=>nod.far(v)>.01),'the whole skull nods');
+  const ankle=moved('Left foot',0,30),toes=all.filter(v=>pos(v)[0]>0&&pos(v)[2]>.05&&pos(v)[1]<.05);
+  const [,heelY,heelZ]=truth['Left foot'],lever=v=>.5176*Math.hypot(pos(v)[1]-heelY,pos(v)[2]-heelZ);
+  check(toes.length>10&&toes.every(v=>ankle.far(v)>.85*lever(v)),'toes follow the ankle '+Math.min(...toes.map(v=>ankle.far(v)/lever(v))).toFixed(2));
+  // ---- Loose pieces ----
+  const hat={p:new Float32Array([-.06,1.03,0, .06,1.03,0, 0,1.05,.06]),faces:new Uint32Array([0,1,2])},both={p:new Float32Array([...man.p,...hat.p]),faces:new Uint32Array([...man.faces,...hat.faces.map(i=>i+man.p.length/3)])};
+  const dressed=wrap(both),worn=structuredClone(body);worn.runs=[];delete worn.parentWeights;worn.hinges=worn.hinges.map(h=>h.slice(0,2));
+  const loose=skinToJoints(dressed,worn);check(loose.loose===3&&[0,1,2].every(i=>shares(dressed,worn,id('Head'))[man.weights.length+i]>.99),'a floating hat follows the head');
+  const sheet=wrap(plate([[-1,-1],[1,-1],[1,1],[-1,1]],.0004)),flag=joints(['A',-1,-1,0],['B',0,0,0]);
+  skinToJoints(sheet,flag);validateRig(flag,sheet.weights.length);check(shares(sheet,flag,1).some(x=>x===1)&&shares(sheet,flag,0).some(x=>x===1),'a thin sheet still binds');
+  // Painted masks, layers and every subdivision level keep working.
+  const split=subdivide(rod),deep=joints(['Lower',-1,0,0],['Upper',0,0,.5]);skinToJoints(split,deep);validateRig(deep,split.weights.length);
+  check(shares(split,deep,1).slice(0,rod.weights.length).every((x,v)=>Math.abs(x-w[v])<.02),'coarse levels agree');
+  refuses(()=>skinToJoints(rod,{joints:[],runs:[]}),'no joints');refuses(()=>skinToJoints(rod,bent,{softness:3}),'softness range');
+  // ---- Fitting a person ----
+  const miss=[];
+  for(const [title,options] of Object.entries({'T-pose':{arm:0},'A-pose':{arm:45},'arms down':{arm:78},'large head':{arm:45,head:1.7},'short legs':{arm:30,legs:.36},'long skirt':{arm:45,skirt:true}})){
+    const {model,truth}=person(options),rig=fitPerson(model);
+    validateRig({...rig,runs:[[model.weights.length,0]]},model.weights.length);
+    let low=Infinity,high=-Infinity;for(let i=1;i<model.p.length;i+=3){low=Math.min(low,model.p[i]);high=Math.max(high,model.p[i])}
+    const tall=high-low,found=new Map(rig.joints.map((j,i)=>[j[0],[j[2],j[3],rig.hinges[i][1]]]));
+    check(rig.joints.length===17&&rig.joints[0][0]==='Hips','seventeen joints');
+    for(const [name,spot] of Object.entries(truth)){
+      const at=found.get(name);check(at,name+' exists');
+      const off=Math.hypot(...at.map((x,k)=>x-spot[k]))/tall;miss.push([off,title,name]);
+      check(off<.075,`${title}: ${name} is ${(100*off).toFixed(1)}% of the height away`);
+    }
+    // Good enough to use straight away: skin it and bend everything.
+    // Two knees inside one solid skirt share its hem. They stay still.
+    skinToJoints(model,rig);rig.joints.forEach((j,i)=>{if(i&&!(options.skirt&&/shin|foot/.test(j[0])))j[5]=[[30,25]]});
+    const longest=stretch(model,pose(model,rig));check(longest<9,`${title} bends in one piece ${longest.toFixed(1)}`);
+  }
+  miss.sort((a,b)=>b[0]-a[0]);facts.push(`joints within ${(100*miss.reduce((s,m)=>s+m[0],0)/miss.length).toFixed(1)}% of the height on average, worst ${(100*miss[0][0]).toFixed(1)}% (${miss[0][1]}, ${miss[0][2]})`);
+  refuses(()=>fitPerson(sheet),'a sheet is no person');
+  // ---- A tail ----
+  const wave=Array.from({length:9},(_,i)=>[.3*Math.sin(i*.6),0,.25*i,.1-.009*i]),tail=wrap(skin([{shape:'limb',path:wave}],{cell:.02})),chain=fitChain(tail,6);
+  check(chain.joints.length===6&&chain.joints.every((j,i)=>j[1]===i-1),'six joints in a row');
+  for(const [i,j] of chain.joints.entries()){const q=[j[2],j[3],chain.hinges[i][1]],d=Math.min(...spline(wave,400).map(r=>Math.hypot(r[0]-q[0],r[1]-q[1],r[2]-q[2])));check(d<.02,'joint '+i+' on the center line '+d.toFixed(3))}
+  skinToJoints(tail,chain);check(swayChain(chain,0,{axis:1,degrees:10})===6,'ready to sway');validateRig(chain,tail.weights.length);
+  // ---- Ready-made motion ----
+  const {model:walker}=person({arm:70}),fit=fitPerson(walker);skinToJoints(walker,fit);
+  for(const name of Object.keys(MOTIONS)){
+    const r=structuredClone(fit),count=applyMotion(r,name);validateRig(r,walker.weights.length);
+    check(count>2,name+' moves joints');check(r.clip===name,'clip is named');
+    const a=pose(walker,r,0),b=pose(walker,r,120);check(a.every((x,i)=>Math.abs(x-b[i])<1e-6),name+' loops');
+    for(const f of [15,30,45,60,75,90,105]){const x=stretch(walker,pose(walker,r,f));check(x<9,`${name} stays in one piece at ${f}: ${x.toFixed(1)}`)}
+  }
+  const step=structuredClone(fit);applyMotion(step,'Walk');
+  const foot=(side,f)=>{const world=poseRig(step,f,walker.positions,walker.positions.slice(),new Float32Array(),new Float32Array(),walker.faces),k=step.joints.findIndex(j=>j[0]===side+' foot'),[x,y]=[step.joints[k][2],step.joints[k][3]],z=step.hinges[k][1],m=world[k];return m[8]*x+m[9]*y+m[10]*z+m[11]};
+  check(foot('Left',0)*foot('Right',0)<0&&Math.sign(foot('Left',0))===-Math.sign(foot('Left',60)),'feet trade places');
+  refuses(()=>applyMotion(structuredClone(chain),'Walk'),'a tail cannot walk');
+  // ---- Size ----
+  let big=man;while(big.weights.length<700000)big=subdivide(big);
+  const huge=structuredClone(body);huge.runs=[];delete huge.parentWeights;huge.hinges=huge.hinges.map(h=>h.slice(0,2));
+  const clock=performance.now(),cost=skinToJoints(big,huge),took=performance.now()-clock;
+  check(cost.steps<1.4*skinToJoints(man,structuredClone(body)).steps,'same search for 60 times the points');
+  facts.push(`${(big.weights.length/1e6).toFixed(2)}M points skinned to 16 joints in ${Math.round(took)} ms, ${huge.runs.length.toLocaleString()} runs`);
+  document.documentElement.dataset.autorig=`${checks} checks · ${facts.join(' · ')}`;document.title='PASS';
+}catch(error){document.title='FAIL '+error.message;console.error(error);document.body.textContent=error.stack}
+</script>

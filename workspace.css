@@ -342,6 +342,11 @@ body:has(#motion[open]) :is(.viewportTools,#navBar,#inspector>*,#wire,#lookSwitc
 #motion label{justify-content:space-between;margin:7px 0 3px}
 #motion input,#motion select,#motion>button{width:100%;margin:4px 0;min-height:32px}
 #motion .transport{display:grid;grid-template-columns:1fr 2fr 1fr;gap:5px}
+#motion .pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#motion .pair button{margin:4px 0;padding:6px 4px;min-height:36px}
+#motion #skeletonTools>button{width:100%}
+/* The result of a button stays in view while its group is on screen. */
+#motion #skinStatus:not(:empty){position:sticky;bottom:62px;margin:8px 0 0;padding:8px 10px;border-radius:7px;background:#23333a;color:#c9f3ec}
 #motion #rateLabel{display:flex;align-items:center;gap:6px;margin:0;font-size:12px}
 #motion #playRate{width:64px;margin:0;padding:3px}
 #motion .transport button{min-height:36px;padding:4px}
