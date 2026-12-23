@@ -35,6 +35,8 @@
     press('ArrowDown');check(field.getAttribute('aria-activedescendant')===list.children[1]?.id,'arrows move the choice');press('ArrowUp');press('Enter');
     check(!box.open&&brush==='Crease','Enter runs it');
     press('k',{ctrlKey:true});type('stl');press('Enter');check(!box.open,'a format can be exported by name');
+    press('k',{ctrlKey:true});type('pen pressure');check(list.firstElementChild.querySelector('span').textContent==='Pen pressure','a setting is listed by its name alone: '+list.firstElementChild?.textContent);
+    type('scrolling');check(list.firstElementChild.querySelector('span').textContent==='Scrolling','without the choices it offers: '+list.firstElementChild?.textContent);press('Escape');box.close();
     press('k',{ctrlKey:true});type('zzzz');check(!list.children.length&&$('commandStatus').textContent.includes('No match'),'says when nothing matches');press('Escape');box.close();
     press('k',{ctrlKey:true});type('undo');check(list.firstElementChild.getAttribute('aria-disabled')==='true','unavailable commands say so');box.close();
     $('brushes').firstElementChild.click();
@@ -72,6 +74,10 @@
     $('noticeAction').click();check(dialog.open&&$('joint').selectedIndex===keyed&&+$('swing').value===33,'and come back exactly');$('saveMotion').click();check(jointAngle(mesh.levels[0].rig.joints[keyed],rig.joints[keyed][5][0][0])===33,'then save');
     // Focus always lands somewhere sensible after a dialog.
     check(document.activeElement===$('animate'),'focus returns to Animate');
+    // In the parts browser only the list of matches is tall. A choice of one is a single line.
+    $('motionClose').open&&$('motionClose').click();[...$('brushes').children].find(b=>b.textContent==='Mask').click();$('islandShape').click();$('partBrowser').open=true;
+    for(const id of ['partFinish','partFormat'])check($(id).getBoundingClientRect().height<50,id+' is one line tall: '+$(id).getBoundingClientRect().height);
+    check($('partResults').getBoundingClientRect().height>90,'the matches keep their four lines');$('partBrowser').open=false;
     // Nothing on the page overflows sideways, also with larger controls.
     for(const big of [false,true]){document.body.classList.toggle('largeUI',big);resize();check(document.documentElement.scrollWidth<=innerWidth,'no sideways scroll, large '+big);check($('inspector').scrollWidth<=$('inspector').clientWidth+1,'inspector fits, large '+big)}
     document.body.classList.remove('largeUI');

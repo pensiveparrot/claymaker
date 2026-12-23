@@ -68,7 +68,7 @@ canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crossha
 :is(#roundLabel,#fuseLabel){justify-content:flex-start;align-items:center}
 #surfaceTools button{width:100%;margin-top:8px}
 #partBrowser input,#partBrowser select{width:100%;min-width:0;border:1px solid var(--line);border-radius:6px;background:#17191e;color:inherit;padding:6px;font-size:12px}
-#partBrowser select{height:112px;padding:2px;appearance:auto}
+#partBrowser select[size]{height:112px;padding:2px;appearance:auto}
 #partBrowser option{padding:5px 2px}
 #partBrowser button{width:100%;margin-top:5px;min-height:32px}
 .partStepper{display:grid;grid-template-columns:34px 1fr 34px;gap:4px;margin-top:6px}

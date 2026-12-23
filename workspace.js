@@ -18,7 +18,7 @@ $('exportList').addEventListener('click',e=>{if(e.target.closest('button'))close
 // Collect commands on every opening: names and availability change with state.
 function commandList(){
   const list=[],seen=new Set();
-  const label=el=>(el.getAttribute('aria-label')||el.querySelector('strong')?.textContent||[...el.childNodes].filter(n=>n.nodeType===3||n.nodeType===1&&!n.matches('kbd,small,svg,output,[aria-hidden=true]')).map(n=>n.textContent).join(' ')).replace(/\s+/g,' ').trim();
+  const label=el=>(el.getAttribute('aria-label')||el.querySelector('strong')?.textContent||[...el.childNodes].filter(n=>n.nodeType===3||n.nodeType===1&&!n.matches('kbd,small,svg,output,select,input,[aria-hidden=true]')).map(n=>n.textContent).join(' ')).replace(/\s+/g,' ').trim();
   const add=(name,group,run,{disabled=false,hint=''}={})=>{const key=group+name;if(!name||seen.has(key))return;seen.add(key);list.push({name,group,run,disabled,hint})};
   const shortcut=el=>/ · ((?:Ctrl|Shift|Alt)\+\S+|[A-Z0-9])$/.exec(el.title||'')?.[1]??'';
   for(const button of $('brushes').children)add(button.textContent,'Brush',()=>button.click(),{hint:(BRUSHES[button.textContent].key??'').toUpperCase()});
