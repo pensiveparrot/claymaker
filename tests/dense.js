@@ -30,6 +30,16 @@
     // Drawing one frame is enough to start the preparation.
     for(let i=0;i<2;i++)await new Promise(requestAnimationFrame);while(warming)await new Promise(done=>setTimeout(done,0));
     check(view.tree&&!view.stale&&incidenceCache.has(mesh.faces)&&rests.get(mesh.positions)?.fresh&&rests.get(n)?.fresh,'idle time prepares the first stroke '+[!!view.tree,view.stale,incidenceCache.has(mesh.faces),rests.get(mesh.positions)?.fresh,rests.get(n)?.fresh,warming,!!preview,!!drag]);
+    // Paint and Mask start from resting copies too. Their first stroke must find them made, not copy the model.
+    check(rests.get(mesh.weights)?.fresh&&rests.get(mesh.paint)?.fresh,'idle time prepares the first Paint and Mask stroke '+[rests.get(mesh.weights)?.fresh,rests.get(mesh.paint)?.fresh]);
+    {
+      const sliced=[0],own=Float32Array.prototype.slice,ownBytes=Uint8Array.prototype.slice,ownClamped=Uint8ClampedArray.prototype.slice,count=mesh.mask.length;
+      const watch=original=>function(...a){if(this.length>=count&&!a.length)sliced[0]++;return original.apply(this,a)};
+      Float32Array.prototype.slice=watch(own);Uint8Array.prototype.slice=watch(ownBytes);Uint8ClampedArray.prototype.slice=watch(ownClamped);
+      try{for(const channel of ['weights','paint','positions'])strokeBackup(mesh,channel)}
+      finally{Float32Array.prototype.slice=own;Uint8Array.prototype.slice=ownBytes;Uint8ClampedArray.prototype.slice=ownClamped}
+      check(sliced[0]===0,'starting a stroke copies no whole channel: '+sliced[0]);
+    }
     // The first dab builds nothing and later costs stay local.
     const own=[plantTree,faceIncidence,normals],built=[0,0,0];
     plantTree=(...a)=>{built[0]++;return own[0](...a)};faceIncidence=(f,s)=>{if(!incidenceCache.has(f))built[1]++;return own[1](f,s)};normals=(m,out,patch)=>{if(!patch)built[2]++;return own[2](m,out,patch)};

@@ -8,7 +8,7 @@
 
 - **Dense:** 4.2 million points, 8.4 million triangles. A brush dab costs the same 1 to 2 ms on 65 thousand points and on 4 million. [Measured](#speed-and-how-the-cost-grows).
 - **Complete:** 14 brushes, masks, parts, paint, sculpt layers, remesh, reduce, skeleton fitting, skinning, clips, three looks.
-- **Open:** FBX, glTF, OBJ, PLY, STL and OFF, in and out. [174 of 174 checks pass in nine other programs](#proof-that-the-files-open-elsewhere), in public, on every push.
+- **Open:** FBX, glTF, USD, OBJ, PLY, STL and OFF, in and out. [205 of 205 checks pass in ten other programs](#proof-that-the-files-open-elsewhere), in public, on every push.
 - **For every hand:** mouse, pen, touch, keyboard alone, gamepad. An accessibility audit of 37 screens finds 0 problems.
 - **For AI models too:** [eight MCP tools](#build-with-an-ai-model) model, rig, animate and export characters.
 - **Small:** 29 plain script files, 0.8 MB together, no dependencies, no build step.
@@ -152,34 +152,59 @@ What changed: joints now pose the model on the graphics card, moving frames cast
 
 Three layers of proof, from strongest to broadest. Each one compares **every corner of every triangle**, never just a count or a bounding box.
 
-### 1. Nine real programs, in public, on every push
+### 1. Ten real programs, in public, on every push
 
 A [GitHub workflow](.github/workflows/interop.yml) installs the real programs, opens ClayMaker's files in each, and sends their own exports back into ClayMaker. Results, logs and pictures are committed to the branch [`interop-proof`](https://github.com/pensiveparrot/claymaker/tree/interop-proof), where anyone can read them. Nobody can edit a result by hand without it showing in the history.
 
-**The last run: 174 of 174 checks pass.** 114,696,888 triangle corners compared, largest difference 2.9e-06 of the model size.
+**The last run: 205 of 205 checks pass.** 124,712,055 triangle corners compared, largest difference 2.9e-06 of the model size.
 
-| Opened in | GLB | Animated GLB | FBX | OBJ | OBJ + color | PLY | STL | OFF |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Khronos glTF Validator 2.0.0-dev.3.10 | ✅ | ✅ |  |  |  |  |  |  |
-| Blender 5.3.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
-| Godot 4.8 | ✅ | ✅ | ✅ |  |  |  |  |  |
-| Assimp 1.2.0 | ✅ |  | ✅ | ✅ |  | ✅ | ✅ | ✅ |
-| MeshLab 2025.7 | ✅ |  |  | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Open3D 0.20.0 | ✅ |  |  | ✅ |  | ✅ | ✅ | ✅ |
-| ParaView (VTK) 9.7.3 | ✅ |  |  | ✅ |  | ✅ | ✅ | ✅ |
-| trimesh 5.2.6 | ✅ |  |  | ✅ |  | ✅ | ✅ | ✅ |
-| Manifold 4.0.0 (3D printing) |  |  |  |  |  |  | ✅ |  |
+| Opened in | GLB | Animated GLB | FBX | USD | OBJ | OBJ + color | PLY | STL | OFF |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Khronos glTF Validator 2.0.0-dev.3.10 | ✅ | ✅ |  |  |  |  |  |  |  |
+| Blender 5.3.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
+| OpenUSD 26.11 (Pixar's own library) |  |  |  | ✅ |  |  |  |  |  |
+| Godot 4.8 | ✅ | ✅ | ✅ |  |  |  |  |  |  |
+| Assimp 1.2.0 | ✅ |  | ✅ |  | ✅ |  | ✅ | ✅ | ✅ |
+| MeshLab 2025.7 | ✅ |  |  |  | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Open3D 0.20.0 | ✅ |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
+| ParaView (VTK) 9.7.3 | ✅ |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
+| trimesh 5.2.6 | ✅ |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
+| Manifold 4.0.0 (3D printing) |  |  |  |  |  |  |  | ✅ |  |
 
 An empty cell means the program does not read that format, or has no command line to prove it with.
 
+OpenUSD does more than open the three USD scenes. It holds each one to its own 30 rules for a well-made file, and finds nothing to complain about.
+
 And the way back, files **those programs wrote**, opened in ClayMaker:
 
-| Written by | GLB | FBX | OBJ | PLY | STL | OFF |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|
-| Blender | ✅ | ✅ | ✅ | ✅ | ✅ |  |
-| MeshLab |  |  | ✅ | ✅ | ✅ | ✅ |
-| Open3D | ✅ |  | ✅ | ✅ |  | ✅ |
-| trimesh | ✅ |  | ✅ | ✅ | ✅ | ✅ |
+| Written by | GLB | FBX | USD | OBJ | PLY | STL | OFF |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Blender | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
+| OpenUSD |  |  | ✅ |  |  |  |  |
+| OpenUSD, placed |  |  | ✅ |  |  |  |  |
+| MeshLab |  |  |  | ✅ | ✅ | ✅ | ✅ |
+| Open3D | ✅ |  |  | ✅ | ✅ |  | ✅ |
+| trimesh | ✅ |  |  | ✅ | ✅ | ✅ | ✅ |
+
+**Placed** is the hard version of the same scene: Z up, centimetres, the model inside a moved and turned group, with a pivot, a quaternion and an uneven scale of its own. ClayMaker has to undo all of it and land every corner where OpenUSD's own arithmetic puts it.
+
+**USD files from elsewhere.** Sixteen files from the [usd-wg asset library](https://github.com/usd-wg/assets), the reference collection of the USD working group. OpenUSD says where each corner stands. ClayMaker must agree, or refuse the file and say why:
+
+| File | Written by, and what it tests | Triangles | Largest difference |
+|---|---|--:|--:|
+| `formulaGeo.usda`, `sedanGeo.usda`, `wheelNormalGeo.usda` | USD for Autodesk 3ds Max. All in inches, the wheel with Z up | 268, 415, 236 | 3.8e-08 |
+| `McUsd.usda`, `McUsd_10cm.usda` | A Minecraft scene written by Mineways, at two sizes | 880 each | 1.3e-08 |
+| `TextureCoordinateTest.usda` | Blender's glTF, converted by guc | 10 | 2.1e-08 |
+| `UtahTeapot.usd`, `teapot.usda` | The Utah teapot, as 1,236 four-sided faces and as 25,200 triangles | 2,472 and 25,200 | 3.1e-08 |
+| `subdiv.usda` | The standard shader ball. A layer that only adjusts another file | 11,676 | 4.6e-08 |
+| `geo.usda` (Pyramid) | A prim built from two others, where the stronger one picks the variant | 28 | 2.0e-08 |
+| `primvar_interpolation.usda` | Seven meshes: color for the whole mesh, per face, per point and per corner | 28 | 2.1e-08 |
+| `pointsTypes.usda`, `normalsTypes.usda` | Points and normals stored as each number type. Eight meshes have points no program can use: both leave them out | 96 and 204 | 1.0e-08 |
+| `NormalsTextureBiasAndScale.usda` | A normal-map test: three meshes among a camera and lights | 36 | 3.1e-17 |
+| `AlphaBlendSortTest.usda` | Three.js. Its meshes are in other files | refused | says so |
+| `Rook_geom.usd` | A binary file from the open chess set | refused | says how to turn it into text |
+
+One finding about another program came out of this. Blender 5.3.1 cannot write the Ink figurine as USD with its usual settings: its own writer gives up. With materials switched off it writes the file, and that file comes back whole. The run reports this under "Also seen in this run" each time.
 
 **Animation too.** Blender imports the skeleton, plays the clips and lands every corner where ClayMaker does:
 
@@ -200,7 +225,7 @@ One animated GLB each, drawn by ClayMaker on the left and **by Blender on the ri
 
 ![The snow friend in ClayMaker and in Blender](docs/proof-snow.jpg)
 
-The pictures and numbers above are copied from the run for commit `2adf4ef`. The two runs since then report the same 174 of 174. The branch always holds the newest.
+The pictures and numbers above are copied from the run for commit `0591f7f`. The branch always holds the newest.
 
 ### 2. 625 files that other programs wrote
 
@@ -261,7 +286,7 @@ python tests/interop.py --models   # the 625 downloaded files, about 1 minute af
 python tests/docs.py               # the full list still matches the recorded run
 ```
 
-For the nine programs, fork the repository, enable Actions in the fork, and start the workflow **Interoperability** from the Actions tab. It publishes to the `interop-proof` branch of your fork.
+For the ten programs, fork the repository, enable Actions in the fork, and start the workflow **Interoperability** from the Actions tab. It publishes to the `interop-proof` branch of your fork.
 
 ## Speed, and how the cost grows
 
@@ -285,7 +310,7 @@ This is the hardest case there is: a brush 64 pixels wide on a model at the limi
 
 ### The cost of every operation
 
-A fast run at one size proves little. What matters is how the cost **grows**. [`tests/scaling.py`](tests/scaling.py) runs 62 operations in the real editor at 65,538, 262,146, 1,048,578 and 4,194,306 points, and fits the growth:
+A fast run at one size proves little. What matters is how the cost **grows**. [`tests/scaling.py`](tests/scaling.py) runs 64 operations in the real editor at 65,538, 262,146, 1,048,578 and 4,194,306 points, and fits the growth:
 
 - **0** means the size of the model does not matter.
 - **1** means twice the model takes twice as long.
@@ -295,38 +320,38 @@ With *n* points in the model and *k* points under the brush:
 
 | Operation | Cost | At 65,538 points | At 4,194,306 points | Fitted growth |
 |---|---|--:|--:|--:|
-| Each dab of Standard | *k* | 1.0 ms | 1.4 ms | 0.10 |
-| Each dab of Clay, Crease, Flatten | *k* | 0.9 to 1.5 ms | 1.0 to 1.7 ms | −0.01 to 0.12 |
-| Each dab of Smooth | *k* | 1.6 ms | 2.5 ms | 0.12 |
-| Each dab of Move, Paint, Mask | *k* | 0.3 to 0.6 ms | 0.4 to 0.6 ms | 0.02 to 0.09 |
-| First touch of a stroke | log *n* + *k* | 4 to 11 ms | 7 to 24 ms | 0.01 to 0.30 |
-| Lift, and store the undo step | *k* | 1 to 3 ms | 2 to 7 ms | −0.05 to 0.20 |
-| Undo one stroke | *k* | 1.7 ms | 2.4 ms | 0.08 |
-| Find the point under the cursor | log *n* | 0.004 ms | 0.009 ms | 0.19 |
+| Each dab of Standard | *k* | 0.6 ms | 1.1 ms | 0.14 |
+| Each dab of Clay, Crease, Flatten | *k* | 0.8 to 1.3 ms | 1.0 ms | −0.06 to 0.04 |
+| Each dab of Smooth | *k* | 1.4 ms | 1.7 ms | 0.03 |
+| Each dab of Move, Paint, Mask | *k* | 0.3 to 0.5 ms | 0.3 to 0.4 ms | −0.08 to 0.08 |
+| First touch of a stroke | log *n* + *k* | 1.5 to 10 ms | 1.5 to 11 ms | −0.12 to 0.16 |
+| Lift, and store the undo step | *k* | 0.7 to 2.0 ms | 0.9 to 2.7 ms | −0.05 to 0.09 |
+| Undo one stroke | *k* | 0.7 ms | 0.9 ms | 0.07 |
+| Find the point under the cursor | log *n* | 0.003 ms | 0.004 ms | 0.04 |
 | Memory of one undo step | *k* | 76 KB | 95 KB | |
 
 | Operation | Cost | At 65,538 points | At 1,048,578 points | Fitted growth |
 |---|---|--:|--:|--:|
-| Subdivide to this size | *n* | 5.4 ms | 101 ms | 1.06 |
-| Build the search tree | *n* | 3.1 ms | 54 ms | 1.03 |
-| Build the neighbor table | *n* | 3.1 ms | 82 ms | 1.18 |
-| Compute every normal | *n* | 2.5 ms | 70 ms | 1.20 |
-| Find the separate parts | *n* | 10 ms | 248 ms | 1.15 |
-| Grow, shrink, blur, sharpen, invert, clear the mask | *n* | 1 to 61 ms | 14 to 190 ms | 0.35 to 1.05 |
-| Step down or up a level | *n* | 2 to 5 ms | 41 to 137 ms | 1.09 to 1.17 |
-| Join points that a file split | *n* | 21 ms | 532 ms | 1.17 |
-| Put two sculpts in one scene | *n* | 27 ms | 650 ms | 1.14 |
-| Save or open, in each of eight formats | *n* | 10 to 197 ms | 148 to 2,965 ms | 0.91 to 1.15 |
-| Reduce to half the triangles | *n* log *n* | 415 ms | 6,491 ms | 0.99 |
-| Remesh on an even grid | *n* + grid | 990 ms | 4,149 ms | 0.52 |
-| Fit joints and skin every point | *n* + grid | 746 + 760 ms | 2,856 + 3,207 ms | 0.48 and 0.52 |
+| Subdivide to this size | *n* | 3.3 ms | 64 ms | 1.07 |
+| Build the search tree | *n* | 2.3 ms | 40 ms | 1.03 |
+| Build the neighbor table | *n* | 4.2 ms | 66 ms | 1.00 |
+| Compute every normal | *n* | 2.3 ms | 63 ms | 1.19 |
+| Find the separate parts | *n* | 6.3 ms | 139 ms | 1.12 |
+| Grow, shrink, blur, sharpen, invert, clear the mask | *n* | 0.6 to 39 ms | 6 to 155 ms | 0.35 to 1.09 |
+| Step down or up a level | *n* | 3 to 4 ms | 38 to 96 ms | 0.96 to 1.13 |
+| Join points that a file split | *n* | 11 ms | 274 ms | 1.17 |
+| Put two sculpts in one scene | *n* | 17 ms | 397 ms | 1.14 |
+| Save or open, in each of nine formats | *n* | 5 to 203 ms | 111 to 3,804 ms | 0.93 to 1.16 |
+| Reduce to half the triangles | *n* log *n* | 255 ms | 5,033 ms | 1.08 |
+| Remesh on an even grid | *n* + grid | 732 ms | 3,046 ms | 0.51 |
+| Fit joints and skin every point | *n* + grid | 466 + 484 ms | 1,574 + 2,008 ms | 0.44 and 0.51 |
 
-**These are the lowest costs there are.** A stroke cannot change *k* points in less than *k* steps. A file of *n* points cannot be read in less than *n*. The run fails if a brush, a pick or an undo grows faster than 0.4, or anything else faster than 1.4. All 62 pass. The raw table is [`tests/scaling-results.txt`](tests/scaling-results.txt).
+**These are the lowest costs there are.** A stroke cannot change *k* points in less than *k* steps. A file of *n* points cannot be read in less than *n*. The run fails if a brush, a pick or an undo grows faster than 0.4, or anything else faster than 1.4. All 64 pass. The raw table is [`tests/scaling-results.txt`](tests/scaling-results.txt).
 
 How it is done:
 
 - **One search tree over the triangles.** A pick walks about 60 boxes and 20 triangles among half a million triangles. A dab asks the same tree for its points.
-- **Nothing is rebuilt for a stroke.** Tree, neighbor table and normals are prepared in idle time and patched where a stroke touched them. A test counts rebuilds during five strokes and requires zero.
+- **Nothing is rebuilt for a stroke.** Tree, neighbor table, normals and the resting copies of shape, paint and mask are prepared in idle time and patched where a stroke touched them. A test counts rebuilds during five strokes and requires zero, and another that starting a stroke copies no whole channel.
 - **History keeps what changed.** An undo step holds the touched points, not a copy of the model.
 - **Typed arrays everywhere.** No object per point, so a model of 4 million points is a few large blocks of memory.
 - **Drawing cost is the graphics card's.** Every frame draws every triangle. There is no level of detail by distance.
@@ -517,11 +542,11 @@ Everything here was built test first. Python 3 and Edge or Chrome are enough for
 | `python tests/interop.py` | Assimp, Three.js and Babylon.js read ClayMaker's files, and write them back | 2 min |
 | `python tests/interop.py --models` | 625 files from other programs | 1 min |
 | `python tests/live.py` | The live test at 4.2 million points | 75 s |
-| `python tests/scaling.py` | Growth of 62 operations from 65 thousand to 4.2 million points | 90 s |
+| `python tests/scaling.py` | Growth of 64 operations from 65 thousand to 4.2 million points | 90 s |
 | `python tests/dense.py` | Real strokes at three sizes, save and open in every format | 4 min |
 | `python tests/browser.py --bench` | 17 speed comparisons, each proving the fast path gives the slow path's result | 1 min |
 | `python tests/docs.py` | Every link in these documents, every request in the tool guide, the model list | 1 s |
-| The [workflow](.github/workflows/interop.yml) on GitHub | Nine real programs, on every push | 6 min |
+| The [workflow](.github/workflows/interop.yml) on GitHub | Ten real programs, on every push | 10 min |
 
 Recorded results of the last runs are in [`tests/`](tests): `browser-results.txt`, `mcp-results.txt`, `interop-results.txt`, `models-results.txt`, `live-results.txt`, `scaling-results.txt` and `dense-results.txt`.
 

@@ -226,6 +226,7 @@ function importUSDA(data){
       at++;blank(true);
       if(layer&&key==='upAxis')upZ=quoted().toUpperCase()==='Z';
       else if(layer&&key==='metersPerUnit'){const v=numbersOf();if(v&&v[0]>0)meters=v[0]}
+      else if(layer&&key==='subLayers'){const from=at;skipValue();if(ascii(from,at).includes('@'))unresolved++}
       else if(key==='active'||key==='instanceable')found[key]=word();
       else if(!taken&&(key==='references'||key==='payload'||key==='inherits'||key==='specializes')){
         // What this prim builds on: prims of this file, named by their path, or other files.

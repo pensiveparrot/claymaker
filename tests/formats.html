@@ -298,6 +298,10 @@ def Xform "group1"
     const gone=open(`#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\ndef Xform "A" (\n references = </Nowhere>\n)\n{\n def Mesh "M"\n {\n  ${corner}\n }\n}\n`);
     check(world(gone)==='0,0,0,1,0,0,0,1,0'&&/1 part points to other files/.test(gone.notes.join()),'a source that is not there is named: '+gone.notes);
     refused(()=>open(`#usda 1.0\ndef Xform "A"\n{\n def Xform "B" (\n  references = </A>\n )\n {\n }\n def Mesh "M"\n {\n  ${corner}\n }\n}\n`),'in a circle','a prim that builds on its own parent');
+    // A scene laid over layers kept in other files: what is here opens, and the import says that more exists.
+    const under=open(`#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n subLayers = [\n  @./base.usda@,\n  @./lights.usda@\n ]\n)\ndef Mesh "M"\n{\n ${corner}\n}\n`);
+    check(world(under)==='0,0,0,1,0,0,0,1,0'&&/1 part points to other files/.test((under.notes??[]).join()),'layers kept in other files are named: '+under.notes);
+    refused(()=>open('#usda 1.0\n(\n subLayers = [@a.usda@]\n)\n'),'other files','a scene that is only layers of other files');
     check(open(`#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\ndef Xform "A" (hidden = true)\n{\n def Mesh "M" (active = true)\n {\n  ${corner}\n }\n}\n`).faces.length===3,'notes on one line');
     // Refusals say what is wrong and where.
     refused(()=>importUSDA(new TextEncoder().encode('PXR-USDC\0\0\0\0')),'binary USD file','a binary file is named');

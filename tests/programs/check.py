@@ -265,8 +265,10 @@ def with_blender():
             run = subprocess.run([sys.executable, __file__, 'blenderusd', *words], capture_output=True, text=True, timeout=900)
         except subprocess.TimeoutExpired:
             return -1, 'no answer within 15 minutes'
-        said = [line.strip() for line in (run.stderr + run.stdout).splitlines() if line.strip() and 'INFO' not in line]
-        return run.returncode, (said[-1] if said else 'no message')[:200]
+        said = [' '.join(line.split()) for line in (run.stderr + run.stdout).splitlines() if line.strip() and 'INFO' not in line]
+        # The words that say why: a program that gives up names what it threw. Lines of its log start with a time.
+        telling = [line for line in said if 'Error' in line or 'terminate' in line or 'what()' in line] or [line for line in said if not line[:1].isdigit()]
+        return run.returncode, (' '.join(telling[-2:]) if telling else 'no message')[:240]
     fbx = bpy.ops.wm.fbx_import if hasattr(bpy.types, 'WM_OT_fbx_import') else bpy.ops.import_scene.fbx
     loads = {'glb': lambda path: bpy.ops.import_scene.gltf(filepath=path), 'fbx': lambda path: fbx(filepath=path, anim_offset=0), 'obj': lambda path: bpy.ops.wm.obj_import(filepath=path),
              'ply': lambda path: bpy.ops.wm.ply_import(filepath=path, forward_axis='NEGATIVE_Z', up_axis='Y'), 'stl': lambda path: bpy.ops.wm.stl_import(filepath=path, forward_axis='NEGATIVE_Z', up_axis='Y')}
@@ -357,7 +359,8 @@ def with_blender():
 def with_usd():
     """Pixar's own library reads the scene, holds it to its rules and writes it back twice."""
     from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdUtils, Vt
-    version = '.'.join(str(n) for n in Usd.GetVersion())
+    # Releases are named by year and month: (0, 26, 11) is OpenUSD 26.11.
+    version = '.'.join(str(n) for n in Usd.GetVersion()[1:])
 
     def read(stage):
         cache, triangles, colors, names, bound, meshes = UsdGeom.XformCache(), [], [], [], 0, []
@@ -481,7 +484,15 @@ def samples(Usd, UsdGeom, version):
     def theirs(path):
         stage, when = Usd.Stage.Open(str(path)), Usd.TimeCode.EarliestTime()
         cache, unit, z_up, triangles = UsdGeom.XformCache(when), UsdGeom.GetStageMetersPerUnit(stage), UsdGeom.GetStageUpAxis(stage) == UsdGeom.Tokens.z, []
-        prims = [prim for prim in stage.Traverse() if prim.IsA(UsdGeom.Mesh)]
+        # What the scene shows: copies made by instancing count, shapes kept only to be scattered do not.
+        def scattered(prim):
+            parent = prim.GetParent()
+            while parent and not parent.IsPseudoRoot():
+                if parent.IsA(UsdGeom.PointInstancer):
+                    return True
+                parent = parent.GetParent()
+            return False
+        prims = [prim for prim in stage.Traverse(Usd.TraverseInstanceProxies()) if prim.IsA(UsdGeom.Mesh) and not scattered(prim)]
         # A layer that only adjusts a scene kept elsewhere: ClayMaker then opens its meshes as they stand.
         prims = prims or [prim for prim in Usd.PrimRange.AllPrims(stage.GetPseudoRoot()) if prim.IsA(UsdGeom.Mesh) and prim.IsActive() and not prim.IsAbstract()]
         for prim in prims:

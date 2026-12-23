@@ -38,6 +38,9 @@ lines += ['', '| Written by, opened in ClayMaker | ' + ' | '.join(t for f, t in 
 for program in sorted({r['program'] for r in returned}):
     own = [r for r in returned if r['program'] == program]
     lines.append(f"| {program.split(' →')[0]} | " + ' | '.join(cell([r for r in own if r['file'] == f]) for f in RETURNS) + ' |')
+ruled = [r for r in opened if r['program'] == 'OpenUSD' and r.get('rules')]
+if ruled:
+    lines += ['', f"OpenUSD {ruled[0]['version']} also held each of ClayMaker's USD scenes to its own rules ({ruled[0]['rules']}): " + ('no errors.' if all(r['ok'] for r in ruled) else 'see below.')]
 foreign = [r for r in returned if r['program'].startswith('usd-wg samples')]
 if foreign:
     lines += ['', f'USD files that other programs wrote, from the [usd-wg asset library](https://github.com/usd-wg/assets). OpenUSD {foreign[0]["version"]} says where each corner stands. ClayMaker must agree, or refuse the file with the right reason:', '']

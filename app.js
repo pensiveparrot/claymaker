@@ -39,7 +39,7 @@ let warming='';
 function warmUp(){
   if(warming){warming='again';return}
   warming='once';
-  const steps=[surface,()=>faceIncidence(mesh.faces,mesh.mask.length),()=>restOf(mesh.positions),()=>restOf(n)];
+  const steps=[surface,()=>faceIncidence(mesh.faces,mesh.mask.length),()=>restOf(mesh.positions),()=>restOf(n),()=>restOf(mesh.weights),()=>restOf(mesh.paint)];
   const next=()=>{
     if(steps.length&&!drag&&!preview){steps.shift()();idle(next);return}
     // The model may have changed between two steps.
