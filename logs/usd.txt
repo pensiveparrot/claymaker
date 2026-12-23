@@ -1,0 +1,22 @@
+fox no checker in this version: module 'pxr.UsdUtils' has no attribute 'ComplianceChecker' []
+ok   OpenUSD fox model.usda  242,500 triangles, error 6.1e-08
+figurine no checker in this version: module 'pxr.UsdUtils' has no attribute 'ComplianceChecker' []
+ok   OpenUSD figurine model.usda  341,360 triangles, error 5.9e-08
+snow no checker in this version: module 'pxr.UsdUtils' has no attribute 'ComplianceChecker' []
+ok   OpenUSD snow model.usda  75,332 triangles, error 5.1e-08
+ok   usd-wg samples → ClayMaker primvar_interpolation.usda model.usda  28 triangles, error 1.1e-09
+ok   usd-wg samples → ClayMaker McUsd.usda model.usda  880 triangles, error 1.7e-07
+ok   usd-wg samples → ClayMaker McUsd_10cm.usda model.usda  880 triangles, error 1.7e-08
+ok   usd-wg samples → ClayMaker subdiv.usda model.usda  11,676 triangles, error 4.1e-09
+ok   usd-wg samples → ClayMaker UtahTeapot.usd model.usda  2,472 triangles, error 1.5e-08
+ok   usd-wg samples → ClayMaker formulaGeo.usda model.usda  268 triangles, error 4.6e-07
+ok   usd-wg samples → ClayMaker sedanGeo.usda model.usda  415 triangles, error 3.4e-07
+ok   usd-wg samples → ClayMaker wheelNormalGeo.usda model.usda  236 triangles, error 1.1e-07
+ok   usd-wg samples → ClayMaker NormalsTextureBiasAndScale.usda model.usda  36 triangles, error 9.8e-18
+ok   usd-wg samples → ClayMaker TextureCoordinateTest.usda model.usda  10 triangles, error 5e-08
+ok   usd-wg samples → ClayMaker teapot.usda model.usda  25,200 triangles, error 6.1e-10
+ok   usd-wg samples → ClayMaker normalsTypes.usda model.usda  204 triangles, error 5.6e-17
+ok   usd-wg samples → ClayMaker pointsTypes.usda model.usda  96 triangles, error 3e-09
+ok   usd-wg samples → ClayMaker Rook_geom.usd model.usda  0 triangles, error 0
+ok   usd-wg samples → ClayMaker AlphaBlendSortTest.usda model.usda  0 triangles, error 0
+FAIL usd-wg samples → ClayMaker geo.usda model.usda corners off by 0.212 at size 1.63, area 10.1385 for 4.6188, 76 triangles for 28 76 triangles, error 0.21

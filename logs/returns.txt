@@ -1,18 +1,12 @@
 ok   Blender → ClayMaker figurine model.fbx  341,360 triangles, error 2e-07
 ok   Blender → ClayMaker figurine model.glb  341,360 triangles, error 6e-08
-ok   Blender → ClayMaker figurine model.obj  341,360 triangles, error 5.1e-07
-ok   Blender → ClayMaker figurine model.ply  341,360 triangles, error 6e-08
-ok   Blender → ClayMaker figurine model.stl  341,220 triangles, error 6e-08
+FAIL Blender → ClayMaker figurine model.usda ValueError: No USD mesh found. 0 triangles, error 0
 ok   Blender → ClayMaker fox model.fbx  242,500 triangles, error 3.4e-07
 ok   Blender → ClayMaker fox model.glb  242,500 triangles, error 1e-07
 ok   Blender → ClayMaker fox model.obj  242,500 triangles, error 5.3e-07
 ok   Blender → ClayMaker fox model.ply  242,500 triangles, error 1e-07
 ok   Blender → ClayMaker fox model.stl  242,500 triangles, error 1e-07
-ok   Blender → ClayMaker snow model.fbx  75,332 triangles, error 3e-07
-ok   Blender → ClayMaker snow model.glb  75,332 triangles, error 6e-08
-ok   Blender → ClayMaker snow model.obj  75,332 triangles, error 5.1e-07
-ok   Blender → ClayMaker snow model.ply  75,332 triangles, error 6e-08
-ok   Blender → ClayMaker snow model.stl  75,332 triangles, error 6e-08
+ok   Blender → ClayMaker fox model.usda  242,500 triangles, error 1e-07
 ok   MeshLab → ClayMaker figurine model.obj  341,360 triangles, error 6e-08
 ok   MeshLab → ClayMaker figurine model.off  341,360 triangles, error 6e-08
 ok   MeshLab → ClayMaker figurine model.ply  341,360 triangles, error 6e-08
@@ -37,6 +31,12 @@ ok   Open3D → ClayMaker snow model.glb  75,332 triangles, error 6e-08
 ok   Open3D → ClayMaker snow model.obj  75,332 triangles, error 5e-06
 ok   Open3D → ClayMaker snow model.off  75,332 triangles, error 5e-06
 ok   Open3D → ClayMaker snow model.ply  75,332 triangles, error 6e-08
+ok   OpenUSD → ClayMaker figurine model.usda  341,360 triangles, error 5e-08
+ok   OpenUSD → ClayMaker fox model.usda  242,500 triangles, error 1e-07
+ok   OpenUSD → ClayMaker snow model.usda  75,332 triangles, error 1e-07
+ok   OpenUSD placed → ClayMaker figurine model.usda  341,360 triangles, error 1.7e-07
+ok   OpenUSD placed → ClayMaker fox model.usda  242,500 triangles, error 2e-07
+ok   OpenUSD placed → ClayMaker snow model.usda  75,332 triangles, error 2e-07
 ok   trimesh → ClayMaker figurine model.glb  341,360 triangles, error 6e-08
 ok   trimesh → ClayMaker figurine model.obj  341,360 triangles, error 7e-08
 ok   trimesh → ClayMaker figurine model.off  341,360 triangles, error 6e-08
