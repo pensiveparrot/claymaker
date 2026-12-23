@@ -1,4 +1,4 @@
-"""Audit every screen of the app with axe-core against WCAG 2.2 AA.
+"""Audit every screen of the app, and the guide, with axe-core against WCAG 2.2 AA.
 
     python tests/access.py [--verbose]
 
@@ -36,6 +36,8 @@ SCREENS += [
     ('Animate, phone', "$('newMesh').click();$('figurineExample').click();$('animate').click();" + OPEN, PHONE),
     ('Large controls', "$('largeUI').checked=true;applyInputOptions(false);" + OPEN, WIDE), ('High contrast', "$('contrastUI').checked=true;applyInputOptions(false);" + OPEN, WIDE),
     ('Left-handed', "$('leftHand').checked=true;applyInputOptions(false)", WIDE), ('Forced colors', OPEN, WIDE), ('Remesh tools', "$('surfaceTools').open=true", TALL),
+    # The guide is a page of its own.
+    ('Guide', '', WIDE), ('Guide, phone', '', PHONE),
 ]
 RUN = """async()=>{const r=await axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa','best-practice'],resultTypes:['violations']});
   return {passes:r.passes.length,violations:r.violations.map(v=>({id:v.id,impact:v.impact,help:v.help,nodes:v.nodes.map(n=>n.target.join(' ')+' | '+(n.any[0]?.message||n.all[0]?.message||n.none[0]?.message||''))}))}}"""
@@ -49,7 +51,7 @@ def audit(screens, library):
             page = browser.new_page(viewport=dict(width=width, height=height), reduced_motion='reduce', color_scheme='dark', forced_colors='active' if name == 'Forced colors' else 'none')
             errors = []
             page.on('pageerror', lambda e: errors.append(str(e)[:200]))
-            page.goto(ROOT.as_uri() + '/index.html')
+            page.goto(ROOT.as_uri() + ('/guide.html' if name.startswith('Guide') else '/index.html'))
             page.wait_for_timeout(200)
             if setup:
                 page.evaluate('()=>{' + setup + '}')

@@ -11,6 +11,7 @@ from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -18,6 +19,7 @@ import time
 
 ROOT = Path(__file__).resolve().parents[1]
 TOOLS = ROOT / 'tools'
+TOOL_NAMES = ('clay_model', 'clay_rig', 'clay_animate', 'clay_export', 'clay_inspect', 'clay_render', 'clay_pick', 'clay_build')
 GROUPS = []
 
 
@@ -381,6 +383,29 @@ def animate(c):
     chain, _ = call('clay_rig', source=tail['files']['project'], fit='chain', chainJoints=5)
     assert [j['parent'] for j in chain['joints']] == [-1, 0, 1, 2, 3]
     c.fact('One-piece figure: 17 joints fitted, skinned and walking in one call. Then a corrected wrist, an added joint and four clips by name.')
+
+
+@group
+def guide(c):
+    """Every example in the tool guide runs as written."""
+    page = (ROOT/'tools'/'README.md').read_text(encoding='utf8')
+    examples = re.findall(r'<!-- run (\w+) -->\n```json\n(.*?)```', page, re.S)
+    (c.root/'snow.json').write_bytes((ROOT/'recipes'/'snow-friend.recipe.json').read_bytes())
+    projects, latest, ran = {}, None, []
+    for tool, block in examples:
+        args = json.loads(block)
+        if tool == 'recipe':
+            tool, args = 'clay_model', dict(recipe=args)
+        # The page shows job folders from one real session. Each stands for the newest project when it first appears.
+        written = args.get('source', '')
+        if written.startswith('job-'):
+            args['source'] = projects.setdefault(written, latest)
+        report, _ = c.call(tool, **args)
+        assert all(report.get('effects', [1])), (tool, 'a stroke on the page misses the model', report['effects'])
+        latest = report.get('files', {}).get('project', latest)
+        ran.append(tool)
+    assert set(ran) == set(TOOL_NAMES), set(TOOL_NAMES) - set(ran)
+    c.fact(f'Tool guide: {len(ran)} examples run as written, covering all {len(set(ran))} tools.')
 
 
 @group

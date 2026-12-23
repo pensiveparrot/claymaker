@@ -21,7 +21,7 @@ Use an independent implementation and original artwork, icons, presets, and samp
 
 ### Capacity and pressure calibration
 
-Limit the assembly to 180,246 points, 360,448 triangles and four levels. Accept input files up to 32,000,000 bytes. Apply the same mesh limits to project replay, OBJ, OFF, STL, PLY, GLB, duplicate, subdivision and MCP assembly. Preserve existing small projects. Report remaining room on the finest topology. Reject oversized splits before installing them. Cache distinct edge counts by immutable faces or component patch when a worst-case bound cannot certify fit. Allocate typed triangle output directly, then size attributes from the actual edge count.
+Limit the assembly to 4,200,000 points, 8,400,000 triangles and 12 levels. Accept input files up to 480,000,000 bytes. Apply the same mesh limits to project replay, OBJ, OFF, STL, PLY, GLB, duplicate, subdivision and MCP assembly. Preserve existing small projects. Report remaining room on the finest topology. Reject oversized splits before installing them. Cache distinct edge counts by immutable faces or component patch when a worst-case bound cannot certify fit. Allocate typed triangle output directly, then size attributes from the actual edge count.
 
 Three-axis turn starts from Bow and inserts Z roll above Head 4, retaining X tilt 3 and shifting the Y head controller to 5. Preserve rest positions and independent boot motion. Test exported animation over 120 poses. All figurine presets share a full-width button style.
 

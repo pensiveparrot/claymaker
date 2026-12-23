@@ -41,7 +41,8 @@ for program in sorted({r['program'] for r in returned}):
 motion = [r for r in opened if r['file'] in ('model-motion.glb', 'model.fbx') and r['program'] == 'Blender']
 if motion:
     lines += ['', 'Blender plays the animation and lands every corner where ClayMaker does:', '']
-    lines += [f"- {r['subject']}, {r['file'].split('.')[-1].upper()}: {r.get('bones', '?')} bones, {r.get('clips', '?')} clips, {r.get('keys', 0)} shape keys, {r.get('frames', 0)} frames compared, largest difference {r.get('error', 0):.1e}" for r in motion]
+    lines += [f"- {r['subject']}, {r['file'].split('.')[-1].upper()}: {r.get('bones', '?')} bones, {r.get('clips', '?')} actions, {r.get('keys', 0)} shape keys, {r.get('frames', 0)} frames compared, largest difference {r.get('error', 0):.1e}" for r in motion]
+    lines += ['', 'Blender counts actions. From an FBX it makes one for the bones and one for the shape keys of each clip.']
 broken = [r for r in rows if not r['ok']]
 if broken:
     lines += ['', 'What does not match:', ''] + [f"- {r['program']} {r['subject']} {r['file']}: {r.get('why', '')}" for r in broken]
