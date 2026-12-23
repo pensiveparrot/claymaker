@@ -1,3 +1,4 @@
+Page 1 of 1 finished after 63 s
 Part locks: project flags restored; four invalid lock fixtures rejected.
 Named parts: Unicode project labels restored; four invalid label fixtures rejected.
 Part 1: 0 right-lift offsets after two subdivisions and part edit
@@ -25,6 +26,7 @@ islands via Three GLTFExporter: 8 points, max coordinate error 0
 islands PLY: 8 RGB triples verified
 islands via Three PLYExporter LE: 8 RGB triples, max coordinate error 0
 islands via Three PLYExporter BE: 8 RGB triples, max coordinate error 0
+islands FBX: Assimp and Three.js, 2 objects, 24 corner colors, max coordinate error 0.00 cm
 islands color OBJ: 24 corner RGB triples verified
 islands: 8 points, 8 project triangles, 8 export triangles, 377 project bytes
 Assimp quad.clay.obj: 1 part, 2 triangles, max coordinate error 0
@@ -36,6 +38,7 @@ quad via Three GLTFExporter: 4 points, max coordinate error 0
 quad PLY: 4 RGB triples verified
 quad via Three PLYExporter LE: 4 RGB triples, max coordinate error 0
 quad via Three PLYExporter BE: 4 RGB triples, max coordinate error 0
+quad FBX: Assimp and Three.js, 1 object, 6 corner colors, max coordinate error 0.00 cm
 quad color OBJ: 6 corner RGB triples verified
 quad: 4 points, 2 project triangles, 2 export triangles, 299 project bytes
 Assimp sphere.clay.obj: 1 part, 32768 triangles, max coordinate error 4.996337890084135e-7
@@ -47,6 +50,7 @@ sphere via Three GLTFExporter: 16386 points, max coordinate error 0
 sphere PLY: 16386 RGB triples verified
 sphere via Three PLYExporter LE: 16386 RGB triples, max coordinate error 0
 sphere via Three PLYExporter BE: 16386 RGB triples, max coordinate error 0
+sphere FBX: Assimp and Three.js, 1 object, 98304 corner colors, max coordinate error 0.00000381 cm
 sphere color OBJ: 98304 corner RGB triples verified
 sphere: 16386 points, 32768 project triangles, 32768 export triangles, 1197546 project bytes
 Assimp box.clay.obj: 1 part, 27648 triangles, max coordinate error 5.7220459037665705e-8
@@ -58,6 +62,7 @@ box via Three GLTFExporter: 13826 points, max coordinate error 1.668929883180681
 box PLY: 13826 RGB triples verified
 box via Three PLYExporter LE: 13826 RGB triples, max coordinate error 2.9802322387695312e-8
 box via Three PLYExporter BE: 13826 RGB triples, max coordinate error 2.9802322387695312e-8
+box FBX: Assimp and Three.js, 1 object, 82944 corner colors, max coordinate error 0.00000286 cm
 box color OBJ: 82944 corner RGB triples verified
 box: 13826 points, 27648 project triangles, 27648 export triangles, 833513 project bytes
 Assimp torus.clay.obj: 1 part, 16384 triangles, max coordinate error 4.998550415247216e-7
@@ -69,6 +74,7 @@ torus via Three GLTFExporter: 8192 points, max coordinate error 0
 torus PLY: 8192 RGB triples verified
 torus via Three PLYExporter LE: 8192 RGB triples, max coordinate error 0
 torus via Three PLYExporter BE: 8192 RGB triples, max coordinate error 0
+torus FBX: Assimp and Three.js, 1 object, 49152 corner colors, max coordinate error 0.00000381 cm
 torus color OBJ: 49152 corner RGB triples verified
 torus: 8192 points, 16384 project triangles, 16384 export triangles, 577028 project bytes
 Assimp cylinder.clay.obj: 1 part, 32768 triangles, max coordinate error 4.996013641400676e-7
@@ -80,6 +86,7 @@ cylinder via Three GLTFExporter: 16386 points, max coordinate error 2.6800051955
 cylinder PLY: 16386 RGB triples verified
 cylinder via Three PLYExporter LE: 16386 RGB triples, max coordinate error 2.9802322387695312e-8
 cylinder via Three PLYExporter BE: 16386 RGB triples, max coordinate error 2.9802322387695312e-8
+cylinder FBX: Assimp and Three.js, 1 object, 98304 corner colors, max coordinate error 0.00000381 cm
 cylinder color OBJ: 98304 corner RGB triples verified
 cylinder: 16386 points, 32768 project triangles, 32768 export triangles, 1172226 project bytes
 Assimp capsule.clay.obj: 1 part, 32768 triangles, max coordinate error 4.998826980684434e-7
@@ -91,6 +98,7 @@ capsule via Three GLTFExporter: 16386 points, max coordinate error 0
 capsule PLY: 16386 RGB triples verified
 capsule via Three PLYExporter LE: 16386 RGB triples, max coordinate error 0
 capsule via Three PLYExporter BE: 16386 RGB triples, max coordinate error 0
+capsule FBX: Assimp and Three.js, 1 object, 98304 corner colors, max coordinate error 0.00000381 cm
 capsule color OBJ: 98304 corner RGB triples verified
 capsule: 16386 points, 32768 project triangles, 32768 export triangles, 1206846 project bytes
 Assimp detailed.clay.obj: 2 parts, 131072 triangles, max coordinate error 4.999771118230356e-7
@@ -102,6 +110,7 @@ detailed via Three GLTFExporter: 1026 points, max coordinate error 2.98023223876
 detailed PLY: 1026 RGB triples verified
 detailed via Three PLYExporter LE: 1026 RGB triples, max coordinate error 5.960464477539063e-8
 detailed via Three PLYExporter BE: 1026 RGB triples, max coordinate error 5.960464477539063e-8
+detailed FBX: Assimp and Three.js, 1 object, 6144 corner colors, max coordinate error 0.00000334 cm
 detailed color OBJ: 6144 corner RGB triples verified
 detailed: 65538 points, 131072 project triangles, 2048 export triangles, 5658947 project bytes
 Assimp local.clay.obj: 1 part, 68 triangles, max coordinate error 0
@@ -113,14 +122,18 @@ local via Three GLTFExporter: 38 points, max coordinate error 0
 local PLY: 38 RGB triples verified
 local via Three PLYExporter LE: 38 RGB triples, max coordinate error 0
 local via Three PLYExporter BE: 38 RGB triples, max coordinate error 0
+local FBX: Assimp and Three.js, 2 objects, 204 corner colors, max coordinate error 0.00 cm
 local color OBJ: 204 corner RGB triples verified
 local: 38 points, 68 project triangles, 68 export triangles, 2291 project bytes
 Assimp porcelain.clay.obj via GLB2: 76804 triangles, max coordinate error 3.308722450212111e-24
 Porcelain: 38,982 points, 76,804 triangles; Assimp, Babylon and Three direct project imports; exact editable return.
+Ink figurine FBX: Three.js plays 47 bones, 5 shape keys and 2 takes; 29860 posed corners, max error 0.0000171 cm at 200 cm
+Glance FBX: Three.js plays 21 bones, 2 shape keys and 1 take; 14620 posed corners, max error 0.0000108 cm at 200 cm
+Three-axis turn FBX: Three.js plays 26 bones, 4 shape keys and 1 take; 14420 posed corners, max error 0.0000112 cm at 200 cm
 Assimp dense-bow.clay.obj via GLB2: 142172 triangles, max coordinate error 3.308722450212111e-24
 Dense Bow: 71700 points, 142172 triangles; 7987631 bytes; Assimp, Babylon and Three direct project imports; exact editable return.
 Assimp full-glance.clay.obj via GLB2: 261136 triangles, max coordinate error 3.308722450212111e-24
 Full Glance: 131148 points, 261136 triangles; 12581492 bytes; Assimp, Babylon and Three direct project imports; exact editable return.
 Assimp full-turn.clay.obj via GLB2: 338288 triangles, max coordinate error 3.308722450212111e-24
 Full Turn: 169758 points, 338288 triangles; 17830731 bytes; Assimp, Babylon and Three direct project imports; exact editable return.
-126 independent geometry imports; 9 STL returns; 18 color PLY returns; 9 GLB returns; 18 editable round trips. PASS
+147 independent geometry imports; 9 STL returns; 18 color PLY returns; 9 GLB returns; 18 editable round trips. PASS

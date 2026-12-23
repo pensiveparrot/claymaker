@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Running</title>
-<script src="../mesh.js"></script><script src="../formats.js"></script><script src="../tree.js"></script><script src="../rig.js"></script><script src="../model.js"></script><script src="../remesh.js"></script><script src="../autorig.js"></script><script src="../recipe.js"></script><script src="../figurine.js"></script><script src="../figure.js"></script><script src="../glb.js"></script><script src="../glb-import.js"></script><script src="../fbx.js"></script>
+<script src="../mesh.js"></script><script src="../formats.js"></script><script src="../tree.js"></script><script src="../rig.js"></script><script src="../model.js"></script><script src="../remesh.js"></script><script src="../autorig.js"></script><script src="../recipe.js"></script><script src="../figurine.js"></script><script src="../figure.js"></script><script src="../glb.js"></script><script src="../glb-import.js"></script><script src="../fbx.js"></script><script src="../fbx-import.js"></script>
 <body><script>
 'use strict';
 // Binary FBX, read back by a reader that shares no code with the writer. It
@@ -46,6 +46,7 @@ function openScene(data){
   const kids=(id,name)=>(children.get(id)??[]).filter(([o])=>o.name===name);
   return {objects:[...objects.values()],kids,parents,settings:top('GlobalSettings'),nodes};
 }
+const near=(a,b)=>a.every((v,k)=>Math.abs(v-b[k])<1e-5);
 const multiply=(a,b)=>{const m=Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[4*k+r]*b[4*c+k];m[4*c+r]=s}return m};
 const place=([x,y,z])=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1];
 function turn(degrees){
@@ -110,7 +111,7 @@ function follow(model,name){
   facts.push(`${name}: ${base.rig.joints.length} joints, ${clips.length} clips, ${frames} poses x ${picks.length} points within ${(worst/size).toExponential(1)} of the size, ${(data.byteLength/1e6).toFixed(1)} MB in ${wrote.toFixed(0)} ms`);
   return scene;
 }
-try{
+(async()=>{try{
   // A still scene: one object per named part, in centimeters.
   const still=buildRecipe({name:'Jar',parts:[{make:'solid',shape:'Box',size:[2,1,.5],at:[3,4,5],name:'Body',color:[200,40,10],finish:'Metal'},{make:'solid',shape:'Sphere',size:[1,1,1],at:[3,5,5],name:'Lid · é',color:[20,60,220]}]});
   const scene=openScene(MODEL_FORMATS.fbx.write(still,{base:[1,1,1]})),meshes=scene.objects.filter(o=>o.name==='Geometry'),models=scene.objects.filter(o=>o.name==='Model'&&o.props[2]==='Mesh');
@@ -134,6 +135,110 @@ try{
   const tiny=inkDancer(true);tiny.levels[0].source={center:[812.5,-33,4.25],scale:.0125};follow(tiny,'Glance, small and far away');
   const held=buildRecipe({parts:[{make:'solid',shape:'Box',size:[1,1,1],at:[0,0,0],name:'A',joint:'Base'},{make:'solid',shape:'Box',size:[1,1,1],at:[0,2,0],name:'B',joint:'Tip'}],joints:[{name:'Base',at:[0,0,0]},{name:'Tip',parent:'Base',at:[0,1,0]}],clips:[{name:'Tick',tracks:[{joint:'Tip',axis:'Z',curve:'Hold',keys:[[0,0],[30,40],[60,-20]]}]},{name:'Steady',tracks:[{joint:'Tip',axis:'Y',curve:'Linear',keys:[[0,0],[60,140]]}]}]});
   follow(held,'Held and linear keys');
+
+  // ---- Reading ----
+  // Compression against the browser's own: empty, plain, repeated and random data.
+  const squeeze=async bytes=>new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  const same=(a,b)=>a.length===b.length&&a.every((v,i)=>v===b[i]);let seed=7;const noise=()=>(seed=Math.imul(seed,1103515245)+12345>>>0)>>>24;
+  for(const [name,bytes] of [['nothing',new Uint8Array(0)],['one byte',Uint8Array.of(9)],['zeros',new Uint8Array(70000)],['noise',Uint8Array.from({length:90000},noise)],['text',new TextEncoder().encode('clay '.repeat(9000)+Array.from({length:9000},(_,i)=>i*i).join())],['numbers',new Uint8Array(Float64Array.from({length:30000},(_,i)=>Math.sin(i/50)).buffer)]]){
+    const packed=await squeeze(bytes);check(same(inflate(packed,bytes.length),bytes),'inflates '+name);
+    if(bytes.length>1){let refused='';try{inflate(packed.subarray(0,packed.length>>1),bytes.length)}catch(e){refused=e.message}check(refused.includes('damaged'),'notices half of '+name)}
+  }
+  const span=m=>{const s=m.levels[0].source,lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];m.p.forEach((v,i)=>{const x=v*s.scale+s.center[i%3];lo[i%3]=Math.min(lo[i%3],x);hi[i%3]=Math.max(hi[i%3],x)});return [...lo,...hi].map(v=>+v.toFixed(4)).join()};
+  const worldOf=(m,v)=>[0,1,2].map(k=>m.p[3*v+k]*m.levels[0].source.scale+m.levels[0].source.center[k]);
+  // Our own files come home: places in meters, names, paint, and the rest pose of a rig.
+  const home=importFBX(MODEL_FORMATS.fbx.write(still,{base:[1,1,1]}));check(home.levels[0].partNames.join()==='Body,Lid · é'&&home.faces.length===still.faces.length&&span(home)===span(still),'a still scene returns: '+span(home));
+  check([...home.paint.slice(0,4)].join()==='200,40,10,255'&&!home.notes.length,'with its paint');
+  const fox=inkDancer(true),rest=importFBX(MODEL_FORMATS.fbx.write(fox,{base:[1,1,1]}));check(rest.faces.length===fox.faces.length&&rest.weights.length===fox.weights.length&&[...Array(400).keys()].every(i=>{const v=i*80;return worldOf(rest,v).every((x,k)=>Math.abs(x-fox.p[3*v+k])<1e-5)}),'a rig returns in its rest pose');check(rest.notes[0].includes('animated GLB'),'and says where its motion lives');
+  // Text files, with everything their writers like to do: comments, wrapped
+  // lists, inches, Z up, pivots, a mirrored scale, quads and one material each.
+  const text=(more='',settings='')=>`; FBX 7.4.0 project file
+FBXHeaderExtension:  {
+	FBXVersion: 7400
+}
+GlobalSettings:  {
+	Properties70:  {
+		P: "UpAxis", "int", "Integer", "",2
+		P: "FrontAxis", "int", "Integer", "",1
+		P: "FrontAxisSign", "int", "Integer", "",-1
+		P: "CoordAxis", "int", "Integer", "",0
+		P: "UnitScaleFactor", "double", "Number", "",2.54
+	}
+}
+Objects:  {
+	Geometry: 9007199254740993, "Geometry::", "Mesh" { ; a card, 2 x 1
+		Vertices: *12 {
+			a: 0,0,0,2,0,0,
+2,0,1,0,0,1 ; inches
+		}
+		PolygonVertexIndex: *4 {
+			a: 0,1,2,-4
+		}
+		LayerElementMaterial: 0 {
+			MappingInformationType: "AllSame"
+			ReferenceInformationType: "IndexToDirect"
+			Materials: *1 {
+				a: 0
+			}
+		}
+	}
+	Model: 11, "Model::Card &quot;A&quot;", "Mesh" {
+		Properties70:  {
+			P: "RotationActive", "bool", "", "",1
+			P: "RotationPivot", "Vector3D", "Vector", "",2,0,0
+			P: "Lcl Translation", "Lcl Translation", "", "A",10,0,0
+			P: "Lcl Rotation", "Lcl Rotation", "", "A",0,-90,0
+			${settings}
+		}
+	}
+	Material: 12, "Material::Red", "" {
+		Properties70:  {
+			P: "DiffuseColor", "Color", "", "A",1,0,0
+		}
+	}${more}
+}
+Connections:  {
+	;Model::Card, Model::RootNode
+	C: "OO",11,0
+	C: "OO",9007199254740993,11
+	C: "OO",12,11
+}
+`;
+  const card=importFBX(new TextEncoder().encode(text()));
+  // Turning about the pivot at x = 2 stands the card up along Z of the file.
+  check(card.faces.length===6&&card.levels[0].partNames[0]==='Card "A"'&&[...card.paint.slice(0,4)].join()==='255,0,0,255','a text file opens: '+card.levels[0].partNames);
+  const inch=.0254,corner=worldOf(card,0);check(near(corner,[12*inch,-2*inch,0])&&near(worldOf(card,1),[12*inch,0,0])&&near(worldOf(card,2),[11*inch,0,0]),'pivot, inches and Z up land right: '+corner);
+  const plain=importFBX(new TextEncoder().encode(text('','P: "RotationSpaceForLimitOnly", "bool", "", "",1\n\t\t\tP: "PreRotation", "Vector3D", "Vector", "",45,45,45')));check(near(worldOf(plain,0),corner),'extra turns meant for limits only are ignored');
+  const flipped=importFBX(new TextEncoder().encode(text('','P: "Lcl Scaling", "Lcl Scaling", "", "A",-1,1,1'))),face=m=>{const [a,b,c]=[0,1,2].map(k=>worldOf(m,m.faces[k])),u=b.map((v,k)=>v-a[k]),w=c.map((v,k)=>v-a[k]);return [u[1]*w[2]-u[2]*w[1],u[2]*w[0]-u[0]*w[2],u[0]*w[1]-u[1]*w[0]]};
+  check(face(card)[2]*face(flipped)[2]>0,'a mirrored object keeps its outside out');
+  // The older text layout: names instead of numbers, meshes inside their objects.
+  const old=importFBX(new TextEncoder().encode(`; FBX 6.1.0 project file
+FBXHeaderExtension:  {
+    FBXVersion: 6100
+}
+Objects:  {
+    Model: "Model::Tile", "Mesh" {
+        Properties60:  {
+            Property: "Lcl Translation", "Lcl Translation", "A+",0,100,0
+            Property: "Lcl Scaling", "Lcl Scaling", "A+",2,2,2
+        }
+        Vertices: -50,0,-50,50,0,-50
+        ,50,0,50,-50,0,50
+        PolygonVertexIndex: 0,3,2,-2
+        LayerElementColor: 0 {
+            MappingInformationType: "ByPolygonVertex"
+            ReferenceInformationType: "Direct"
+            Colors: 0,1,0,1,0,1,0,1,0,1,0,1,0,1,0,1
+        }
+    }
+}
+Connections:  {
+    Connect: "OO", "Model::Tile", "Model::Scene"
+}
+`));check(span(old)==='-1,1,-1,1,1,1'&&old.levels[0].partNames[0]==='Tile'&&[...old.paint.slice(0,3)].join()==='0,255,0','version 6.1 opens: '+span(old));
+  const refuse=(source,words)=>{let said='';try{importFBX(typeof source==='string'?new TextEncoder().encode(source):source)}catch(e){said=e.message}check(said.includes(words),`explains "${words}": ${said}`)};
+  refuse(text().replace('7400','5800'),'Save it again as FBX 2009');refuse(text().replace('Geometry: 9','Curve: 9'),'no polygon meshes');refuse(text().replace('0,1,2,-4','0,1,7,-4'),'does not exist');refuse('hello','FBX');
+  refuse(new Uint8Array(MODEL_FORMATS.fbx.write(still,{base:[1,1,1]})).slice(0,9000),'truncated');
   document.documentElement.dataset.fbx=facts.join('\n')+`\n${checks} checks`;document.title='PASS';
-}catch(error){document.title='FAIL';document.body.textContent=error.stack}
+}catch(error){document.title='FAIL';document.body.textContent=error.stack}})();
 </script>

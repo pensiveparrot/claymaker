@@ -27,7 +27,7 @@ def call(tool, **arguments):
 # Some programs store Z as up in these formats, or turn the model on export.
 TURNS = [lambda t: t, lambda t: np.stack([t[..., 0], t[..., 2], -t[..., 1]], -1)]
 for path in sorted((OUT/'returned').glob('*/*/model.*')):
-    if path.suffix not in ('.glb', '.obj', '.ply', '.stl', '.off'):
+    if path.suffix not in ('.glb', '.fbx', '.obj', '.ply', '.stl', '.off'):
         continue
     program, subject = path.parts[-3:-1]
     name = f'{program}-{subject}{path.suffix}'.replace(' ', '-')

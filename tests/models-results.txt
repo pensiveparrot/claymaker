@@ -526,5 +526,168 @@ Three.js painted Z roll under X tilt: 120 poses x 3 vertices; max error 8.459286
 Three.js Linear: 4 samples; 240 evaluations; max error 0.0000014039238447338676 degrees
 Three.js Hold: 4 samples; 240 evaluations; max error 5.662111277615622e-7 degrees
 Additional generated Ink figurine: 341360 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 5.9105e-8
-Programs that signed their files: Blender 70, MeshLab 53, COLLADA2GLTF and obj2gltf 9, Rhino 6, Maya 6, Unity 6, VTK 5, Stanford zipper 3, Assimp 2, JglTF 2, Open Cascade 1, MilkShape 3D 1, three.js 1, trueSpace 1; 296 unsigned
-460 models; 2300 geometry comparisons; 2 expected rejections. PASS
+662affba7f49/blender_279_default_6100_ascii.fbx: 80577 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 7.8e-8 of the size
+db93866edd66/blender_279_default_7400_binary.fbx: 25932 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 1; largest difference 2.1e-7 of the size
+7adab361044b/blender_279_nested_meshes_7400_binary.fbx: 16316 bytes; 29 points; 40 triangles; 4 names; matches its own program's OBJ, units x 100; largest difference 1.4e-8 of the size
+84bc088feb08/blender_282_suzanne_7400_binary.fbx: 32236 bytes; 507 points; 968 triangles; 1 name; matches its own program's OBJ, units x 1; largest difference 2.7e-7 of the size
+5ffcc857b2c4/blender_282_suzanne_and_transform_7400_binary.fbx: 55020 bytes; 1014 points; 1936 triangles; 2 names; matches its own program's OBJ, units x 1; largest difference 1.8e-7 of the size
+537700c73706/blender_293_half_skinned_7400_binary.fbx: 15740 bytes; 4 points; 2 triangles; 1 name; matches its own program's OBJ, units x 1; largest difference 4.9e-8 of the size
+825abc205df1/blender_293_instancing_7400_binary.fbx: 36684 bytes; 4056 points; 7744 triangles; 8 names; matches its own program's OBJ, units x 1; largest difference 1.0e-7 of the size
+e917f88d7b3a/blender_331_static_blend_shape_7400_binary.fbx: 17004 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 1; largest difference 1.6e-7 of the size
+21215a9fc93e/blender_340_mirrored_normals_7400_binary.fbx: 37468 bytes; 549 points; 968 triangles; 2 names; matches its own program's OBJ, units x 1; largest difference 2.6e-7 of the size
+86cbc4ccdffe/blender_340_y_up_7400_binary.fbx: 28956 bytes; 17 points; 26 triangles; 2 names; matches its own program's OBJ, Z up, units x 1; largest difference 2.3e-7 of the size
+13ac177c8c4b/casegen_rotation_order_7500_ascii.fbx: 92006 bytes; 1248 points; 1872 triangles; 156 names; matches its own program's OBJ, units x 100; largest difference 2.4e-8 of the size
+133975bb37ca/casegen_rotation_order_7500_binary.fbx: 141296 bytes; 1248 points; 1872 triangles; 156 names; matches its own program's OBJ, units x 100; largest difference 2.4e-8 of the size
+e0e326776df2/casegen_rotation_space_7500_ascii.fbx: 77758 bytes; 960 points; 1440 triangles; 120 names; matches its own program's OBJ, units x 100; largest difference 2.3e-8 of the size
+f218ea5d15b0/casegen_rotation_space_7500_binary.fbx: 120032 bytes; 960 points; 1440 triangles; 120 names; matches its own program's OBJ, units x 100; largest difference 2.3e-8 of the size
+3af6e6c6cb1f/max2009_blob_6100_ascii.fbx: 378846 bytes; 1792 points; 832 triangles; 17 names, paint; matches its own program's OBJ, Z up, units x 39.37; largest difference 5.4e-7 of the size
+01cca499b332/max2009_blob_6100_binary.fbx: 300320 bytes; 1792 points; 832 triangles; 17 names, paint; matches its own program's OBJ, Z up, units x 39.37; largest difference 5.4e-7 of the size
+df91bfaf461e/max_geometry_transform_6100_ascii.fbx: 14614 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, Z up, units x 39.37; largest difference 2.6e-8 of the size
+11f369603c04/max_geometry_transform_6100_binary.fbx: 23888 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, Z up, units x 39.37; largest difference 2.6e-8 of the size
+c7ed32028f47/max_geometry_transform_7700_ascii.fbx: 13275 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, Z up, units x 39.37; largest difference 2.6e-8 of the size
+b19a4895d53d/max_geometry_transform_7700_binary.fbx: 23504 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, Z up, units x 39.37; largest difference 2.6e-8 of the size
+327ec3edd354/max_geometry_transform_instances_6100_ascii.fbx: 24551 bytes; 32 points; 48 triangles; 4 names; matches its own program's OBJ, Z up, units x 39.37; largest difference 1.8e-8 of the size
+0be3e3f78aef/max_geometry_transform_instances_6100_binary.fbx: 39888 bytes; 32 points; 48 triangles; 4 names; matches its own program's OBJ, Z up, units x 39.37; largest difference 1.8e-8 of the size
+21aca91bf854/max_geometry_transform_instances_7700_ascii.fbx: 13188 bytes; 32 points; 48 triangles; 4 names; matches its own program's OBJ, Z up, units x 39.37; largest difference 1.8e-8 of the size
+adad8cb684b1/max_geometry_transform_instances_7700_binary.fbx: 22400 bytes; 32 points; 48 triangles; 4 names; matches its own program's OBJ, Z up, units x 39.37; largest difference 1.8e-8 of the size
+854c73b98032/max_geometry_transform_order_7700_ascii.fbx: 12378 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, Z up, units x 39.37; largest difference 2.4e-8 of the size
+27da1b892a6a/maya_advanced_skinned_pivot_6100_ascii.fbx: 28769 bytes; 20 points; 36 triangles; 1 name; matches its own program's OBJ, units x 99.99; largest difference 0.00062 of the size
+288d5586b718/maya_advanced_skinned_pivot_6100_binary.fbx: 45632 bytes; 20 points; 36 triangles; 1 name; matches its own program's OBJ, units x 99.99; largest difference 0.00062 of the size
+3a318806ac89/maya_advanced_skinned_pivot_7700_ascii.fbx: 23359 bytes; 20 points; 36 triangles; 1 name; matches its own program's OBJ, units x 99.99; largest difference 0.00062 of the size
+b7face7779a1/maya_advanced_skinned_pivot_7700_binary.fbx: 35728 bytes; 20 points; 36 triangles; 1 name; matches its own program's OBJ, units x 99.99; largest difference 0.00062 of the size
+d4c5b3ad8045/maya_anim_layers_over_acc_orders_7500_ascii.fbx: 110426 bytes; 48 points; 72 triangles; 6 names; matches its own program's OBJ, units x 100; largest difference 9.6e-8 of the size
+acee0bae27b8/maya_anim_layers_over_acc_orders_7500_binary.fbx: 131680 bytes; 48 points; 72 triangles; 6 names; matches its own program's OBJ, units x 100; largest difference 9.6e-8 of the size
+f4c7925ab171/maya_axes_7700_ascii.fbx: 68315 bytes; 128 points; 220 triangles; 6 names, paint; matches its own program's OBJ, units x 100; largest difference 2.9e-8 of the size
+b11e715fc1fd/maya_child_pivots_6100_ascii.fbx: 29071 bytes; 24 points; 36 triangles; 3 names; matches its own program's OBJ, units x 100; largest difference 5.9e-8 of the size
+b9de04481eb9/maya_child_pivots_7700_ascii.fbx: 43736 bytes; 24 points; 36 triangles; 3 names; matches its own program's OBJ, units x 100; largest difference 5.9e-8 of the size
+4e1ec3f89735/maya_cube_6100_ascii.fbx: 12069 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+2917bf0fd29c/maya_cube_6100_binary.fbx: 20096 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+631de3ea068c/maya_cube_7100_ascii.fbx: 13396 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+0d5a892c4f4e/maya_cube_7100_binary.fbx: 19472 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+718cb857b85c/maya_cube_7400_ascii.fbx: 13640 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+4c827bcdfd01/maya_cube_7400_binary.fbx: 20144 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+00a26466be67/maya_cube_7500_ascii.fbx: 13640 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+d80844d7978f/maya_cube_7500_binary.fbx: 24560 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+d28ca9719331/maya_cube_big_endian_6100_binary.fbx: 17628 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+7eff55070451/maya_cube_big_endian_7100_binary.fbx: 19468 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+ae57b3039746/maya_cube_big_endian_7400_binary.fbx: 20156 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+b926696d1d8e/maya_cube_big_endian_7500_binary.fbx: 24572 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+6f452e24ddb0/maya_equal_pivot_7700_ascii.fbx: 15396 bytes; 12 points; 16 triangles; 2 names; matches its own program's OBJ, units x 100; largest difference 9.6e-8 of the size
+56aaac06688d/maya_equal_pivot_scale_7700_ascii.fbx: 42976 bytes; 20 points; 28 triangles; 3 names; matches its own program's OBJ, units x 100; largest difference 1.1e-7 of the size
+c31266db9c7d/maya_instanced_pivots_7700_ascii.fbx: 15300 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, units x 100; largest difference 1.3e-7 of the size
+30145ed1c722/maya_mixed_inherit_mode_7700_ascii.fbx: 154746 bytes; 138 points; 272 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 3.8e-8 of the size
+c01140f3d5b2/maya_null_pivots_6100_ascii.fbx: 28224 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 5.9e-16 of the size
+00843b715b83/maya_null_pivots_6100_binary.fbx: 41920 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 5.9e-16 of the size
+35925e625099/maya_null_pivots_7700_ascii.fbx: 36429 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 5.9e-16 of the size
+7c0778475802/maya_null_pivots_7700_binary.fbx: 48832 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 5.9e-16 of the size
+643fb6461902/maya_parented_cubes_7500_ascii.fbx: 16102 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, units x 100; largest difference 1.6e-7 of the size
+33ecaf7518fa/maya_pivot_offset_6100_ascii.fbx: 40528 bytes; 32 points; 48 triangles; 4 names; matches its own program's OBJ, units x 100; largest difference 1.1e-16 of the size
+7758b529d086/maya_pivot_offset_6100_binary.fbx: 62192 bytes; 32 points; 48 triangles; 4 names; matches its own program's OBJ, units x 100; largest difference 1.1e-16 of the size
+5216b91e87a6/maya_pivot_offset_7700_ascii.fbx: 57956 bytes; 32 points; 48 triangles; 4 names; matches its own program's OBJ, units x 100; largest difference 1.1e-16 of the size
+4fcba4c2f21b/maya_pivot_offset_7700_binary.fbx: 74656 bytes; 32 points; 48 triangles; 4 names; matches its own program's OBJ, units x 100; largest difference 1.1e-16 of the size
+c538222d85ca/maya_pivots_6100_ascii.fbx: 12087 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0000013 of the size
+636cf0b7d877/maya_pivots_6100_binary.fbx: 20096 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0000013 of the size
+6bedb4ebb449/maya_pivots_7500_ascii.fbx: 13925 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0000013 of the size
+7c4c69ec1c25/maya_pivots_7500_binary.fbx: 25072 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0000013 of the size
+bc5f284e9a51/maya_poses_7700_ascii.fbx: 37713 bytes; 36 points; 64 triangles; 2 names; matches its own program's OBJ, units x 99.97; largest difference 0.00028 of the size
+3537a01f38da/maya_post_rotate_order_6100_ascii.fbx: 31744 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, units x 100; largest difference 1.8e-7 of the size
+fb0e02ceb85a/maya_post_rotate_order_6100_binary.fbx: 33024 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, units x 100; largest difference 1.8e-7 of the size
+a2f918ee55d1/maya_post_rotate_order_7500_ascii.fbx: 29598 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, units x 100; largest difference 1.8e-7 of the size
+5226bb97a82b/maya_post_rotate_order_7500_binary.fbx: 35280 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, units x 100; largest difference 1.8e-7 of the size
+21ceb5cfd5ac/maya_rotation_order_6100_ascii.fbx: 52089 bytes; 24 points; 24 triangles; 6 names; matches its own program's OBJ, units x 100; largest difference 6.2e-8 of the size
+c7b98befad5e/maya_rotation_order_6100_binary.fbx: 64848 bytes; 24 points; 24 triangles; 6 names; matches its own program's OBJ, units x 100; largest difference 6.2e-8 of the size
+806c2c71feaf/maya_rotation_order_7500_ascii.fbx: 38570 bytes; 24 points; 24 triangles; 6 names; matches its own program's OBJ, units x 100; largest difference 6.2e-8 of the size
+78ad2c351167/maya_rotation_order_7500_binary.fbx: 53472 bytes; 24 points; 24 triangles; 6 names; matches its own program's OBJ, units x 100; largest difference 6.2e-8 of the size
+4d22cb0318c1/maya_skinned_pivot_7700_ascii.fbx: 17113 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 2.6e-16 of the size
+67c3c3605b15/maya_split_pivot_6100_ascii.fbx: 24764 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, units x 100; largest difference 9.1e-17 of the size
+bdd03504d0dd/maya_split_pivot_6100_binary.fbx: 37296 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, units x 100; largest difference 9.1e-17 of the size
+83b765b999e1/maya_split_pivot_7700_ascii.fbx: 31074 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, units x 100; largest difference 9.1e-17 of the size
+ffc87bca8eed/maya_split_pivot_7700_binary.fbx: 43840 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, units x 100; largest difference 9.1e-17 of the size
+eb296588d192/maya_zero_scale_pivot_6100_ascii.fbx: 61611 bytes; 64 points; 96 triangles; 8 names; matches its own program's OBJ, units x 100; largest difference 2.2e-8 of the size
+cbac6e2cf1b8/maya_zero_scale_pivot_6100_binary.fbx: 94896 bytes; 64 points; 96 triangles; 8 names; matches its own program's OBJ, units x 100; largest difference 2.2e-8 of the size
+e4a032bc48c0/maya_zero_scale_pivot_7700_ascii.fbx: 66872 bytes; 64 points; 96 triangles; 8 names; matches its own program's OBJ, units x 100; largest difference 2.2e-8 of the size
+c62c638728ee/maya_zero_scale_pivot_7700_binary.fbx: 91424 bytes; 64 points; 96 triangles; 8 names; matches its own program's OBJ, units x 100; largest difference 2.2e-8 of the size
+4c9d7fd82a9f/motionbuilder7_cube_6000_ascii.fbx: 88140 bytes; 24 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+4304a491a18c/motionbuilder7_cube_6000_binary.fbx: 100640 bytes; 24 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+f927cccfbbd6/motionbuilder_cube_7700_ascii.fbx: 70665 bytes; 24 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+ff46a18ac619/motionbuilder_cube_7700_binary.fbx: 118832 bytes; 24 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+ce1b6168a4ad/motionbuilder_pivot_7700_ascii.fbx: 38612 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 2.3e-7 of the size
+6d195906081e/motionbuilder_sausage_rrss_7700_ascii.fbx: 156921 bytes; 290 points; 576 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 7.6e-8 of the size
+3b3e5a423fd6/motionbuilder_sausage_rrss_7700_binary.fbx: 147792 bytes; 290 points; 576 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 7.6e-8 of the size
+ee9f8306f0b4/revit_wall_square_7700_binary.fbx: 88128 bytes; 70 points; 88 triangles; 3 names; matches its own program's OBJ, units x 100; largest difference 5.6e-9 of the size
+93a407cd550c/synthetic_color_suzanne_7500_binary.fbx: 47888 bytes; 507 points; 968 triangles; 1 name, paint; matches its own program's OBJ, units x 100; largest difference 3.1e-8 of the size
+bb7edea2695f/synthetic_comment_cube_7500_ascii.fbx: 13834 bytes; 8 points; 12 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+22781b411934/synthetic_direct_by_polygon_7700_ascii.fbx: 11962 bytes; 6 points; 4 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+ed4b5a028417/synthetic_geometric_squish_7500_ascii.fbx: 20161 bytes; 58 points; 112 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 2.8e-7 of the size
+e6689fdc06f4/synthetic_geometric_transform_7500_ascii.fbx: 16322 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, units x 100; largest difference 7.8e-8 of the size
+1224ff6857a7/synthetic_geometry_transform_inherit_mode_7700_ascii.fbx: 12963 bytes; 24 points; 36 triangles; 3 names; matches its own program's OBJ, Z up, units x 39.37; largest difference 2.2e-8 of the size
+d3d7b4cb6796/synthetic_pre_post_rotate_7500_ascii.fbx: 29720 bytes; 16 points; 24 triangles; 2 names; matches its own program's OBJ, units x 100; largest difference 2.2e-7 of the size
+e1fd3f9e602b/synthetic_vertex_gaps_7700_ascii.fbx: 12252 bytes; 4 points; 2 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 0.0 of the size
+b4c2b14d7938/zbrush_cut_sphere_7500_ascii.fbx: 39885 bytes; 172 points; 340 triangles; 1 name; matches its own program's OBJ, units x 100; largest difference 2.2e-8 of the size
+a958f63c117e/zbrush_d20_6100_ascii.fbx: 28150 bytes; 26 points; 44 triangles; 2 names, paint; matches its own program's OBJ, units x 100; largest difference 1.3e-7 of the size
+562f4b172485/zbrush_d20_6100_binary.fbx: 43392 bytes; 26 points; 44 triangles; 2 names, paint; matches its own program's OBJ, units x 100; largest difference 1.3e-7 of the size
+f01e42f3cdbe/zbrush_d20_7500_ascii.fbx: 29714 bytes; 26 points; 44 triangles; 2 names, paint; matches its own program's OBJ, units x 100; largest difference 1.3e-7 of the size
+e81f362902d2/zbrush_d20_7500_binary.fbx: 43744 bytes; 26 points; 44 triangles; 2 names, paint; matches its own program's OBJ, units x 100; largest difference 1.3e-7 of the size
+a162502a9f6c/zbrush_d20_selection_set_6100_ascii.fbx: 40328 bytes; 26 points; 44 triangles; 2 names, paint; matches its own program's OBJ, units x 100; largest difference 1.3e-7 of the size
+3fa799e80ce7/zbrush_d20_selection_set_6100_binary.fbx: 59696 bytes; 26 points; 44 triangles; 2 names, paint; matches its own program's OBJ, units x 100; largest difference 1.3e-7 of the size
+5dadc5cb9380/zbrush_d20_selection_set_7500_ascii.fbx: 40920 bytes; 26 points; 44 triangles; 2 names, paint; matches its own program's OBJ, units x 100; largest difference 1.3e-7 of the size
+725d98f6cf58/zbrush_d20_selection_set_7500_binary.fbx: 58080 bytes; 26 points; 44 triangles; 2 names, paint; matches its own program's OBJ, units x 100; largest difference 1.3e-7 of the size
+b9a0fd4ee7f6/zbrush_vertex_color_7500_ascii.fbx: 17593 bytes; 6 points; 8 triangles; 1 name, paint; matches its own program's OBJ, units x 100; largest difference 2.7e-9 of the size
+82256c80b0ed/COLLADA.fbx: 729050 bytes; 3370 points; 6722 triangles; 2 names, paint; matches the extent in Three.js, units x 100; largest difference 3.1e-9 of the size
+bc98943eec37/Cinema4D.fbx: 83017 bytes; 707 points; 1296 triangles; 3 names; matches the extent in Three.js, units x 1; largest difference 4.0e-9 of the size
+e5098dac6127/ConcavePolygon.fbx: 12793 bytes; 64 points; 64 triangles; 1 name, paint; matches the extent in Three.js, units x 1; largest difference 5.1e-8 of the size
+8e04861fddc5/Granate.fbx: 69961 bytes; 254 points; 376 triangles; 2 names; matches the extent in Three.js, units x 100; largest difference 2.9e-8 of the size
+4a6cbdde2c96/cube_with_2UVs.fbx: 14697 bytes; 8 points; 12 triangles; 1 name, paint; matches the extent in Three.js, Z up, units x 39.37; largest difference 0.0 of the size
+812da069655b/duck.fbx: 294935 bytes; 2108 points; 4212 triangles; 1 name; matches the extent in Three.js, units x 100; largest difference 7.9e-9 of the size
+c3f3d76b708c/jeep1.fbx: 344077 bytes; 1948 points; 2032 triangles; 7 names; matches the extent in Three.js, units x 100; largest difference 9.3e-9 of the size
+adc9308aa54f/kwxport_test_vcolors.fbx: 19229 bytes; 8 points; 12 triangles; 1 name, paint; matches the extent in Three.js, Z up, units x 39.37; largest difference 2.2e-8 of the size
+0a460128f787/mar_rifle.fbx: 126458 bytes; 756 points; 572 triangles; 1 name, paint; matches the extent in Three.js, units x 100; largest difference 4.2e-9 of the size
+cff11256bb6a/mp5_sil.fbx: 90003 bytes; 528 points; 366 triangles; 1 name; matches the extent in Three.js, units x 100; largest difference 5.3e-9 of the size
+561f851c46e1/COLLADA.fbx: 194240 bytes; 3370 points; 6722 triangles; 2 names, paint; matches the extent in Three.js, units x 100; largest difference 3.1e-9 of the size
+5253b18b9b2b/Cinema4D.fbx: 38800 bytes; 707 points; 1296 triangles; 3 names; matches the extent in Three.js, units x 1; largest difference 4.0e-9 of the size
+3367bb5d149d/ConcavePolygon.fbx: 16480 bytes; 64 points; 64 triangles; 1 name, paint; matches the extent in Three.js, units x 1; largest difference 5.1e-8 of the size
+fdf0501a3867/Granate.fbx: 42992 bytes; 254 points; 376 triangles; 2 names; matches the extent in Three.js, units x 100; largest difference 2.9e-8 of the size
+ade9dc96f077/anims_with_full_rotations_between_keys.fbx: 368592 bytes; 1536 points; 768 triangles; 64 names; matches the extent in Three.js, Z up, units x 1; largest difference 1.7e-10 of the size
+58a71c20aa3d/cube_with_2UVs.fbx: 20016 bytes; 8 points; 12 triangles; 1 name, paint; matches the extent in Three.js, Z up, units x 39.37; largest difference 0.0 of the size
+7cd4d89b1f70/duck.fbx: 960528 bytes; 2108 points; 4212 triangles; 1 name, pictures; matches the extent in Three.js, units x 100; largest difference 7.9e-9 of the size
+396a0822b580/jeep1.fbx: 155792 bytes; 1948 points; 2032 triangles; 7 names, pictures; matches the extent in Three.js, units x 100; largest difference 9.3e-9 of the size
+172e83f9b2e9/kwxport_test_vcolors.fbx: 617536 bytes; 8 points; 12 triangles; 1 name, paint; matches the extent in Three.js, Z up, units x 39.37; largest difference 2.2e-8 of the size
+3bf539d8065c/mar_rifle.fbx: 247184 bytes; 756 points; 572 triangles; 1 name, pictures; matches the extent in Three.js, units x 100; largest difference 4.2e-9 of the size
+c509c5be7a5a/mp5_sil.fbx: 237680 bytes; 528 points; 366 triangles; 1 name, pictures; matches the extent in Three.js, units x 100; largest difference 5.3e-9 of the size
+c291becf34fc/multiple_animations_test.fbx: 34576 bytes; 8 points; 12 triangles; 1 name; matches the extent in Three.js, units x 1; largest difference 2.2e-9 of the size
+eb4d07ccc536/animation_with_skeleton.fbx: 195420 bytes; 1058 points; 2112 triangles; 1 name; matches the extent in Three.js, units x 100; largest difference 0.00082 of the size
+924eb76d8d03/boxWithCompressedCTypeArray.FBX: 13824 bytes; 8 points; 12 triangles; 1 name; matches the extent in Three.js, units x 100; largest difference 1.1e-14 of the size
+168f431efd75/boxWithUncompressedCTypeArray.FBX: 26021 bytes; 8 points; 12 triangles; 1 name; matches the extent in Three.js, units x 100; largest difference 1.1e-14 of the size
+38c555e3c135/box_orphant_embedded_texture.fbx: 36622 bytes; 8 points; 12 triangles; 1 name, paint; matches the extent in Three.js, units x 1; largest difference 1.6e-14 of the size
+98aca32e26f1/close_to_identity_transforms.fbx: 88301 bytes; 220 points; 420 triangles; 3 names, paint; matches the extent in Three.js, units x 1; largest difference 5.5e-9 of the size
+6e042e26c8c2/cubes_nonames.fbx: 88009 bytes; 220 points; 420 triangles; 0 names, paint; matches the extent in Three.js, units x 100; largest difference 8.2e-9 of the size
+b0cfc3d7b6e8/cubes_with_mirroring_and_pivot.fbx: 88496 bytes; 220 points; 420 triangles; 3 names, paint; matches the extent in Three.js, units x 1; largest difference 8.6e-9 of the size
+1070eab19a0a/cubes_with_names.fbx: 88127 bytes; 220 points; 420 triangles; 3 names, paint; matches the extent in Three.js, units x 100; largest difference 8.2e-9 of the size
+4f2910bffaad/cubes_with_outofrange_float.fbx: 88069 bytes; 220 points; 420 triangles; 0 names, paint; matches the extent in Three.js, units x 100; largest difference 8.2e-9 of the size
+88ce2946d940/box.FBX: 602377 bytes; 8 points; 12 triangles; 1 name; matches the extent in Three.js, Z up, units x 1; largest difference 0.0 of the size
+9dabf90a6fbf/box_embedded_texture_fragmented.fbx: 1314403 bytes; 8 points; 12 triangles; 1 name, paint; matches the extent in Three.js, units x 1; largest difference 1.6e-14 of the size
+4f5bd73d796e/embedded_double_uv.fbx: 1635 bytes; 3 points; 1 triangles; 1 name; matches the extent in Three.js, units x 100; largest difference 0.0 of the size
+93b0c72a2460/embedded_float_uv.fbx: 1619 bytes; 3 points; 1 triangles; 1 name; matches the extent in Three.js, units x 100; largest difference 0.0 of the size
+6068d5d17f08/embedded_integer_uv.fbx: 1619 bytes; 3 points; 1 triangles; 1 name; matches the extent in Three.js, units x 100; largest difference 0.0 of the size
+6b84e4a53434/embedded_invalid_uv.fbx: 1625 bytes; 3 points; 1 triangles; 1 name; matches the extent in Three.js, units x 100; largest difference 0.0 of the size
+19b6da4e99a0/embedded_override_uv.fbx: 1825 bytes; 3 points; 1 triangles; 1 name; matches the extent in Three.js, units x 100; largest difference 0.0 of the size
+4baae0f0f176/global_settings.fbx: 57596 bytes; 680 points; 1352 triangles; 2 names, paint; matches the extent in Three.js, units x 0.2; largest difference 3.1e-9 of the size
+1f15e2f0e0b6/huesitos.fbx: 111564 bytes; 62 points; 120 triangles; 1 name, paint; matches the extent in Three.js, units x 100; largest difference 5.2e-8 of the size
+4b259489329f/maxPbrMaterial_metalRough.fbx: 20439 bytes; 8 points; 12 triangles; 1 name, paint; matches the extent in Three.js, units x 1; largest difference 8.4e-9 of the size
+3617267c212f/maxPbrMaterial_specGloss.fbx: 20439 bytes; 8 points; 12 triangles; 1 name, paint; matches the extent in Three.js, units x 1; largest difference 8.4e-9 of the size
+49bb59603b07/phong_cube.fbx: 17084 bytes; 8 points; 12 triangles; 1 name, paint; matches the extent in Three.js, units x 100; largest difference 0.0 of the size
+37ca4979dec3/spider.fbx: 123292 bytes; 762 points; 1368 triangles; 19 names, paint; matches the extent in Three.js, units x 100; largest difference 4.4e-9 of the size
+a2dc2123f496/Head_69.fbx: 2082668 bytes; 36346 points; 71981 triangles; 1 name, paint; matches the extent in Three.js, units x 100; largest difference 1.3e-8 of the size
+ef6783a6a39b/RotationTest.fbx: 19228 bytes; 8 points; 12 triangles; 1 name; matches the extent in Three.js, units x 100; largest difference 3.1e-9 of the size
+b9003ee562c8/Samba-Dancing.fbx: 3681360 bytes; 27850 points; 55320 triangles; 2 names, paint; matches the extent in Three.js, units x 100; largest difference 1.1e-8 of the size
+75588ca4acd1/ball_anims_asc_2018.fbx: 122821 bytes; 382 points; 760 triangles; 1 name; matches the extent in Three.js, units x 100; largest difference 1.4e-14 of the size
+fc221e730c8a/exampleWindow.fbx: 70560 bytes; 24 points; 44 triangles; 1 name, paint; matches the extent in Three.js, units x 100; largest difference 1.2e-8 of the size
+062bfc75d03a/mixamo.fbx: 3080384 bytes; 24746 points; 49112 triangles; 2 names, paint; matches the extent in Three.js, units x 100; largest difference 7.0e-10 of the size
+e233cfc62c7a/monkey.fbx: 44892 bytes; 511 points; 970 triangles; 1 name; matches the extent in Three.js, units x 100; largest difference 1.7e-9 of the size
+3294f5192344/monkey_embedded_texture.fbx: 319516 bytes; 511 points; 970 triangles; 1 name, pictures; matches the extent in Three.js, units x 100; largest difference 1.7e-9 of the size
+73e25274d6e2/morph-translation.fbx: 759424 bytes; 7611 points; 14702 triangles; 9 names, paint, pictures; matches the extent in Three.js, units x 100; largest difference 3.3e-9 of the size
+8a3d7775324f/morph_test.fbx: 16556 bytes; 8 points; 12 triangles; 1 name; matches the extent in Three.js, units x 100; largest difference 9.9e-9 of the size
+d93bc888e6bd/stanford-bunny.fbx: 8067084 bytes; 15258 points; 30338 triangles; 1 name, paint; matches the extent in Three.js, units x 100; largest difference 6.4e-9 of the size
+c0c2d4a07aae/vCube.fbx: 12460 bytes; 24 points; 12 triangles; 1 name, paint; matches the extent in Three.js, units x 100; largest difference 3.1e-9 of the size
+Programs that signed their files: Blender 90, Maya 78, MeshLab 53, 3ds Max 18, ZBrush 10, COLLADA2GLTF and obj2gltf 9, MotionBuilder 7, Rhino 6, Unity 6, VTK 5, Stanford zipper 3, Assimp 2, JglTF 2, Cinema 4D 2, Mixamo 2, Open Cascade 1, MilkShape 3D 1, three.js 1, trueSpace 1, Revit 1; 327 unsigned
+460 models; 2300 geometry comparisons; 2 expected rejections; 163 of 163 FBX files. PASS

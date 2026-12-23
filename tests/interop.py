@@ -49,13 +49,18 @@ CACHE.mkdir(exist_ok=True)
 AUTHORS = {'Blender': 'blender', 'MeshLab': 'vcg|meshlab', 'Maya': 'maya|uses centimeters as units', '3ds Max': '3ds ?max|max2obj|guruware',
     'Rhino': 'rhino', 'Unity': 'gltf tools for unity|unigltf', 'three.js': r'three\.gltfexporter', 'trueSpace': 'truespace',
     'MilkShape 3D': 'milkshape', 'Stanford zipper': 'zipper|plyop', 'Open Cascade': 'open ?cascade|_occ', 'VTK': r'\bvtk\b|visualization toolkit',
-    'Assimp': 'assimp|open asset import', 'COLLADA2GLTF and obj2gltf': 'collada2gltf|obj2gltf', 'JglTF': 'jgltf', 'Khronos tools': 'khronos'}
+    'Assimp': 'assimp|open asset import', 'COLLADA2GLTF and obj2gltf': 'collada2gltf|obj2gltf', 'JglTF': 'jgltf', 'Khronos tools': 'khronos',
+    'MotionBuilder': 'motionbuilder', 'ZBrush': 'zbrush', 'Revit': 'revit', 'Mixamo': 'mixamo', 'Cinema 4D': 'cinema ?4d'}
 
 
 def author(name, data):
     """Name the program from the text its exporter leaves: a glTF generator, an STL header or a comment."""
     head = data[:4096]
-    if name.endswith('.glb'):
+    if name.endswith('.fbx'):
+        # FBX names the program in its header. Many samples carry it in their own name.
+        at = data.find(b'ApplicationName')
+        head = data[at:at + 110] + b' ' + re.sub(r'.*/max', '3ds max ', name).encode()
+    elif name.endswith('.glb'):
         head = json.dumps(json.loads(data[20:20 + int.from_bytes(data[12:16], 'little')]).get('asset', {})).encode()
     elif name.endswith('.ply'):
         head = data[:data.find(b'end_header')]
@@ -82,10 +87,13 @@ def corpus(reports, files, written):
                  f"vertices; max normalized error {max(part['rootError'] for part in parts):.3g}")
     lines.append(f"Assimp OFF cross-check: max AssJSON error {max(part['offError'] for part in parts):.3g} vs raw OFF coordinates")
     lines += json.loads(reports['?rigs'])['lines']
+    fbx = json.loads(reports['?fbx'])
+    lines += fbx['lines']
     lines.append('Programs that signed their files: ' + ', '.join(f'{name} {count}' for name, count in programs.most_common())
-                 + f'; {len(files) - programs.total()} unsigned')
-    whole = total('passed') + total('rejected') == len(files) and total('rejected') == 2
-    lines.append(f"{total('passed')} models; {5 * total('passed')} geometry comparisons; {total('rejected')} expected rejections. "
+                 + f'; {len(written) - programs.total()} unsigned')
+    whole = total('passed') + total('rejected') == len(files) and total('rejected') == 2 and fbx['passed'] == fbx['files']
+    lines.append(f"{total('passed')} models; {5 * total('passed')} geometry comparisons; {total('rejected')} expected rejections; "
+                 f"{fbx['passed']} of {fbx['files']} FBX files. "
                  + ('PASS' if whole else 'FAIL'))
     return '\n'.join(lines)
 
@@ -120,7 +128,10 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             sys.exit('Unexpected content: ' + url)
         partial = kept.with_name(digest + '.' + str(id(data)))
         partial.write_bytes(data)
-        partial.replace(kept)
+        try:
+            partial.replace(kept)
+        except PermissionError:
+            partial.unlink()  # Another thread has just stored the same file.
         return data
 
     if not models:
@@ -130,13 +141,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             (temp / clip).write_bytes((ROOT / clip).read_bytes())
         written = {}
 
-        def fixture(record):
+        def fixture(record, signed=True):
             digest, path = record.split()
             # Namespace fixtures by content so e.g. two different bunny.ply
             # downloads never overwrite one another in the temporary server.
-            name = digest[:12] + '/' + Path(path).name
+            name = digest[:12] + '/' + Path(path).name.replace('%20', '-')
             data = download('https://raw.githubusercontent.com/' + path, digest)
-            written[name] = author(name.lower(), data)
+            if signed:
+                written[name] = author(name.lower(), data)
             (temp / name).parent.mkdir(exist_ok=True)
             (temp / name).write_bytes(data)
             return name
@@ -147,6 +159,15 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         if len(files) != len(set(files)):
             sys.exit('Sample filenames collide: references would silently test the same download twice')
         (temp / 'files.json').write_text(json.dumps(files))
+
+        # FBX samples, most with the geometry their own program saved beside them.
+        def sample(record):
+            fields = record.split()
+            fbx = fixture(' '.join(fields[:2]))
+            return [fbx] + ([fixture(' '.join(fields[2:]), signed=False)] if len(fields) > 2 else [])
+        with ThreadPoolExecutor(max_workers=4) as pool:
+            samples = list(pool.map(sample, (ROOT / 'tests/fbx-models.txt').read_text().splitlines()))
+        (temp / 'fbx.json').write_text(json.dumps(samples))
     for package, digest in SCRIPTS.items():
         if models and (package.startswith('babylon') or '/exporters/' in package):
             continue
@@ -158,7 +179,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             data = b'const wasmBinary=Uint8Array.from(atob("' + base64.b64encode(data) + b'"),c=>c.charCodeAt(0));'
         path.write_bytes(data)
         scripts.append(path.name)
-    for path in [ROOT / 'mesh.js', ROOT / 'formats.js', ROOT / 'tree.js', ROOT / 'figure.js', ROOT / 'pose.js', ROOT / 'rig.js', ROOT / 'model.js', ROOT / 'figurine.js', ROOT / 'glb.js', ROOT / 'glb-import.js', ROOT / 'fbx.js', ROOT / ('tests/models.js' if models else 'tests/interop.js')]:
+    for path in [ROOT / 'mesh.js', ROOT / 'formats.js', ROOT / 'tree.js', ROOT / 'figure.js', ROOT / 'pose.js', ROOT / 'rig.js', ROOT / 'model.js', ROOT / 'figurine.js', ROOT / 'glb.js', ROOT / 'glb-import.js', ROOT / 'fbx.js', ROOT / 'fbx-import.js', ROOT / ('tests/models.js' if models else 'tests/interop.js')]:
         (temp / path.name).write_bytes(path.read_bytes())
         scripts.append(path.name)
     # A script that is missing or broken must fail at once, not time out.
@@ -169,7 +190,7 @@ onerror=(text,file,line)=>{fail(`${text} ${file}:${line}`)};
     # --dump-dom can return while GLTFExporter is still writing its Blob.
     # Serve only the disposable fixtures, never the project or browser profile.
     # The corpus runs in independent pages: every other model, and the rigs.
-    done, pages, reports = Event(), ['?0/2', '?1/2', '?rigs'] if models else [''], {}
+    done, pages, reports = Event(), ['?0/2', '?1/2', '?rigs', '?fbx'] if models else [''], {}
 
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *args):
@@ -191,7 +212,7 @@ onerror=(text,file,line)=>{fail(`${text} ${file}:${line}`)};
                 done.set()
 
     class Server(ThreadingHTTPServer):
-        # Three browsers open about twenty connections at once. The default
+        # The browsers open about twenty connections at once. The default
         # queue of five refuses some, and a script goes missing.
         request_queue_size = 128
 

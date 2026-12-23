@@ -253,6 +253,7 @@ def with_blender():
                     extra.update(materials=len(bpy.data.materials), metal=len(shiny))
                     folder = back('Blender', subject)
                     bpy.ops.export_scene.gltf(filepath=str((folder/'model.glb').resolve()))
+                    bpy.ops.export_scene.fbx(filepath=str((folder/'model.fbx').resolve()))
                     bpy.ops.wm.obj_export(filepath=str((folder/'model.obj').resolve()), export_materials=False)
                     bpy.ops.wm.stl_export(filepath=str((folder/'model.stl').resolve()), forward_axis='NEGATIVE_Z', up_axis='Y')
                     bpy.ops.wm.ply_export(filepath=str((folder/'model.ply').resolve()), forward_axis='NEGATIVE_Z', up_axis='Y')

@@ -57,7 +57,7 @@ function linearTone(paint,baseColor,v,k){
   const c=(paint[4*v+k]+baseColor[k]*(255-paint[4*v+3]))/255;
   return c<=.04045?c/12.92:((c+.055)/1.055)**2.4;
 }
-function binaryGLB(mesh,baseColor,rig=null){
+function binaryGLB(mesh,baseColor,rig=null,version=0){
   const named=mesh.levels[0].partNames;
   if(!rig&&named?.some(Boolean)&&named.length<=512)return partsGLB(mesh,baseColor);
   const groups=groupFinishes(mesh);if(groups)mesh={...mesh,faces:groups.faces};
@@ -74,7 +74,7 @@ function binaryGLB(mesh,baseColor,rig=null){
   const doc=glbLayout(mesh,min,max,groups?.runs),bin=new DataView(new ArrayBuffer(doc.buffers[0].byteLength));
   for(let v=0;v<count;v++)writePoint(bin,v,size,v,min,max,coord,normal,paint,baseColor);
   for(let i=0;i<faces.length;i++)bin.setUint32(3*size+4*i,faces[i],true);
-  if(rig)return riggedClip(doc,bin.buffer,mesh,rig,local);
+  if(rig)return riggedClip(doc,bin.buffer,mesh,rig,local,version);
   return packGLB(doc,bin.buffer);
 }
 // Position, normal and color of point v, at place `at` of three equal tables.
@@ -103,7 +103,7 @@ function partsGLB(mesh,baseColor){
   const used=PART_FINISHES.filter(f=>finishes&&parts.some(q=>finishes[q.id]===f)),plain=!hasFinishes(mesh);
   const doc={asset:{version:'2.0',generator:'ClayMaker'},scene:0,scenes:[{nodes:[0]}],nodes:[{name:levels[0].name||'Sculpt',children:[]}],meshes:[],
     materials:plain?[{pbrMetallicRoughness:{metallicFactor:0,roughnessFactor:.8}}]:used.map(gltfMaterial),buffers:[{byteLength:bin.byteLength}],
-    bufferViews:[...[0,1,2].map(i=>({buffer:0,byteOffset:i*size,byteLength:size,target:34962})),{buffer:0,byteOffset:3*size,byteLength:4*corners,target:34963}],accessors:[]};
+    bufferViews:[...[0,1,2].map(i=>({buffer:0,byteOffset:i*size,byteLength:size,byteStride:12,target:34962})),{buffer:0,byteOffset:3*size,byteLength:4*corners,target:34963}],accessors:[]};
   for(const {id,vertices,offsets,first,start} of parts){
     const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity],base=doc.accessors.length;
     vertices.forEach((v,i)=>writePoint(bin,first+i,size,v,min,max,coord,normal,paint,baseColor));
@@ -125,17 +125,20 @@ function packGLB(doc,buffer){
   out.set(new Uint8Array(buffer),end+8);
   return out.buffer;
 }
-function animatedGLB(model,color,rig){
+function animatedGLB(model,color,rig,version=0){
   validateRig(rig,model.weights.length);
   // JSON has no negative zero. Write motion from the very values the file
   // stores, or it would not match its own controls on the way back.
   const stored=x=>JSON.parse(JSON.stringify(x)),levels=model.levels.slice();
   if(levels[0].layers)levels[0]={...levels[0],layers:stored(levels[0].layers)};
-  return binaryGLB({...model,levels},color,stored(rig));
+  return binaryGLB({...model,levels},color,stored(rig),version);
 }
 // One primary joint with optional parent influence. Bind matrices use the same coordinate space
 // as POSITION. The mesh node is separate from the joint tree.
-function riggedClip(doc,geometry,model,rig,local=false){
+// Version 1 named a bone even where its share was zero, which strict readers
+// mind. Files that need no such cleaning are still written as version 1, and
+// importing repeats whichever version the file has.
+function riggedClip(doc,geometry,model,rig,local=false,version=0){
   const {joints,runs,hinges,parentWeights}=rig;
   let size=geometry.byteLength;
   const chunks=[new Uint8Array(geometry)],count=model.p.length/3;
@@ -167,9 +170,10 @@ function riggedClip(doc,geometry,model,rig,local=false){
   }
   const ids=new Uint8Array(4*count),weights=new Float32Array(4*count);
   const active=activeRuns(runs,count);
-  let v=0;
+  let v=0;const clean=version!==1;version=1;
   for(const [end,id] of active)for(;v<end;v++){
     const w=hinges?.[id][2]?hingeWeight(model.p,3*v,joints[id],hinges[id],parentWeights):1;
+    if(!w&&clean){ids[4*v]=joints[id][1];weights[4*v]=1;version=2;continue}
     ids[4*v]=id;weights[4*v]=w;
     if(w<1){ids[4*v+1]=joints[id][1];weights[4*v+1]=1-w}
   }
@@ -178,7 +182,7 @@ function riggedClip(doc,geometry,model,rig,local=false){
   const source=model.levels[0].source,space=local?null:source;
   const scale=space?.scale??1,origin=space?.center??[0,0,0];
   // Preserve authoring controls alongside the standard sampled glTF clip.
-  doc.extras={clayMotion:{version:1,source,rig:{joints,runs:active,hinges,turns:rig.turns,clip:rig.clip,clips:rig.clips,parentWeights:parentWeights?.length>count?parentWeights.slice(0,count):parentWeights}}};
+  doc.extras={clayMotion:{version,source,rig:{joints,runs:active,hinges,turns:rig.turns,clip:rig.clip,clips:rig.clips,parentWeights:parentWeights?.length>count?parentWeights.slice(0,count):parentWeights}}};
   // Names, finishes and the chosen look are not motion, but belong to it.
   for(const key of ['partNames','finishes','look','view'])if(model.levels[0][key]!==undefined)doc.extras.clayMotion[key]=model.levels[0][key];
   const bind=new Float32Array(joints.length*16);

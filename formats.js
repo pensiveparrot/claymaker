@@ -164,7 +164,7 @@ function fromBase64(text,Type){
 // size with the source transform, so exports return to the original place.
 function meshBuilder(format){
   const points=growing(Float64Array,3072),faces=growing(Uint32Array,3072),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
-  let colors=null,skipped=0;
+  let colors=null,skipped=0,crossed=0;
   const ring=[];
   function point(x,y,z,where){
     if(points.length>=3*MAX_POINTS)throw Error(`${format} exceeds ${MAX_POINTS.toLocaleString()} points. Reduce the mesh before importing.`);
@@ -186,8 +186,9 @@ function meshBuilder(format){
     faces.add(a,b,c);
   }
   // Any outline becomes triangles. Repeated corners cover no surface: drop
-  // them, and count the outlines that vanish so the import can say so.
-  function polygon(ids,where){
+  // them, and count the outlines that vanish so the import can say so. A
+  // `lenient` file keeps outlines that cross themselves, as a plain fan.
+  function polygon(ids,where,lenient=false){
     const count=points.length/3;
     if(ids.length===3){
       const a=ids[0],b=ids[1],c=ids[2];
@@ -206,12 +207,15 @@ function meshBuilder(format){
     if(ring.length<ids.length)skipped++;
     if(ring.length<3)return;
     if(ring.length===3){triangle(ring[0],ring[1],ring[2]);return}
+    const fan=()=>{crossed++;for(let i=2;i<ring.length;i++)if(ring[i]!==ring[0]&&ring[i-1]!==ring[0]&&ring[i]!==ring[i-1])triangle(ring[0],ring[i-1],ring[i])};
+    if(new Set(ring).size!==ring.length&&lenient){fan();return}
     if(new Set(ring).size!==ring.length)throw Error(`Triangulate the polygon${where} first. It meets itself.`);
     if(simpleFan(points.data,ring)){for(let i=2;i<ring.length;i++)triangle(ring[0],ring[i-1],ring[i]);return}
     let cut;
     try{cut=triangulate(flatOutline(points.data,ring))}catch{cut=null}
     // A bent quad may have no flat outline. Its first diagonal still fits.
     if(!cut&&ring.length===4)cut=[0,1,2,0,2,3];
+    if(!cut&&lenient){fan();return}
     if(!cut)throw Error(`Triangulate the polygon${where} first. Its outline crosses itself.`);
     for(let i=0;i<cut.length;i+=3)triangle(ring[cut[i]],ring[cut[i+1]],ring[cut[i+2]]);
   }
@@ -225,7 +229,7 @@ function meshBuilder(format){
     if(skipped)model.skippedFaces=skipped;
     return model;
   }
-  return {point,color,triangle,polygon,finish,skip(){skipped++},get count(){return points.length/3},get faceCount(){return faces.length/3}};
+  return {point,color,triangle,polygon,finish,skip(){skipped++},get crossed(){return crossed},get count(){return points.length/3},get faceCount(){return faces.length/3}};
 }
 // Renderers split points wherever a texture or a hard edge changes, which
 // would tear under a brush. Join exactly equal points of the same object.
@@ -429,8 +433,11 @@ const obj=(model,rgb=null)=>asText(writeOBJ(model,rgb)).trimEnd();
 // ---- OFF --------------------------------------------------------------
 function importOFF(data){
   const mesh=meshBuilder('OFF'),file=textReader(data,{comment:35});
-  const header=file.next()?file.word():'',kind=/^(C?)(N?)OFF$/.exec(header);
+  // Letters say what follows the place of a point: C a color, N a normal, ST a
+  // spot on a picture. Programs write them, and the numbers, in either order.
+  const header=file.next()?file.word():'',kind=/^((?:ST|C|N)*)OFF$/.exec(header);
   if(!kind)throw Error('Expected an ASCII OFF file.');
+  const spots=kind[1].includes('ST'),letters=kind[1].replace('ST',''),colored=letters.includes('C'),facing=letters.includes('N'),unit=at=>Math.abs(Math.hypot(rgb[at],rgb[at+1],rgb[at+2])-1)<.01;
   if(file.ended()&&!file.next())throw Error('Missing OFF counts.');
   const points=file.number(),polygons=file.number();file.number();
   if(!(Number.isInteger(points)&&Number.isInteger(polygons)&&points>=3&&polygons>=1&&file.ended())||points>MAX_POINTS||polygons>MAX_TRIANGLES)throw Error('Invalid or oversized OFF counts.');
@@ -439,11 +446,15 @@ function importOFF(data){
     const where=' '+(i+1);
     if(!file.next())throw Error('Missing OFF vertex'+where+'.');
     mesh.point(file.number(),file.number(),file.number(),where);
-    if(kind[2])for(let k=0;k<3;k++)file.number();
     if(kind[1]){
       rgb.length=0;while(!file.ended())rgb.push(file.number());
-      if(rgb.length<3)throw Error('Missing OFF color at vertex'+where+'.');
-      mesh.color(rgb[0],rgb[1],rgb[2],rgb.every(v=>v<=1)&&rgb.some(v=>v%1)?255:1);
+      if(spots)rgb.length=Math.max(0,rgb.length-2);
+      // Whichever end holds a unit vector is the normal.
+      if(facing)rgb.splice(colored&&unit(rgb.length-3)&&!unit(0)?rgb.length-3:0,3);
+      if(colored){
+        if(rgb.length<3)throw Error('Missing OFF color at vertex'+where+'.');
+        mesh.color(rgb[0],rgb[1],rgb[2],rgb.every(v=>v<=1)&&rgb.some(v=>v%1)?255:1);
+      }
     }
     if(!file.ended())throw Error('Unexpected data at OFF vertex'+where+'.');
   }
@@ -738,7 +749,8 @@ const MODEL_FORMATS={
     about:'All objects become one sculpt with named parts, in meters. Material and texture colors become paint.',use:'Blender, Unity, Unreal, Godot and the web. Shape and paint.'},
   motion:{title:'Animated glTF',suffix:'-motion.glb',button:'exportClip',needs:'rig',write:(model,{base})=>animatedGLB(model,base,model.levels[0].rig),
     use:'The same, with skeleton, shape keys and every clip.'},
-  fbx:{title:'Autodesk FBX',suffix:'.fbx',button:'exportFBX',write:(model,{base})=>writeFBX(model,{base}),
+  fbx:{title:'Autodesk FBX',suffix:'.fbx',button:'exportFBX',seams:true,read:(data,companions)=>importFBX(data,companions),write:(model,{base})=>writeFBX(model,{base}),
+    about:'All meshes become one sculpt with named parts, in meters. Point colors, material colors and pictures become paint.',
     use:'Maya, 3ds Max, Cinema 4D, MotionBuilder, Unity and Unreal. Shape, paint, parts, skeleton, shape keys and every clip.'},
   obj:{title:'Wavefront OBJ',suffix:'.obj',button:'exportObj',read:importOBJ,write:model=>writeOBJ(model),
     about:'Polygons become triangles. Object names, point colors, ZBrush polypaint and masks are kept. Drop the .mtl and pictures together with the model to keep their colors.',use:'Nearly every 3D program. Shape and part names.'},

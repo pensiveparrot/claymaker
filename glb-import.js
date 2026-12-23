@@ -135,7 +135,7 @@ function importGLB(data,companions={}){
   const file=openGLTF(data,companions),{doc}=file,motion=doc.extras?.clayMotion;
   const target={points:growing(Float64Array,3072),faces:growing(Uint32Array,3072),colors:growing(Uint8Array,4096),owners:growing(Uint32Array,1024),lo:[Infinity,Infinity,Infinity],hi:[-Infinity,-Infinity,-Infinity],
     remap:new Map(),textures:[],finishes:[],skipped:0,flat:0};
-  if(motion?.version===1&&file.binary)return importClayMotion(file,motion,target);
+  if([1,2].includes(motion?.version)&&file.binary)return importClayMotion(file,motion,target);
   requireGLB(!motion,'animation no longer matches ClayMaker controls. Open the original project.');
   const {list,placed}=glbNodes(doc),names=[],notes=[];
   for(const {node,m,name} of list){
@@ -152,10 +152,7 @@ function importGLB(data,companions={}){
   const model=importedMesh(target.points.data.subarray(0,target.points.length),target.faces.done(),target.lo,target.hi);
   if(target.colors.length)model.paint.set(target.colors.data.subarray(0,target.colors.length));
   model.instances=names.length;model.owners=target.owners.done();
-  if(names.some(Boolean)){
-    const {groups}=meshIslands(model);
-    model.levels[0].partNames=groups.map(g=>names[model.owners[g[0]]]);
-  }
+  nameOwners(model,names);
   if(target.finishes.some(([,f])=>f!=='Matte')){
     // Runs were noted in point order. A part takes the finish of its first point.
     const {groups}=meshIslands(model);let run=0;
@@ -188,9 +185,13 @@ function importClayMotion(file,motion,target){
   if(layers)model.levels[0].layers=validateLayers(layers,count);
   attachMetadata(model,{partNames:motion.partNames,finishes:motion.finishes,look:motion.look,view:motion.view});
   const rig=validateRig(motion.rig,count),layout=glbLayout(model,lo,hi,groupFinishes(model)?.runs);
-  const expected=new Uint8Array(riggedClip(layout,buffers[0].slice(0,layout.buffers[0].byteLength).buffer,model,rig,local));
+  const expected=new Uint8Array(riggedClip(layout,buffers[0].slice(0,layout.buffers[0].byteLength).buffer,model,rig,local,motion.version));
   requireGLB(expected.length===bytes.length&&expected.every((v,i)=>v===bytes[i]),'animation no longer matches ClayMaker controls. Open the original project.');
   model.levels[0].rig=rig;model.instances=1;model.notes=[];return model;
+}
+// Every connected piece takes the name of the object its points came from.
+function nameOwners(model,names){
+  if(names.some(Boolean))model.levels[0].partNames=meshIslands(model).groups.map(g=>names[model.owners[g[0]]]);
 }
 // Where each bone puts its points at rest: its own place times the bind offset.
 function restSkin(file,id,placed){

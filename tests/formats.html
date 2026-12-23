@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Running</title>
-<script src="../mesh.js"></script><script src="../tree.js"></script><script src="../formats.js"></script><script src="../glb.js"></script><script src="../glb-import.js"></script>
+<script src="../mesh.js"></script><script src="../tree.js"></script><script src="../formats.js"></script><script src="../glb.js"></script><script src="../glb-import.js"></script><script src="../fbx.js"></script><script src="../fbx-import.js"></script>
 <script>
 'use strict';
 // File reading and writing at the edges: exact numbers, large counts, real
@@ -76,6 +76,11 @@ try{
   // OFF variants.
   check(importOFF('OFF\n4 1 6\n0 0 0\n1 0 0\n1 1 0\n0 1 0\n4 0 1 2 3 255 0 0\n').faces.length===6,'face colors after the corners');
   const coff=importOFF('COFF\n3 1 0\n0 0 0 255 0 0 255\n1 0 0 0 255 0 255\n0 1 0 0 0 255 255\n3 0 1 2\n');check([...coff.paint.slice(4,8)].join()==='0,255,0,255','COFF point colors');
+  // Programs disagree on the order of the letters, and of the numbers behind them.
+  for(const [head,row] of [['NCOFF','9 8 7 255 0.6 0 0.8'],['CNOFF','0.6 0 0.8 9 8 7 255'],['STCNOFF','0.6 0 0.8 9 8 7 255 0.5 0.25'],['NCSTOFF','9 8 7 255 0.6 0 0.8 0.5 0.25'],['CNOFF','0.6 0 0.8 9 8 7'],['STCOFF','9 8 7 255 0.5 0.25']]){
+    const file=importOFF(`${head}\n3 1 0\n0 0 0 ${row}\n1 0 0 ${row}\n0 1 0 ${row}\n3 0 1 2\n`);check([...file.paint.slice(4,8)].join()==='9,8,7,255'&&file.p.length===9,head+' point colors: '+file.paint.slice(4,8));
+  }
+  check(!importOFF('STNOFF\n3 1 0\n0 0 0 0 0 1 .5 .5\n1 0 0 0 0 1 .5 .5\n0 1 0 0 0 1 .5 .5\n3 0 1 2\n').paint.some(Boolean),'normals and texture spots alone paint nothing');
   check(importOFF('OFF\n5 1 0\n0 0 0\n2 0 0\n2 1 0\n1 2 0\n0 1 0\n5 0 1 2 3 4').faces.length===9,'OFF polygons');
   // STL welding is exact, whatever the triangle order.
   const ball=subdivide(sphere()),stl=binarySTL(ball),t=performance.now(),joined=importSTL(stl),ms=performance.now()-t;

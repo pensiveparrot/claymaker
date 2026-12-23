@@ -141,6 +141,7 @@ async function exchange(model,reference){
 async function runModels(){
   assimp=await assimpjs({wasmBinary});
   if(location.search==='?rigs')return JSON.stringify({lines:await rigLines()});
+  if(location.search==='?fbx')return JSON.stringify(await fbxLines());
   // Each page takes every other model, so the pages finish together.
   const [part,parts]=location.search.slice(1).split('/').map(Number);
   const files=await (await fetch('files.json')).json(),lines=[];
@@ -215,6 +216,58 @@ async function runModels(){
   }
   return JSON.stringify({lines,passed,rejected,points,rootError,offError:assimpError});
 }
+// FBX samples that other programs wrote. Most come with an OBJ of the same
+// scene, saved by that program: every point must lie on one of the other file,
+// both ways, and the surfaces must be equally large. The rest are compared
+// with Three.js. Units are the only freedom: one factor for the whole file.
+async function fbxLines(){
+  const load=async path=>new Uint8Array(await (await fetch(path)).arrayBuffer()),lines=[],samples=await (await fetch('fbx.json')).json();
+  const spread=({p,levels,faces})=>{const {scale,center}=levels[0].source,ids=[...new Set(faces)],out=new Float64Array(3*ids.length);ids.forEach((v,i)=>{for(let k=0;k<3;k++)out[3*i+k]=p[3*v+k]*scale+center[k]});return out};
+  const area=({p,levels,faces})=>{let sum=0;for(let i=0;i<faces.length;i+=3){const [a,b,c]=[0,1,2].map(k=>new THREE.Vector3().fromArray(p,3*faces[i+k]));sum+=b.sub(a).cross(c.sub(a)).length()/2}return sum*levels[0].source.scale**2};
+  const box=points=>{const lo=[1/0,1/0,1/0],hi=[-1/0,-1/0,-1/0];for(let i=0;i<points.length;i++){lo[i%3]=Math.min(lo[i%3],points[i]);hi[i%3]=Math.max(hi[i%3],points[i])}return {lo,hi,size:Math.hypot(...hi.map((v,k)=>v-lo[k]))}};
+  function farthest(a,b,size){
+    const cell=size/40,grid=new Map(),at=(p,i)=>[0,1,2].map(k=>Math.floor(p[i+k]/cell));let worst=0;
+    for(let i=0;i<b.length;i+=3){const key=at(b,i).join();if(!grid.has(key))grid.set(key,[]);grid.get(key).push(i)}
+    for(let i=0;i<a.length;i+=3){
+      const [x,y,z]=at(a,i);let best=Infinity;
+      for(let c=0;c<27;c++)for(const j of grid.get([x+c%3-1,y+Math.floor(c/3)%3-1,z+Math.floor(c/9)-1].join())??[])best=Math.min(best,Math.hypot(a[i]-b[j],a[i+1]-b[j+1],a[i+2]-b[j+2]));
+      worst=Math.max(worst,best);
+    }
+    return worst;
+  }
+  let passed=0;
+  for(const [path,reference] of samples){
+    try{
+      const bytes=await load(path),model=importFBX(bytes),mine=spread(model);let against,error,turned='';
+      if(reference){
+        const truth=importOBJ(await load(reference)),theirs=spread(truth),{size}=box(theirs),ratio=size/box(mine).size;error=Infinity;
+        // 3ds Max keeps Z up in its OBJ files.
+        for(const [name,turn] of [['',(x,y,z)=>[x,y,z]],['Z up, ',(x,y,z)=>[x,-z,y]]]){
+          const moved=new Float64Array(mine.length);for(let i=0;i<mine.length;i+=3)moved.set(turn(mine[i]*ratio,mine[i+1]*ratio,mine[i+2]*ratio),i);
+          const e=Math.max(farthest(moved,theirs,size),farthest(theirs,moved,size))/size;if(e<error){error=e;turned=name}
+        }
+        // Maya's stored bone shares add up to .999 in a few files. It shrinks the
+        // mesh by that much, ClayMaker does not.
+        if(!(error<1.1e-3&&Math.abs(area(model)*ratio*ratio/area(truth)-1)<2e-3))throw Error(`${error.toPrecision(3)} away from ${reference}`);
+        against=`its own program's OBJ, ${turned}units x ${+ratio.toPrecision(4)}`;
+      }else{
+        const root=new THREE.FBXLoader().parse(bytes.buffer,''),theirs=[],point=new THREE.Vector3();root.updateMatrixWorld(true);
+        root.traverse(o=>{if(!o.isMesh)return;const {position}=o.geometry.attributes;for(let i=0;i<position.count;i++){if(o.isSkinnedMesh)o.boneTransform(i,point);else point.fromBufferAttribute(position,i);point.applyMatrix4(o.matrixWorld);theirs.push(point.x,point.y,point.z)}});
+        if(theirs.length!==3*model.faces.length)throw Error(`${model.faces.length/3} triangles, Three.js finds ${theirs.length/9}`);
+        // This Three.js leaves scenes with Z up lying on their back.
+        const b=box(theirs);error=Infinity;let ratio;
+        for(const [name,turn] of [['',(x,y,z)=>[x,y,z]],['Z up, ',(x,y,z)=>[x,-z,y]]]){
+          const turned=new Float64Array(mine.length);for(let i=0;i<mine.length;i+=3)turned.set(turn(mine[i],mine[i+1],mine[i+2]),i);
+          const a=box(turned),r=b.size/a.size,e=Math.max(...a.lo.map((v,k)=>Math.abs(v*r-b.lo[k])),...a.hi.map((v,k)=>Math.abs(v*r-b.hi[k])))/b.size;if(e<error){error=e;ratio=r;against=`the extent in Three.js, ${name}units x ${+r.toPrecision(4)}`}
+        }
+        if(!(error<1e-3))throw Error(`${error.toPrecision(3)} away from Three.js`);
+      }
+      const names=[...new Set(model.levels[0].partNames??[])];
+      lines.push(`${path}: ${bytes.length} bytes; ${model.weights.length} points; ${model.faces.length/3} triangles; ${names.length} name${names.length===1?'':'s'}${model.paint.some(Boolean)?', paint':''}${model.textures?', pictures':''}; matches ${against}; largest difference ${error.toPrecision(2)} of the size`);passed++;
+    }catch(e){lines.push(`${path}: FAIL ${e.message}`)}
+  }
+  return {lines,passed,files:samples.length};
+}
 async function rigLines(){
   const lines=[],figure=inkDancer(),corners3=new Float32Array(3*figure.faces.length);
   figure.faces.forEach((v,i)=>{for(let k=0;k<3;k++)corners3[3*i+k]=figure.p[3*v+k]});
@@ -241,7 +294,8 @@ async function verifyFigure(figure,name,file,lines){
   if(JSON.stringify(reopened.levels[0].rig)!==JSON.stringify(rig)||!reopened.p.every((x,i)=>x===figure.p[i]))throw Error('Animated GLB controls or rest positions changed');
   lines.push('Animated GLB reopened with exact joint tree, keyframes, bindings and rest vertices.');
   if(file){
-    const bundled=new Uint8Array(await (await fetch(file)).arrayBuffer()),fresh=new Uint8Array(clipFile);
+    // The samples in the repository are in the first layout, which still opens.
+    const bundled=new Uint8Array(await (await fetch(file)).arrayBuffer()),fresh=new Uint8Array(animatedGLB(figure,[.5,.5,.5],rig,1));
     if(bundled.length!==fresh.length||!fresh.every((value,i)=>value===bundled[i]))throw Error('Bundled GLB differs from current animation export');
     lines.push(`Bundled ${name} matches all ${fresh.length} bytes of the tested export.`);
   }else lines.push(`Generated ${name}: ${clipFile.byteLength} bytes.`);

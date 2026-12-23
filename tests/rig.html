@@ -116,6 +116,20 @@ try{
   const lampFile=animatedGLB(lampModel,[1,1,1],lr),lampDoc=readGLB(lampFile).doc;
   check(lampDoc.meshes.length===1&&lampDoc.meshes[0].primitives.length===3&&lampDoc.materials.map(m=>m.name).join()==='Matte,Metal,Glow','three materials on one skinned mesh');
   check(lampDoc.meshes[0].primitives.every(q=>q.attributes.JOINTS_0!==undefined&&q.targets.length===1),'every run bends and morphs');
+  // The rules of the official glTF validator that players skip over quietly.
+  function strict(file,what){
+    const {doc,array}=readGLB(file),uses=new Map();
+    for(const mesh of doc.meshes)for(const {attributes} of mesh.primitives)for(const id of new Set(Object.values(attributes))){const view=doc.accessors[id].bufferView;uses.set(view,(uses.get(view)??new Set()).add(id))}
+    for(const [view,ids] of uses)check(ids.size<2||doc.bufferViews[view].byteStride===12,what+': a shared table names its step');
+    const {JOINTS_0:j,WEIGHTS_0:w}=doc.meshes[0].primitives[0].attributes;if(j===undefined)return;
+    const joints=array(j),weights=array(w);check(joints.every((id,i)=>weights[i]>0||id===0),what+': no bone is named without a share');
+  }
+  const held=structuredClone(lr);captureWeights(held,1,Array.from({length:lampModel.weights.length},(_,v)=>v%3/2));
+  const heldFile=animatedGLB(lampModel,[1,1,1],held);strict(heldFile,'painted joint');strict(lampFile,'lamp');strict(binaryGLB(lampModel,[1,1,1]),'parts');
+  const heldBack=importGLB(new Uint8Array(heldFile));check(heldBack.levels[0].rig.parentWeights.join()===held.parentWeights.join(),'and it reopens');
+  // Files from before this rule named them. They still open with their motion.
+  const older=animatedGLB(lampModel,[1,1,1],held,1);check(older.byteLength!==heldFile.byteLength||new Uint8Array(older).some((x,i)=>x!==new Uint8Array(heldFile)[i]),'the old layout differs');
+  check(importGLB(new Uint8Array(older)).levels[0].rig.joints[1][5][0][1]===20,'an older file keeps its motion');
   const lampBack=importGLB(new Uint8Array(lampFile)),lb=lampBack.levels[0];
   check(lb.partNames.join()==='Foot,Lamp,Peg,Ring'&&lb.finishes.join()==='Metal,Glow,Matte,Metal'&&lb.look==='Studio'&&lb.view[0]===.3&&lb.rig.joints[1][5][0][1]===20,'names, finishes, look and motion return');
   check(new Uint8Array(animatedGLB(lampBack,[1,1,1],lb.rig)).every((x,i)=>x===new Uint8Array(lampFile)[i]),'writing it again gives the same file');

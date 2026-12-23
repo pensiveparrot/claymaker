@@ -69,6 +69,33 @@ class Client:
 SEED = dict(shape='Box', size=[2, 1, .5], name='Base', rgb=[80, 45, 180])
 PIECES = [SEED] + [dict(shape=s, name=s, center=[0, i+1, 0], size=[.6, .8, .3]) for i, s in enumerate(['Sphere', 'Torus', 'Cylinder', 'Capsule'])]
 SAMPLE = lambda name: (ROOT/name).read_bytes()
+
+
+def shipped(fresh, name):
+    """The export equals a shipped sample. The samples are older: where a bone's
+    share is zero they still name it, and nothing else may differ."""
+    import numpy as np
+    sample = SAMPLE(name)
+    if fresh == sample:
+        return True
+    docs, bodies = [], []
+    for data in (fresh, sample):
+        end = 20 + int.from_bytes(data[12:16], 'little')
+        docs.append(json.loads(data[20:end]))
+        bodies.append(np.frombuffer(data[end+8:], np.uint8).copy())
+    versions = [doc['extras']['clayMotion'].pop('version') for doc in docs]
+    held = docs[1]['meshes'][0]['primitives'][0]['attributes']
+    tables = []
+    for body in bodies:
+        views = [docs[1]['bufferViews'][docs[1]['accessors'][held[key]]['bufferView']] for key in ('JOINTS_0', 'WEIGHTS_0')]
+        cut = [body[v['byteOffset']:v['byteOffset'] + v['byteLength']] for v in views]
+        tables.append((cut[0].reshape(-1, 4).copy(), cut[1].view('<f4').reshape(-1, 4).copy()))
+        cut[0][:] = cut[1][:] = 0
+    (joints, shares), (old_joints, old_shares) = tables
+    empty = old_shares[:, 0] == 0
+    return (versions == [2, 1] and docs[0] == docs[1] and np.array_equal(*bodies) and empty.any()
+            and np.array_equal(joints[~empty], old_joints[~empty]) and np.array_equal(shares[~empty], old_shares[~empty])
+            and np.array_equal(joints[empty, 0], old_joints[empty, 1]) and (shares[empty] == [1, 0, 0, 0]).all() and not joints[empty, 1:].any())
 RECIPE = lambda name, *args: json.loads(subprocess.check_output([sys.executable, str(TOOLS/name), *args]))
 
 
@@ -364,7 +391,7 @@ def export(c):
     files = call('clay_export', source=project, formats=every)[0]['files']
     assert sorted(Path(f).name for f in files.values()) == sorted(['model.clay.obj', 'model.glb', 'model-motion.glb', 'model.fbx', 'model.obj', 'model-color.obj', 'model.stl', 'model.ply', 'model.off'])
     plain = call('clay_inspect', source=project)[0]
-    motion = (c.root/files.pop('model.fbx')).read_bytes()
+    motion = (c.root/files['model.fbx']).read_bytes()
     assert motion.startswith(b'Kaydara FBX Binary') and motion.count(b'LimbNode') >= 4 and b'\0\x01AnimStack' in motion
     for name, file in files.items():
         again = call('clay_inspect', source=file)[0]
@@ -375,7 +402,7 @@ def export(c):
     call('clay_export', fail='needs a model with joints', source='pair.obj', formats=['motion'])
     call('clay_export', fail='formats[0]: choose one of clay, glb', source='pair.obj', formats=['blend'])
     call('clay_export', fail='has a pose', source='pair.obj', formats=['obj'], frame=10)
-    c.fact('Nine files from one project. The eight ClayMaker can read come back with the same triangles.')
+    c.fact('Nine files from one project, all read back with the same triangles.')
 
 
 @group
@@ -544,7 +571,7 @@ def atelier(c):
     jewels=dict(demo='Filigree',focusJoint=5,follow=True,frames=[0,32,45,65,45,32])
     sheet,_=call('clay_build',**jewels)
     assert sheet['uniquePoses']==4 and sheet['frames']==jewels['frames']
-    assert c.bytes(sheet,'glb')==SAMPLE('filigree.glb')
+    assert shipped(c.bytes(sheet,'glb'),'filigree.glb')
     study,_=call('clay_build',source=sheet['files']['project'],changes=[dict(joint=27,copyFrom=26,frameOffset=8)],
                  focusJoint=27,follow=True,frames=[30,38,42,50])
     assert study['joints'][27]['keys']==[[f+8,a] for f,a in sheet['joints'][26]['keys']]
@@ -617,7 +644,7 @@ def atelier(c):
     assert atelier['joints'][22]['blendFromMask'] and atelier['joints'][22]['parent']==9
     elbow,_=call('clay_build',source=atelier['files']['glb'],maskFromJoint=22,focusJoint=22,frames=[0,30,80])
     assert elbow['joints']==atelier['joints']
-    assert c.bytes(atelier,'glb')==SAMPLE('atelier.glb')
+    assert shipped(c.bytes(atelier,'glb'),'atelier.glb')
 
 
 @group
@@ -634,14 +661,14 @@ def glance(c):
     controls=json.loads(clip[20:20+int.from_bytes(clip[12:16],'little')])['extras']['clayMotion']
     dx=controls['layers'][2]['delta'][1::4]
     assert len(dx)==522 and abs(min(dx)+.045*.9)<1e-6 and max(dx)<0,'each strand moves once'
-    assert clip==SAMPLE('tide.glb')
+    assert shipped(clip,'tide.glb')
     back,_=call('clay_inspect',source=tide['files']['glb'])
     assert back['layers']==tide['layers'] and len(back['joints'])==23
     call('clay_build',fail=True,strokes=[dict(curls[0],falloff='Fast')])
     bird,_=call('clay_build',demo='Kingfisher',focusJoint=3,frames=[0,30,45,65])
     assert sum(j['boundPoints'] for j in bird['joints'])==bird['vertices']
     assert len(bird['joints'])==23 and bird['parts']>310 and len(bird['layers'])==2
-    assert c.bytes(bird,'glb')==SAMPLE('kingfisher.glb')
+    assert shipped(c.bytes(bird,'glb'),'kingfisher.glb')
     face,_=call('clay_build',demo='Glance',focusJoint=3,frames=[0,30,65,95])
     assert face['layers'][0]['pulse']==[65,1] and face['layers'][1]['pulse']==[45,1,39,51,[[55,0],[59,.85],[64,0]]]
     lifts=[dict(part=87,brush='Move',connected=True,core=.35,strength=.8,radius=.035,
@@ -652,7 +679,7 @@ def glance(c):
     grin_back,_=call('clay_inspect',source=grin['files']['glb'])
     assert grin_back['layers']==grin['layers'] and len(grin_back['joints'])==21
     assert cheeks['effects']==[38,37] and grin_back['layers'][2]['points']==75
-    assert c.bytes(grin,'glb')==SAMPLE('cheek-lift.glb')
+    assert shipped(c.bytes(grin,'glb'),'cheek-lift.glb')
     hair=[dict(part=i,brush='Move',connected=True,edgeDistance=True,core=.45,strength=.9,radius=.1,path=[xyz],delta=[.02,0,.005])
           for i,xyz in [(281,[.0849,.8595,.159]),(282,[.0788,.841,.1657])]]
     swept,_=call('clay_build',source=grin['files']['glb'],recordLayer='Breeze',strokes=hair)
@@ -661,18 +688,18 @@ def glance(c):
                   layerPulse=dict(index=3,start=12,frame=32,end=48,amount=1,keys=[[60,.25],[72,0]]),focusJoint=3,frames=[0,32,45,65])
     breeze_back,_=call('clay_inspect',source=breeze['files']['glb'])
     assert breeze_back['layers']==breeze['layers'] and len(breeze_back['layers'])==4 and breeze_back['joints']==grin_back['joints']
-    assert c.bytes(breeze,'glb')==SAMPLE('breeze.glb')
+    assert shipped(c.bytes(breeze,'glb'),'breeze.glb')
     blush=[dict(part=87,brush='Paint',connected=True,strength=.33,radius=.027,rgb=[233,103,114],
                 path=[[x,.707,.132],[x,.698,.13]]) for x in [.056,.18]]
     rose,_=call('clay_build',source=breeze['files']['glb'],strokes=blush,focusJoint=3,frames=[0,32,45,65])
-    assert rose['effects']==[21,21] and c.bytes(rose,'glb')==SAMPLE('rose.glb')
+    assert rose['effects']==[21,21] and shipped(c.bytes(rose,'glb'),'rose.glb')
     rose_back,_=call('clay_inspect',source=rose['files']['glb'])
     assert rose_back['layers']==breeze_back['layers'] and rose_back['joints']==breeze_back['joints']
     nose=dict(brush='Move',part=87,connected=True,path=[[.118,.704,.153]],radius=.018,strength=.7,delta=[0,-.002,.006])
     tint=dict(brush='Paint',part=87,connected=True,path=[[.118,.705,.157]],radius=.014,strength=.36,rgb=[243,155,137])
     portrait,_=call('clay_build',source=rose['files']['glb'],subdivisions=1,refinePart=87,strokes=[nose,tint],frames=[0,32,45,65],focusJoint=3)
     assert portrait['effects']==[26,13] and portrait['layers'][2]['points']==349
-    assert c.bytes(portrait,'glb')==SAMPLE('porcelain.glb')
+    assert shipped(c.bytes(portrait,'glb'),'porcelain.glb')
     # The saved copy is in an older project format. It must still mean the same.
     (root/'porcelain.clay.obj').write_bytes(SAMPLE('porcelain.clay.obj'))
     for source in [portrait['files']['glb'],portrait['files']['project'],'porcelain.clay.obj']:
@@ -894,7 +921,7 @@ def dancer(c):
     assert c.bytes(tracking,'project')==c.bytes(dancer,'project')
     call('clay_build',fail=True,follow=True)
     assert dancer['parts']==290 and len(dancer['joints'])==17 and len(preview[0]['data'])>10000
-    assert c.bytes(dancer,'glb')==SAMPLE('ink-dancer.glb')
+    assert shipped(c.bytes(dancer,'glb'),'ink-dancer.glb')
     updated,_ = call('clay_build',source=dancer['files']['project'],changes=[{'joint':13,'keys':[[20,10]]}],frame=20,view='Isometric')
     assert updated['joints'][13]['keys']==[[20,10]]
     assert c.bytes(updated,'image')!=c.bytes(dancer,'image')
