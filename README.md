@@ -1,8 +1,8 @@
-**164 of 171 checks pass.** 107,740,080 triangle corners compared, largest difference 2.9e-06 of the model size.
+**171 of 174 checks pass.** 112,719,312 triangle corners compared, largest difference 2.9e-06 of the model size.
 
-| Opened in | GLB | Animated GLB | Animated FBX | OBJ | OBJ + color | PLY | STL | OFF |
+| Opened in | GLB | Animated GLB | FBX | OBJ | OBJ + color | PLY | STL | OFF |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Khronos glTF Validator 2.0.0-dev.3.10 | ❌ figurine, fox, snow | ❌ figurine |  |  |  |  |  |  |
+| Khronos glTF Validator 2.0.0-dev.3.10 | ✅ | ✅ |  |  |  |  |  |  |
 | Blender 5.3.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
 | Godot 4.8.stable | ✅ | ✅ | ✅ |  |  |  |  |  |
 | Assimp 1.2.0 | ✅ |  | ✅ | ✅ |  | ✅ | ✅ | ✅ |
@@ -12,12 +12,12 @@
 | trimesh 5.2.6 | ✅ |  |  | ✅ |  | ✅ | ✅ | ✅ |
 | Manifold (3D printing) 4.0.0 |  |  |  |  |  |  | ✅ |  |
 
-| Written by, opened in ClayMaker | GLB | OBJ | PLY | STL | OFF |
-|---|:-:|:-:|:-:|:-:|:-:|
-| Blender | ✅ | ✅ | ✅ | ✅ |  |
-| MeshLab |  | ✅ | ✅ | ✅ | ❌ figurine, fox, snow |
-| Open3D | ✅ | ✅ | ✅ |  | ✅ |
-| trimesh | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Written by, opened in ClayMaker | GLB | FBX | OBJ | PLY | STL | OFF |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|
+| Blender | ✅ | ✅ | ✅ | ✅ | ✅ |  |
+| MeshLab |  |  | ✅ | ✅ | ✅ | ❌ figurine, fox, snow |
+| Open3D | ✅ |  | ✅ | ✅ |  | ✅ |
+| trimesh | ✅ |  | ✅ | ✅ | ✅ | ✅ |
 
 Blender plays the animation and lands every corner where ClayMaker does:
 
@@ -30,13 +30,9 @@ Blender plays the animation and lands every corner where ClayMaker does:
 
 What does not match:
 
-- Khronos glTF Validator fox model.glb: MESH_PRIMITIVE_ACCESSOR_WITHOUT_BYTESTRIDE /meshes/1/primitives/0/attributes/POSITION
-- Khronos glTF Validator figurine model.glb: MESH_PRIMITIVE_ACCESSOR_WITHOUT_BYTESTRIDE /meshes/1/primitives/0/attributes/POSITION
-- Khronos glTF Validator figurine model-motion.glb: BUFFER_VIEW_TARGET_MISSING /meshes/0/primitives/0/attributes/JOINTS_0
-- Khronos glTF Validator snow model.glb: MESH_PRIMITIVE_ACCESSOR_WITHOUT_BYTESTRIDE /meshes/1/primitives/0/attributes/POSITION
-- MeshLab → ClayMaker figurine model.off: ValueError: Expected an ASCII OFF file.
-- MeshLab → ClayMaker fox model.off: ValueError: Expected an ASCII OFF file.
-- MeshLab → ClayMaker snow model.off: ValueError: Expected an ASCII OFF file.
+- MeshLab → ClayMaker figurine model.off: ValueError: Invalid OFF color.
+- MeshLab → ClayMaker fox model.off: ValueError: Invalid OFF color.
+- MeshLab → ClayMaker snow model.off: ValueError: Invalid OFF color.
 
 One animated GLB, drawn by ClayMaker (left) and by Blender (right):
 
