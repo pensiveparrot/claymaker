@@ -424,7 +424,11 @@ f32f181c0bcb/flange.stl: Y hinge; 144484 bytes; 1364 vertices; 2888 triangles; m
 95cf64ec28eb/link2.stl: X hinge; 3958184 bytes; 39533 vertices; 79162 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000057220 / 0.0000057220 / 0.0000057220 / 0.0000057220 / 0.0000049025
 de0d3a0450a6/link3.stl: Y hinge; 2609884 bytes; 26046 vertices; 52196 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000047684 / 0.0000047684 / 0.0000047684 / 0.0000047684 / 0.0000044107
 100a1c9b839e/link6.stl: Z hinge; 6255084 bytes; 62457 vertices; 125100 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000038147 / 0.0000038147 / 0.0000038147 / 0.0000038147 / 0.0000021011
-Downloaded models with new keyed root: 420 GLB returns; 1499016 Three.js posed vertices; max normalized error 0.0000049197199414319215
+1f57c4f5ec77/follower_01_base.stl: X hinge; 1817884 bytes; 18202 vertices; 36356 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000038147 / 0.0000038147 / 0.0000038147 / 0.0000038147 / 0.0000022054
+6fbc08ec36d5/follower_04_middle_horizontal.stl: Y hinge; 1516284 bytes; 15230 vertices; 30324 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000038147 / 0.0000038147 / 0.0000038147 / 0.0000038147 / 0.0000026985
+a6cb18b1f79b/leader_01_base_roll.stl: Z hinge; 1697384 bytes; 16955 vertices; 33946 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000038147 / 0.0000038147 / 0.0000038147 / 0.0000038147 / 0.0000022054
+1ac9cd39c004/link7.stl: X hinge; 57384 bytes; 573 vertices; 1146 triangles; max errors project/GLB/PLY/STL/OFF: 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 9.5367e-7 / 6.7742e-7
+Downloaded models with new keyed root: 424 GLB returns; 1549976 Three.js posed vertices; max normalized error 0.0000049197199414319215
 Additional generated Ink Dancer: 65284 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Animated GLB reopened with exact joint tree, keyframes, bindings and rest vertices.
 Bundled Ink Dancer matches all 2687608 bytes of the tested export.
@@ -445,10 +449,24 @@ Animated GLB reopened with exact joint tree, keyframes, bindings and rest vertic
 Bundled Kingfisher matches all 4892916 bytes of the tested export.
 Two-weight ribbon vertices: 1135
 Three.js animated Kingfisher: 24 tracks; 120 poses x 36614 vertices; max error 7.35656690009634e-8
+Animated GLB reopened with exact joint tree, keyframes, bindings and rest vertices.
+Generated Bow: 8118892 bytes.
+Two-weight supporting shin vertices: 127
+Two-weight pendant vertices: 391 / 391
+Two-weight sleeve vertices: 220; knee vertices: 264; brocade vertices: 2097; bristle vertices: 1717
+Two-weight ribbon vertices: 1098
+Three.js animated Bow: 26 tracks; 120 poses x 42900 vertices; max error 3.757287174166457e-7
+Animated GLB reopened with exact joint tree, keyframes, bindings and rest vertices.
+Generated Dense Bow: 13402116 bytes.
+Two-weight supporting shin vertices: 127
+Two-weight pendant vertices: 391 / 391
+Two-weight sleeve vertices: 220; knee vertices: 264; brocade vertices: 2097; bristle vertices: 1717
+Two-weight ribbon vertices: 1098
+Three.js animated Dense Bow: 26 tracks; 120 poses x 71700 vertices; max error 3.757287174166457e-7
 Three.js painted attachment: 120 poses x 3 vertices; max error 8.527255182522175e-8
 Three.js painted Z roll under X tilt: 120 poses x 3 vertices; max error 8.459286916784325e-8
 Three.js Linear: 4 samples; 240 evaluations; max error 0.0000014039238447338676 degrees
 Three.js Hold: 4 samples; 240 evaluations; max error 5.662111277615622e-7 degrees
 Additional generated Dragon Duel: 130464 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Assimp OFF cross-check: max AssJSON error 0.000522347 vs raw OFF coordinates
-420 models; 2100 geometry comparisons; 3 expected rejections. PASS
+424 models; 2120 geometry comparisons; 3 expected rejections. PASS

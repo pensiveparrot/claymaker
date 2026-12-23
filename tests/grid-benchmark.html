@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>Brush grid build and queries</title>
+<pre></pre><script src="../mesh.js"></script><script src="../figure.js"></script><script>
+const {p}=subdivide(inkDancer(true)),times=[];
+let visits,hash;
+for(let run=0;run<8;run++){
+  const begin=performance.now(),grid=strokeIndex(p);
+  visits=0;hash=2166136261;
+  for(let j=0;j<240;j++){
+    const x=j/1200;
+    const ids=grid([[x,.71,.14],[-x,.71,.14]],.035);
+    visits+=ids.length;
+    for(const v of ids)hash=Math.imul(hash^v,16777619)>>>0;
+  }
+  if(run)times.push(performance.now()-begin);
+}
+document.querySelector('pre').textContent=`${times.sort((a,b)=>a-b)[3].toFixed(2)} ms, ${visits} visits, ${hash.toString(16)}`;
+</script>

@@ -182,6 +182,9 @@ async function runModels(){
   await verifyFigure(inkDancer(true),'Glance','glance.glb',lines);
   await verifyFigure(inkDancer(true,false,true),'Atelier','atelier.glb',lines);
   await verifyFigure(inkDancer(true,true),'Kingfisher','kingfisher.glb',lines);
+  const bow=atelierBow();
+  await verifyFigure(bow,'Bow',null,lines);
+  await verifyFigure(refinePart(refinePart(bow,86),86),'Dense Bow',null,lines);
   await verifyTracks(figure,lines);
   lines.push(`${passed} models; ${5*passed} geometry comparisons; ${rejected} expected rejections. ${passed===files.length-3&&rejected===3?'PASS':'FAIL'}`);
   return lines.join('\n');
@@ -194,18 +197,21 @@ async function verifyFigure(figure,name,file,lines){
   const reopened=importGLB(clipFile);
   if(JSON.stringify(reopened.levels[0].rig)!==JSON.stringify(rig)||!reopened.p.every((x,i)=>x===figure.p[i]))throw Error('Animated GLB controls or rest positions changed');
   lines.push('Animated GLB reopened with exact joint tree, keyframes, bindings and rest vertices.');
-  const bundled=new Uint8Array(await (await fetch(file)).arrayBuffer()),fresh=new Uint8Array(clipFile);
-  if(bundled.length!==fresh.length||!fresh.every((value,i)=>value===bundled[i]))throw Error('Bundled GLB differs from current animation export');
-  lines.push(`Bundled ${name} matches all ${fresh.length} bytes of the tested export.`);
+  if(file){
+    const bundled=new Uint8Array(await (await fetch(file)).arrayBuffer()),fresh=new Uint8Array(clipFile);
+    if(bundled.length!==fresh.length||!fresh.every((value,i)=>value===bundled[i]))throw Error('Bundled GLB differs from current animation export');
+    lines.push(`Bundled ${name} matches all ${fresh.length} bytes of the tested export.`);
+  }else lines.push(`Generated ${name}: ${clipFile.byteLength} bytes.`);
   const asset=await new Promise((ok,fail)=>new THREE.GLTFLoader().parse(clipFile,'',ok,fail));
   const skinned=asset.scene.getObjectByProperty('isSkinnedMesh',true),clip=asset.animations[0];
   const [smile,blink,leftTip,rightTip]=figure.levels[0].layers||[],reference=figure.p.slice();
-  if(name==='Atelier'&&(!leftTip||!rightTip||skinned.morphTargetDictionary['Left flutter']!==2||skinned.morphTargetDictionary['Right flutter']!==3))throw Error('Missing flutter targets');
+  const shift=Number(name.endsWith('Bow')),atelier=shift||name==='Atelier';
+  if(atelier&&(!leftTip||!rightTip||skinned.morphTargetDictionary['Left flutter']!==2||skinned.morphTargetDictionary['Right flutter']!==3))throw Error('Missing flutter targets');
   if(smile&&(!skinned.morphTargetInfluences||skinned.morphTargetDictionary.Smile!==0||skinned.morphTargetDictionary.Blink!==1))throw Error('Missing facial targets');
   if(!skinned||clip.duration!==4||clip.tracks.length!==rig.joints.length+Number(!!smile))throw Error('Missing rig or clip');
   const mixer=new THREE.AnimationMixer(asset.scene);mixer.clipAction(clip).play();
   let maxPoseError=0,blended=0,painted=0,knee=0,brocade=0,nib=0,shin=0,drops=[0,0];
-  if(rig.hinges[4][2]!==.3)throw Error('Expected soft ribbon attachment');
+  if(rig.hinges[4+shift][2]!==.3)throw Error('Expected soft ribbon attachment');
   for(let frame=0;frame<120;frame++){
     mixer.setTime(frame/30);asset.scene.updateMatrixWorld(true);
     // r128 boneTransform reads the base attribute, not shader-applied morphs.
@@ -264,14 +270,14 @@ async function verifyFigure(figure,name,file,lines){
             const t=Math.min(1,Math.hypot(ox-px,oy-py,oz-pz)/radius);
             w=3*t*t-2*t*t*t;
           }
-          if(!frame&&w>0&&w<1){if(radius!=='mask')blended++;else if(id===23)knee++;else if(id===14)brocade++;else if(id===13)nib++;else if(id===1)shin++;else if(id===11||id===12)drops[id-11]++;else painted++}
+          if(!frame&&w>0&&w<1){if(radius!=='mask')blended++;else if(id===23+shift)knee++;else if(id===14+shift)brocade++;else if(id===13+shift)nib++;else if(id===1)shin++;else if(id===11+shift||id===12+shift)drops[id-11-shift]++;else painted++}
           x=ox+w*(x-ox);y=oy+w*(y-oy);z=oz+w*(z-oz);
         }
       }
       maxPoseError=Math.max(maxPoseError,Math.abs(x-actual.x),Math.abs(y-actual.y),Math.abs(z-actual.z));
     }
   }
-  if(name==='Atelier'){
+  if(atelier){
     if(painted!==220)throw Error('Missing elbow gradient: '+painted);
     if(knee!==264)throw Error('Missing knee gradient: '+knee);
     if(brocade!==2097)throw Error('Missing brocade gradient: '+brocade);

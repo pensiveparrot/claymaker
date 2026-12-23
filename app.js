@@ -559,6 +559,7 @@ function openExample(make){
 }
 $('atelierExample').onclick=()=>openExample(()=>inkDancer(true,false,true));
 $('bowExample').onclick=()=>openExample(atelierBow);
+$('denseBowExample').onclick=()=>openExample(()=>refinePart(refinePart(atelierBow(),86),86));
 $('figureExample').onclick=()=>openExample(inkDancer);
 $('expressionExample').onclick=()=>openExample(()=>inkDancer(true));
 $('kingfisherExample').onclick=()=>openExample(()=>inkDancer(true,true));

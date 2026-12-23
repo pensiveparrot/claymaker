@@ -1,13 +1,15 @@
 'use strict';
-const inputOptions=['pressureMode','pressureMax','spacing','touchNav','leftHand','largeUI','contrastUI','hotkeys'];
+const inputOptions=['pressureMode','pressureMin','pressureMax','spacing','touchNav','leftHand','largeUI','contrastUI','hotkeys'];
 const settingsKey='ClayMaker:input:'+location.pathname;
 function applyInputOptions(save){
   for(const id of ['leftHand','largeUI','contrastUI'])document.body.classList.toggle(id,$(id).checked);
-  const ceiling=$('pressureMax');
-  ceiling.disabled=$('pressureMode').value==='off';
-  $('pressureMaxText').value=ceiling.disabled?'Constant':ceiling.value+'%';
-  ceiling.setAttribute('aria-valuetext',ceiling.value+'% of pen force');
-  ceiling.style.setProperty('--progress',(ceiling.value-25)/75*100+'%');
+  for(const id of ['pressureMin','pressureMax']){
+    const field=$(id);
+    field.disabled=$('pressureMode').value==='off';
+    $(id+'Text').value=field.disabled?'Constant':field.value+'%';
+    field.setAttribute('aria-valuetext',field.value+'% of pen force');
+    field.style.setProperty('--progress',(field.value-field.min)/(field.max-field.min)*100+'%');
+  }
   $('spacingText').value=$('spacing').value+'% of radius';
   $('spacing').setAttribute('aria-valuetext',$('spacingText').value);
   $('spacing').style.setProperty('--progress',($('spacing').value-5)/55*100+'%');
@@ -80,7 +82,8 @@ function strokePressure(e){
   if(e.pointerType==='keyboard')return keyForce/100;
   if(e.pointerType!=='pen')return 1;
   // Calibrate first so soft and firm still cover the entire usable range.
-  const p=Math.min(1,Math.max(0,(e.pressure??1)/(Number($('pressureMax').value)/100)));
+  const min=Number($('pressureMin').value)/100,max=Number($('pressureMax').value)/100;
+  const p=Math.min(1,Math.max(0,((e.pressure??1)-min)/(max-min)));
   switch($('pressureMode').value){
     case 'soft':return Math.sqrt(p);
     case 'firm':return p*p;

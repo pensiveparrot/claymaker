@@ -1064,21 +1064,27 @@ function gridWorthwhile(count,radius,copies){
 function strokeIndex(positions,part=null){
   const cells=new Map(),candidates=new Uint32Array(part?part.length:positions.length/3),visited=new Set();
   const cell=x=>Math.floor(x*8);
+  // Three signed ten-bit coordinates fit exactly in a small integer. Keep
+  // distant cells disjoint without wrapping or truncating their coordinates.
+  const keyOf=(a,b,c)=>a>=-512&&a<512&&b>=-512&&b<512&&c>=-512&&c<512?
+    ((a+512)*1024+b+512)*1024+c+512:`${a},${b},${c}`;
   for(let j=0;j<candidates.length;j++){
     const i=3*(part?part[j]:j);
-    const key=`${cell(positions[i])},${cell(positions[i+1])},${cell(positions[i+2])}`;
-    if(!cells.has(key))cells.set(key,[]);
-    cells.get(key).push(i/3);
+    const key=keyOf(cell(positions[i]),cell(positions[i+1]),cell(positions[i+2]));
+    const bucket=cells.get(key);
+    if(bucket)bucket.push(i/3);else cells.set(key,[i/3]);
   }
   return (stamps,radius)=>{
     // Avoid spending more time enumerating empty cells than scanning points.
     if(!gridWorthwhile(candidates.length,radius,stamps.length))return part;
     visited.clear();let count=0;
     for(const [x,y,z] of stamps){
+      // At extreme offsets incrementing a cell may stop advancing in Float64.
+      if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))+radius>=2**49)return part;
       for(let a=cell(x-radius);a<=cell(x+radius);a++)
         for(let b=cell(y-radius);b<=cell(y+radius);b++)
           for(let c=cell(z-radius);c<=cell(z+radius);c++){
-            const bucket=cells.get(`${a},${b},${c}`);
+            const bucket=cells.get(keyOf(a,b,c));
             if(!bucket||visited.has(bucket))continue;
             visited.add(bucket);candidates.set(bucket,count);count+=bucket.length;
           }

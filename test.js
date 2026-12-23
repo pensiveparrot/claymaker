@@ -386,6 +386,19 @@ try {
     $('pressureMode').value=mode;check(strokePressure({pointerType:'pen',pressure:.125})===expected,'normalize before curve '+mode);
   }
   check(strokePressure({pointerType:'mouse',pressure:.2})===1&&strokePressure({pointerType:'pen',pressure:0})===0,'zero pressure stays zero; mouse unaffected');
+  check(!!$('pressureMin'),'pen noise threshold');
+  $('pressureMin').value=10;
+  const quiet=calibratedPull(50,.1),mid=calibratedPull(50,.3);
+  check(quiet.every((x,i)=>x===mesh.p[i]),'no stray marks at threshold');
+  check($('pressureMin').getAttribute('aria-valuetext')==='10% of pen force','announce threshold');
+  for(const [mode,expected] of [['soft',Math.sqrt(.5)],['firm',.25],['linear',.5]]){
+    $('pressureMode').value=mode;check(Math.abs(strokePressure({pointerType:'pen',pressure:.3})-expected)<1e-12,'remap active pressure '+mode);
+  }
+  $('pressureMode').value='off';applyInputOptions(false);
+  check($('pressureMin').disabled&&strokePressure({pointerType:'pen',pressure:.01})===1,'constant bypasses threshold');
+  $('pressureMode').value='linear';$('pressureMin').value=0;
+  const half=calibratedPull(100,.5);
+  check(mid.every((x,i)=>x===half[i]),'remapped midpoint matches half pressure geometry');
   $('pressureMax').value=100;applyInputOptions(false);
   canvas.focus();aim=null;
   for(const pointerType of ['mouse','pen']){

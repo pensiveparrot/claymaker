@@ -219,7 +219,7 @@ async function testFigure(){
   $('refinePart').click();$('refinePart').click();
   verify(mesh.mask.length===71700&&mesh.faces.length===142172*3,'dense Bow second face split: '+mesh.mask.length);
   verify($('refinePart').disabled&&$('divide').disabled&&$('capacity').textContent.includes((MAX_POINTS-71700).toLocaleString()),'dense remaining capacity and blocked next split');
-  const denseText=encode(mesh);
+  const denseText=encode(mesh),denseRest=mesh.p.slice();
   verify(encode(decode(denseText))===denseText,'dense three-level Bow exact project');
   $('animate').click();$('timeline').value=45;$('timeline').oninput();
   verify(bowed.every((v,i)=>Math.abs(v-mesh.p[i])<1e-6),'dense Bow retains original animated points');
@@ -228,6 +228,16 @@ async function testFigure(){
   verify(denseGPU.every((v,i)=>v===mesh.p[i]),'dense posed WebGL buffer');$('cancelMotion').click();
   $('undo').click();$('undo').click();verify(encode(mesh)===beforeDense,'undo both dense splits');
   $('maskShapes').firstElementChild.click();$('brushes').firstElementChild.click();
+  $('newMesh').click();verify(!!$('denseBowExample'),'direct Dense Bow preset');$('denseBowExample').click();
+  verify(encode(mesh)===denseText&&document.activeElement===canvas,'one step Dense Bow matches two manual splits with canvas focus');
+  $('animate').click();
+  for(const frame of [30,45,48,54,59,65,95]){
+    $('timeline').value=frame;$('timeline').oninput();renderModel(rotation,[1,1,0,0],true);
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffers[0]);gl.getBufferSubData(gl.ARRAY_BUFFER,0,denseGPU);
+    verify(denseGPU.every((v,i)=>v===mesh.p[i]),'Dense Bow buffer at '+frame);
+    verify(denseGPU.some((v,i)=>i>=42900*3&&v!==denseRest[i]),'refined face motion at '+frame);
+  }
+  $('cancelMotion').click();$('undo').click();verify(encode(mesh)===beforeDense,'undo direct Dense Bow in one step');
   $('undo').click();verify(encode(mesh)===atelierRest,'undo preset restores Atelier');
   $('undo').click();verify(start===encode(mesh),'undo Atelier');
   $('newMesh').click();verify(!!$('kingfisherExample'),'Kingfisher example');$('kingfisherExample').click();

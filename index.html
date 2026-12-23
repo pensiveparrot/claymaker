@@ -85,6 +85,7 @@
       <h2>New sculpt</h2>
       <button id="atelierExample" aria-describedby="figureHint">Atelier · posed figurine</button>
       <button id="bowExample" aria-describedby="figureHint">Atelier · Bow animation</button>
+      <button id="denseBowExample" aria-describedby="figureHint" title="Bow with two extra face subdivisions · 71,700 editable points">Dense Bow · refined face</button>
       <button id="figureExample" aria-describedby="figureHint">Open Ink Dancer</button>
       <button id="expressionExample" aria-describedby="figureHint">Glance · facial animation</button>
       <button id="kingfisherExample" aria-describedby="figureHint">Kingfisher · animated hairpins</button>
@@ -332,6 +333,9 @@
   <h2>Workspace <button id="closeAccess" aria-label="Close input settings">×</button></h2>
   <h1 id="accessTitle">Input &amp; accessibility</h1>
   <label for="pressureMode">Pen pressure<select id="pressureMode"><option value="soft">Light touch</option><option value="linear" selected>Linear</option><option value="firm">Firm</option><option value="off">Constant</option></select></label>
+  <label for="pressureMin">Ignore force up to <output id="pressureMinText" for="pressureMin"></output></label>
+  <input type="range" id="pressureMin" min="0" max="20" step="1" value="0" aria-describedby="pressureMinHelp">
+  <p id="pressureMinHelp">Raise slightly if your pen leaves stray marks. Pressure starts at zero above this threshold. Constant ignores it.</p>
   <label for="pressureMax">Full strength at <output id="pressureMaxText" for="pressureMax"></output></label>
   <input type="range" id="pressureMax" min="25" max="100" step="1" value="100" aria-describedby="pressureMaxHelp">
   <p id="pressureMaxHelp">Lower this if pressing firmly is uncomfortable. At 50%, half pen pressure reaches your selected brush strength. Constant ignores this setting.</p>

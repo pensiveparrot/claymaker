@@ -225,6 +225,14 @@ Run `clay_build` to subdivide all 290 components once:
 
 ### Dense Bow
 
+The desktop shortcut **New → Dense Bow · refined face** builds the same three-level project in one undo step. To reproduce the [eight-frame portrait](../dense-bow.png) with `clay_build`:
+
+```json
+{"bow":true,"refinePart":87,"subdivisions":2,"focusJoint":4,"follow":true,"frames":[0,30,45,48,54,59,65,95]}
+```
+
+The two flutter peaks are six frames apart. Changing the camera or preview schedule does not trim the four-second GLB. The [Three.js report](../tests/models-results.txt) covers all 8,604,000 Dense Bow vertex poses, not only these eight views.
+
 Build beyond the old point ceiling with two face-only levels. Run `clay_build`:
 
 ```json
