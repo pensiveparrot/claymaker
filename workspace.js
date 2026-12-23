@@ -31,6 +31,7 @@ function commandList(){
     if(home&&el.closest('[hidden]'))continue;
     add(label(el),group==='Panel'&&home?home.querySelector('h2')?.firstChild?.textContent.trim()||'Panel':group,()=>{if(home)reveal(home);el.click()},{disabled:el.disabled,hint:shortcut(el)});
   }
+  for(const name of Object.keys(LENSES))add('Lens: '+name,'View',()=>chooseLens(name));
   for(const {name,run} of pluginCommands)add(name,'Plugin',run);
   add('Plugins','Setting',openPlugins);
   add('Add a file to this sculpt','File',()=>{adding=true;$('file').click()});

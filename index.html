@@ -24,13 +24,14 @@
   <nav id="brushes" aria-label="Sculpting brushes"></nav>
   <section>
     <canvas id="viewport" tabindex="0" aria-keyshortcuts="PageUp PageDown Home End Shift+Home Shift+End" aria-label="Sculpting viewport" aria-describedby="keyboardHelp"></canvas><canvas id="outline" hidden aria-hidden="true"></canvas><div hidden id="ring"></div><div id="echoes" aria-hidden="true"></div><div hidden id="guide"></div>
-    <div class="views" aria-label="Orthographic views">
+    <div class="views" aria-label="Camera">
       <button id="front" title="Front · 1">Front</button><button id="side" title="Right · 3">Right</button><button id="topView" title="Top · 7">Top</button>
       <button id="moreViews" popovertarget="cameraMenu" title="More camera angles" aria-label="More camera angles">▾</button>
       <div id="cameraMenu" popover>
         <button id="backView">Back <kbd>Shift 1</kbd></button><button id="leftView">Left <kbd>Shift 3</kbd></button>
         <button id="bottomView">Bottom <kbd>Shift 7</kbd></button><button id="isoView">Isometric <kbd>5</kbd></button>
       </div>
+      <label id="lensChoice" title="How near the eye stands. Flat keeps sizes true at any depth, a lens shows near things larger. Frame measures the model again.">Lens <select id="lens"><option>Flat</option><option>Long</option><option>Normal</option><option>Wide</option></select></label>
     </div>
     <div id="axes" hidden aria-hidden="true"><i></i></div>
     <div class="viewportTools">
@@ -480,6 +481,7 @@
   <div id="motionBody">
   <p id="rigTitle"></p>
   <div id="motionLooks" role="group" aria-label="Look"><button>Clay</button><button>Anime</button><button>Studio</button></div>
+  <label id="motionLensChoice">Lens <select id="motionLens"><option>Flat</option><option>Long</option><option>Normal</option><option>Wide</option></select></label>
   <div id="timelineBar" role="group" aria-label="Timeline">
   <div class="transport"><button id="prevFrame" aria-label="Previous frame">−1</button><button id="playMotion" autofocus aria-pressed="false" aria-describedby="loopStatus">Play</button><button id="nextFrame" aria-label="Next frame">+1</button></div>
     <div id="track">
@@ -658,7 +660,7 @@
 if(location.search==='?live')document.body.append(Object.assign(document.createElement('script'),{src:'live.js'}));
 if(location.search==='?test') {
   const script=document.createElement('script');
-  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#ridges':'tests/ridges.js','#studio':'tests/studio.js','#dense':'tests/dense.js','#brushes':'tests/brushes.js','#workspace':'tests/workspace.js','#rigging':'tests/rigging.js','#plugins':'tests/plugins.js'})[location.hash]||'test.js';
+  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#ridges':'tests/ridges.js','#studio':'tests/studio.js','#dense':'tests/dense.js','#brushes':'tests/brushes.js','#workspace':'tests/workspace.js','#rigging':'tests/rigging.js','#plugins':'tests/plugins.js','#lens':'tests/lens.js'})[location.hash]||'test.js';
   document.body.append(script);
 }
 </script>

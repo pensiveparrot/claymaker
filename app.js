@@ -107,18 +107,39 @@ function camera(){
     // Keep the part's rest-space pivot stationary during orbit, including
     // when the user has deliberately panned it away from the center.
     const [x,y,z]=solo.pivot;
-    const delta=i=>(rotation[i]-next[i])*x+(rotation[i+3]-next[i+3])*y+(rotation[i+6]-next[i+6])*z;
-    panX+=scale*delta(0);panY-=scale*delta(1);
+    if(lens){const was=seen(x,y,z),now=seen(x,y,z,next);panX+=scale*(was[0]-now[0]);panY-=scale*(was[1]-now[1])}
+    else{
+      const delta=i=>(rotation[i]-next[i])*x+(rotation[i+3]-next[i+3])*y+(rotation[i+6]-next[i+6])*z;
+      panX+=scale*delta(0);panY-=scale*delta(1);
+    }
   }
   rotation=next;
   scale=Math.min(canvas.clientWidth,canvas.clientHeight)*.36*zoom;
   draw();
 }
+// Where a model point shows in the view before zoom and pan, and how much the
+// lens shrinks things at its depth: [across, up, shrink]. Flat never shrinks.
+// The shaders and the pick search follow the same rule.
+function seen(x,y,z,m=rotation){
+  const w=1-lens*(m[2]*x+m[5]*y+m[8]*z);
+  return [(m[0]*x+m[3]*y+m[6]*z)/w,(m[1]*x+m[4]*y+m[7]*z)/w,w];
+}
+// Screen pixels per model unit at the depth of one point.
+const unitAt=([x,y,z])=>scale/(1-lens*(rotation[2]*x+rotation[5]*y+rotation[8]*z));
+// The eye keeps its distance in model radii. It is measured when a lens is
+// chosen, when a model is installed and when it is framed, never in the
+// middle of a stroke.
+let lensName='Flat';
+function focusLens(){
+  let far=0;const p=mesh.p;
+  if(LENSES[lensName])for(let i=0;i<p.length;i+=3)far=Math.max(far,p[i]*p[i]+p[i+1]*p[i+1]+p[i+2]*p[i+2]);
+  lens=far?1/(LENSES[lensName]*Math.sqrt(far)):0;
+}
 function frame(){
   panX=panY=0;yaw=pitch=0;
   let extent=.01;
   for(const x of mesh.p) extent=Math.max(extent,Math.abs(x));
-  zoom=1/extent;camera();
+  zoom=1/extent;focusLens();camera();
 }
 function resize(){
   // Pan is measured in CSS pixels. Preserve its model-space equivalent.
@@ -266,6 +287,8 @@ function install(data){
   if(solo&&(preview||data.faces!==solo.source))solo=null;
   mesh=data;n=new Float32Array(mesh.p.length);staleRests();
   pendingAttributes.length=0;dirty=MASK|PAINT;
+  // Another model may be another size. The eye must never end up inside it.
+  focusLens();
   uploadFaces();refresh();controls();
 }
 // "Before" for one stroke: the live model with one channel at rest.
@@ -325,10 +348,10 @@ function jumpTo(index){
     for(const {channel,ids} of touched)refreshPoints(channel,ids);
     controls();
   }
-  if(shown){({yaw,pitch,zoom,panX,panY}=shown);camera();chooseLook(shown.look,false)}
+  if(shown){({yaw,pitch,zoom,panX,panY}=shown);chooseLens(shown.lens,false);chooseLook(shown.look,false)}
   window.recovery?.changed();
 }
-const seenNow=()=>({look,yaw,pitch,zoom,panX,panY});
+const seenNow=()=>({look,lens:lensName,yaw,pitch,zoom,panX,panY});
 function replace(data,label){checkpoint(label);past.at(-1).seen=seenNow();install(data);frame();showAsSaved()}
 $('undo').onclick=()=>jumpTo(past.length-1);
 $('redo').onclick=()=>jumpTo(past.length+1);
@@ -586,10 +609,19 @@ function chooseLook(name,store=true){
 for(const button of lookButtons)button.onclick=()=>{
   try{chooseLook(button.textContent)}catch(error){chooseLook('Clay');notify(error.message,true)}
 };
-// Open a model the way its author left it: look and camera angle.
+// A lens is a way of seeing as well. The canvas and the Animate panel share it.
+const lensMenus=[$('lens'),$('motionLens')];
+function chooseLens(name,store=true){
+  lensName=LENSES[name]?name:'Flat';
+  for(const menu of lensMenus)menu.value=lensName;
+  if(store)mesh.levels[0].lens=lensName==='Flat'?undefined:lensName;
+  focusLens();camera();
+}
+for(const menu of lensMenus)menu.onchange=()=>chooseLens(menu.value);
+// Open a model the way its author left it: look, lens and camera angle.
 function showAsSaved(){
   const {view:angles}=mesh.levels[0];
-  chooseLook(mesh.levels[0].look,false);
+  chooseLook(mesh.levels[0].look,false);chooseLens(mesh.levels[0].lens,false);
   if(angles){[yaw,pitch]=angles;camera()}
 }
 $('wire').onclick=()=>{wire=!wire;$('wire').setAttribute('aria-pressed',wire);draw()};
@@ -869,7 +901,7 @@ function hit(x,y,selection,reference=null,viewport=canvas){
   // Steady strokes aim at the surface they started on, not the raised one.
   const p=reference?.before.p||mesh.p,faces=solo?.faces||mesh.faces;
   if(!reference&&drag?.load)catchUp();
-  return pick({p,faces},rotation,(x-viewport.clientWidth/2-panX)/scale,(viewport.clientHeight/2+panY-y)/scale,surface(),selection);
+  return pick({p,faces},rotation,(x-viewport.clientWidth/2-panX)/scale,(viewport.clientHeight/2+panY-y)/scale,surface(),selection,lens);
 }
 // Project secondary brush centers once per frame instead of per pen sample.
 let guideQueued=false;
@@ -882,11 +914,10 @@ function showCopies(){
   if(!center)return;
   layer.hidden=false;
   for(let j=1;j<symmetry.matrices.length;j++){
-    const [x,y,z]=mapped(symmetry.matrices[j],center);
-    const project=k=>scale*(rotation[k]*x+rotation[k+3]*y+rotation[k+6]*z);
+    const [u,v]=seen(...mapped(symmetry.matrices[j],center));
     const dot=layer.children[j-1];
-    dot.style.left=canvas.clientWidth/2+panX+project(0)+'px';
-    dot.style.top=canvas.clientHeight/2+panY-project(1)+'px';
+    dot.style.left=canvas.clientWidth/2+panX+scale*u+'px';
+    dot.style.top=canvas.clientHeight/2+panY-scale*v+'px';
   }
 }
 function setPartLock(enabled){
@@ -959,7 +990,7 @@ function stamp(center,e,delta,pressure=strokePressure(e)){
     drag.attribute=pendingAttributes[slot]??=attributeEdits(mesh.mask.length);
   }
   // With force on size, light contact narrows the footprint, not the height.
-  const size=$('pressureSize').checked&&e.pointerType==='pen'&&!drag.grabbed?.35+.65*pressure:1,reach=radius()/scale*size;
+  const size=$('pressureSize').checked&&e.pointerType==='pen'&&!drag.grabbed?.35+.65*pressure:1,reach=radius()/unitAt(center)*size;
   if(drag.tool==='Paint')paintDab(mesh,pigment,power*drag.sign,center,reach,symmetry,falloff,null,drag.indexForStroke,drag);
   else{
     const width=drag.fixedRadius||reach;drag.reach=drag.fixedRadius&&!drag.grabbed?width*size:width;
@@ -1045,12 +1076,15 @@ canvas.onpointerdown=e=>{
     drag.lastX=e.clientX;drag.lastY=e.clientY;
     if(frontOnly){
       // Freeze facing once, so changing normals cannot switch sides mid-stroke.
-      let facing=restOf(n);const own=keep,[,,x,,,y,,,z]=rotation;
+      let facing=restOf(n),places=mesh.p;const own=keep,[,,x,,,y,,,z]=rotation;
       if(hidden){
-        const fine=atLevel(mesh,mesh.levels.length-1);
+        const fine=atLevel(mesh,mesh.levels.length-1);places=fine.p;
         facing=new Float32Array(fine.p.length);normals(fine,facing);
       }
-      drag.frontOnly=true;keep=v=>(!own||own(v))&&facing[3*v]*x+facing[3*v+1]*y+facing[3*v+2]*z>0;
+      // Through a lens, front means facing the eye, not facing the screen.
+      const eye=lens?unrotate(rotation,0,0,1/lens):null;
+      drag.frontOnly=true;keep=eye?v=>(!own||own(v))&&facing[3*v]*(eye[0]-places[3*v])+facing[3*v+1]*(eye[1]-places[3*v+1])+facing[3*v+2]*(eye[2]-places[3*v+2])>0:
+        v=>(!own||own(v))&&facing[3*v]*x+facing[3*v+1]*y+facing[3*v+2]*z>0;
     }
     const tree=hidden?plantTree(mesh.positions,mesh.levels.at(-1).faces):surface();
     // Flood fills need the eligible points spelled out. Other strokes ask.
@@ -1067,7 +1101,7 @@ canvas.onpointerdown=e=>{
       drag.load=new Float32Array(mesh.mask.length);
       drag.spacing=Math.max(1,radius()*Math.min(14,Number($('spacing').value))/100);
     }
-    if(tool==='Move'||tool==='Layer'||drag.load)drag.fixedRadius=radius()/scale;
+    if(tool==='Move'||tool==='Layer'||drag.load)drag.fixedRadius=radius()/unitAt(center);
     drag.grabbed=tool==='Move'||undefined;
     if(tool==='Move'){
       drag.mode=moveMode;drag.gain=moveGain();drag.core=Number($('moveCore').value)/100;
@@ -1175,14 +1209,14 @@ function movePointer(e,force=strokePressure(e),viewport,historical=false){
     const power=$('power').value;
     if(same&&force===drag.pressure&&power===drag.power&&falloff===drag.lastFalloff&&drag.weightCore===drag.core){drag.lastX=e.clientX;drag.lastY=e.clientY;return}
     drag.power=power;drag.lastFalloff=falloff;
-    const u=depth||drag.mode==='moveVertical'?0:dx*drag.gain/scale,v=drag.mode==='moveHorizontal'?0:-dy*drag.gain/scale;
+    const unit=unitAt(drag.center),u=depth||drag.mode==='moveVertical'?0:dx*drag.gain/unit,v=drag.mode==='moveHorizontal'?0:-dy*drag.gain/unit;
     drag.pressure=force;drag.lastX=e.clientX;drag.lastY=e.clientY;
     stamp(drag.center,e,drag.normal?drag.normal.map(x=>x*v):unrotate(rotation,u,depth?0:v,depth?v:0),force);refresh(false,drag.patch);return;
   }else if(drag.tool==='Pull'){
     // The grip moves with the pointer, so clay can leave the body behind it.
     const length=Math.hypot(dx,dy),steps=Math.min(48,Math.ceil(length/Math.max(2,.2*radius())));
     for(let i=1;i<=steps;i++){
-      const pressure=drag.pressure+(force-drag.pressure)*i/steps,step=unrotate(rotation,dx/steps/scale,-dy/steps/scale,0);
+      const unit=unitAt(drag.center),pressure=drag.pressure+(force-drag.pressure)*i/steps,step=unrotate(rotation,dx/steps/unit,-dy/steps/unit,0);
       if(pressure>0)stamp(drag.center,e,step,pressure);
       const grip=pullGrip(pressure*Number($('power').value)/100);
       drag.center=drag.center.map((v,k)=>v+step[k]*grip);
@@ -1202,7 +1236,7 @@ function movePointer(e,force=strokePressure(e),viewport,historical=false){
     drag.lastSpacing=spacing;
     const total=carry+distance,steps=Math.floor(total/spacing);
     const count=Math.min(steps,drag.load?256:128),surface=drag.surface;
-    if(drag.load)drag.flow=Math.min(1,spacing/(drag.fixedRadius*scale*.14));
+    if(drag.load)drag.flow=Math.min(1,spacing/(drag.fixedRadius*unitAt(drag.center)*.14));
     let changed=false;
     for(let i=1;i<=count;i++){
       // On very long jumps thin the scheduled dabs, not the spacing grid.

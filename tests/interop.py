@@ -223,8 +223,11 @@ onerror=(text,file,line)=>{fail(`${text} ${file}:${line}`)};
             '--user-data-dir=' + str(Path(folder) / f'profile{i}'), '--no-first-run', '--disable-extensions',
             origin + '/index.html' + page], stderr=subprocess.DEVNULL) for i, page in enumerate(pages)]
         try:
-            # The rigs page poses nine complete rigs 120 times.
-            if not done.wait(180 if models else 80):
+            # The rigs page poses nine complete rigs 120 times. A computer that
+            # is busy with other work gets three times as long.
+            sys.path.insert(0, str(Path(__file__).parent))
+            from browser import free_processors
+            if not done.wait((180 if models else 80) * (1 if free_processors() > 3 else 3)):
                 sys.exit('Timed out waiting for the browser report ' + ', '.join(set(pages) - set(reports)))
             report = reports[''] if not models else corpus(reports, files, written)
             print(report)

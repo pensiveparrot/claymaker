@@ -207,6 +207,49 @@ def camera(c):
 
 
 @group
+def lens(c):
+    """A camera lens: the picture, a pick in it and the saved project agree."""
+    call = c.call
+    ball = [dict(shape='Sphere', size=[2, 2, 2])]
+    made, _ = call('clay_build', primitives=ball, subdivisions=2)
+    source = made['files']['project']
+    assert made['lens'] == 'Flat', 'a new model is seen flat'
+    def picture(**args):
+        report, images = call('clay_render', source=source, size=512, **args)
+        return report, base64.b64decode(images[0]['data'])
+    flat, plain = picture()
+    assert flat['lens'] == 'Flat' and picture(lens='Flat')[1] == plain
+    seen = {name: picture(lens=name, angle=[30, 20]) for name in ('Flat', 'Long', 'Normal', 'Wide')}
+    assert [seen[name][0]['lens'] for name in seen] == list(seen) and len({data for _, data in seen.values()}) == 4, 'every lens draws its own picture'
+    # A ball of radius 1, fitted to 90% of the tile. A pick 0.6 of the way to its
+    # edge must return the point of the ball that the lens shows there.
+    x = 256 + round(.6 * .45 * 512)
+    for name, radii in (('Flat', 0), ('Long', 7), ('Normal', 3.5), ('Wide', 2.2)):
+        hit = call('clay_pick', source=source, size=512, lens=name, pixels=[[x, 256]])[0]['hits'][0]
+        px, py, pz = hit['posed']
+        away = 1 / radii if radii else 0
+        edge = 1 / (1 - away * away) ** .5                      # where sight lines touch the ball
+        want = (2 * (x + .5) / 512 - 1) / .9 * edge             # the spot on the picture, in model units
+        assert abs((px * px + py * py + pz * pz) ** .5 - 1) < .01 and pz > 0, hit
+        assert abs(px / (1 - away * pz) - want) < .012 and abs(py) < .012, (name, px / (1 - away * pz), want)
+    wide = call('clay_pick', source=source, size=512, lens='Wide', pixels=[[x, 256]])[0]['hits'][0]['posed'][0]
+    level = call('clay_pick', source=source, size=512, pixels=[[x, 256]])[0]['hits'][0]['posed'][0]
+    assert wide < .8 * level, 'through a wide lens the same pixel shows a spot nearer the middle'
+    # A job that names a lens saves it, and the next picture opens through it.
+    kept, _ = call('clay_build', source=source, lens='Normal', strokes=[dict(brush='Standard', part=1, strength=.3, radius=.3, path=[[0, 0, 1]])])
+    again, through = call('clay_render', source=kept['files']['project'], size=512)
+    assert kept['lens'] == again['lens'] == 'Normal' and call('clay_inspect', source=kept['files']['project'])[0]['lens'] == 'Normal'
+    assert call('clay_render', source=kept['files']['project'], size=512, lens='Flat')[0]['lens'] == 'Flat'
+    back, _ = call('clay_build', source=kept['files']['project'], lens='Flat', strokes=[dict(brush='Standard', part=1, strength=.1, radius=.2, path=[[0, 1, 0]])])
+    assert back['lens'] == 'Flat'
+    # A recipe names the lens its character opens with.
+    drawn, _ = call('clay_model', recipe=dict(name='Bead', lens='Wide', parts=[dict(name='Bead', make='clay', color='#c05030', shapes=[dict(shape='ball', at=[0, 0, 0], size=[.5, .5, .5])])]))
+    assert drawn['lens'] == 'Wide' and call('clay_inspect', source=drawn['files']['project'])[0]['lens'] == 'Wide'
+    call('clay_render', fail='lens: choose one of Flat, Long, Normal, Wide', source=source, lens='Fisheye')
+    c.fact('Four lenses, each its own picture. A pick lands on the spot the lens shows, within 1.2% of a radius.')
+
+
+@group
 def surface(c):
     """Remesh, reduce and round: fewer, more or more even triangles."""
     call = c.call

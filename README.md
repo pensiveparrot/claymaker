@@ -75,6 +75,7 @@ ClayMaker is designed with interoperability in mind. ClayMaker clayfiles should 
 **Show and share**
 
 - Three looks: **Clay** for form, **Anime** with two flat tones and ink outlines, **Studio** with soft light and shadows.
+- Four lenses: **Flat** keeps sizes true at any depth. **Long**, **Normal** and **Wide** show the model as a camera would. Every brush, mask and handle works through all of them.
 - A finish per part: Matte, Skin, Hair, Cloth, Metal, Lacquer, Glow or Glass.
 - PNG snapshots, four-view model sheets, and [nine export formats](#which-file-for-what).
 - **[Plugins](plugins/README.md):** one `.js` file adds brushes, shapes, file formats and commands.
@@ -350,12 +351,34 @@ The two "character model" chapters turn the figure slowly in flat light. That is
 | **Idle motion** (0:40, 4:25): breathing, weight shifting, hair and tassels following late | The Idle clip moves 45 of her 47 joints. Hair, tassels and ribbons follow with `sway`: each joint of a chain repeats the one before, later and wider |
 | **Attacks** (1:59, 5:25): wide sweeps of the weapon with ink trails | The Flourish clip sweeps the brush. Ink trails are parts with the Glass finish |
 | **Blinks and expressions** | Five sculpt layers: Glance, Blink, Brows up, Smile and Ink withdrawn. Idle glances once, blinks twice and smiles once in each loop |
+| **A camera, not a drawing board.** The game looks at her through a lens: what reaches toward the viewer is larger than what is behind it | [A lens](#the-camera-flat-or-through-a-lens) puts the eye 7, 3.5 or 2.2 model radii away. Flat stays for judging proportions |
 
 ![The Ink figurine in the Clay, Anime and Studio looks, and her face in the Anime look](docs/looks.jpg)
 
 ![The Ink figurine breathes, blinks and lets her hair follow, in the Anime look](docs/figurine-anime.webp)
 
 *Her Idle clip in the Anime look, as the editor draws it.*
+
+### The camera: flat or through a lens
+
+![The Ink figurine through the Flat, Normal and Wide lens](docs/lens.jpg)
+
+*The same model three times. Through a lens the brush head, which points at the viewer, grows, and the top of the stand comes into view, as in the photograph of the reference figure.*
+
+A sculpting program usually shows a model flat: every sight line runs the same way, so a part keeps its size at any depth. That is right for proportions and wrong for a picture. A game and a photograph both look through a lens.
+
+**Lens**, beside the camera angles, moves the eye to 7 (Long), 3.5 (Normal) or 2.2 (Wide) model radii from the middle. One rule then holds everywhere: a point at depth z toward the eye is drawn 1 / (1 − z / distance) times its flat size. The shaders draw by it, a click finds the surface by it, a brush sizes its reach by it at the depth it touches, masks and handles are placed by it. Flat is the same rule with the eye infinitely far away, and gives the picture it always gave, number for number.
+
+`tests/lens.js` holds this to 95 checks. Among them:
+
+- A ball must look as wide as geometry says, in the picture and under the pointer, within 1.5 pixels, for every lens.
+- Of two equal balls the near one must look larger by the predicted amount.
+- Where two balls cross, the part under the pointer must be the part in the picture, along a whole row of the screen.
+- A dab must cover its ring and no more: 55% of the flat reach on the near side of a ball through the Wide lens.
+- Move and Pull must carry clay as far on screen as the pointer went.
+- A box mask must take exactly the points inside the box on screen. Front-facing means facing the eye.
+- Every joint dot must sit on its joint, and the transform handle on its pivot. Solo must turn around its part.
+- Model sheets stay flat. A project keeps its lens. Flat returns the old picture.
 
 ### What the studios do, and what ClayMaker took from it
 
@@ -487,9 +510,9 @@ Everything here was built test first. Python 3 and Edge or Chrome are enough for
 
 | Command | What it proves | Time |
 |---|---|---|
-| `python tests/browser.py` | 20 pages of checks: mesh kernel, formats, rig, auto-rig, recipes, FBX, brushes, workspace, plugins, the figurine | 2 min |
+| `python tests/browser.py` | 21 pages of checks: mesh kernel, formats, rig, auto-rig, recipes, FBX, brushes, lenses, workspace, plugins, the figurine | 2 min |
 | `python tests/access.py` | Accessibility audit of 37 screens: the app and the guide | 40 s |
-| `python tests/mcp.py` | 16 scenarios through the MCP server, 155 refused requests, every example of the tool guide | 1 min |
+| `python tests/mcp.py` | 17 scenarios through the MCP server, 156 refused requests, every example of the tool guide | 1 min |
 | `python tests/interop.py` | Assimp, Three.js and Babylon.js read ClayMaker's files, and write them back | 2 min |
 | `python tests/interop.py --models` | 625 files from other programs | 1 min |
 | `python tests/live.py` | The live test at 4.2 million points | 75 s |
@@ -508,6 +531,7 @@ Recorded results of the last runs are in [`tests/`](tests): `browser-results.txt
 - Triangles only. No quad remeshing, no dynamic topology.
 - Skeletons and clips from other programs are not imported. No USD, no GoZ, no Draco.
 - A clip is 120 frames, four seconds, and loops.
+- Through a lens the eye's distance is measured when the lens is chosen, when a model opens and when it is framed, not while it is sculpted. The eye always looks at the middle of the model. Model sheets are flat.
 - Every frame draws every triangle. A weak graphics card will show it in the lit looks first.
 - A very large brush on millions of points is slow: one dab then moves 50,000 points or more and can take a tenth of a second. Step down a level for big changes.
 - All of this runs on one processor core. A browser page opened from a folder may not share memory between threads.

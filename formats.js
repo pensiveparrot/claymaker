@@ -687,7 +687,7 @@ function writeProject({positions,weights,paint,levels,level}){
     // A single level repeats the OBJ faces, so only layered ones are stored.
     faces:levels.length>1?toBase64(base.faces):undefined,
     mask:weights.some(Boolean)?toBase64(weights):undefined,paint:paint.some(Boolean)?toBase64(paint):undefined,
-    source:base.source,rig:base.rig,layers:base.layers,partNames:base.partNames,finishes:base.finishes,locks:base.locks,look:base.look,view:base.view})
+    source:base.source,rig:base.rig,layers:base.layers,partNames:base.partNames,finishes:base.finishes,locks:base.locks,look:base.look,lens:base.lens,view:base.view})
     .replace(/[^\x20-\x7e]/g,c=>'\\u'+c.charCodeAt(0).toString(16).padStart(4,'0'));
   out.text('# Claymaker 4\n');
   writeGeometry(out,{positions,faces:fine,levels});

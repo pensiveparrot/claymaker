@@ -10,6 +10,7 @@ const RECIPE_SCHEMA={
     "claymaker":{"const":"recipe"},
     "name":{"$ref":"#/$defs/label"},
     "look":{"enum":["Clay","Anime","Studio"]},
+    "lens":{"enum":["Flat","Long","Normal","Wide"],"description":"How near the eye stands when the project opens. Flat keeps sizes true at any depth. Normal reads like a photograph."},
     "view":{"type":"array","minItems":2,"maxItems":2,"items":{"type":"number","minimum":-360,"maximum":360},"description":"Opening camera [turn, tilt] in degrees. Positive turn goes toward the Left view, positive tilt toward the Top view."},
     "detail":{"type":"number","minimum":0.25,"maximum":4,"description":"Multiplies the points of every part. 1 is a finished look, 0.5 a quick draft."},
     "parts":{"type":"array","minItems":1,"maxItems":400,"items":{"oneOf":[{"$ref":"#/$defs/clay"},{"$ref":"#/$defs/tube"},{"$ref":"#/$defs/lock"},{"$ref":"#/$defs/cloth"},{"$ref":"#/$defs/lathe"},{"$ref":"#/$defs/plate"},{"$ref":"#/$defs/solid"}]}},
@@ -175,6 +176,7 @@ function buildRecipe(data){
   if(old.layers)base.layers=old.layers.map(l=>({...l,amount:data.layers.find(x=>x.name===l.name)?.amount??0,delta:l.delta.map((x,i)=>i%4?x/scale:x)}));
   if(base.layers)for(const l of base.layers)if(l.amount){for(let i=0;i<l.delta.length;i+=4)for(let k=0;k<3;k++)model.positions[3*l.delta[i]+k]+=l.amount*l.delta[i+k+1]}
   if(data.look&&data.look!=='Clay')base.look=data.look;
+  if(data.lens&&data.lens!=='Flat')base.lens=data.lens;
   if(data.view)base.view=data.view.map(d=>d*Math.PI/180);
   const starts=[];pieces.reduce((sum,p)=>{starts.push(sum);return sum+p.count},0);
   if(data.joints||data.skeleton)base.rig=recipeRig(data,model,pieces,starts,q=>q.map((x,k)=>(x-center[k])/scale));

@@ -69,6 +69,7 @@ pair = array(dict(type='number'), 2, 2)
 DEMOS = ['Ink Figurine', 'Ink Storm', 'Ink Dancer', 'Glance', 'Kingfisher', 'Atelier', 'Bow', 'Filigree']
 VIEWS = ['Front', 'Right', 'Left', 'Back', 'Top', 'Bottom', 'Isometric', 'Left ¾', 'Right ¾', 'Rear ¾']
 LOOKS = ['Clay', 'Anime', 'Studio']
+LENSES = ['Flat', 'Long', 'Normal', 'Wide']
 BRUSHES = ['Standard', 'Move', 'Pull', 'Clay', 'Layer', 'Pinch', 'Crease', 'Flatten', 'Polish', 'Smooth', 'Relax', 'Paint', 'Mask', 'Stamp']
 
 # ---- The model to work on ----
@@ -83,6 +84,7 @@ camera = dict(
     view=dict(enum=VIEWS),
     angle=array(number(-360, 360), 2, 2, 'Camera [turn, tilt] in degrees instead of view. Positive turn shows the model’s left side.'),
     look=dict(enum=LOOKS, description='Clay for form, Anime for flat color with ink outlines, Studio for soft light. Default: the look the project was saved with.'),
+    lens=dict(enum=LENSES, description='How near the eye stands. Flat keeps sizes true at any depth: best for checking proportions. Long, Normal and Wide show near things larger, like a camera 7, 3.5 and 2.2 model radii away: best for a finished picture. Default: the lens the project was saved with.'),
     frame=integer(0, 120),
     frames=array(integer(0, 120), 2, 8, 'One sheet with up to four tiles per row, all at one scale.'),
     turntable=integer(2, 8, 'One frame from this many evenly spaced sides, as a sheet. Not with frames.'),
@@ -91,7 +93,7 @@ camera = dict(
     includeChildren=flag('With focusJoint, fit every joint below it too. Also allows a joint without points of its own.'),
     follow=flag('Keep focusJoint centered at a fixed scale while it moves.'))
 # Tools that write whole characters need less of it. clay_render has the rest.
-stage = {key: camera[key] for key in ('view', 'angle', 'look', 'frame', 'frames', 'turntable')}
+stage = {key: camera[key] for key in ('view', 'angle', 'look', 'lens', 'frame', 'frames', 'turntable')}
 
 # ---- Edits ----
 change = obj(dict(

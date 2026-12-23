@@ -195,6 +195,13 @@ function describePart(model,points){
   return front===null?{}:{min,max,front:Array.from(model.p.subarray(front,front+3))};
 }
 // ---- Pictures ----
+// The lens a job names, or the one the project was saved with, as one over the
+// eye's distance. Pictures and picks of one job always agree on it.
+function lensFor(model){
+  const name=LENSES[job.lens]!==undefined?job.lens:model.levels[0].lens??'Flat',radii=LENSES[name];let far=0;
+  if(radii)for(let i=0;i<model.p.length;i+=3)far=Math.max(far,model.p[i]*model.p[i]+model.p[i+1]*model.p[i+1]+model.p[i+2]*model.p[i+2]);
+  return {name,through:far?1/(radii*Math.sqrt(far)):0};
+}
 // One tile per frame or per side. All tiles share one scale.
 function layout(){
   const start=job.angle?job.angle.map(a=>a*Math.PI/180):sheetAngles[job.view||'Front'],frame=job.frame??0;
@@ -205,7 +212,7 @@ function layout(){
   return {tiles,size,cols,rows:Math.ceil(tiles.length/cols)};
 }
 // Pose each frame once, then fit one camera to every tile.
-function poseTiles(model,tiles,normalsIn){
+function poseTiles(model,tiles,normalsIn,through=0){
   const {rig}=model.levels[0],active=rig&&{...rig,runs:activeRuns(rig.runs,model.mask.length)};
   let focus=null;
   if(job.focusPart!==undefined){
@@ -218,7 +225,7 @@ function poseTiles(model,tiles,normalsIn){
     if(!focus.length)throw Error('Focus joint has no active vertices');
   }
   const sphere=job.follow?trackingSphere(model.p,focus):null,pulses=activePulses(model,model.mask.length),poses=new Map();
-  let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity;
+  let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity,nearest=1;
   for(const tile of tiles){
     if(!poses.has(tile.frame)){
       const p=model.p.slice(),norm=normalsIn.slice(),pose={p,norm};
@@ -227,15 +234,20 @@ function poseTiles(model,tiles,normalsIn){
     }
     const {p,world}=tile.pose=poses.get(tile.frame);
     if(sphere){
-      const [x,y]=trackedCenter(sphere,world[job.focusJoint],tile.matrix),fit=1.8/sphere.span;
-      tile.viewport=new Float32Array([fit,fit,-fit*x,-fit*y]);continue;
+      // Through a lens the followed part is drawn larger where it comes nearer.
+      const [x,y,z]=trackedCenter(sphere,world[job.focusJoint],tile.matrix),shrink=1-through*z;
+      tile.center=[x/shrink,y/shrink];nearest=Math.min(nearest,shrink);continue;
     }
-    const {span,x,y}=sheetBounds(p,tile.matrix,focus);
+    const {span,x,y}=sheetBounds(p,tile.matrix,focus,through);
     // Tiles from different sides keep one scale but center on their own.
     if(job.turntable){tile.center=[x,y];left=Math.min(left,-span/2);right=Math.max(right,span/2)}
     else{left=Math.min(left,x-span/2);right=Math.max(right,x+span/2);bottom=Math.min(bottom,y-span/2);top=Math.max(top,y+span/2)}
   }
-  if(!sphere){
+  if(sphere){
+    // One scale for every tile: the one that still holds the part at its nearest.
+    const fit=1.8*nearest/sphere.span;
+    for(const tile of tiles)tile.viewport=new Float32Array([fit,fit,-fit*tile.center[0],-fit*tile.center[1]]);
+  }else{
     const fit=1.8/Math.max(.000001,right-left,top-bottom);
     for(const tile of tiles){
       const [x,y]=tile.center||[(left+right)/2,(bottom+top)/2];
@@ -245,7 +257,7 @@ function poseTiles(model,tiles,normalsIn){
   return poses.size;
 }
 function pixelHits(model){
-  const {tiles,size,cols,rows}=layout();poseTiles(model,tiles,new Float32Array());
+  const {tiles,size,cols,rows}=layout(),{through}=lensFor(model);poseTiles(model,tiles,new Float32Array(),through);
   const rig=model.levels[0].rig,labels=meshIslands(model).labels;
   const used=new Set(),requests=new Map(),hits=Array(job.pixels.length).fill(null);
   job.pixels.forEach(([x,y],index)=>{
@@ -263,7 +275,7 @@ function pixelHits(model){
       const [x,y]=job.pixels[index],face={sample:true};
       const u=(2*(x%size+.5)/size-1-viewport[2])/viewport[0];
       const v=(1-2*(y%size+.5)/size-viewport[3])/viewport[1];
-      if(!pick(geometry,matrix,u,v,tree,face))continue;
+      if(!pick(geometry,matrix,u,v,tree,face,through))continue;
       const {vertex}=face;
       const at=p=>[0,1,2].map(k=>sampleTriangle(face,p,3,k));
       const joint=rig?partJoint(rig,vertex):null,hinge=rig?.hinges?.[joint];
@@ -285,7 +297,8 @@ async function renderJob(model,report={}){
   const {tiles,size,cols,rows}=layout();
   look=job.look??model.levels[0].look??'Clay';
   install(model);
-  report.uniquePoses=poseTiles(model,tiles,n);
+  const {name:lensName,through}=lensFor(model);lens=through;
+  report.uniquePoses=poseTiles(model,tiles,n,through);
   const image=document.createElement('canvas'),ctx=image.getContext('2d'),drawn=new Map();
   image.width=size*cols;image.height=size*rows;canvas.width=canvas.height=size;
   const shade={Dark:'#22252c',Light:'#f1f2f5'}[job.background];
@@ -300,7 +313,7 @@ async function renderJob(model,report={}){
     ctx.drawImage(canvas,x,y);
   }
   if(job.turntable)report.sides=job.turntable;else report.frames=tiles.map(t=>t.frame);
-  report.look=look;report.picture=[image.width,image.height];
+  report.look=look;report.lens=lensName;report.picture=[image.width,image.height];
   const blob=await new Promise(done=>image.toBlob(done,'image/png'));
   await send('output/image',blob);
   return report;
@@ -336,7 +349,7 @@ function describe(model){
     return {...describePart(model,points),locked:!!base.locks?.[first+i],part:first+i+1,name:base.partNames?.[first+i]||'',points:points.length,joint:rig?.runs[run][1]??null,...(finish&&{finish})};
   });
   const layers=(base.layers||[]).map(({name,amount,delta,restoreAmount,pulse})=>({name,amount,points:delta.length/4,restoreAmount,pulse}));
-  return {vertices:model.mask.length,triangles:model.faces.length/3,parts:groups.length,remaining:remainingCapacity(model),look:base.look||'Clay',
+  return {vertices:model.mask.length,triangles:model.faces.length/3,parts:groups.length,remaining:remainingCapacity(model),look:base.look||'Clay',lens:base.lens||'Flat',
     ...(rig&&{clip:rig.clip||'Sway',clips:(rig.clips||[]).map(c=>c.name)}),...(model.notes?.length&&{notes:model.notes}),layers,components,joints};
 }
 function editLayers(model){
@@ -402,6 +415,7 @@ async function build(model,other){
 // Every job that changes a model returns the same three files.
 async function deliver(model,facts){
   if(job.look)model.levels[0].look=job.look==='Clay'?undefined:job.look;
+  if(LENSES[job.lens]!==undefined)model.levels[0].lens=job.lens==='Flat'?undefined:job.lens;
   // Layer and topology edits replace base metadata, so read it last.
   const {rig}=model.levels[0],report={...facts,...describe(model)};
   await sendFile('project',writeProject(model));

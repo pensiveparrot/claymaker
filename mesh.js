@@ -703,7 +703,7 @@ function validateFinishes(list,parts){
 }
 // Everything a project keeps besides geometry. Projects and recovered drafts
 // share this reader, so neither can quietly lose a rig, a layer or a name.
-const PROJECT_FIELDS=['layers','rig','locks','partNames','finishes','look','view'];
+const PROJECT_FIELDS=['layers','rig','locks','partNames','finishes','look','lens','view'];
 function attachMetadata(data,meta){
   const base=data.levels[0],parts=()=>meshIslands(data).groups.length;
   if(meta.layers!==undefined)base.layers=validateLayers(meta.layers,data.weights.length);
@@ -719,6 +719,7 @@ function attachMetadata(data,meta){
   }
   if(meta.finishes!==undefined)base.finishes=validateFinishes(meta.finishes,parts());
   if(['Anime','Studio'].includes(meta.look))base.look=meta.look;
+  if(['Long','Normal','Wide'].includes(meta.lens))base.lens=meta.lens;
   if(Array.isArray(meta.view)&&meta.view.length===2&&meta.view.every(Number.isFinite))base.view=meta.view;
   return data;
 }
@@ -1096,6 +1097,7 @@ function extractPart(mesh,id){
       if(original.partNames?.[id])level.partNames=[original.partNames[id]];
       if(original.finishes)level.finishes=[original.finishes[id]];
       if(original.look)level.look=original.look;
+      if(original.lens)level.lens=original.lens;
       level.source=original.source;
       level.name=(original.name||'Sculpt')+'-part-'+(id+1);
     }else{

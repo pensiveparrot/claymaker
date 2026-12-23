@@ -82,9 +82,10 @@ footer{margin-top:4rem;border-top:1px solid #545963;padding-top:1rem;color:#c5ca
 <figure class="side"><img src="docs/guide/search.jpg" loading="lazy" alt="The command search with the letters r e m typed and Remesh as the first match"><figcaption>The command search. Three letters reach Remesh, which otherwise sits folded away in the Sculpt panel.</figcaption></figure>
 <h3>Around the model</h3>
 <ul>
-<li><strong>Front, Right, Top</strong> and the small arrow beside them set the camera. Keys: <kbd>1</kbd>, <kbd>3</kbd>, <kbd>7</kbd>, with <kbd>Shift</kbd> for the opposite side, and <kbd>5</kbd> for a corner view.</li>
+<li><strong>Front, Right, Top</strong> and the small arrow beside them set the camera. <strong>Lens</strong>, next to them, sets how near the eye stands: more in <a href="#lens">Lens</a>. Keys: <kbd>1</kbd>, <kbd>3</kbd>, <kbd>7</kbd>, with <kbd>Shift</kbd> for the opposite side, and <kbd>5</kbd> for a corner view.</li>
 <li><strong>Transform</strong> moves, turns and bends. <strong>Animate</strong> opens skeleton and motion. <strong>Frame</strong> (<kbd>F</kbd>) centers the model. <strong>Focus</strong> (<kbd>H</kbd>) hides the panels.</li>
 <li><strong>Draw, Orbit, Pan</strong> at the bottom decide what one finger or a plain drag does. Useful on a tablet or with a trackpad.</li>
+<li><strong>Clay, Anime, Studio</strong> in the lower corner change how the model is drawn, never the model. More in <a href="#looks">Looks, light and pictures</a>.</li>
 <li><strong>Clay, Anime, Studio</strong> change how the model is drawn, never the model itself. <strong>Wireframe</strong> (<kbd>W</kbd>) shows the triangles.</li>
 <li>The line at the very bottom says which brush and symmetry are active, and repeats the modifier keys.</li>
 </ul>
@@ -392,6 +393,16 @@ footer{margin-top:4rem;border-top:1px solid #545963;padding-top:1rem;color:#c5ca
 <li><strong>Studio</strong>: soft light, reflections and ground shadow. It refines itself while the view rests.</li>
 <li><kbd>K</kbd> steps through the three.</li>
 </ul>
+<h3 id="lens">Lens</h3>
+<figure><img src="docs/lens.jpg" loading="lazy" alt="The figurine through the Flat, Normal and Wide lens. With a lens the brush head that points at the viewer grows, and the top of the stand comes into view."><figcaption>Flat, Normal and Wide. The model is the same. Only the eye moves closer.</figcaption></figure>
+<p><strong>Lens</strong>, beside the camera angles at the top left, sets how near the eye stands. In Animate it sits under the looks.</p>
+<ul>
+<li><strong>Flat</strong>: no eye at all. Every sight line runs the same way, so a part keeps its size at any depth. Best for judging proportions. A new sculpt starts flat.</li>
+<li><strong>Long</strong>, <strong>Normal</strong> and <strong>Wide</strong>: the eye stands 7, 3.5 or 2.2 model radii from the middle. Near things grow and far things shrink, as in a photograph. Normal suits a finished picture. Wide adds drama to a pose that reaches toward you.</li>
+<li>Every tool works through a lens. A brush reaches as far as its ring shows at the depth it touches. Masks take what lies inside their outline on screen. Handles sit on their joints.</li>
+<li>The distance is measured when you choose a lens, when a model opens and when you press <strong>Frame</strong> (<kbd>F</kbd>). It never drifts during a stroke. After a big change of size, frame again.</li>
+<li>The lens is saved with the project, like the look. Model sheets are always flat, because they are drawings to measure from.</li>
+</ul>
 <h3>Make a model suit the Anime look</h3>
 <p>The look follows the rules of studio cel shading. A model that follows them too looks drawn, not rendered:</p>
 <ul>
@@ -517,7 +528,7 @@ ClayMaker.plugin({
 <tr><th scope="row"><code>clay_animate</code></th><td>Write clips by joint name</td></tr>
 <tr><th scope="row"><code>clay_build</code></th><td>Sculpt, paint, remesh, transform, bind parts</td></tr>
 <tr><th scope="row"><code>clay_inspect</code></th><td>Read parts, joints, clips and layers</td></tr>
-<tr><th scope="row"><code>clay_render</code></th><td>Take pictures in three looks</td></tr>
+<tr><th scope="row"><code>clay_render</code></th><td>Take pictures in three looks, flat or through a lens</td></tr>
 <tr><th scope="row"><code>clay_pick</code></th><td>Find out what a pixel shows</td></tr>
 <tr><th scope="row"><code>clay_export</code></th><td>Write nine formats</td></tr>
 </tbody></table></div>

@@ -31,13 +31,15 @@ $('saveSheet').onclick=()=>{
     download(name,blob);sheetDialog.close();notify('Download requested · '+name);
   },'image/png');
 };
-function sheetBounds(p,m,vertices=null){
+// The box around points as one view shows them. Through a lens (one over the
+// eye's distance) each point shrinks toward the middle with its depth.
+function sheetBounds(p,m,vertices=null,lens=0){
   let left=Infinity,right=-Infinity,bottom=Infinity,top=-Infinity;
   const count=vertices?.length??p.length/3;
   for(let j=0;j<count;j++){
-    const i=3*(vertices?vertices[j]:j);
-    const x=m[0]*p[i]+m[3]*p[i+1]+m[6]*p[i+2];
-    const y=m[1]*p[i]+m[4]*p[i+1]+m[7]*p[i+2];
+    const i=3*(vertices?vertices[j]:j),shrink=lens?1-lens*(m[2]*p[i]+m[5]*p[i+1]+m[8]*p[i+2]):1;
+    const x=(m[0]*p[i]+m[3]*p[i+1]+m[6]*p[i+2])/shrink;
+    const y=(m[1]*p[i]+m[4]*p[i+1]+m[7]*p[i+2])/shrink;
     left=Math.min(left,x);right=Math.max(right,x);
     bottom=Math.min(bottom,y);top=Math.max(top,y);
   }
@@ -61,9 +63,10 @@ function drawSheet(){
   }
   // Reuse the live WebGL context at a fixed pixel resolution, then restore
   // its drawing buffer before the browser presents the frame. No camera edits.
-  const {width,height}=canvas;
+  // A sheet is a drawing to measure from, so every tile is flat.
+  const {width,height}=canvas,through=lens;
   try{
-    canvas.width=canvas.height=size;
+    canvas.width=canvas.height=size;lens=0;
     tiles.forEach(({matrix,x,y},i)=>{
       const left=i%2*size,top=Math.floor(i/2)*size;
       renderModel(matrix,[fit,fit,-fit*x,-fit*y+(labels ? .055 : 0)],false);
@@ -75,7 +78,7 @@ function drawSheet(){
       }
     });
   }finally{
-    canvas.width=width;canvas.height=height;
+    canvas.width=width;canvas.height=height;lens=through;
     const w=canvas.clientWidth,h=canvas.clientHeight;
     renderModel(rotation,[2*scale/w,2*scale/h,2*panX/w,-2*panY/h],true);
   }

@@ -185,7 +185,7 @@ const handles=axisNames.map((axis,k)=>{
   };
   handle.onpointermove=e=>{
     if(drag?.handle!==handle||drag.id!==e.pointerId)return;
-    const dx=rotation[3*k],dy=-rotation[3*k+1];
+    const [dx,dy]=axisOnScreen(k);
     const distance=((e.clientX-drag.x)*dx+(e.clientY-drag.y)*dy)/(dx*dx+dy*dy);
     moves[k].value=drag.start+distance/scale;moves[k].oninput();
   };
@@ -196,13 +196,18 @@ const handles=axisNames.map((axis,k)=>{
   };
   $('axes').append(handle);return handle;
 });
+// How far one unit along a model axis runs on screen from the pivot, before
+// zoom. Through a lens an axis also leans toward or away from the middle.
+function axisOnScreen(k){
+  const [across,up,shrink]=seen(...preview.pivot),deep=lens*rotation[3*k+2];
+  return [(rotation[3*k]+deep*across)/shrink,-(rotation[3*k+1]+deep*up)/shrink];
+}
 function positionAxes(){
-  const [x,y,z]=preview.pivot;
-  const project=i=>scale*(x*rotation[i]+y*rotation[i+3]+z*rotation[i+6]);
-  $('axes').style.left=canvas.clientWidth/2+panX+project(0)+'px';
-  $('axes').style.top=canvas.clientHeight/2+panY-project(1)+'px';
+  const [across,up]=seen(...preview.pivot);
+  $('axes').style.left=canvas.clientWidth/2+panX+scale*across+'px';
+  $('axes').style.top=canvas.clientHeight/2+panY-scale*up+'px';
   handles.forEach((handle,k)=>{
-    const dx=rotation[3*k],dy=-rotation[3*k+1],length=Math.hypot(dx,dy);
+    const [dx,dy]=axisOnScreen(k),length=Math.hypot(dx,dy);
     handle.hidden=length<.18;
     handle.style.width=50+length*58+'px';
     handle.style.transform=`rotate(${Math.atan2(dy,dx)}rad)`;

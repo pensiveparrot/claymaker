@@ -81,7 +81,7 @@ function beginStamp(){
 function previewStamp(pressure,x,y){
   const {before,imprint,tool,center,sign}=drag;
   const dx=x-drag.x,dy=y-drag.y,length=Math.hypot(dx,dy);
-  const pixels=length<4?radius():Math.min(Number($('radius').max),Math.max(8,length)),size=pixels/scale;
+  const pixels=length<4?radius():Math.min(Number($('radius').max),Math.max(8,length)),size=pixels/unitAt(center);
   const angle=Number($('stampAngle').value)*Math.PI/180+(length<4?0:Math.atan2(dy,dx));
   const alpha=alphaSampler(imprint.pixels,angle,size,rotation,symmetry);
   const strength=sign*Number($('power').value)/100*pressure;

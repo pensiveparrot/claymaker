@@ -132,6 +132,7 @@ And every tool that shows a picture takes the same camera:
 
 - `view`: `Front`, `Right`, `Left`, `Back`, `Top`, `Bottom`, `Isometric`, `Left ¾`, `Right ¾`, `Rear ¾`. Or `angle: [turn, tilt]` in degrees.
 - `look`: `Clay` for form, `Anime` for flat color with ink outlines, `Studio` for soft light.
+- `lens`: `Flat` keeps sizes true at any depth, which is best for checking proportions. `Long`, `Normal` and `Wide` show near things larger, like a camera 7, 3.5 and 2.2 model radii away, which is best for a finished picture. Without it, a project is shown through the lens it was saved with. `clay_pick` reads a picture through the same lens.
 - `frame` for one moment of the clip, `frames` for a sheet of up to eight, or `turntable` for 2 to 8 evenly spaced sides.
 
 ### `clay_model`
@@ -188,7 +189,7 @@ One picture, a turntable or a sheet of frames. It saves `preview.png` and change
 
 <!-- run clay_render -->
 ```json
-{"source": "job-ao8ua05i/scene.clay.obj", "look": "Anime", "view": "Left ¾", "size": 512}
+{"source": "job-ao8ua05i/scene.clay.obj", "look": "Anime", "lens": "Normal", "view": "Left ¾", "size": 512}
 ```
 
 - `size`: 256 to 2048 pixels per side for one picture. Tiles of a sheet are up to 512.
@@ -354,6 +355,8 @@ You do not need an AI client to use one. Copy a recipe and press **Ctrl+V** in t
 
 **Space.** Any unit works. Y is up. The figure faces +Z, toward the viewer. Its own left is at +X. Feet stand at y = 0.
 
+**How it opens.** `look` is `Clay`, `Anime` or `Studio`. `lens` is `Flat`, `Long`, `Normal` or `Wide`. `view` is the opening camera as `[turn, tilt]` in degrees. All three are saved with the project and can be left out.
+
 **Parts.** Each part has a `make`:
 
 | `make` | Give it | Good for |
@@ -428,7 +431,7 @@ The server offers its method to the client, so a model does not have to guess.
 python tests/mcp.py
 ```
 
-Sixteen scenarios drive the server over standard input and output, like a client does, each with its own server, browser and empty folder. They build both example recipes, rig a one-piece figure, write clips, export nine formats and read each one back, and send 155 broken requests that must each be refused with a reason. One scenario runs every example on this page. The last recorded run is in [`tests/mcp-results.txt`](../tests/mcp-results.txt).
+Seventeen scenarios drive the server over standard input and output, like a client does, each with its own server, browser and empty folder. They build both example recipes, rig a one-piece figure, write clips, export nine formats and read each one back, and send 156 broken requests that must each be refused with a reason. One scenario runs every example on this page. The last recorded run is in [`tests/mcp-results.txt`](../tests/mcp-results.txt).
 
 The files these tools write are also opened by Blender, Godot, Assimp, MeshLab and others on every push. See [the proof in the README](../README.md#proof-that-the-files-open-elsewhere).
 

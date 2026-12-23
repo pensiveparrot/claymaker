@@ -157,7 +157,7 @@ function trackingSphere(p,ids){
 }
 function trackedCenter({center:[x,y,z]},m,r){
   const a=m[0]*x+m[1]*y+m[2]*z+m[3],b=m[4]*x+m[5]*y+m[6]*z+m[7],c=m[8]*x+m[9]*y+m[10]*z+m[11];
-  return [r[0]*a+r[3]*b+r[6]*c,r[1]*a+r[4]*b+r[7]*c];
+  return [r[0]*a+r[3]*b+r[6]*c,r[1]*a+r[4]*b+r[7]*c,r[2]*a+r[5]*b+r[8]*c];
 }
 // Parent-first IDs keep existing bindings stable and rule out cycles in O(1).
 function reviseJoint(rig,id,{name,parent}){

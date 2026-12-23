@@ -23,7 +23,7 @@
   }
   // A step, then the next frame with the graphics card finished.
   async function timed(work){const t=performance.now(),result=await work();draw();await frameTick();gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));return [performance.now()-t,result]}
-  const spot=q=>{const {left,top,width,height}=canvas.getBoundingClientRect(),along=k=>scale*(rotation[k]*q[0]+rotation[k+3]*q[1]+rotation[k+6]*q[2]);return [left+width/2+panX+along(0),top+height/2+panY-along(1)]};
+  const spot=q=>{const {left,top,width,height}=canvas.getBoundingClientRect(),[across,up]=seen(q[0],q[1],q[2]);return [left+width/2+panX+scale*across,top+height/2+panY-scale*up]};
   // Fly the camera. Returns how long each frame took.
   async function fly({yaw:y=yaw,pitch:p=pitch,zoom:z=zoom,at=null},frames=45){
     const from=[yaw,pitch,zoom,panX/zoom,panY/zoom],gaps=[];let to=[0,0];

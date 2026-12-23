@@ -78,10 +78,13 @@ function sortFaces(tree,p){
 // Nearest front-facing triangle under a view-space point. The line runs along
 // the view's depth axis, so distance along it is the depth being compared.
 // Ties keep the first triangle in the artist's own face order.
+// Through a lens (one over the eye's distance) the line leans toward the eye
+// instead: at depth z it stands at (x,y) scaled by 1-lens*z. Depth along it is
+// still the view's depth, so the search itself does not change.
 const stackNodes=new Int32Array(512),stackLevels=new Uint8Array(512),stackDepths=new Float64Array(512);
-function pick(mesh,m,x,y,tree,selection=null){
+function pick(mesh,m,x,y,tree,selection=null,lens=0){
   const {p,faces}=mesh,{boxes,levels,order,count}=tree,fr=Math.fround;
-  const ox=m[0]*x+m[1]*y,oy=m[3]*x+m[4]*y,oz=m[6]*x+m[7]*y,dx=m[2],dy=m[5],dz=m[8];
+  const ox=m[0]*x+m[1]*y,oy=m[3]*x+m[4]*y,oz=m[6]*x+m[7]*y,dx=m[2]-lens*ox,dy=m[5]-lens*oy,dz=m[8]-lens*oz;
   const root=levels.length-1,r6=6*levels[root].start;
   // Rounding must never lose an edge-on hit. Pad by a hair of the model.
   const pad=1e-6*(1+Math.max(Math.abs(boxes[r6]),Math.abs(boxes[r6+1]),Math.abs(boxes[r6+2]),Math.abs(boxes[r6+3]),Math.abs(boxes[r6+4]),Math.abs(boxes[r6+5])))+tree.slack;
@@ -119,6 +122,22 @@ function pick(mesh,m,x,y,tree,selection=null){
     for(let j=index*LEAF,end=Math.min(count,j+LEAF);j<end;j++){
       const i=3*(order?order[j]:j),a=3*faces[i],b=3*faces[i+1],c=3*faces[i+2];
       tree.tested++;
+      if(lens){
+        // The same test on the picture the lens draws. Shares of a triangle
+        // measured on screen are turned back into shares of its surface.
+        const za=fr(m[2]*p[a]+m[5]*p[a+1]+m[8]*p[a+2]),zb=fr(m[2]*p[b]+m[5]*p[b+1]+m[8]*p[b+2]),zc=fr(m[2]*p[c]+m[5]*p[c+1]+m[8]*p[c+2]);
+        const wa=1-lens*za,wb=1-lens*zb,wc=1-lens*zc;if(wa<1e-6||wb<1e-6||wc<1e-6)continue;
+        const ax=fr(m[0]*p[a]+m[3]*p[a+1]+m[6]*p[a+2])/wa,ay=fr(m[1]*p[a]+m[4]*p[a+1]+m[7]*p[a+2])/wa;
+        const u=fr(m[0]*p[b]+m[3]*p[b+1]+m[6]*p[b+2])/wb-ax,v=fr(m[1]*p[b]+m[4]*p[b+1]+m[7]*p[b+2])/wb-ay;
+        const s=fr(m[0]*p[c]+m[3]*p[c+1]+m[6]*p[c+2])/wc-ax,t=fr(m[1]*p[c]+m[4]*p[c+1]+m[7]*p[c+2])/wc-ay;
+        const det=u*t-v*s;if(det<=0)continue;
+        let r=((x-ax)*t-(y-ay)*s)/det,q=((y-ay)*u-(x-ax)*v)/det;
+        if(!(r>=0&&q>=0&&r+q<=1))continue;
+        const ka=(1-r-q)/wa,kb=r/wb,kc=q/wc,sum=ka+kb+kc;r=kb/sum;q=kc/sum;
+        const z=(1-r-q)*za+r*zb+q*zc;
+        if(z>depth||z===depth&&i<best){depth=z;best=i;bestR=r;bestQ=q}
+        continue;
+      }
       const ax=fr(m[0]*p[a]+m[3]*p[a+1]+m[6]*p[a+2]),ay=fr(m[1]*p[a]+m[4]*p[a+1]+m[7]*p[a+2]);
       const u=fr(m[0]*p[b]+m[3]*p[b+1]+m[6]*p[b+2])-ax,v=fr(m[1]*p[b]+m[4]*p[b+1]+m[7]*p[b+2])-ay;
       const s=fr(m[0]*p[c]+m[3]*p[c+1]+m[6]*p[c+2])-ax,t=fr(m[1]*p[c]+m[4]*p[c+1]+m[7]*p[c+2])-ay;
@@ -134,7 +153,8 @@ function pick(mesh,m,x,y,tree,selection=null){
     selection.vertex=faces[best];selection.offset=best;
     if(selection.sample){selection.b=faces[best+1];selection.c=faces[best+2];selection.r=bestR;selection.q=bestQ}
   }
-  return unrotate(m,x,y,depth);
+  const w=1-lens*depth;
+  return unrotate(m,x*w,y*w,depth);
 }
 // Nearest spot of one triangle to (x,y,z). Corners are offsets into p. Returns
 // the squared distance; `out` gets the spot and the shares s, t of b and c.

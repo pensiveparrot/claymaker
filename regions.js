@@ -69,7 +69,7 @@ partName.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){e.preventDefault();$(
 $('framePart').onclick=()=>{
   const id=partNumber.valueAsNumber-1;
   if(drag||preview||!meshIslands(mesh).groups[id])return;
-  const {x,y,span}=sheetBounds(mesh.p,rotation,islandPatch(mesh,id).vertices);
+  const {x,y,span}=sheetBounds(mesh.p,rotation,islandPatch(mesh,id).vertices,lens);
   zoom=Math.min(25,2/Math.max(.01,span));camera();
   panX=-scale*x;panY=scale*y;draw();
   notify(`Part ${id+1} framed · F for full sculpt`);
@@ -307,11 +307,17 @@ function finishRegion(e){
     const k=i%3,j=i-k;
     return rotation[k]*s[j]+rotation[k+3]*s[j+1]+rotation[k+6]*s[j+2];
   }));
+  // Through a lens a point shrinks toward the middle with distance, and front
+  // means facing the eye. Flat: shrink is 1 and the eye is straight ahead.
   function inside(i,m){
-    if(facing&&m[2]*facing[i]+m[5]*facing[i+1]+m[8]*facing[i+2]<=0)return false;
-    const x=p[i],y=p[i+1],z=p[i+2];
-    const u=Math.floor(w/2+panX+scale*(m[0]*x+m[3]*y+m[6]*z));
-    const v=Math.floor(h/2+panY-scale*(m[1]*x+m[4]*y+m[7]*z));
+    const x=p[i],y=p[i+1],z=p[i+2],across=m[0]*x+m[3]*y+m[6]*z,up=m[1]*x+m[4]*y+m[7]*z,shrink=1-lens*(m[2]*x+m[5]*y+m[8]*z);
+    if(facing){
+      const a=facing[i],b=facing[i+1],c=facing[i+2];
+      if((m[2]*a+m[5]*b+m[8]*c)*shrink-lens*((m[0]*a+m[3]*b+m[6]*c)*across+(m[1]*a+m[4]*b+m[7]*c)*up)<=0)return false;
+    }
+    if(shrink<=0)return false;
+    const u=Math.floor(w/2+panX+scale*across/shrink);
+    const v=Math.floor(h/2+panY-scale*up/shrink);
     return u>=0&&v>=0&&u<w&&v<h&&pixels[4*(v*w+u)+3]>=128;
   }
   const value=selection.subtract?0:1;

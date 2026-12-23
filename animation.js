@@ -11,7 +11,8 @@
       const [a,b,c,u,d,e,f,v,g,h,k,w]=world[i],z=rig.hinges?.[i][1]??0;
       const projected=[];
       projectPoint([a*x+b*y+c*z+u,d*x+e*y+f*z+v,g*x+h*y+k*z+w],rotation,projected,0);
-      return [rect.left+rect.width/2+panX+scale*projected[0],rect.top+rect.height/2+panY-scale*projected[1],parent];
+      const shrink=1-lens*projected[2];
+      return [rect.left+rect.width/2+panX+scale*projected[0]/shrink,rect.top+rect.height/2+panY-scale*projected[1]/shrink,parent];
     });
     let index=0;
     const element=(name,attrs)=>{
@@ -32,7 +33,8 @@
     return {joint:current(),x,y,z:rig.hinges?.[joint.selectedIndex][1]??0,parent:matrices[parent],index:joint.selectedIndex};
   }
   function shiftPivot(start,dx,dy){
-    const delta=unrotate(rotation,dx/scale,-dy/scale,0),m=start.parent;
+    const own=matrices[start.index],unit=unitAt(own?[0,4,8].map(k=>own[k]*start.x+own[k+1]*start.y+own[k+2]*start.z+own[k+3]):[start.x,start.y,start.z]);
+    const delta=unrotate(rotation,dx/unit,-dy/unit,0),m=start.parent;
     const step=k=>m?m[k]*delta[0]+m[4+k]*delta[1]+m[8+k]*delta[2]:delta[k];
     const x=start.x+step(0),y=start.y+step(1),z=start.z+step(2);
     if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))>10000)return;
@@ -113,6 +115,8 @@
     if(visible)skeleton(matrices);else if(overlay.firstChild)overlay.replaceChildren();
   }
   new ResizeObserver(()=>{if(dialog.open)updateOverlay()}).observe(canvas);
+  // A new lens moves every dot. The choice itself is handled with the looks.
+  $('motionLens').addEventListener('change',()=>{if(!dialog.open)return;if(preview?.wide)refit();else updateOverlay()});
   // Frame 120 is the closing copy of frame zero, not another playback sample.
   const direction=$('playDirection');
   let firstFrame=0,lastFrame=119,returning=false;
@@ -336,8 +340,8 @@
   };
   const closeUp=$('frameJoint'),follow=$('followJoint');
   function track(magnification=scale){
-    const [x,y]=trackedCenter(preview.tracking,matrices[joint.selectedIndex],rotation);
-    panX=preview.tracking.offset-magnification*x;panY=magnification*y;
+    const [x,y,z]=trackedCenter(preview.tracking,matrices[joint.selectedIndex],rotation),shrink=1-lens*z;
+    panX=preview.tracking.offset-magnification*x/shrink;panY=magnification*y/shrink;
   }
   follow.onchange=refit;
   function refit(){
@@ -350,8 +354,9 @@
       ({zoom,panX,panY}=preview.wide);delete preview.wide;
     }else{
       const vertices=jointVertices(rig.runs,mesh.mask.length,jointScope());
-      const bounds=follow.checked?trackingSphere(preview.original.p,vertices):sheetBounds(mesh.p,rotation,vertices);
-      const {span,x,y}=bounds;
+      const bounds=follow.checked?trackingSphere(preview.original.p,vertices):sheetBounds(mesh.p,rotation,vertices,lens);
+      // A followed part is as large on screen as the lens shows it where it stands now.
+      const {x,y}=bounds,span=bounds.span/(follow.checked?1-lens*trackedCenter(bounds,matrices[joint.selectedIndex],rotation)[2]:1);
       const w=canvas.clientWidth,h=canvas.clientHeight;
       const available=Math.max(1,Math.min(w,dialog.getBoundingClientRect().left-canvas.getBoundingClientRect().left));
       const unit=Math.min(w,h)*.36;
@@ -773,7 +778,7 @@
     for(const [end,id] of rig.runs){
       if(!weights)mesh.weights.fill(selected[id]?0:1,start,end);
       if(selected[id])for(let i=start*3;i<Math.min(end*3,mesh.p.length);i+=3){
-        const x=mesh.p[i],y=mesh.p[i+1];
+        const shrink=1-lens*mesh.p[i+2],x=mesh.p[i]/shrink,y=mesh.p[i+1]/shrink;
         left=Math.min(left,x);right=Math.max(right,x);bottom=Math.min(bottom,y);top=Math.max(top,y);
       }
       start=end;

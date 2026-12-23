@@ -11,6 +11,12 @@ if(!gl){
 }
 const LOOKS=['Clay','Anime','Studio'];
 let look='Clay';
+// A lens is how far the eye stands from the middle of the model, counted in
+// model radii. Flat has no eye: every sight line runs the same way.
+const LENSES={Flat:0,Long:7,Normal:3.5,Wide:2.2};
+// One over the eye's distance, in model units. A point at depth z toward the
+// eye is drawn 1/(1-lens*z) times its flat size. Zero is the flat view.
+let lens=0;
 // Uniform locations are looked up once per program, not once per frame.
 function makeProgram(vertex,fragment){
   const program=gl.createProgram();
@@ -43,7 +49,17 @@ uniform vec4 viewport;
 uniform bool showMask;
 uniform bool posed;
 uniform sampler2D bones;
+uniform float lens;
 vec3 at,facing;
+// Where a point of the view lands. Flat keeps its distance as depth. Through
+// a lens the picture shrinks with distance, and depth is stored as one over
+// it, which stays a straight line across a triangle on screen.
+vec4 seen(vec3 p,vec2 shift){
+  float w=1.-lens*p.z;
+  return vec4(p.xy*viewport.xy+(viewport.zw+shift)*w,lens>0.?w-.1:-p.z/100.,w);
+}
+// From a point toward the eye, in view space.
+vec3 eye(vec3 p){return vec3(-lens*p.xy,1.-lens*p.z);}
 // During playback the joints move each point here, on the graphics card: by
 // its own joint, softened toward the joint before it.
 void stand(){
@@ -61,29 +77,32 @@ void stand(){
 const clayProgram=makeProgram(vertexInputs+`
 out vec4 pigment;
 out vec3 N;
+out vec3 E;
 out float masked;
 void main(){
   stand();
   vec3 p=rotation*at;
-  gl_Position=vec4(p.xy*viewport.xy+viewport.zw,-p.z/100.0,1.0);
+  gl_Position=seen(p,vec2(0.));E=eye(p);
   N=rotation*facing;
   masked=showMask?mask:0.;
   pigment=paint;
 }`,`
 precision highp float;
 in vec3 N;
+in vec3 E;
 in float masked;
 in vec4 pigment;
 uniform bool showPaint;
 uniform vec3 clay;
 uniform vec3 light;
 uniform vec2 finish;
+uniform float lens;
 out vec4 color;
 void main(){
-  vec3 n=normalize(N);
+  vec3 n=normalize(N),V=lens>0.?normalize(E):vec3(0,0,1);
   float diffuse=max(0.,dot(n,light)*.78+.22);
-  float spec=pow(max(0.,dot(n,normalize(light+vec3(0,0,1)))),24.);
-  float rim=pow(1.-clamp(n.z,0.,1.),3.);
+  float spec=pow(max(0.,dot(n,normalize(light+V))),24.);
+  float rim=pow(1.-clamp(dot(n,V),0.,1.),3.);
   vec3 base=showPaint?pigment.rgb+clay*(1.-pigment.a):clay;
   vec3 lit=base*(finish.x+.76*diffuse)+vec3(finish.y*spec)+vec3(.24,.28,.33)*rim;
   color=vec4(lit*(1.-.73*masked),1.);
@@ -99,7 +118,7 @@ uniform vec2 jitter;
 void main(){
   stand();
   P=rotation*at;
-  gl_Position=vec4(P.xy*viewport.xy+viewport.zw+jitter,-P.z/100.0,1.0);
+  gl_Position=seen(P,jitter);
   N=rotation*facing;K=kind;
   masked=showMask?mask:0.;
   pigment=paint;
@@ -118,7 +137,10 @@ uniform int layer;
 uniform sampler2DShadow shade;
 uniform mat3 lamp;
 uniform vec4 lampFit;
+uniform float lens;
 out vec4 color;
+// From this spot of the surface toward the eye. Flat: straight out of the screen.
+vec3 toEye(){return lens>0.?normalize(vec3(-lens*P.xy,1.-lens*P.z)):vec3(0,0,1);}
 // Offset along the normal instead of biasing depth: thin hair keeps contact.
 float lightAt(sampler2DShadow map,mat3 basis,vec4 fit,vec3 p,float spread){
   vec3 q=(basis*p-fit.xyz)*fit.w*.5+.5;
@@ -137,12 +159,15 @@ uniform vec3 light;
 void main(){
   stand();
   vec3 p=rotation*at,m=rotation*facing;
-  gl_Position=vec4(p.xy*viewport.xy+viewport.zw,-p.z/100.0+.00001,1.0);
+  gl_Position=seen(p,vec2(0.));float w=gl_Position.w;
+  // A hair behind the surface it outlines: a thousandth of a unit either way.
+  gl_Position.z+=lens>0.?1e-4*lens/w:.00001;
   // Line weight as an inker varies it: fine on hair and small hard parts,
   // full on skin and cloth, and heavier where the form turns from the lamp.
   float fine=kind==2u?.72:kind==4u||kind==5u?.8:kind==1u?1.:1.1;
   float heavy=mix(.8,1.3,smoothstep(-.6,.6,-dot(normalize(m),light)));
-  gl_Position.xy+=normalize(m.xy+vec2(1e-5,0))*stroke*fine*heavy;
+  // Push outward the way the normal points on screen, by the same width at any distance.
+  gl_Position.xy+=normalize(m.xy*w+p.xy*lens*m.z+vec2(1e-5,0))*stroke*fine*heavy*w;
   pigment=paint;K=kind;
 }`,`
 precision highp float;precision highp int;
@@ -160,18 +185,18 @@ void main(){
 void main(){
   int k=int(K);
   if((layer==1)!=(k==7))discard;
-  vec3 n=normalize(N);
+  vec3 n=normalize(N),V=toEye();
   vec3 base=pigment.rgb+clay*(1.-pigment.a);
-  float facing=clamp(n.z,0.,1.),edge=1.-facing;
+  float facing=clamp(dot(n,V),0.,1.),edge=1.-facing;
   if(k==7){
     // Clear resin: the rim gathers colour, the middle lets the scene through.
     float rim=smoothstep(.45,1.,edge);
     float a=mix(.50,.86,rim);
-    vec3 c=mix(base,mix(base,vec3(.88,1.,.98),.72),max(rim*.8,smoothstep(.93,.985,dot(n,normalize(light+vec3(0,0,1))))));
+    vec3 c=mix(base,mix(base,vec3(.88,1.,.98),.72),max(rim*.8,smoothstep(.93,.985,dot(n,normalize(light+V)))));
     color=vec4(c*a,a);return;
   }
   float day=smoothstep(.30,.62,lightAt(shade,lamp,lampFit,P+n*.006,1.3));
-  float d=dot(n,light),w=max(fwidth(d),.012),h=max(0.,dot(n,normalize(light+vec3(0,0,1))));
+  float d=dot(n,light),w=max(fwidth(d),.012),h=max(0.,dot(n,normalize(light+V)));
   vec3 c;
   if(k==6)c=base*mix(.90,1.,day);
   else{
@@ -234,12 +259,12 @@ vec3 room(vec3 r,float rough){
 void main(){
   int k=int(K);
   if((layer==1)!=(k==7))discard;
-  vec3 n=normalize(N),base=pow(pigment.rgb+clay*(1.-pigment.a),vec3(2.2));
+  vec3 n=normalize(N),V=toEye(),base=pow(pigment.rgb+clay*(1.-pigment.a),vec3(2.2));
   if(k==1)base*=vec3(.97,.86,.80);
   if(k==4)base=mix(base,vec3(dot(base,vec3(.34))),.14)*1.12;
   float rough=k==1?.50:k==2?.36:k==3?.66:k==4?.34:k==5?.13:k==6?.22:k==7?.10:.60;
-  float metal=k==4?1.:0.,facing=clamp(n.z,0.,1.);
-  vec3 f0=mix(vec3(k==5?.055:.04),base,metal),r=reflect(vec3(0,0,-1),n);
+  float metal=k==4?1.:0.,facing=clamp(dot(n,V),0.,1.);
+  vec3 f0=mix(vec3(k==5?.055:.04),base,metal),r=reflect(-V,n);
   vec3 fresnel=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-facing,5.);
   // domeLamp's third row is the direction toward this sky sample.
   vec3 sky=vec3(domeLamp[0][2],domeLamp[1][2],domeLamp[2][2]);
@@ -252,7 +277,7 @@ void main(){
   vec3 c=base*(1.-metal)*(sun*.82+fill*(.55+finish.x));
   if(k==1)c+=base*vec3(.10,.03,.02)*pow(1.-facing,2.);
   if(k==6)c=c*.55+base*.62;
-  vec3 h=normalize(light+vec3(0,0,1));float a=rough*rough,t=dot(n,h);
+  vec3 h=normalize(light+V);float a=rough*rough,t=dot(n,h);
   float lobe=a*a/(3.1416*pow(t*t*(a*a-1.)+1.,2.))*.25;
   c+=min(lobe,6.)*fresnel*max(d,0.)*key*2.2*(.4+finish.y*3.);
   c+=room(r,rough)*fresnel*mix(open,1.,.25);
@@ -280,12 +305,14 @@ uniform mat3 rotation;
 uniform vec4 viewport;
 uniform vec4 ground;
 uniform vec2 jitter;
+uniform float lens;
 out vec3 P;
 out vec2 spot;
 void main(){
   vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;spot=q;
   P=rotation*vec3(ground.x+q.x*ground.w,ground.y,ground.z-q.y*ground.w);
-  gl_Position=vec4(P.xy*viewport.xy+viewport.zw+jitter,-P.z/100.,1.);
+  float w=1.-lens*P.z;
+  gl_Position=vec4(P.xy*viewport.xy+(viewport.zw+jitter)*w,lens>0.?w-.1:-P.z/100.,w);
 }`,`
 precision highp float;precision highp sampler2DShadow;
 in vec3 P;
@@ -443,7 +470,7 @@ function bindMap({at},name,map,unit){
 function surfaceUniforms({program,at},matrix,viewport,overlays,sun=light){
   gl.useProgram(program);
   gl.uniform4fv(at('viewport'),viewport);gl.uniform1i(at('posed'),Number(playback.on));
-  gl.uniformMatrix3fv(at('rotation'),false,matrix);
+  gl.uniformMatrix3fv(at('rotation'),false,matrix);gl.uniform1f(at('lens'),lens);
   gl.uniform1i(at('showMask'),overlays&&(maskVisible||!!preview?.highlight));
   gl.uniform3fv(at('clay'),clay);
   gl.uniform3fv(at('light'),sun);
@@ -463,7 +490,7 @@ function drawLit(kit,faces){
 function drawFloor(matrix,viewport,sun,dome,tone,shift=[0,0]){
   const kit=programFor('floor'),{program,at}=kit,{lo,center,radius}=modelBounds();
   gl.useProgram(program);
-  gl.uniformMatrix3fv(at('rotation'),false,matrix);gl.uniform4fv(at('viewport'),viewport);gl.uniform2fv(at('jitter'),shift);
+  gl.uniformMatrix3fv(at('rotation'),false,matrix);gl.uniform4fv(at('viewport'),viewport);gl.uniform2fv(at('jitter'),shift);gl.uniform1f(at('lens'),lens);
   gl.uniform4f(at('ground'),center[0],lo[1]-.001,center[2],radius*2.2);gl.uniform4fv(at('tone'),tone);
   bindMap(kit,'shade',sun,0);bindMap(kit,'dome',dome||sun,1);
   gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);
@@ -474,7 +501,7 @@ function drawFloor(matrix,viewport,sun,dome,tone,shift=[0,0]){
 let animeKey='';
 function drawAnime(matrix,viewport,overlays,faces,exact){
   // A frame that differs from the last one is in motion. The next one rests.
-  const key=[geometryVersion,...matrix,...viewport,...light].join(),rough=exact||key===animeKey?faces:roughFaces(faces);animeKey=key;
+  const key=[geometryVersion,...matrix,...viewport,...light,lens].join(),rough=exact||key===animeKey?faces:roughFaces(faces);animeKey=key;
   if(rough!==faces)draw();
   const sun=cast('sun',2048,light,matrix,rough,faces);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height);
@@ -485,7 +512,7 @@ function drawAnime(matrix,viewport,overlays,faces,exact){
   // whole keeps a readable line, a close-up does not turn into rope.
   const width=Math.min(3.2,Math.max(1.1,1+unit*.0016));
   gl.useProgram(line.program);gl.uniform1i(line.at('posed'),Number(playback.on));
-  gl.uniform4fv(line.at('viewport'),viewport);gl.uniformMatrix3fv(line.at('rotation'),false,matrix);
+  gl.uniform4fv(line.at('viewport'),viewport);gl.uniformMatrix3fv(line.at('rotation'),false,matrix);gl.uniform1f(line.at('lens'),lens);
   gl.uniform3fv(line.at('clay'),clay);gl.uniform3fv(line.at('light'),light);gl.uniform2f(line.at('stroke'),2*width/canvas.width,2*width/canvas.height);
   gl.cullFace(gl.FRONT);gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_INT,0);gl.cullFace(gl.BACK);
   const kit=programFor('anime');
@@ -520,7 +547,7 @@ function present(texture,scale,raw){
 }
 function drawStudio(matrix,viewport,overlays,faces,count){
   const {frame,total,width,height}=filmFor(canvas.width,canvas.height);
-  const key=[geometryVersion,...matrix,...viewport,...light,...finish,...clay,overlays,width,height].join();
+  const key=[geometryVersion,...matrix,...viewport,...light,...finish,...clay,overlays,width,height,lens].join();
   if(key!==studioKey){
     studioKey=key;studioCount=0;
     gl.bindFramebuffer(gl.FRAMEBUFFER,total.target);gl.clear(gl.COLOR_BUFFER_BIT);
