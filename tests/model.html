@@ -83,6 +83,15 @@ try{
   validateRig(model.levels[0].rig,model.weights.length);
   check(model.levels[0].partNames.join()==='Rod,Ball'&&model.levels[0].finishes.join()==='Lacquer,Metal','names and finishes follow parts');
   check(encode(decode(encode(model)))===encode(model),'assembly survives a project round trip');
+  // A closed sleeve has no seam: every rim point is shared, and it is round.
+  const sleeve=cloth((u,v)=>[Math.sin(2*Math.PI*u),v,Math.cos(2*Math.PI*u)],24,4,.1,true),rims=new Map();
+  for(let i=0;i<sleeve.faces.length;i++){const a=sleeve.faces[i],b=sleeve.faces[i%3===2?i-2:i+1];rims.set(a+'>'+b,(rims.get(a+'>'+b)||0)+1)}
+  check([...rims].every(([k,n])=>n===1&&rims.has(k.split('>').reverse().join('>'))),'a closed sleeve is watertight');
+  let least=9,most=0;for(let i=0;i<sleeve.p.length;i+=3){const r=Math.hypot(sleeve.p[i],sleeve.p[i+2]);least=Math.min(least,r);most=Math.max(most,r)}
+  check(sleeve.p.length/3===2*24*5&&Math.abs(least-.95)<1e-5&&Math.abs(most-1.05)<1e-5,'and even all around');
+  // Two parts without any joint stay two parts.
+  const loose=assembly();for(const x of [-1,1])loose.add(lathe([[0,0],[.2,0],[.2,.5],[0,.5]],[x,0,0],[0,1,0]),{name:x<0?'West':'East'});
+  const both=loose.build('Pair');check(both.levels[0].partNames.join()==='West,East'&&!both.levels[0].rig&&Math.min(...both.p)<-1.1&&Math.max(...both.p)>1.1,'parts without joints keep their places');
   document.documentElement.dataset.model=checks+' checks';document.title='PASS';
 }catch(e){document.title='FAIL: '+e.message+' '+(e.stack||'').split('\n')[1]}
 </script>

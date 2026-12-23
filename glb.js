@@ -59,7 +59,12 @@ function packGLB(doc,buffer){
   return out.buffer;
 }
 function animatedGLB(model,color,rig){
-  return binaryGLB(model,color,validateRig(rig,model.weights.length));
+  validateRig(rig,model.weights.length);
+  // JSON has no negative zero. Write motion from the very values the file
+  // stores, or it would not match its own controls on the way back.
+  const stored=x=>JSON.parse(JSON.stringify(x)),levels=model.levels.slice();
+  if(levels[0].layers)levels[0]={...levels[0],layers:stored(levels[0].layers)};
+  return binaryGLB({...model,levels},color,stored(rig));
 }
 // One primary joint with optional parent influence. Bind matrices use the same coordinate space
 // as POSITION. The mesh node is separate from the joint tree.

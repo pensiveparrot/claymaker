@@ -84,11 +84,29 @@ def protocol(c):
         c.send(line)
         assert json.loads(c.process.stdout.readline())['error']['code'] == code
     tools = {t['name']: t for t in c.rpc('tools/list')['tools']}
-    assert {'clay_inspect', 'clay_render', 'clay_pick', 'clay_build'} <= tools.keys()
+    assert list(tools) == ['clay_model', 'clay_rig', 'clay_animate', 'clay_export', 'clay_inspect', 'clay_render', 'clay_pick', 'clay_build']
     for tool in tools.values():
         assert tool['inputSchema']['additionalProperties'] is False and len(tool['description']) > 60 and tool['title']
         assert tool['annotations']['destructiveHint'] is False
     assert tools['clay_render']['annotations']['readOnlyHint'] and not tools['clay_build']['annotations']['readOnlyHint']
+    # Prompts and resources: the method, the guide and two example recipes.
+    assert {'tools', 'prompts', 'resources'} <= hello['capabilities'].keys() and 'clay_model' in hello['instructions']
+    prompts = {p['name']: p for p in c.rpc('prompts/list')['prompts']}
+    assert list(prompts) == ['model-character', 'rig-and-animate', 'review-model'] and prompts['rig-and-animate']['arguments'][0]['required']
+    text = c.rpc('prompts/get', dict(name='model-character', arguments=dict(request='a tiny {source} owl')))['messages'][0]['content']['text']
+    assert text.startswith('Build this character with ClayMaker: a tiny {source} owl') and 'turntable: 4' in text and '## ' not in text
+    for method, params in [('prompts/get', dict(name='nope')), ('prompts/get', dict(name='review-model')), ('resources/read', dict(uri='file:///etc/passwd'))]:
+        c.send(json.dumps(dict(jsonrpc='2.0', id=3, method=method, params=params)))
+        assert json.loads(c.process.stdout.readline())['error']['code'] == -32602
+    listed = c.rpc('resources/list')['resources']
+    assert len(listed) == 4
+    for item in listed:
+        body = c.rpc('resources/read', dict(uri=item['uri']))['contents'][0]
+        assert len(body['text']) > 1000 and (item['mimeType'] != 'application/json' or json.loads(body['text'])['parts'])
+    # Every tool, field and value the playbook mentions must exist.
+    import re
+    playbook = c.rpc('resources/read', dict(uri='clay://playbook'))['contents'][0]['text']
+    assert set(re.findall(r'clay_\w+', playbook)) <= tools.keys()
     # A refusal names the field, so a model can repair its own request.
     for reason, bad in [('no such file', dict(source='missing.obj')), ('expected a workspace file', dict(source='../secret.obj')),
                         ('expected a workspace file', dict(source='C:/secret.obj')), ('expected a workspace file', dict(source='pair.exe')),
@@ -104,7 +122,7 @@ def protocol(c):
     assert not list(c.root.glob('job-*')), 'a refused job must leave no folder'
     run = subprocess.run([sys.executable, str(TOOLS/'clay_mcp.py'), '--workspace', str(c.root), '--run', 'clay_inspect'], input='{"source":"pair.obj"}', capture_output=True, text=True)
     assert run.returncode == 0 and json.loads(run.stdout)['parts'] == 2, run.stderr
-    c.fact('Four protocol versions, three JSON-RPC errors, one-shot CLI.')
+    c.fact('Four protocol versions, eight tools, three prompts, four resources, one-shot CLI.')
 
 
 @group
@@ -244,6 +262,103 @@ def files(c):
     call('clay_inspect', fail=True, source='broken.glb')
     assert call('clay_inspect', source='chair.obj')[0]['parts'] == 2, 'a bad file must not disturb the next job'
     c.fact('OBJ with materials, glTF with a buffer, joined texture seams, links that leave the workspace refused.')
+
+
+@group
+def model(c):
+    """Whole characters from recipes: two examples and mistakes that explain themselves."""
+    call = c.call
+    fox = json.loads((ROOT/'recipes'/'fox-spirit.recipe.json').read_text(encoding='utf8'))
+    made, images = call('clay_model', recipe=fox, turntable=4)
+    assert made['look'] == 'Anime' and made['clip'] == 'Idle' and made['clips'] == ['Stroll', 'Hello'] and images
+    assert len(made['joints']) == 26 and [l['name'] for l in made['layers']] == ['Blink', 'Smile']
+    names = [j['name'] for j in made['joints']]
+    lantern = next(p for p in made['components'] if p['name'] == 'Lantern')
+    assert names[lantern['joint']] == 'Lantern' and lantern['finish'] == 'Glow' and made['joints'][names.index('Lantern')]['parent'] == names.index('Right hand')
+    for key in ('project', 'glb'):
+        again, _ = call('clay_inspect', source=made['files'][key])
+        assert again['joints'] == made['joints'] and again['clips'] == made['clips'] and again['layers'] == made['layers'], key
+    (c.root/'snow.json').write_bytes((ROOT/'recipes'/'snow-friend.recipe.json').read_bytes())
+    snow, _ = call('clay_model', source='snow.json', view='Left ¾', look='Anime')
+    assert [j['name'] for j in snow['joints']] == ['Base', 'Head', 'Left arm', 'Right arm'] and snow['look'] == 'Anime'
+    draft, _ = call('clay_model', recipe=dict(fox, detail=.5))
+    assert draft['vertices'] < .4*made['vertices']
+    ball = dict(make='solid', shape='Sphere', size=[1, 1, 1])
+    for reason, bad in [('Send a recipe', {}), ('recipe or source', dict(recipe=dict(parts=[ball]), source='snow.json')), ('recipe: expected an object', dict(recipe='fox')),
+                        ('recipe.parts[0].make: choose one of clay', dict(recipe=dict(parts=[dict(make='blob')]))), ('no joint called Hed', dict(recipe=dict(parts=[dict(ball, joint='Hed')], joints=[dict(name='Head', at=[0, 0, 0])]))),
+                        ('ending in .json', dict(source='pair.obj'))]:
+        call('clay_model', fail=reason, **bad)
+    c.fact(f'Fox spirit: {made["parts"]} parts, {len(names)} joints, 3 clips and {made["vertices"]:,} points from {(ROOT/"recipes"/"fox-spirit.recipe.json").stat().st_size/1000:.0f} kB of JSON.')
+
+
+@group
+def animate(c):
+    """Skeletons and clips by name, for a figure in one piece."""
+    call = c.call
+    limb = lambda *path, **more: dict(shape='limb', path=[list(p) for p in path], blend=.02, **more)
+    figure = dict(name='Figure', parts=[dict(name='Body', make='clay', shapes=[
+        limb((0, .5, 0, .075), (0, .6, 0, .068), (0, .72, 0, .082), (0, .79, 0, .06)), limb((0, .78, 0, .036), (0, .87, 0, .03)),
+        dict(shape='ball', at=[0, .94, .006], size=[.055, .07, .062]),
+        limb((.06, .785, 0, .036), (.14, .78, 0, .034), (.26, .66, 0, .026), (.36, .55, 0, .018), (.43, .48, 0, .012), mirror=True),
+        limb((.053, .5, 0, .052), (.055, .4, 0, .043), (.059, .25, .004, .036), (.061, .05, -.004, .022), mirror=True)])])
+    still, _ = call('clay_model', recipe=figure)
+    assert still['parts'] == 1 and not still['joints']
+    call('clay_animate', fail='no joints yet', source=still['files']['project'], motion='Walk')
+    rigged, _ = call('clay_rig', source=still['files']['project'], fit='person', motion='Walk', frames=[0, 10, 20, 30])
+    names = [j['name'] for j in rigged['joints']]
+    assert len(names) == 17 and rigged['clip'] == 'Walk' and rigged['skinned']['shared'] > 200 and rigged['skinned']['loose'] == 0
+    assert sum(j['boundPoints'] for j in rigged['joints']) == rigged['vertices'] and all(j['boundPoints'] for j in rigged['joints'])
+    source = dict(source=rigged['files']['project'])
+    hand = rigged['joints'][names.index('Left hand')]['pivot']
+    better, _ = call('clay_rig', **source, joints=[dict(name='Left hand', at=[hand[0], hand[1] + .1, hand[2]]), dict(name='Left fingers', parent='Left hand', at=[hand[0] + .1, hand[1] - .1, hand[2]])], softness=.6)
+    joints = {j['name']: j for j in better['joints']}
+    assert joints['Left fingers']['parent'] == names.index('Left hand') and joints['Left fingers']['boundPoints'] > 0 and better['clip'] == 'Walk'
+    assert abs(joints['Left hand']['pivot'][1] - hand[1] - .1) < 1e-6
+    fewer, _ = call('clay_rig', source=better['files']['project'], remove=['Left fingers', 'Spine'], skin=False)
+    assert len(fewer['joints']) == 16 and next(j for j in fewer['joints'] if j['name'] == 'Chest')['parent'] == 0
+    nod, _ = call('clay_animate', **source, clip='Nod', tracks=[dict(joint='Head', axis='X', keys=[[0, 0], [30, 25], [60, 0]], curve='Smooth'), dict(joint='Head', axis='Y', keys=[[45, 30]])], frames=[0, 30, 45, 60])
+    head = next(j for j in nod['joints'] if j['name'] == 'Head')
+    assert nod['clip'] == 'Nod' and nod['clips'] == ['Walk'] and head['turns'][0]['axis'] == 'X' and head['keys'] == [[45, 30]]
+    more = dict(source=nod['files']['project'])
+    copy, _ = call('clay_animate', **more, clip='Slow nod', duplicate='Nod', sway=[dict(joint='Left arm', axis='X', degrees=6)])
+    assert copy['clip'] == 'Slow nod' and set(copy['clips']) == {'Walk', 'Nod'}
+    tidy, _ = call('clay_animate', source=copy['files']['project'], clip='Walk', rename='Stroll', remove=['Nod'])
+    assert tidy['clip'] == 'Stroll' and tidy['clips'] == ['Slow nod']
+    empty, _ = call('clay_animate', source=copy['files']['project'], clip='Walk', clear=True)
+    assert not any(j['keys'] or j.get('turns') for j in empty['joints'])
+    back, _ = call('clay_inspect', source=tidy['files']['glb'])
+    assert back['clips'] == tidy['clips'] and back['joints'] == tidy['joints']
+    for reason, bad in [('no joint called Nose. Known: Hips', dict(tracks=[dict(joint='Nose', axis='X', keys=[[0, 1]])])), ('rising order', dict(tracks=[dict(joint='Head', axis='X', keys=[[9, 1], [3, 1]])])),
+                        ('no layer called Blink', dict(layers=[dict(layer='Blink', frame=30)])), ('duplicate needs a new name', dict(duplicate='Walk')), ('no clip called Run', dict(remove=['Run']))]:
+        call('clay_animate', fail=reason, **source, **bad)
+    for reason, bad in [('Say what to do', {}), ('chainJoints belongs', dict(chainJoints=4, softness=1)), ('no joint called Tail', dict(remove=['Tail'])), ('no inside', dict(fit='person', source='pair.obj'))]:
+        call('clay_rig', fail=reason, **{**source, **bad})
+    tail, _ = call('clay_model', recipe=dict(parts=[dict(make='clay', shapes=[limb((0, 0, 0, .1), (.3, .2, 0, .08), (.6, 0, 0, .06), (.9, .2, 0, .02))])]))
+    chain, _ = call('clay_rig', source=tail['files']['project'], fit='chain', chainJoints=5)
+    assert [j['parent'] for j in chain['joints']] == [-1, 0, 1, 2, 3]
+    c.fact('One-piece figure: 17 joints fitted, skinned and walking in one call. Then a corrected wrist, an added joint and four clips by name.')
+
+
+@group
+def export(c):
+    """Every format, posed or at rest."""
+    call = c.call
+    call('clay_model', recipe=json.loads((ROOT/'recipes'/'snow-friend.recipe.json').read_text(encoding='utf8')))
+    project = next(c.root.glob('job-*/scene.clay.obj')).relative_to(c.root).as_posix()
+    every = ['clay', 'glb', 'motion', 'obj', 'dyed', 'stl', 'ply', 'off']
+    files = call('clay_export', source=project, formats=every)[0]['files']
+    assert sorted(Path(f).name for f in files.values()) == sorted(['model.clay.obj', 'model.glb', 'model-motion.glb', 'model.obj', 'model-color.obj', 'model.stl', 'model.ply', 'model.off'])
+    plain = call('clay_inspect', source=project)[0]
+    for name, file in files.items():
+        again = call('clay_inspect', source=file)[0]
+        assert again['triangles'] == plain['triangles'] and (again['vertices'] == plain['vertices'] or name.endswith('stl')), name
+        assert bool(again['joints']) == (name in ('model.clay.obj', 'model-motion.glb')), name
+    posed = call('clay_export', source=project, formats=['obj', 'stl'], frame=30)[0]['files']
+    assert (c.root/posed['model.obj']).read_bytes() != (c.root/files['model.obj']).read_bytes()
+    call('clay_export', fail='needs a model with joints', source='pair.obj', formats=['motion'])
+    call('clay_export', fail='formats[0]: choose one of clay, glb', source='pair.obj', formats=['fbx'])
+    call('clay_export', fail='has a pose', source='pair.obj', formats=['obj'], frame=10)
+    c.fact('Eight files from one project, all read back with the same triangles.')
 
 
 @group

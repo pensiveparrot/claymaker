@@ -332,14 +332,15 @@ function lock(points,{sides=12,steps=24,out=null,edge=.55,ridge=0,strands=3}={})
   return sweep(spline(points,steps),sides,section,out);
 }
 // Positions on a grid, given real thickness along the surface normal. Tapers
-// to a rounded hem so edges catch the light.
-function cloth(at,nu,nv,thickness=.01){
-  const p=[],uv=[],faces=[],w=nu+1,id=(i,j,back)=>j*w+i+(back?w*(nv+1):0);
+// to a rounded hem so edges catch the light. `closed` joins u = 1 to u = 0
+// without a seam, for skirts and sleeves.
+function cloth(at,nu,nv,thickness=.01,closed=false){
+  const p=[],uv=[],faces=[],w=closed?nu:nu+1,id=(i,j,back)=>j*w+(closed?i%nu:i)+(back?w*(nv+1):0);
   const grid=[];
-  for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++)grid.push(at(i/nu,j/nv));
+  for(let j=0;j<=nv;j++)for(let i=0;i<w;i++)grid.push(at(i/nu,j/nv));
   const depth=(u,v)=>typeof thickness==='function'?thickness(u,v):thickness;
-  for(const side of [.5,-.5])for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){
-    const g=(a,b)=>grid[Math.min(nv,Math.max(0,b))*w+Math.min(nu,Math.max(0,a))];
+  for(const side of [.5,-.5])for(let j=0;j<=nv;j++)for(let i=0;i<w;i++){
+    const g=(a,b)=>grid[Math.min(nv,Math.max(0,b))*w+(closed?(a+nu)%nu:Math.min(nu,Math.max(0,a)))];
     const n=unit3(cross3(sub3(g(i+1,j),g(i-1,j)),sub3(g(i,j+1),g(i,j-1))));
     p.push(...add3(grid[j*w+i],n,side*depth(i/nu,j/nv)));uv.push(i/nu,j/nv);
   }
@@ -349,7 +350,7 @@ function cloth(at,nu,nv,thickness=.01){
     quad(id(i,j,1),id(i,j+1,1),id(i+1,j+1,1),id(i+1,j,1));
   }
   for(let i=0;i<nu;i++){quad(id(i,0),id(i,0,1),id(i+1,0,1),id(i+1,0));quad(id(i+1,nv),id(i+1,nv,1),id(i,nv,1),id(i,nv))}
-  for(let j=0;j<nv;j++){quad(id(0,j+1),id(0,j+1,1),id(0,j,1),id(0,j));quad(id(nu,j),id(nu,j,1),id(nu,j+1,1),id(nu,j+1))}
+  if(!closed)for(let j=0;j<nv;j++){quad(id(0,j+1),id(0,j+1,1),id(0,j,1),id(0,j));quad(id(nu,j),id(nu,j,1),id(nu,j+1,1),id(nu,j+1))}
   return {p:Float32Array.from(p),faces:Uint32Array.from(faces),uv:Float32Array.from(uv)};
 }
 // Any two unit vectors perpendicular to an axis, stable near the poles.
@@ -460,6 +461,7 @@ function assembly(){
       const slot=new Uint32Array(joints.length+1),order=new Uint32Array(count);
       for(let i=0;i<count;i++)slot[owner[i]+1]++;
       for(let j=0;j<joints.length;j++){if(slot[j+1])pushRun(v+=slot[j+1],j);slot[j+1]+=slot[j]}
+      v=start+count;
       for(let i=0;i<count;i++)order[i]=start+slot[owner[i]]++;
       orders.push(order);
       for(let i=0;i<count;i++){

@@ -19,7 +19,7 @@ import tempfile
 import threading
 import time
 
-from clay_tools import MAX_BYTES, TOOLS, check
+from clay_tools import MAX_BYTES, TOOLS, check, publish
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSIONS = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
@@ -27,6 +27,7 @@ MODELS = ('.obj', '.glb', '.gltf', '.ply', '.off', '.stl')
 COMPANIONS = ('.mtl', '.bin', '.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif')
 KINDS = {'.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript; charset=utf-8'}
 OUTPUTS = {'image': 'preview.png', 'glb': 'scene.glb', 'project': 'scene.clay.obj'}
+EXPORT = re.compile(r'model(-color|-motion)?(\.clay)?\.(obj|glb|stl|ply|off)')
 
 
 class Studio:
@@ -170,7 +171,7 @@ def page_handler(studio):
             data = self.rfile.read(size)
             if name == 'done':
                 studio.replies.put(data)
-            elif re.fullmatch(r'output/[\w-]+', name):
+            elif name.startswith('output/') and (name[7:] in OUTPUTS or EXPORT.fullmatch(name[7:])):
                 studio.outputs[name[7:]] = data
             self.answer()
     return Page
@@ -201,7 +202,7 @@ def execute(config, tool, args):
         return len(inputs) - 1
 
     if 'source' in args:
-        job['input'] = attach(args['source'])
+        job['input'] = attach(args['source'], ('.json',) if tool == 'clay_model' else MODELS)
         job['companions'] = [dict(name=name, input=attach(name, COMPANIONS)) for name in args.get('companions', [])]
     if 'shapeMix' in args:
         job['shapeMix'] = dict(args['shapeMix'], input=attach(args['shapeMix']['source']))
@@ -212,8 +213,9 @@ def execute(config, tool, args):
         try:
             report['files'] = {}
             for key, data in outputs.items():
-                (folder/OUTPUTS[key]).write_bytes(data)
-                report['files'][key] = folder.name + '/' + OUTPUTS[key]
+                file = OUTPUTS.get(key, key)
+                (folder/file).write_bytes(data)
+                report['files'][key] = folder.name + '/' + file
                 if key == 'image':
                     content.append(dict(type='image', mimeType='image/png', data=base64.b64encode(data).decode()))
         except Exception:
@@ -224,15 +226,42 @@ def execute(config, tool, args):
 
 def listing():
     for name, tool in TOOLS.items():
-        yield dict(name=name, title=tool['title'], description=tool['about'], inputSchema=tool['schema'],
+        yield dict(name=name, title=tool['title'], description=tool['about'], inputSchema=publish(tool['schema']),
                    annotations=dict(readOnlyHint=tool['read'], destructiveHint=False, idempotentHint=tool['read'], openWorldHint=False))
+
+
+PROMPTS = {
+    'model-character': ('Model a character', 'The full method: proportions, body, clothes, face, joints and clips, with a look after every step.', [('request', 'Who or what to model, in your own words', True)]),
+    'rig-and-animate': ('Rig and animate a model', 'Give a model a skeleton and motion, for characters in one piece or in parts.', [('source', 'Workspace file, for example job-x/scene.clay.obj', True), ('request', 'What it should do', True)]),
+    'review-model': ('Review and improve a model', 'Look at a model like an art director and fix its three weakest points.', [('source', 'Workspace file', True)])}
+RESOURCES = {
+    'clay://playbook': ('Playbook', 'How to get good characters out of these tools', 'text/markdown', 'tools/playbook.md'),
+    'clay://guide': ('Tool guide', 'Every tool in detail, with examples', 'text/markdown', 'tools/README.md'),
+    'clay://recipes/fox-spirit': ('Example recipe: fox spirit', 'A complete rigged character with 28 parts and 3 clips', 'application/json', 'recipes/fox-spirit.recipe.json'),
+    'clay://recipes/snow-friend': ('Example recipe: snow friend', 'The smallest useful character: 6 parts, 4 joints', 'application/json', 'recipes/snow-friend.recipe.json')}
+
+
+def prompt(name, given):
+    if name not in PROMPTS:
+        raise ValueError('Unknown prompt')
+    title, _, wanted = PROMPTS[name]
+    missing = [key for key, _, needed in wanted if needed and not isinstance(given.get(key), str)]
+    if missing:
+        raise ValueError('Missing argument: ' + ', '.join(missing))
+    sections = (ROOT/'tools'/'playbook.md').read_text(encoding='utf8').split('\n## ')
+    text = next(s for s in sections if s.startswith(name + '\n')).split('\n', 1)[1].strip()
+    # Only the placeholders of the first line are filled in, once.
+    text = re.sub(r'\{(source|request)\}', lambda m: given.get(m[1], '')[:2000], text)
+    return dict(description=title, messages=[dict(role='user', content=dict(type='text', text=text))])
 
 
 def respond(config, method, params):
     if method == 'initialize':
         version = params.get('protocolVersion')
-        return dict(protocolVersion=version if version in VERSIONS else VERSIONS[0], capabilities={'tools': {}},
-                    serverInfo=dict(name='claymaker', title='ClayMaker', version='2.0.0'))
+        return dict(protocolVersion=version if version in VERSIONS else VERSIONS[0], capabilities={'tools': {}, 'prompts': {}, 'resources': {}},
+                    serverInfo=dict(name='claymaker', title='ClayMaker', version='2.0.0'),
+                    instructions='Model, rig, animate and render 3D characters. New character: read the prompt model-character or the resource clay://playbook, then use clay_model. '
+                                 'Existing file: clay_inspect and clay_render first. Every tool that writes returns a new project path. Use it as source for the next step.')
     if method == 'ping':
         return {}
     if method == 'tools/list':
@@ -242,6 +271,20 @@ def respond(config, method, params):
             return dict(content=execute(config, params.get('name'), params.get('arguments', {})))
         except (ValueError, OSError, subprocess.SubprocessError, TypeError) as exc:
             return dict(isError=True, content=[dict(type='text', text=str(exc)[:600])])
+    if method == 'prompts/list':
+        return dict(prompts=[dict(name=name, title=title, description=about, arguments=[dict(name=key, description=what, required=needed) for key, what, needed in wanted])
+                             for name, (title, about, wanted) in PROMPTS.items()])
+    if method == 'prompts/get':
+        return prompt(params.get('name'), params.get('arguments') or {})
+    if method == 'resources/list':
+        return dict(resources=[dict(uri=uri, name=uri.split('//')[1], title=title, description=about, mimeType=kind) for uri, (title, about, kind, _) in RESOURCES.items()])
+    if method == 'resources/templates/list':
+        return dict(resourceTemplates=[])
+    if method == 'resources/read':
+        if params.get('uri') not in RESOURCES:
+            raise ValueError('Unknown resource')
+        _, _, kind, path = RESOURCES[params['uri']]
+        return dict(contents=[dict(uri=params['uri'], mimeType=kind, text=(ROOT/path).read_text(encoding='utf8'))])
     return None
 
 
@@ -260,8 +303,11 @@ def serve(config, lines=sys.stdin.buffer):
                 raise ValueError('Invalid params')
             result = respond(config, request['method'], params)
             reply.update({'error': dict(code=-32601, message='Method not found')} if result is None else {'result': result})
+        except json.JSONDecodeError:
+            reply['error'] = dict(code=-32700, message='Invalid JSON-RPC request')
         except (ValueError, RecursionError) as exc:
-            reply['error'] = dict(code=-32700 if isinstance(exc, json.JSONDecodeError) else -32600, message='Invalid JSON-RPC request')
+            named = reply['id'] is not None and str(exc).startswith(('Unknown', 'Missing'))
+            reply['error'] = dict(code=-32602 if named else -32600, message=str(exc) if named else 'Invalid JSON-RPC request')
         print(json.dumps(reply), flush=True)
 
 

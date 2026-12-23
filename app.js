@@ -299,7 +299,7 @@ function jumpTo(index){
   const [from,to]=index<past.length?[past,future]:[future,past];
   const count=Math.abs(index-past.length);
   // Brush steps exchange a few points in place and refresh only those.
-  const touched=[];let whole=false;
+  const touched=[];let whole=false,shown=null;
   for(let i=0;i<count;i++){
     const step=from.pop();
     if(step.ids){
@@ -308,7 +308,11 @@ function jumpTo(index){
       if(step.level!==mesh.level)whole=true;
       if(step.level!==mesh.level||step.levels!==mesh.levels)mesh=atLevel({...mesh,levels:step.levels},step.level);
       touched.push(step);
-    }else{to.push({...mesh,edit:currentEdit});mesh=step;whole=true}
+    }else{
+      // Another model came with its own look and camera. Bring back both.
+      const {seen,...next}=step;
+      to.push({...mesh,edit:currentEdit,...(seen&&{seen:seenNow()})});mesh=next;whole=true;shown=seen??shown;
+    }
     currentEdit=step.edit;
   }
   if(whole)install(mesh);
@@ -317,9 +321,11 @@ function jumpTo(index){
     for(const {channel,ids} of touched)refreshPoints(channel,ids);
     controls();
   }
+  if(shown){({yaw,pitch,zoom,panX,panY}=shown);camera();chooseLook(shown.look,false)}
   window.recovery?.changed();
 }
-function replace(data,label){checkpoint(label);install(data);frame();showAsSaved()}
+const seenNow=()=>({look,yaw,pitch,zoom,panX,panY});
+function replace(data,label){checkpoint(label);past.at(-1).seen=seenNow();install(data);frame();showAsSaved()}
 $('undo').onclick=()=>jumpTo(past.length-1);
 $('redo').onclick=()=>jumpTo(past.length+1);
 $('scrub').oninput=e=>jumpTo(Number(e.target.value));
@@ -1379,6 +1385,14 @@ function reviewImport(data,format='obj'){
 const extension=name=>name.split('.').pop().toLowerCase();
 const formatFor=name=>Object.keys(MODEL_FORMATS).find(key=>key!=='clay'&&(key===extension(name)||MODEL_FORMATS[key].also?.includes(extension(name))));
 const isProject=name=>/\.clay(\.obj)?$/i.test(name);
+// ClayMaker's own files, projects and recipes, open straight away. Null means
+// the file came from another program and is reviewed first.
+function openOwn(name,bytes){
+  if(isRecipe(bytes))return readRecipe(bytes);
+  const start=asText(bytes.subarray(0,64)).trim();
+  if(!isProject(name)&&!start.startsWith('# Claymaker')&&(!start.startsWith('{')||extension(name)==='gltf'))return null;
+  try{return decode(bytes)}catch{throw Error('Invalid Claymaker project. Check the original file.')}
+}
 // `others` are files dropped along with it: materials, pictures and .bin data.
 async function openModel(file,others=[]){
   if(!file||loading||drag||preview||document.querySelector('dialog[open]'))return;
@@ -1389,31 +1403,36 @@ async function openModel(file,others=[]){
     const bytes=new Uint8Array(await file.arrayBuffer()),companions={};
     for(const other of others)companions[other.name]=new Uint8Array(await other.arrayBuffer());
     if(preview||drag){notify('Finish the current edit, then reopen the file.',true);return}
-    const format=formatFor(file.name),start=asText(bytes.subarray(0,64)).trim();
-    const project=isProject(file.name)||start.startsWith('# Claymaker')||start.startsWith('{')&&format!=='glb';
-    let data;
-    if(project){
-      try{data=decode(bytes)}catch{throw Error('Invalid Claymaker project. Check the original file.')}
-    }else{
-      if(!format)throw Error('Choose a project, OBJ, GLB, glTF, OFF, STL or PLY file.');
+    const own=openOwn(file.name,bytes),format=formatFor(file.name);
+    let data=own;
+    if(!own){
+      if(!format)throw Error('Choose a project, recipe, OBJ, GLB, glTF, OFF, STL or PLY file.');
       data=MODEL_FORMATS[format].read(bytes,companions);
       if(data.textures)await bakeTextures(data);
     }
-    const name=file.name.replace(/(\.clay)?\.[^.]+$/i,'')||'Sculpt';
+    const recipe=isRecipe(bytes),name=recipe&&data.levels[0].name!=='Recipe'?data.levels[0].name:file.name.replace(/(\.clay|\.recipe)?\.[^.]+$/i,'')||'Sculpt';
     data.levels[0].name=name;
-    if(project){replace(data,'Open · '+name);notify('Opened · '+name)}
+    if(own){replace(data,'Open · '+name);notify(`${recipe?'Built from the recipe':'Opened'} · ${name}`)}
     else reviewImport(data,format);
   }catch(error){notify(error.message,true)}
   finally{loading=false}
 }
 // One model at a time. Anything else in the drop belongs to it.
 function openFiles(files){
-  const list=[...files],models=list.filter(f=>isProject(f.name)||formatFor(f.name));
-  if(models.length!==1){notify(models.length?'Drop one model at a time. Its .mtl, .bin and pictures may come along.':'Choose a project, OBJ, GLB, glTF, OFF, STL or PLY file.',true);return}
+  const list=[...files],models=list.filter(f=>isProject(f.name)||formatFor(f.name)||extension(f.name)==='json');
+  if(models.length!==1){notify(models.length?'Drop one model at a time. Its .mtl, .bin and pictures may come along.':'Choose a project, recipe, OBJ, GLB, glTF, OFF, STL or PLY file.',true);return}
   openModel(models[0],list.filter(f=>f!==models[0]));
 }
 $('openFile').onclick=()=>$('file').click();
 $('file').onchange=e=>{const files=[...e.target.files];e.target.value='';openFiles(files)};
+// Copy a recipe out of an AI chat, or files out of a folder, and paste.
+addEventListener('paste',e=>{
+  if(e.target.matches?.('input,textarea')||document.querySelector('dialog[open]')||drag||loading)return;
+  const text=e.clipboardData.getData('text').replace(/^\s*```\w*\s*|\s*```\s*$/g,''),{files}=e.clipboardData,recipe=!files.length&&isRecipe(new TextEncoder().encode(text));
+  if(!files.length&&!recipe)return;
+  e.preventDefault();if(!$('builder').hidden)finishPreview(false);
+  if(recipe)openModel(new File([text],'Pasted.recipe.json'));else openFiles(files);
+});
 window.ondragover=e=>{
   if(!e.dataTransfer.types.includes('Files'))return;
   e.preventDefault();

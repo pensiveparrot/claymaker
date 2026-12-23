@@ -19,6 +19,11 @@ function bodyGrid(p,faces,cells=128){
   for(let i=0;i<solid.length;i++)solid[i]&=inner[i];
   const steps=[];
   for(let z=-1;z<2;z++)for(let y=-1;y<2;y++)for(let x=-1;x<2;x++)if(x||y||z)steps.push([x+nx*(y+ny*z),Math.hypot(x,y,z)]);
+  // Skirts and sleeves are only a cell or two thick. Left in, they would tie
+  // both legs together. Keep cells that touch a core with depth on all sides.
+  const core=new Uint8Array(solid.length),deep=[1,-1,nx,-nx,area,-area];
+  for(let i=0;i<solid.length;i++)if(solid[i]&&deep.every(s=>solid[i+s]))core[i]=1;
+  for(let i=0;i<solid.length;i++)if(solid[i]&&!core[i]&&!steps.some(([s])=>core[i+s]))solid[i]=0;
   const cellAt=(x,y,z)=>{
     const i=Math.round((x-lo[0])/cell),j=Math.round((y-lo[1])/cell),k=Math.round((z-lo[2])/cell);
     return i<1||j<1||k<1||i>nx-2||j>ny-2||k>nz-2?-1:i+nx*(j+ny*k);
@@ -29,32 +34,32 @@ function bodyGrid(p,faces,cells=128){
 // Shortest paths from many seeds at once. Every open cell keeps the `keep`
 // nearest different owners. Buckets half a cell wide replace a heap, so the
 // cost is linear in the cells reached.
-function flood({solid,steps},seeds,{keep=1,open=i=>solid[i],limit=Infinity,trace=false}={}){
-  const owner=new Int16Array(keep*solid.length).fill(-1),far=new Float32Array(keep*solid.length),from=trace?new Int32Array(solid.length).fill(-1):null,queue=[];
+function flood({solid,steps},seeds,{keep=1,open=i=>solid[i],limit=Infinity}={}){
+  const owner=new Int16Array(keep*solid.length).fill(-1),far=new Float32Array(keep*solid.length),queue=[];
   let count=0;
-  const push=(cell,id,d,back)=>{
-    const line=queue[2*d|0]??={data:new Float64Array(256),length:0};
+  const push=(cell,id,d)=>{
+    const line=queue[2*d|0]??={data:new Float64Array(384),length:0};
     if(line.length===line.data.length){const more=new Float64Array(2*line.length);more.set(line.data);line.data=more}
-    const {data}=line,i=line.length;data[i]=cell;data[i+1]=id;data[i+2]=d;data[i+3]=back;line.length+=4;
+    const {data}=line,i=line.length;data[i]=cell;data[i+1]=id;data[i+2]=d;line.length+=3;
   };
-  for(const [cell,id,d=0] of seeds)push(cell,id,d,-1);
+  for(const [cell,id,d=0] of seeds)push(cell,id,d);
   for(let b=0;b<queue.length;b++){
     const line=queue[b];if(!line)continue;
-    for(let i=0;i<line.length;i+=4){
+    for(let i=0;i<line.length;i+=3){
       const cell=line.data[i],id=line.data[i+1],d=line.data[i+2],end=keep*cell+keep;let s=keep*cell;
       while(s<end&&owner[s]>=0&&owner[s]!==id)s++;
       if(s===end||owner[s]===id)continue;
-      owner[s]=id;far[s]=d;count++;if(from)from[cell]=line.data[i+3];
+      owner[s]=id;far[s]=d;count++;
       for(const [step,cost] of steps){
         const next=cell+step;
         if(d+cost>limit||!open(next))continue;
         let t=keep*next;const stop=t+keep;while(t<stop&&owner[t]>=0&&owner[t]!==id)t++;
-        if(t<stop&&owner[t]!==id)push(next,id,d+cost,cell);
+        if(t<stop&&owner[t]!==id)push(next,id,d+cost);
       }
     }
     queue[b]=null;
   }
-  return {owner,far,from,keep,count};
+  return {owner,far,keep,count};
 }
 const toward=(a,b)=>unit3(sub3(b,a),[0,0,0]);
 const smoothstep=t=>t<=0?0:t>=1?1:t*t*(3-2*t);
@@ -111,13 +116,6 @@ function skinToJoints(model,rig,{softness=1,cells=128}={}){
     const step=start<0?null:bySize.find(([s])=>owner[keep*(start+s)]>=0);
     if(step)home[v]=start+step[0];else open.push(v);
   }
-  // Hats, sheets and hair have no inside, or none that touches the body. They
-  // go along with the closest piece of body.
-  if(open.length){
-    const rim=[];for(let i=0;i<solid.length;i++)if(owner[keep*i]>=0&&grid.steps.some(([s])=>owner[keep*(i+s)]<0))rim.push([i,0]);
-    const reach=flood(grid,rim,{open:i=>grid.inner[i]&&owner[keep*i]<0,limit:16,trace:true});
-    for(const v of open){let at=cellAt(p[3*v],p[3*v+1],p[3*v+2]);if(at<0||reach.owner[at]<0)continue;while(owner[keep*at]<0)at=reach.from[at];home[v]=at}
-  }
   // One skin can span two limbs, as at the crotch or under a skirt. A point
   // follows at most two joints, so both limbs give way to the joint they
   // share. Measured from there, the change spreads out instead of tearing.
@@ -142,26 +140,29 @@ function skinToJoints(model,rig,{softness=1,cells=128}={}){
   }
   const bones=new Uint8Array(count),parentShare=new Uint8Array(count);
   let shared=0;
-  function bind(v,at,x,y,z){
-    const base=keep*at,label=owner[base],near=far[base],common=split?split.owner[at]:-1,seam=common>=0&&under[label].has(common)?fromSeam(at,x,y,z):Infinity;
-    // Joints below the shared one take over in turn, each across its own band.
+  // Nearby joints, closest first, with their distances. `seam` says how far
+  // the point is from where `common` takes over, in steps of `step(joint)`.
+  const who=new Int16Array(12),dist=new Float64Array(12);let found=0;
+  function bind(v,x,y,z,common,seam,step){
+    const label=who[0],near=dist[0];
+    // Joints below the shared one take over in turn, each across its own step.
     const hold=id=>{
       if(seam===Infinity)return 1;
-      let start=0;for(let j=parents[id];j!==common;j=parents[j])start+=bends[j].band||cell;
-      return smoothstep((seam-start)/(bends[id].band||cell));
+      let start=0;for(let j=parents[id];j!==common;j=parents[j])start+=step(j);
+      return smoothstep((seam-start)/step(id));
     };
     let id=label;while(id!==common&&parents[id]>=0&&parents[id]!==common&&!hold(id))id=parents[id];
-    const gap=(s,band)=>band?(far[s]-near)*cell/band:9;
+    const gap=(s,band)=>band?(dist[s]-near)/band:9;
     let whole=1;
     if(bends[id]){
       const {band}=bends[id];let above=9;
-      for(let s=base+1;s<base+keep&&owner[s]>=0;s++)if(owner[s]===parents[id])above=gap(s,band);
+      for(let s=1;s<found;s++)if(who[s]===parents[id])above=gap(s,band);
       // Deep inside a limb, its own bone always wins.
       whole=Math.max(past(bends[id],x,y,z),smoothstep((above-.6)/1.8))*(id===common?1:hold(id));
     }
     let bone=id,share=whole;
-    if(id===label)for(let s=base+1,most=1-whole;s<base+keep&&owner[s]>=0;s++){
-      const child=owner[s];if(parents[child]!==id)continue;
+    if(id===label)for(let s=1,most=1-whole;s<found;s++){
+      const child=who[s];if(parents[child]!==id)continue;
       const pull=past(bends[child],x,y,z)*(1-smoothstep((gap(s,bends[child].band)-.6)/1.8))*hold(child);
       if(pull>most){most=pull;bone=child;share=pull}
     }
@@ -169,16 +170,90 @@ function skinToJoints(model,rig,{softness=1,cells=128}={}){
     if(parentShare[v]===255){bones[v]=parents[bone];parentShare[v]=0}
     if(parentShare[v])shared++;
   }
+  const free=new Uint8Array(count),wide=id=>bends[id].band||cell;for(const v of open)free[v]=1;
   for(let v=0;v<count;v++){
-    const i=3*v,x=p[i],y=p[i+1],z=p[i+2];
-    if(home[v]>=0){bind(v,home[v],x,y,z);continue}
-    // Nothing solid nearby at all. The closest bone has to do.
-    let bone=0,least=Infinity;
-    pivots.forEach((a,id)=>{for(const b of children[id].length?children[id].map(c=>pivots[c]):[a]){
-      const ab=sub3(b,a),t=clamp01(dot3(sub3([x,y,z],a),ab)/(dot3(ab,ab)||1)),d=Math.hypot(...sub3([x,y,z],add3(a,ab,t)));if(d<least-1e-9){least=d;bone=id}
-    }});
-    for(const c of children[bone])if(past({...bends[c],band:0},x,y,z)&&Math.hypot(...sub3([x,y,z],pivots[c]))<=least+1e-6)bone=c;
-    bones[v]=bone;
+    if(free[v])continue;
+    const base=keep*home[v];for(found=0;found<keep&&owner[base+found]>=0;found++){who[found]=owner[base+found];dist[found]=far[base+found]*cell}
+    const i=3*v,x=p[i],y=p[i+1],z=p[i+2],common=split?split.owner[home[v]]:-1,own=common>=0&&under[who[0]].has(common);
+    bind(v,x,y,z,common,own?fromSeam(home[v],x,y,z):Infinity,wide);
+  }
+  if(open.length)dress();
+  // Clothes, hats and hair copy the skin beneath them, so nothing pokes
+  // through when it bends. Thin limbs have no skin beneath, only a bone.
+  function dress(){
+    const ends=pivots.map((q,id)=>children[id].length?children[id].map(c=>pivots[c]):[beyond[id][3]?add3(q,beyond[id],1.8/beyond[id][3]):q]);
+    const reach=(id,x,y,z)=>{
+      const [ax,ay,az]=pivots[id];let least=Infinity;
+      for(const [bx,by,bz] of ends[id]){
+        const ux=bx-ax,uy=by-ay,uz=bz-az,l=ux*ux+uy*uy+uz*uz,t=l?Math.max(0,Math.min(1,((x-ax)*ux+(y-ay)*uy+(z-az)*uz)/l)):0;
+        least=Math.min(least,Math.hypot(ax+t*ux-x,ay+t*uy-y,az+t*uz-z));
+      }
+      return least;
+    };
+    const bare=growing(Uint32Array,3072),STEP=.16,evenly=()=>STEP,mixed=new Float64Array(pivots.length),lengths=new Float64Array(pivots.length);
+    for(let i=0;i<faces.length;i+=3){const a=faces[i],b=faces[i+1],c=faces[i+2];if(!free[a]&&!free[b]&&!free[c])bare.add(a,b,c)}
+    const allFaces=bare.done(),touch={offset:-1,distance:Infinity};
+    // A skirt hangs from the hips even where a hand rests beside it. So each
+    // piece of cloth first votes on the limbs around it, and limbs that only
+    // brush past are left out.
+    const limb=pivots.map((_,id)=>{let j=id;while(parents[j]>=0&&children[parents[j]].length<2)j=parents[j];return j}),pieces=meshIslands(model).labels,votes=new Map(),trees=new Map();
+    const beneath=key=>{
+      if(!trees.has(key)){
+        let list=allFaces;
+        const left=new Set(key?key.split(',').map(Number):[]);
+        if(key){const kept=growing(Uint32Array,3072);for(let i=0;i<list.length;i+=3)if(!left.has(limb[bones[list[i]]]))kept.add(list[i],list[i+1],list[i+2]);list=kept.done()}
+        trees.set(key,{list,left,tree:list.length?plantTree(p,list):null});
+      }
+      return trees.get(key);
+    };
+    const nearestBone=(x,y,z,left)=>{let least=Infinity;for(let id=0;id<pivots.length;id++){lengths[id]=reach(id,x,y,z);if(lengths[id]<least&&!left.has(limb[id]))least=lengths[id]}return least};
+    if(allFaces.length)for(const v of open){
+      const i=3*v,{tree}=beneath('');closestPoint(tree,p,p[i],p[i+1],p[i+2],Infinity,touch,touch.offset);
+      if(!votes.has(pieces[v]))votes.set(pieces[v],new Map());
+      const list=votes.get(pieces[v]),to=limb[bones[allFaces[touch.offset]]];list.set(to,(list.get(to)||0)+1);
+    }
+    const leaves=new Map([...votes].map(([piece,list])=>{const total=[...list.values()].reduce((a,b)=>a+b,0);return [piece,[...list].filter(([,n])=>n<.2*total).map(([id])=>id).sort((a,b)=>a-b).join()]}));
+    let last='';
+    for(const v of open){
+      const i=3*v,x=p[i],y=p[i+1],z=p[i+2],key=leaves.get(pieces[v])??'',{list:skinFaces,tree:below,left}=beneath(key),bone=nearestBone(x,y,z,left);
+      if(key!==last){touch.offset=-1;last=key}
+      if(below)closestPoint(below,p,x,y,z,Infinity,touch,touch.offset);
+      if(!below||touch.distance>bone){
+        // Measure straight to the bones, closest first.
+        found=0;
+        for(let id=0;id<pivots.length;id++){
+          let s=0;while(s<found&&(dist[s]<lengths[id]||dist[s]===lengths[id]&&who[s]>id))s++;
+          if(s>=who.length)continue;
+          found=Math.min(who.length,found+1);for(let k=found-1;k>s;k--){who[k]=who[k-1];dist[k]=dist[k-1]}
+          who[s]=id;dist[s]=lengths[id];
+        }
+        bind(v,x,y,z,-1,Infinity,evenly);continue;
+      }
+      // Blend the three corners beneath, then keep the strongest pair.
+      const near=[skinFaces[touch.offset],skinFaces[touch.offset+1],skinFaces[touch.offset+2]],part=[1-touch.s-touch.t,touch.s,touch.t];
+      near.forEach((c,k)=>{const up=parents[bones[c]],w=parentShare[c]/255;mixed[bones[c]]+=part[k]*(1-w);if(w)mixed[up]+=part[k]*w});
+      let best=0,most=-1;
+      for(const c of near)for(const id of [bones[c],parents[bones[c]]])if(id>=0){const sum=mixed[id]+(parents[id]>=0?mixed[parents[id]]:0)+1e-6*mixed[id];if(sum>most){most=sum;best=id}}
+      const up=parents[best];let own=up<0?1:mixed[best]/(mixed[best]+mixed[up]||1),id=best;
+      for(const c of near){mixed[bones[c]]=0;if(parents[bones[c]]>=0)mixed[parents[bones[c]]]=0}
+      // A skirt hangs between two legs. Halfway, the hips take over, in
+      // proportion to the distances, so it swings from one to the other.
+      let common=-1,seam=Infinity;
+      for(let other=0;other<pivots.length;other++){
+        if(under[id].has(other)||under[other].has(id))continue;
+        let shared=parents[id];while(shared>=0&&!under[other].has(shared))shared=parents[shared];
+        if(shared<0||depth[other]-depth[shared]>2)continue;
+        const lead=Math.max(0,(lengths[other]-lengths[id])/(lengths[other]+lengths[id]||1));if(lead<seam){seam=lead;common=shared}
+      }
+      if(common>=0){
+        const hold=j=>{let start=0;for(let k=parents[j];k!==common;k=parents[k])start+=STEP;return smoothstep((seam-start)/STEP)};
+        while(parents[id]!==common&&!hold(id)){id=parents[id];own=1}
+        own*=hold(id);
+      }
+      bones[v]=id;parentShare[v]=parents[id]<0?0:Math.round(255*(1-own));
+      if(parentShare[v]===255){bones[v]=parents[id];parentShare[v]=0}
+      if(parentShare[v])shared++;
+    }
   }
   const runs=[],soft=new Uint8Array(pivots.length);
   for(let v=0;v<count;v++){
@@ -268,6 +343,8 @@ function fitPerson(model,{cells=128}={}){
   const closed=new Uint8Array(solid.length);
   for(let y=bottom;y<crotch-1;y++)for(const leg of legs(y)||(hidden?[trunk(y)]:[]))for(const i of leg.cells)closed[i]=1;
   const open=i=>solid[i]&&!closed[i],chest=body.cells.reduce((a,b)=>Math.hypot(...sub3(center(b),spots.Chest))<Math.hypot(...sub3(center(a),spots.Chest))?b:a),reach=flood(grid,[[chest,0]],{open});
+  // How wide the chest is, for telling a sleeve from the end of the arm.
+  const waist=trunk(Math.round(crotch+.5*(neck-crotch))),girth=Math.sqrt(waist.cells.reduce((sum,c)=>{const q=center(c);return sum+(q[0]-waist.at[0])**2+(q[2]-waist.at[2])**2},0)/waist.n);
   for(const [i,side] of ['Left','Right'].entries()){
     const sign=i?-1:1;let tip=-1;
     for(const c of body.cells)if(reach.owner[c]===0&&Math.floor(c/nx)%ny<neck&&sign*(center(c)[0]-axis)>0&&(tip<0||reach.far[c]>reach.far[tip]))tip=c;
@@ -276,7 +353,7 @@ function fitPerson(model,{cells=128}={}){
     let end=0;const width=[];
     for(let k=3;k<line.length&&line[k];k++){
       width.push(line[k].radius);const usual=width.slice(-14).sort((a,b)=>a-b)[Math.min(6,width.length>>1)];
-      if(k>.12*tall&&line[k].radius>1.6*usual)break;
+      if(k>.12*tall&&line[k].radius>Math.max(1.6*usual,.9*girth))break;
       end=k;
     }
     const at=k=>line[Math.max(0,Math.min(line.length-1,Math.round(k)))].at;
@@ -287,7 +364,7 @@ function fitPerson(model,{cells=128}={}){
     }
     // The joint sits outside a raised arm's chest line, but above the armpit
     // of a hanging one.
-    const thick=1.4*width.slice(-Math.ceil(end/3),-3).sort((a,b)=>a-b)[Math.floor(end/7)],heading=toward(at(.5*end),at(.86*end)),past=thick*(.65*heading[1]-2.4*Math.abs(heading[0]));
+    const thick=1.4*width.slice(-Math.ceil(end/3),-3).sort((a,b)=>a-b)[Math.floor(end/7)],heading=toward(at(.5*end),at(.86*end)),past=thick*(1.3*heading[1]-1.6*Math.abs(heading[0])-1.2);
     const root=add3(at(.86*end),heading,.14*end*cell+past),length=end+past/cell;
     spots[`${side} arm`]=root;spots[`${side} forearm`]=at(.585*length);spots[`${side} hand`]=at(.255*length);
   }

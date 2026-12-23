@@ -1,5 +1,5 @@
 protocol: PASS
-    Four protocol versions, three JSON-RPC errors, one-shot CLI.
+    Four protocol versions, eight tools, three prompts, four resources, one-shot CLI.
 camera: PASS
     Three looks, six-sided turntable from one pose, picks on every side.
 surface: PASS
@@ -8,6 +8,12 @@ strokes: PASS
     Pull drew a horn to y = 1.00. Elastic Move changed the volume by 0.15%, plain Move by 1.57%.
 files: PASS
     OBJ with materials, glTF with a buffer, joined texture seams, links that leave the workspace refused.
+model: PASS
+    Fox spirit: 28 parts, 26 joints, 3 clips and 121,342 points from 14 kB of JSON.
+animate: PASS
+    One-piece figure: 17 joints fitted, skinned and walking in one call. Then a corrected wrist, an added joint and four clips by name.
+export: PASS
+    Eight files from one project, all read back with the same triangles.
 assembly: PASS
     Stamp on box: relief, paint and mask effects [391, 299, 391]
 capacity: PASS
@@ -25,4 +31,4 @@ sheet: PASS
 dancer: PASS
     Ink Dancer frame 86, pixel (1266,300): part 201 joint 13 RGB [138, 130, 128] -> [31, 103, 184]
     Bristles: 751 changed points, 4648 before-image bytes vs 9966600 for full snapshots
-PASS: 11 scenarios over stdio, 132 bad requests refused with a reason
+PASS: 14 scenarios over stdio, 151 bad requests refused with a reason

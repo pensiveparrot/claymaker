@@ -3,8 +3,13 @@
 Schemas are the contract with an AI client. They are strict on purpose: an
 unknown or misspelled field fails with a sentence that says what to change.
 """
+import json
 import math
+from pathlib import Path
+import re
 
+# The recipe rules live in the app, as JSON inside recipe.js. One copy only.
+RECIPE = json.loads(re.search(r'const RECIPE_SCHEMA=(\{.*?\n\});', (Path(__file__).resolve().parents[1]/'recipe.js').read_text(encoding='utf8'), re.S)[1])
 MAX_POINTS = 4_200_000
 MAX_BYTES = 480_000_000
 
@@ -35,6 +40,22 @@ def text(high, about=None):
 
 def triple(low, high, about=None):
     return array(number(low, high), 3, 3, about)
+
+
+def recipe_rule(name, *leave_out):
+    """A rule from the recipe format with its references filled in."""
+    def fill(rule):
+        if isinstance(rule, list):
+            return [fill(r) for r in rule]
+        if not isinstance(rule, dict):
+            return rule
+        if '$ref' in rule:
+            return fill(RECIPE['$defs'][rule['$ref'].split('/')[-1]])
+        return {k: fill(v) for k, v in rule.items()}
+    rule = fill(RECIPE['$defs'][name])
+    for key in leave_out:
+        del rule['properties'][key]
+    return rule
 
 
 point = triple(-10000, 10000)
@@ -69,6 +90,8 @@ camera = dict(
     focusJoint=integer(0, 127, 'Fit the points bound to this joint.'),
     includeChildren=flag('With focusJoint, fit every joint below it too. Also allows a joint without points of its own.'),
     follow=flag('Keep focusJoint centered at a fixed scale while it moves.'))
+# Tools that write whole characters need less of it. clay_render has the rest.
+stage = {key: camera[key] for key in ('view', 'angle', 'look', 'frame', 'frames', 'turntable')}
 
 # ---- Edits ----
 change = obj(dict(
@@ -103,7 +126,48 @@ transform = obj(dict(part=part, move=triple(-20, 20), rotate=triple(-360, 360), 
 pulse = obj(dict(index=integer(0, 7), frame=integer(1, 119), amount=number(0, 1), start=integer(0, 118), end=integer(2, 120),
                  keys=array(pair, 1, 118, 'Extra sorted [frame, share 0–1] pairs apart from start, frame and end.')), ['index', 'frame', 'amount'])
 
+names = array(label, 1, 32)
+clip_rules = recipe_rule('clip')['properties']
+FORMATS = ['clay', 'glb', 'motion', 'obj', 'dyed', 'stl', 'ply', 'off']
+
 TOOLS = {
+    'clay_model': dict(
+        title='Build a character from a recipe', read=False,
+        schema=dict(obj(dict(
+            recipe={k: v for k, v in RECIPE.items() if k != '$defs'},
+            source=text(240, 'Instead of recipe: a .json recipe file in the workspace.'), **stage)), **{'$defs': RECIPE['$defs']}),
+        about='Turns a list of parts, joints and clips into a finished, rigged model: project, GLB and picture. Any unit works. Y is up, +Z faces the viewer, '
+              'and the figure’s left is at +X. Draft with detail 0.5, look, correct the recipe, then build at detail 1. The prompt model-character has the method and an example. '
+              'Later edits go to the other tools with the returned project as source.'),
+    'clay_rig': dict(
+        title='Give a model a skeleton', read=False,
+        schema=obj(dict(
+            **model, **stage,
+            fit=dict(enum=['person', 'chain'], description='person: 17 joints for one upright figure facing the front. chain: evenly spaced joints down a tail, snake or strand. Replaces the skeleton.'),
+            chainJoints=integer(2, 32), joints=array(recipe_rule('joint', 'skin'), 1, 128, 'Move a joint by naming it, or add a new one. Positions are the working coordinates that clay_inspect reports.'),
+            remove=array(label, 1, 127, 'Joints to take out. Their points follow the parent.'),
+            skin=flag('Bind every point to the joints around it, measured through the body. Default true. False keeps the current binding.'),
+            softness=number(0, 2, 'Width of each bend. 1 is as wide as the limb, 0 is rigid.'),
+            motion=clip_rules['motion'])),
+        about='Fits, corrects and skins a skeleton, also for a model that is one single piece. Look at the picture, fix joints that are off by name, and call it again. '
+              'For parts that should stay rigid use clay_build changes instead.'),
+    'clay_animate': dict(
+        title='Write animation clips', read=False,
+        schema=obj(dict(
+            **model, **stage,
+            clip=text(48, 'The clip to edit. A new name starts a new clip from the rest pose. Default: the active clip.'),
+            duplicate=text(48, 'Copy this clip under the new name in clip first.'), rename=label,
+            remove=array(label, 1, 15, 'Clips to delete.'), clear=flag('Empty the clip before writing.'),
+            motion=clip_rules['motion'], tracks=clip_rules['tracks'], sway=clip_rules['sway'], layers=clip_rules['layers'])),
+        about='Keys joints by name on all three axes, adds follow-through to hair and tails, pulses face layers and manages clips. A clip has 120 frames, four seconds, and loops. '
+              'Ask for frames such as [0, 30, 60, 90] to see the motion on one sheet.'),
+    'clay_export': dict(
+        title='Write files for other programs', read=False,
+        schema=obj(dict(
+            **model, formats=dict(type='array', minItems=1, maxItems=8, items=dict(enum=FORMATS), description='clay: editable project. glb: shape and paint. motion: glb with skeleton, clips and shape keys. '
+                                  'obj: shape and part names. dyed: OBJ with point colors for ZBrush, MeshLab and Blender. stl: 3D printing. ply: scanners and MeshLab. off: geometry tools.'),
+            frame=integer(1, 119, 'Bake the pose of this frame into the files.')), ['formats']),
+        about='Converts a model to one or more formats in a new job folder. Units and position of an imported model are restored.'),
     'clay_inspect': dict(
         title='Read a model', read=True, schema=obj(dict(**model, firstPart=part)),
         about='Counts, bounds, joints with their tracks, clips, layers, and up to 100 parts starting at firstPart. Parts count from 1, joints from 0. '
@@ -143,10 +207,48 @@ TOOLS = {
               'effects counts the points each stroke moved: zero means it missed. For each change name a joint, or a part or parts plus a parent.'),
 }
 
+SHARED = dict(point=point, rgb=rgb, name=label, partNumber=part, jointNumber=joint, axis=axis, view=camera['view'], size3=triple(.001, 20), degrees3=triple(-360, 360),
+              angle=camera['angle'], look=camera['look'], source=model['source'], companions=model['companions'], joinSeams=model['joinSeams'], demo=model['demo'], pulse=pulse)
+
+
+def publish(schema):
+    """The same schema for clients, with repeated rules written once."""
+    used = dict(schema.get('$defs', {}))
+
+    def short(rule, top=False):
+        if isinstance(rule, list):
+            return [short(r) for r in rule]
+        if not isinstance(rule, dict):
+            return rule
+        if not top:
+            for name, shared in SHARED.items():
+                if rule == shared and counts[name] > 1:
+                    used[name] = short(shared, True)
+                    return {'$ref': '#/$defs/' + name}
+        return {k: v if k == '$defs' else short(v) for k, v in rule.items()}
+
+    def count(rule):
+        if isinstance(rule, list):
+            return sum(map(count, rule), [])
+        if not isinstance(rule, dict):
+            return []
+        here = [name for name, shared in SHARED.items() if rule == shared]
+        return here + sum((count(v) for k, v in rule.items() if k != '$defs'), [])
+    seen = count(schema)
+    counts = {name: seen.count(name) for name in SHARED}
+    out = short(schema, True)
+    if used:
+        out['$defs'] = used
+    return out
+
 
 def validate(value, schema, where=''):
     """Raise a sentence that names the field and the limit it broke."""
     kind, spot = schema.get('type'), where or 'arguments'
+    if where == 'recipe':  # The app checks recipes, and explains them better.
+        if not isinstance(value, dict):
+            raise ValueError('recipe: expected an object')
+        return
     if 'enum' in schema:
         # True equals 1 in Python, so compare types as well.
         if not any(value == v and type(value) is type(v) for v in schema['enum']):
@@ -234,8 +336,16 @@ def check(tool, args):
     if tool not in TOOLS:
         raise ValueError('Unknown tool')
     validate(args, TOOLS[tool]['schema'])
-    if sum(key in args for key in ('source', 'demo', 'primitives')) > 1:
-        raise ValueError('Choose one starting point: source, demo or primitives')
+    if sum(key in args for key in ('source', 'demo', 'primitives', 'recipe')) > 1:
+        raise ValueError('Choose one starting point: ' + ('recipe or source' if tool == 'clay_model' else 'source, demo or primitives'))
+    if tool == 'clay_model' and not ('recipe' in args or 'source' in args):
+        raise ValueError('Send a recipe, or the name of a recipe file as source')
+    if tool == 'clay_rig' and not any(key in args for key in ('fit', 'joints', 'remove', 'motion', 'softness', 'skin')):
+        raise ValueError('Say what to do: fit, joints, remove, softness or motion')
+    if 'chainJoints' in args and args.get('fit') != 'chain':
+        raise ValueError('chainJoints belongs to fit chain')
+    if 'duplicate' in args and 'clip' not in args:
+        raise ValueError('duplicate needs a new name in clip')
     if 'companions' in args and 'source' not in args:
         raise ValueError('Companions belong to a source')
     if 'refinePart' in args and 'subdivisions' not in args:

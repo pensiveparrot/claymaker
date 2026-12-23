@@ -52,11 +52,12 @@ function transformPartJob(model,{part,move=[0,0,0],rotate=[0,0,0],scale=[1,1,1],
   if(working.positions.some(v=>!Number.isFinite(v)||Math.abs(v)>=10000))throw Error('Transform exceeds project limits');
   write(model.positions);
 }
-async function loadModel({source,input,companions,primitives,demo,joinSeams:join=true}){
+async function loadModel({recipe,source,input,companions,primitives,demo,joinSeams:join=true}){
+  if(recipe)return buildRecipe(recipe);
   if(primitives)return assemble(primitives);
   if(!source)return demos[demo??'Ink Dancer']();
   const bytes=await bytesOf(input),name=source.toLowerCase();
-  if(isProject(name)||asText(bytes.subarray(0,16)).startsWith('# Claymaker'))return decode(bytes);
+  const own=openOwn(name,bytes);if(own)return own;
   const format=MODEL_FORMATS[formatFor(name)],others={};
   for(const {name,input} of companions||[])others[name]=await bytesOf(input);
   const model=format.read(bytes,others);
@@ -396,11 +397,11 @@ async function build(model,other){
   animateLayers(model);
   if(job.insertAxis)insertAxis(model.levels[0].rig,job.insertAxis.joint,'XYZ'.indexOf(job.insertAxis.axis));
   if(job.changes?.length)changeRig(model,job.changes);
-  if(job.look)model.levels[0].look=job.look==='Clay'?undefined:job.look;
   return deliver(model,{effects,mixedPoints,strokeBytes:scratch.bytes});
 }
 // Every job that changes a model returns the same three files.
 async function deliver(model,facts){
+  if(job.look)model.levels[0].look=job.look==='Clay'?undefined:job.look;
   // Layer and topology edits replace base metadata, so read it last.
   const {rig}=model.levels[0],report={...facts,...describe(model)};
   await sendFile('project',writeProject(model));
@@ -412,7 +413,69 @@ async function sendFile(name,data){
   if(bytes.length>MAX_FILE_BYTES)throw Error(`Output exceeds ClayMaker’s ${Math.round(MAX_FILE_BYTES/1e6)} MB limit`);
   await send('output/'+name,bytes);
 }
+// ---- Skeletons, clips and other programs ----
+function rigModel(model){
+  const base=model.levels[0],{fit,chainJoints=6,joints=[],remove=[],softness=1,skin:again=true,motion}=job;
+  let rig=fit==='person'?fitPerson(model):fit==='chain'?fitChain(model,chainJoints):base.rig?structuredClone(base.rig):null;
+  const names=()=>rig.joints.map(j=>j[0]);
+  if(fit&&base.rig?.clips)rig.clip=undefined;
+  for(const [i,{name,parent,at,axis}] of joints.entries()){
+    const where=`joints[${i}]`;
+    if(!rig){rig=rigFrom([[name,-1,at,axis?'XYZ'.indexOf(axis):2]]);rig.runs=[[model.weights.length,0]];continue}
+    let id=names().indexOf(name);
+    if(id<0){
+      id=addJoint(rig,parent===undefined?-1:findName(names(),parent,'joint',where+'.parent'),at,name);
+    }else{
+      rig.hinges??=rig.joints.map(()=>[2,0]);
+      if(parent!==undefined)reviseJoint(rig,id,{parent:findName(names(),parent,'joint',where+'.parent')});
+      [rig.joints[id][2],rig.joints[id][3],rig.hinges[id][1]]=at;
+    }
+    if(axis)rig.hinges[id][0]='XYZ'.indexOf(axis);
+  }
+  if(!rig)throw Error('This model has no joints. Use fit, or list joints');
+  for(const [i,name] of remove.entries())removeJoint(rig,findName(names(),name,'joint',`remove[${i}]`));
+  if(!rig.runs.length&&!again)rig.runs=[[model.weights.length,0]];
+  const facts=again?skinToJoints(model,rig,{softness}):{};
+  if(motion)fillClip(rig,base.layers,{motion},'');
+  validateRig(rig,model.weights.length);base.rig=rig;
+  return deliver(model,{skinned:facts});
+}
+function animateModel(model){
+  const base=model.levels[0],{rig,layers}=base,{clip,duplicate,rename,remove=[],clear=false}=job;
+  if(!rig)throw Error('This model has no joints yet. Run clay_rig first');
+  const names=()=>[rig.clip||'Sway',...(rig.clips||[]).map(c=>c.name)];
+  if(duplicate){findName(names(),duplicate,'clip','duplicate');if(names()[0]!==duplicate)switchClip(rig,layers,rig.clips.findIndex(c=>c.name===duplicate));addClip(rig,layers,clip,true)}
+  else if(clip&&names()[0]!==clip){
+    const known=names().indexOf(clip);
+    // An untouched rig has one empty clip. The first new name takes it over.
+    if(known>0)switchClip(rig,layers,known-1);else if(!rig.clips&&!captureClip(rig,layers).motion.length&&!captureClip(rig,layers).pulses.length)rig.clip=clip;else addClip(rig,layers,clip);
+  }
+  if(clear)applyClip(rig,layers,{name:rig.clip||'Sway',motion:[],pulses:[]});
+  const active=rig.clip;fillClip(rig,layers,job,'arguments');if(active)rig.clip=active;
+  if(rename)rig.clip=clipName(rig,rename);
+  for(const name of remove){const i=findName(names(),name,'clip','remove');if(i)rig.clips.splice(i-1,1);else removeClip(rig,layers)}
+  if(rig.clips&&!rig.clips.length)delete rig.clips;
+  validateRig(rig,model.weights.length);
+  return deliver(model,{});
+}
+async function exportModel(model){
+  const base=model.levels[0],written={};
+  if(job.frame){
+    if(!base.rig)throw Error('Only a rigged model has a pose to export');
+    install(model);const p=model.p.slice(),norm=n.slice();
+    poseRig({...base.rig,runs:activeRuns(base.rig.runs,model.mask.length)},job.frame,model.p,p,n,norm,model.faces,activePulses(model,model.mask.length));
+    model=singleLevel(p,model.mask.slice(),model.faces);model.paint.set(mesh.paint.subarray(0,model.paint.length));
+    for(const key of ['name','source','partNames','finishes'])if(base[key]!==undefined)model.levels[0][key]=base[key];
+  }
+  for(const name of job.formats){
+    const format=MODEL_FORMATS[name];
+    if(format.needs&&!model.levels[0][format.needs])throw Error(`${name} needs a model with joints, at rest`);
+    await sendFile('model'+format.suffix,format.write(model,{base:clay}));written[name]=format.use;
+  }
+  return {vertices:model.mask.length,triangles:model.faces.length/3,formats:written};
+}
 const tools={
+  clay_model:model=>deliver(model,{}),clay_rig:rigModel,clay_animate:animateModel,clay_export:exportModel,
   clay_inspect:describe,clay_pick:pixelHits,clay_render:model=>renderJob(model),
   clay_build:async model=>build(model,job.shapeMix&&await loadModel(job.shapeMix))
 };

@@ -6,6 +6,8 @@
   const seen=el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&el.checkVisibility({visibilityProperty:true,opacityProperty:true})};
   const press=(key,more={})=>{const e=new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...more});(document.activeElement||document.body).dispatchEvent(e);return e};
   const inside=(el,box=document.documentElement.getBoundingClientRect())=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1};
+  // Files are read in real time, even when the test clock runs faster.
+  const until=async test=>{for(let i=0;i<600&&!test();i++)await new Promise(done=>setTimeout(done,5));check(test(),'waited for '+test)};
   idle=work=>setTimeout(work,0);warming='';
   try{
     // Every brush is on screen without scrolling.
@@ -32,6 +34,14 @@
     press('k',{ctrlKey:true});type('zzzz');check(!list.children.length&&$('commandStatus').textContent.includes('No match'),'says when nothing matches');press('Escape');box.close();
     press('k',{ctrlKey:true});type('undo');check(list.firstElementChild.getAttribute('aria-disabled')==='true','unavailable commands say so');box.close();
     $('brushes').firstElementChild.click();
+    // A recipe copied from a chat opens with one paste, fences and all.
+    const recipe='```json\n'+JSON.stringify({name:'Pasted bell',look:'Anime',parts:[{make:'lathe',profile:[[0,1],[.2,.9],[.3,.3],[.45,0],[0,0]],finish:'Metal'}]})+'\n```',paste=text=>{const data=new DataTransfer();data.setData('text/plain',text);document.body.dispatchEvent(new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true}))};
+    yaw=.4;zoom=1.3;camera();$('newMesh').click();paste(recipe);await until(()=>mesh.levels[0].name==='Pasted bell');
+    check(mesh.levels[0].name==='Pasted bell'&&look==='Anime'&&$('builder').hidden,'paste builds a recipe');check($('noticeText')?.textContent.includes('recipe')||$('status').textContent!==null,'and says so');
+    paste('{"parts":[{"make":"blob"}]} ');await new Promise(done=>setTimeout(done,20));check(mesh.levels[0].name==='Pasted bell','plain text and broken recipes change nothing');
+    paste('{"claymaker":"recipe","parts":[{"make":"blob"}]}');await until(()=>document.body.textContent.includes('recipe.parts[0].make: choose one of'));check(mesh.levels[0].name==='Pasted bell','a mistake is explained on screen');
+    $('undo').click();check(mesh.levels[0].name!=='Pasted bell'&&look==='Clay'&&yaw===.4&&zoom===1.3,'undo brings back the last sculpt, its look and its camera');
+    $('redo').click();check(mesh.levels[0].name==='Pasted bell'&&look==='Anime'&&yaw===0,'and redo the bell');$('undo').click();yaw=0;zoom=1;camera();
     // Animate docks beside the model, keeps the view, and orbits freely.
     $('newMesh').click();$('figurineExample').click();yaw=.5;pitch=.1;camera();
     $('animate').click();const dialog=$('motion'),dock=dialog.getBoundingClientRect(),bar=$('timelineBar').getBoundingClientRect(),stage=canvas.getBoundingClientRect();

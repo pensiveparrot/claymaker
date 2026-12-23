@@ -69,13 +69,21 @@ try{
   const loose=skinToJoints(dressed,worn);check(loose.loose===3&&[0,1,2].every(i=>shares(dressed,worn,id('Head'))[man.weights.length+i]>.99),'a floating hat follows the head');
   const sheet=wrap(plate([[-1,-1],[1,-1],[1,1],[-1,1]],.0004)),flag=joints(['A',-1,-1,0],['B',0,0,0]);
   skinToJoints(sheet,flag);validateRig(flag,sheet.weights.length);check(shares(sheet,flag,1).some(x=>x===1)&&shares(sheet,flag,0).some(x=>x===1),'a thin sheet still binds');
+  // A thin skirt around two legs has no inside of its own. Its hem must
+  // swing like cloth, without steps from the search grid.
+  const hoop=cloth((u,v)=>{const a=2*Math.PI*u,r=mix(.1,.2,v);return [r*Math.sin(a),mix(.56,.22,v),r*Math.cos(a)]},96,40,.006,true),legsAndHoop=wrap({p:new Float32Array([...man.p,...hoop.p]),faces:new Uint32Array([...man.faces,...hoop.faces.map(i=>i+man.p.length/3)])});
+  const kilt=structuredClone(body);kilt.runs=[];delete kilt.parentWeights;kilt.hinges=kilt.hinges.map(h=>h.slice(0,2));skinToJoints(legsAndHoop,kilt);
+  kilt.joints[id('Left thigh')][5]=[[30,-40]];kilt.joints[id('Right thigh')][5]=[[30,25]];const swung=pose(legsAndHoop,kilt),from=man.weights.length,kinks=[];
+  // Second differences along the hem: smooth folds are small, steps are not.
+  for(let i=0;i<96;i++){const at=k=>{const v=3*(from+40*96+(i+k+96)%96);return [swung[v],swung[v+1],swung[v+2]]},[a,b,c]=[at(-1),at(0),at(1)];kinks.push(Math.hypot(...[0,1,2].map(k=>a[k]-2*b[k]+c[k])))}
+  const usual=2*Math.PI*.2/96;check(Math.max(...kinks)<1.3*usual,`the hem swings smoothly ${(Math.max(...kinks)/usual).toFixed(2)}`);check(stretch(legsAndHoop,swung)<9,'and the skirt stays in one piece '+stretch(legsAndHoop,swung).toFixed(1));
   // Painted masks, layers and every subdivision level keep working.
   const split=subdivide(rod),deep=joints(['Lower',-1,0,0],['Upper',0,0,.5]);skinToJoints(split,deep);validateRig(deep,split.weights.length);
   check(shares(split,deep,1).slice(0,rod.weights.length).every((x,v)=>Math.abs(x-w[v])<.02),'coarse levels agree');
   refuses(()=>skinToJoints(rod,{joints:[],runs:[]}),'no joints');refuses(()=>skinToJoints(rod,bent,{softness:3}),'softness range');
   // ---- Fitting a person ----
   const miss=[];
-  for(const [title,options] of Object.entries({'T-pose':{arm:0},'A-pose':{arm:45},'arms down':{arm:78},'large head':{arm:45,head:1.7},'short legs':{arm:30,legs:.36},'long skirt':{arm:45,skirt:true}})){
+  for(const [title,options] of Object.entries({'T-pose':{arm:0},'A-pose':{arm:45},'arms down':{arm:78},'large head':{arm:45,head:1.7},'short legs':{arm:30,legs:.36},'long skirt':{arm:45,skirt:true},'wide sleeves':{arm:45,sleeves:true}})){
     const {model,truth}=person(options),rig=fitPerson(model);
     validateRig({...rig,runs:[[model.weights.length,0]]},model.weights.length);
     let low=Infinity,high=-Infinity;for(let i=1;i<model.p.length;i+=3){low=Math.min(low,model.p[i]);high=Math.max(high,model.p[i])}
