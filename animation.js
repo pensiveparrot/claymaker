@@ -258,9 +258,15 @@ function bindIsland(model,rig,id,parent,name){
   }
   new ResizeObserver(()=>{if(dialog.open)updateOverlay()}).observe(canvas);
   // Frame 120 is the closing copy of frame zero, not another playback sample.
-  let firstFrame=0,lastFrame=119;
+  const direction=$('playDirection');
+  let firstFrame=0,lastFrame=119,returning=false;
+  function describeLoop(){
+    const mode=direction.selectedOptions[0].textContent;
+    $('loopStatus').textContent=`· ${mode} · ${firstFrame}–${lastFrame}`;
+  }
   function setLoop(start,end){
-    pause();firstFrame=start;lastFrame=end;
+    pause();firstFrame=start;lastFrame=end;returning=false;
+    describeLoop();
     $('loopRange').textContent=`${start}–${end} · ${end-start+1} frames`;
     $('clearLoop').disabled=start===0&&end===119;
     loopControls(Number(time.value));
@@ -289,22 +295,30 @@ function bindIsland(model,rig,id,parent,name){
   }
   play.onclick=()=>{
     if(request!==null){pause();return}
-    if(+time.value<firstFrame||+time.value>lastFrame){time.value=firstFrame;show()}
-    const start=performance.now(),offset=Number(time.value)-firstFrame,rate=Number($('playRate').value);
-    const length=lastFrame-firstFrame+1;
+    const reverse=direction.value==='reverse',bounce=direction.value==='bounce';
+    if(+time.value<firstFrame||+time.value>lastFrame){time.value=reverse?lastFrame:firstFrame;returning=false;show()}
+    const start=performance.now(),rate=Number($('playRate').value),span=lastFrame-firstFrame;
+    const period=bounce?2*span:span+1,position=Number(time.value)-firstFrame;
+    // Keep the return leg across pauses and speed changes. Clock-based phase
+    // also handles dropped frames without replaying every skipped pose.
+    const offset=reverse?span-position:bounce&&returning?period-position:position;
     play.textContent='Pause';play.setAttribute('aria-pressed','true');
     function tick(now){
-      const frame=firstFrame+(offset+Math.floor(Math.max(0,now-start)*.03*rate))%length;
+      const phase=(offset+Math.floor(Math.max(0,now-start)*.03*rate))%period;
+      returning=bounce&&phase>=span;
+      const frame=firstFrame+(reverse?span-phase:returning?period-phase:phase);
       if(frame!==Number(time.value)){time.value=frame;show()}
       request=requestAnimationFrame(tick);
     }
     request=requestAnimationFrame(tick);
   };
-  $('playRate').onchange=()=>{
+  function restartPreview(){
     // Restart the preview clock at the displayed frame, not at frame zero.
     if(request!==null){pause();play.onclick()}
-  };
-  time.oninput=()=>{pause();show()};
+  }
+  $('playRate').onchange=restartPreview;
+  direction.onchange=()=>{returning=false;describeLoop();restartPreview()};
+  time.oninput=()=>{pause();returning=false;show()};
   $('prevFrame').onclick=()=>{time.stepDown();time.oninput()};
   $('nextFrame').onclick=()=>{time.stepUp();time.oninput()};
   const current=()=>rig.joints[joint.selectedIndex];
@@ -721,7 +735,7 @@ function bindIsland(model,rig,id,parent,name){
     $('alsoBind').value='';$('alsoBind').removeAttribute('aria-invalid');
     $('bindPart').value=$('partNumber').value||1;$('jointName').value=$('bindStatus').textContent='';
     listJoints(bound??Math.min(1,rig.joints.length-1));
-    time.value=0;setLoop(0,119);$('motionView').value='front';dialog.showModal();dialog.scrollTop=0;frame();
+    direction.value='forward';time.value=0;setLoop(0,119);$('motionView').value='front';dialog.showModal();dialog.scrollTop=0;frame();
     const overlap=Math.max(0,canvas.getBoundingClientRect().right-dialog.getBoundingClientRect().left);
     panX=-overlap/2;zoom*=1.15*Math.max(.2,1-overlap/canvas.clientWidth);camera();show();
     if(inspecting)joint.focus({preventScroll:true});

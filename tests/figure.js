@@ -268,9 +268,30 @@ async function testFigure(){
   $('animate').click();$('timeline').value=65;$('timeline').oninput();renderModel(rotation,[1,1,0,0],true);
   const turnGPU=new Float32Array(mesh.p.length);gl.bindBuffer(gl.ARRAY_BUFFER,buffers[0]);gl.getBufferSubData(gl.ARRAY_BUFFER,0,turnGPU);
   verify(turnGPU.every((x,i)=>x===mesh.p[i])&&turnGPU.some((v,i)=>i>=150000*3&&v!==restTurn[i]),'animated Turn above 150k');
+  const replayRAF=window.requestAnimationFrame,originalDownload=download;
+  let replayTick,exported;
+  try{
+    performance.now=()=>1000;window.requestAnimationFrame=fn=>{replayTick=fn;return 0};
+    $('loopOut').click();$('timeline').value=32;$('timeline').oninput();$('loopIn').click();
+    $('playDirection').value='bounce';$('playDirection').onchange();
+    verify($('previewLoop').querySelector('summary').textContent.includes('Back and forth')&&$('playMotion').getAttribute('aria-describedby')==='loopStatus','loop mode visible and announced when collapsed');
+    $('playMotion').click();
+    const frame32=mesh.p.slice();let blinkPose;
+    for(const [step,frame] of [[13,45],[33,65],[53,45],[66,32]]){
+      replayTick(1001+step*1000/30);renderModel(rotation,[1,1,0,0],true);
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffers[0]);gl.getBufferSubData(gl.ARRAY_BUFFER,0,turnGPU);
+      if(step===13)blinkPose=turnGPU.slice();
+      const expected=frame===45?blinkPose:frame===32?frame32:mesh.p;
+      verify(+$('timeline').value===frame&&turnGPU.every((x,i)=>x===expected[i]&&x===mesh.p[i]),'Full Turn round trip '+step);
+    }
+    $('playMotion').click();download=(name,data)=>exported=new Uint8Array(data);$('exportMotion').click();
+    const original=new Uint8Array(fullMotion);
+    verify(exported?.length===original.length&&exported.every((x,i)=>x===original[i]),'bounce preview leaves exported clip unchanged');
+  }finally{window.requestAnimationFrame=replayRAF;delete performance.now;download=originalDownload}
   $('cancelMotion').click();
   const turnRect=canvas.getBoundingClientRect(),turnTap={pointerId:-1,button:0,preventDefault(){},
     clientX:turnRect.left+turnRect.width/2+scale*29/246,clientY:turnRect.top+turnRect.height/2-scale*174/246};
+  const savedRadius=radius();$('radius').value=8;sliders();
   $('brushes').children[1].click();$('contactForce').value=50;applyInputOptions(false);
   let halfTurn;
   for(const pointerType of ['pen','mouse','touch']){
@@ -278,12 +299,21 @@ async function testFigure(){
     // Direct handler calls have no browser-owned pointer to capture.
     canvas.setPointerCapture=()=>{};
     try{canvas.onpointerdown(tap)}finally{delete canvas.setPointerCapture}
+    verify(drag.partPatch&&drag.patch.vertices.length<drag.partPatch.vertices.length,'localized part Move '+drag.patch?.vertices.length+'/'+drag.partPatch?.vertices.length);
     canvas.onpointermove(lift);canvas.onpointerup({...lift,type:'pointerup'});
+    const checkN=new Float32Array(n.length);normals(mesh,checkN);
+    verify(checkN.every((v,i)=>v===n[i]),'part Move exact normals '+pointerType);
     halfTurn??=mesh.p.slice();
     verify(mesh.p.some((x,i)=>i>=42900*3&&x!==restTurn[i])&&mesh.p.every((x,i)=>x===halfTurn[i]),'half-strength face Move '+pointerType);
     $('undo').click();verify(mesh.p.every((x,i)=>x===restTurn[i]),'undo full Turn Move '+pointerType);
   }
   $('contactForce').value=100;applyInputOptions(false);$('brushes').firstElementChild.click();
+  const fineTip={...turnTap,pointerType:'keyboard'};canvas.onpointerdown(fineTip);
+  verify(drag.partPatch&&drag.edits,'localized part Standard');
+  canvas.onpointermove({...fineTip,clientX:fineTip.clientX+6});
+  const rebuiltN=new Float32Array(n.length);normals(mesh,rebuiltN);
+  verify(mesh.p.some((v,i)=>v!==restTurn[i])&&n.every((x,i)=>x===rebuiltN[i]),'part Standard exact normals');
+  canvas.onpointercancel({...fineTip,type:'pointercancel'});$('radius').value=savedRadius;sliders();
   $('undo').click();verify(encode(mesh)===turnProject,'undo Turn refinement');
   $('undo').click();verify(encode(mesh)===beforeDense,'undo Turn restores Bow');
   $('undo').click();verify(encode(mesh)===atelierRest,'undo preset restores Atelier');
@@ -944,7 +974,24 @@ async function testFigure(){
       tick(1001+i*1000/30);verify(+$('timeline').value===18+i%6,'inclusive preview frame '+i);
       if(i%6===0)verify(mesh.p.every((v,k)=>v===loopStart[k]),'exact pose on wrap '+i);
     }
-    $('playMotion').click();seek(23);verify($('loopIn').disabled,'no single frame loop');
+    $('playMotion').click();
+    const time=$('timeline'),direction=$('playDirection');verify(direction?.value==='forward','forward default');
+    direction.value='reverse';direction.onchange();seek(0);$('playMotion').click();
+    verify(+time.value===23,'reverse enters at loop out');
+    for(let i=1;i<=12;i++){
+      tick(1001+i*1000/30);verify(+time.value===23-i%6,'reverse loop '+i);
+    }
+    direction.value='bounce';direction.onchange();
+    for(let i=1;i<=6;i++){
+      tick(1001+i*1000/30);verify(+time.value===18+Math.abs(5-i),'bounce no duplicate '+i);
+    }
+    $('playMotion').click();seek(22);$('playMotion').click();tick(1101);
+    verify(+time.value===21,'return leg');
+    $('playRate').value='.5';$('playRate').onchange();tick(1070);
+    verify(+time.value===20,'rate change keeps return leg');
+    $('playMotion').click();$('playMotion').click();tick(1070);verify(+time.value===19,'resume keeps return leg');
+    $('playMotion').click();direction.value='forward';direction.onchange();$('playRate').value='1';
+    seek(23);verify($('loopIn').disabled,'no single frame loop');
     $('clearLoop').click();verify($('clearLoop').disabled&&+$('timeline').value===23,'reset keeps displayed frame');seek(30);
   }finally{delete performance.now;window.requestAnimationFrame=raf}
   const save=download;let file;

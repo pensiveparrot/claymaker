@@ -1182,16 +1182,24 @@ function obj({p,faces,levels,paint},baseColor=null) {
 // This lets a changing brush footprint rebuild exactly the same Float32 sums
 // as normals(), without scanning all triangles or sorting dirty indices.
 const incidenceCache=new WeakMap();
-function faceIncidence(faces,size){
-  let incidence=incidenceCache.get(faces);
-  if(!incidence){
-    const starts=new Uint32Array(size+1),triangles=new Uint32Array(faces.length);
-    for(const v of faces)starts[v+1]++;
-    for(let i=1;i<=size;i++)starts[i]+=starts[i-1];
-    const cursor=starts.slice();
-    for(let i=0;i<faces.length;i++)triangles[cursor[faces[i]]++]=i-i%3;
-    incidence={starts,triangles};incidenceCache.set(faces,incidence);
+function faceIncidence(faces,size,part=null){
+  // One entry per topology. Reuse a complete index if available, otherwise
+  // replace the last isolated part rather than keeping a V-sized table per part.
+  const previous=incidenceCache.get(faces);
+  if(previous&&(!previous.part||previous.part===part))return previous;
+  const offsets=part?.offsets,starts=new Uint32Array(size+1);
+  const triangles=new Uint32Array(offsets?3*offsets.length:faces.length);
+  for(let j=0;j<triangles.length;j+=3){
+    const i=offsets?offsets[j/3]:j;
+    starts[faces[i]]++;starts[faces[i+1]]++;starts[faces[i+2]]++;
   }
+  for(let i=1;i<=size;i++)starts[i]+=starts[i-1];
+  // Fill backwards so the end offsets become starts, with no cursor copy.
+  for(let j=triangles.length-3;j>=0;j-=3){
+    const i=offsets?offsets[j/3]:j;
+    for(let k=i+2;k>=i;k--)triangles[--starts[faces[k]]]=i;
+  }
+  const incidence={starts,triangles,part};incidenceCache.set(faces,incidence);
   return incidence;
 }
 function incidentNormal(p,faces,n,v,{starts,triangles}){
@@ -1205,21 +1213,25 @@ function incidentNormal(p,faces,n,v,{starts,triangles}){
   const len=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
   n[3*v]=nx/len;n[3*v+1]=ny/len;n[3*v+2]=nz/len;
 }
-function normalEdits(model){
-  const {p,faces}=model,size=p.length/3,incidence=faceIncidence(faces,size);
+function normalEdits(model,part=null){
+  const {p,faces}=model,size=p.length/3,incidence=faceIncidence(faces,size,part);
+  const limit=(part?.vertices.length??size)/6;
   const {starts,triangles}=incidence,marked=new Uint8Array(size),ids=[];
   const block=Math.ceil(size/32),low=new Uint32Array(32),high=new Uint32Array(32),ranges=[];
   function add(v){if(!marked[v]){marked[v]=1;ids.push(v)}}
   function flush(n,pending=null){
     const changed=ids.length;
     // Expand only original edits, not the neighbors appended here.
-    for(let j=0;j<changed&&ids.length<size/6;j++){
+    for(let j=0;j<changed&&ids.length<limit;j++){
       const v=ids[j];
       for(let t=starts[v];t<starts[v+1];t++){
         const i=triangles[t];add(faces[i]);add(faces[i+1]);add(faces[i+2]);
       }
     }
-    if(ids.length>=size/6){marked.fill(0);ids.length=0;normals(model,n);return null}
+    if(ids.length>=limit){
+      for(const v of ids)marked[v]=0;
+      ids.length=0;normals(model,n,part);return part?.ranges??null;
+    }
     // Merge events waiting for the same draw, but not earlier frames.
     if(pending!==ranges){low.fill(size);high.fill(0)}
     for(const v of ids){
@@ -1239,13 +1251,13 @@ function normalEdits(model){
 }
 // A moved vertex can change its neighbors' normals, including contributions
 // from faces outside the brush. Collect those faces once in original order.
-function normalPatch({p,faces},ids){
+function normalPatch({p,faces},ids,part=null){
   if(ids.length>p.length/6)return null;
   // Small fixed footprints need only one ring. Avoid two full triangle scans
   // and a full vertex bitmap; never expand neighbors of neighbors here.
   const size=p.length/3;
   if(size>=4096&&ids.length<size/24){
-    const incidence=faceIncidence(faces,size),{starts,triangles}=incidence;
+    const incidence=faceIncidence(faces,size,part),{starts,triangles}=incidence;
     const touched=new Set(ids);
     for(const v of ids)for(let t=starts[v];t<starts[v+1];t++){
       const i=triangles[t];touched.add(faces[i]);touched.add(faces[i+1]);touched.add(faces[i+2]);

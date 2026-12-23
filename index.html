@@ -436,12 +436,14 @@
   </details>
   <label for="timeline">Frame <output id="frameValue"></output></label>
   <input id="timeline" type="range" min="0" max="120" value="0">
-  <div class="transport"><button id="prevFrame" aria-label="Previous frame">−1</button><button id="playMotion" aria-pressed="false">Play</button><button id="nextFrame" aria-label="Next frame">+1</button></div>
+  <div class="transport"><button id="prevFrame" aria-label="Previous frame">−1</button><button id="playMotion" aria-pressed="false" aria-describedby="loopStatus">Play</button><button id="nextFrame" aria-label="Next frame">+1</button></div>
   <details id="previewLoop">
-    <summary>Preview loop</summary>
+    <summary>Preview loop <span id="loopStatus"></span></summary>
     <output id="loopRange" aria-live="polite"></output>
     <button id="loopKeys" aria-label="Loop current joint’s key interval">Loop key interval</button>
-    <p id="loopHelp">Scrub to each end, then mark In and Out. Frame 120 repeats 0. Export keeps the full clip.</p>
+    <label for="playDirection">Direction</label>
+    <select id="playDirection" aria-describedby="loopHelp"><option value="forward">Forward</option><option value="reverse">Reverse</option><option value="bounce">Back and forth</option></select>
+    <p id="loopHelp">Scrub to each end, then mark In and Out. Back and forth turns around without repeating the end frames. Frame 120 repeats 0. Export keeps the full forward clip.</p>
     <div class="transport" aria-describedby="loopHelp" role="group" aria-label="Preview range">
       <button id="loopIn" aria-label="Mark In at current frame">In</button>
       <button id="clearLoop" aria-label="Reset to full loop">Reset</button>

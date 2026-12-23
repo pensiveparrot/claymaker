@@ -1036,7 +1036,11 @@ canvas.onpointerdown=e=>{
         connectedMove(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds,drag,mesh.faces,[selection.vertex,selection.b,selection.c]):
         moveSelection(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds,drag);
       drag.before=strokeBackup(mesh,drag.channel,drag.ids);
-      drag.patch=drag.partPatch||normalPatch(mesh,drag.ids);
+      // Stay on part restricts selection, not the size of the shading update.
+      // For small pulls bound the update to the frozen selection's one-ring.
+      const partSize=drag.partPatch?.vertices.length;
+      const local=partSize>=4096&&drag.ids.length*8<partSize&&drag.ids.length*24<mesh.mask.length;
+      drag.patch=!partSize||local?normalPatch(mesh,drag.ids,drag.partPatch):drag.partPatch;
     }
     if(tool==='Layer'||drag.load){drag.base=drag.before.p;drag.baseNormals=freezeNormals(drag.partIds)}
     if(tool==='Layer'){
@@ -1049,7 +1053,7 @@ canvas.onpointerdown=e=>{
         fine?mesh.levels.at(-1).faces:mesh.faces,drag.partIds,selection,fine?meshIslands(mesh):null,allLevels||tool==='Mask'||!!drag.base);
     }
     const geometry=tool!=='Move'&&tool!=='Paint'&&tool!=='Mask';
-    if(geometry&&!drag.partPatch&&mesh.mask.length>=4096)drag.edits=normalEdits(mesh);
+    if(geometry&&(drag.partPatch?.vertices.length??mesh.mask.length)>=4096)drag.edits=normalEdits(mesh,drag.partPatch);
     if(tool!=='Move'&&drag.pressure>0){stamp(center,e);if(geometry)refreshStroke()}
   }
 };

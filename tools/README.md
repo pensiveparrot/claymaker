@@ -241,6 +241,8 @@ Use the project from [Three-axis turn](#three-axis-turn) as `source`. Replace th
 {"source":"job-gpojw5g3/scene.clay.obj","subdivisions":1,"frames":[0,32,45,65]}
 ```
 
+To sample the desktop Back and forth preview, request `frames` `[32,45,65,45,32]` with `focusJoint:5` and `follow:true`. These stops correspond to playback steps 0, 13, 33, 53 and 66. The desktop direction is a preview control only. The exported GLB remains forward; there is no extra reverse clip.
+
 [Full-body sheet](../full-turn.png). For the portrait add `focusJoint:5` and `follow:true`. Both cameras yielded the same animated GLB. The project retains 169,758 points, 338,288 triangles and two levels. The four morphs affect 977, 12,040, 5,137 and 5,568 points respectively. Remaining capacity: 10,488 points and 22,160 triangles. Recorded SHA-256:
 
 - Project (24,449,334 bytes): `cd2a30833ef0d8888f494f2de21402e38da75fe969697a354a248c3ff7460356`

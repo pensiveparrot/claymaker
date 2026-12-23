@@ -10,6 +10,17 @@ test('STL byte layout, normal, source coordinates',()=>{
   assert(data.byteLength===134&&data.getUint32(80,true)===1&&data.getUint16(132,true)===0);
   [0,0,1,2,0,0,6,0,0,2,4,0].forEach((x,i)=>assert(data.getFloat32(84+4*i,true)===x));
 });
+test('part normal cache switches islands without a whole-mesh face list',()=>{
+  const p=Float32Array.from([0,0,0, 0,0,3, 1,0,0, 1,0,3, 0,1,0, 0,1,3]);
+  const m=singleLevel(p,new Float32Array(6),Uint32Array.of(0,2,4,1,3,5));
+  const a=islandPatch(m,0),b=islandPatch(m,1),first=faceIncidence(m.faces,6,a);
+  assert(first.triangles.length===3&&first.triangles.every(i=>i===0));
+  assert(normalEdits(m,a).incidence===first);
+  const changed=normalEdits(m,b),n=new Float32Array(18),check=n.slice();normals(m,n);
+  assert(changed.incidence.triangles.length===3&&changed.incidence.triangles.every(i=>i===3));
+  p[5]+=.1;changed.add(1);changed.flush(n);normals(m,check);assert(n.every((v,i)=>v===check[i]));
+  const full=faceIncidence(m.faces,6);assert(full.triangles.length===6&&faceIncidence(m.faces,6,b)===full);
+});
 test('cached smoothing preserves simultaneous open-edge averaging',()=>{
   const sample=snapshot(tri),links=smoothLinks(sample.faces,3);
   assert(links===smoothLinks(sample.faces,3));

@@ -1,0 +1,27 @@
+<!doctype html><meta charset="utf-8"><title>Stay on part: cheek normals</title><pre></pre>
+<script src="../mesh.js"></script><script src="../figure.js"></script><script>
+const model=subdivide(atelierTurn()),part=islandPatch(model,86),p=model.p;
+const ids=moveSelection(p,[.12,.713,.154],.035,symmetryGroup(),part.vertices);
+const out=new Float32Array(p.length),reference=out.slice(),rest=p.slice();
+normals(model,out);
+const start=performance.now(),patch=normalPatch(model,ids,part),cold=performance.now()-start;
+if(!ids.length||patch.vertices.length>=part.vertices.length)throw Error('Invalid footprint');
+function run(region){
+  const begin=performance.now();
+  for(let frame=0;frame<120;frame++){
+    for(const v of ids)p[v*3+1]=rest[v*3+1]+.004*Math.sin(frame*.1);
+    normals(model,out,region);
+  }
+  const time=performance.now()-begin;
+  normals(model,reference);
+  if(!reference.every((x,i)=>x===out[i]))throw Error('Shading mismatch');
+  return time;
+}
+const log=text=>document.querySelector('pre').textContent+=text+'\n';
+log(`${ids.length} selected, first patch ${cold.toFixed(2)} ms, ${patch.incidence.starts.byteLength+patch.incidence.triangles.byteLength} index bytes`);
+for(const region of [part,patch]){
+  run(region);
+  const times=Array.from({length:7},()=>run(region));
+  log(`PASS ${region.vertices.length} normals per update, ${times.sort((a,b)=>a-b)[3].toFixed(2)} ms per 120`);
+}
+</script>

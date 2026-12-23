@@ -442,7 +442,15 @@ d038956dfd09/link2.stl: Y hinge; 1305984 bytes; 11157 vertices; 26118 triangles;
 22fb8e4b4a9c/link4.stl: X hinge; 383034 bytes; 3850 vertices; 7659 triangles; max errors project/GLB/PLY/STL/OFF: 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 2.2491e-9
 b90cb1b373e6/link5.stl: Y hinge; 129884 bytes; 1300 vertices; 2596 triangles; max errors project/GLB/PLY/STL/OFF: 1.8626e-9 / 1.8626e-9 / 1.8626e-9 / 1.8626e-9 / 1.3235e-9
 19cf5702ffda/link_base.stl: Z hinge; 123284 bytes; 1222 vertices; 2464 triangles; max errors project/GLB/PLY/STL/OFF: 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 2.3094e-9
-Downloaded models with new keyed root: 438 GLB returns; 1608473 Three.js posed vertices; max normalized error 0.0000049197199414319215
+34b541122df8/link1.stl: X hinge; 184184 bytes; 1843 vertices; 3682 triangles; max errors project/GLB/PLY/STL/OFF: 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 2.3834e-9
+61e641cd47c1/link2.stl: Y hinge; 225584 bytes; 2257 vertices; 4510 triangles; max errors project/GLB/PLY/STL/OFF: 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 3.5631e-9
+9e2798e7946d/link3.stl: Z hinge; 237084 bytes; 2372 vertices; 4740 triangles; max errors project/GLB/PLY/STL/OFF: 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 2.1398e-9
+c757fee95f87/link4.stl: X hinge; 243684 bytes; 2438 vertices; 4872 triangles; max errors project/GLB/PLY/STL/OFF: 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 3.1547e-9
+715ad5787c5d/link5.stl: Y hinge; 229084 bytes; 2292 vertices; 4580 triangles; max errors project/GLB/PLY/STL/OFF: 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 3.1355e-9
+85b320aa4204/link6.stl: Z hinge; 399384 bytes; 3998 vertices; 7986 triangles; max errors project/GLB/PLY/STL/OFF: 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 2.2492e-9
+97115d848fbf/link7.stl: X hinge; 231684 bytes; 2304 vertices; 4632 triangles; max errors project/GLB/PLY/STL/OFF: 1.8626e-9 / 1.8626e-9 / 1.8626e-9 / 1.8626e-9 / 1.3257e-9
+cf52275a913a/link_base.stl: Y hinge; 304784 bytes; 3021 vertices; 6094 triangles; max errors project/GLB/PLY/STL/OFF: 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 3.7253e-9 / 2.3120e-9
+Downloaded models with new keyed root: 446 GLB returns; 1628998 Three.js posed vertices; max normalized error 0.0000049197199414319215
 Additional generated Ink Dancer: 65284 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Animated GLB reopened with exact joint tree, keyframes, bindings and rest vertices.
 Bundled Ink Dancer matches all 2687608 bytes of the tested export.
@@ -496,4 +504,4 @@ Three.js Linear: 4 samples; 240 evaluations; max error 0.0000014039238447338676 
 Three.js Hold: 4 samples; 240 evaluations; max error 5.662111277615622e-7 degrees
 Additional generated Dragon Duel: 130464 triangles; max errors project/GLB/PLY/STL/OFF: 0.0000 / 0.0000 / 0.0000 / 0.0000 / 0.0000
 Assimp OFF cross-check: max AssJSON error 0.000522347 vs raw OFF coordinates
-438 models; 2190 geometry comparisons; 3 expected rejections. PASS
+446 models; 2230 geometry comparisons; 3 expected rejections. PASS
