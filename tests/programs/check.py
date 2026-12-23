@@ -14,7 +14,7 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from shared import FRAMES, OUT, SUBJECTS, attempt, match, ours, part_names, record, same_surface, to_srgb  # noqa: E402
+from shared import FRAMES, OUT, SUBJECTS, attempt, match, note, ours, part_names, record, same_surface, to_srgb  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -201,6 +201,54 @@ def with_printing():
         attempt('Manifold (3D printing)', version('manifold3d'), subject, 'model.stl', work)
 
 
+def blender_corners(bpy, upright=True, evaluated=False):
+    """Every triangle in world space, turned back from Blender's Z-up."""
+    triangles, colors, names = [], [], []
+    graph = bpy.context.evaluated_depsgraph_get()
+    for item in bpy.context.scene.objects:
+        # The importer adds a little ball as the look of its bones.
+        if item.type != 'MESH' or any(c.name.startswith('glTF_not_exported') for c in item.users_collection):
+            continue
+        holder = item.evaluated_get(graph) if evaluated else item
+        mesh = holder.to_mesh()
+        mesh.calc_loop_triangles()
+        points = np.empty(3*len(mesh.vertices), np.float32)
+        mesh.vertices.foreach_get('co', points)
+        points = points.reshape(-1, 3) @ np.array(holder.matrix_world)[:3, :3].T + np.array(holder.matrix_world)[:3, 3]
+        faces = np.empty(3*len(mesh.loop_triangles), np.int32)
+        mesh.loop_triangles.foreach_get('vertices', faces)
+        faces = faces.reshape(-1, 3)
+        triangles.append(points[faces])
+        names.append(item.name)
+        if mesh.color_attributes and mesh.color_attributes[0].domain == 'POINT':
+            values = np.empty(4*len(mesh.vertices), np.float32)
+            mesh.color_attributes[0].data.foreach_get('color', values)
+            colors.append(values.reshape(-1, 4)[:, :3][faces])
+        holder.to_mesh_clear()
+    found = np.concatenate(triangles)
+    if upright:
+        found = np.stack([found[..., 0], found[..., 2], -found[..., 1]], axis=-1)
+    return found, np.concatenate(colors) if len(colors) == len(triangles) else None, names
+
+
+def with_blenderusd():
+    """One USD step of Blender, in a process of its own: its USD code can end the whole program.
+
+        check.py blenderusd write SUBJECT TARGET OPTIONS    the GLB again, written as USD
+        check.py blenderusd read SUBJECT STORE              ClayMaker's USD, as corners in a file
+    """
+    import bpy
+    mode, subject, target = sys.argv[2:5]
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    if mode == 'write':
+        bpy.ops.import_scene.gltf(filepath=str((OUT/subject/'model.glb').resolve()))
+        bpy.ops.wm.usd_export(filepath=target, **json.loads(sys.argv[5]))
+    else:
+        bpy.ops.wm.usd_import(filepath=str((OUT/subject/'model.usda').resolve()))
+        found, colors, names = blender_corners(bpy)
+        np.savez(target, triangles=found, names=np.array(names), **({} if colors is None else dict(colors=colors)))
+
+
 def with_blender():
     import bpy
     version = bpy.app.version_string
@@ -208,48 +256,30 @@ def with_blender():
     def fresh():
         bpy.ops.wm.read_factory_settings(use_empty=True)
 
-    def corners(upright=True, evaluated=False):
-        """Every triangle in world space, turned back from Blender's Z-up."""
-        triangles, colors, names = [], [], []
-        graph = bpy.context.evaluated_depsgraph_get()
-        for item in bpy.context.scene.objects:
-            # The importer adds a little ball as the look of its bones.
-            if item.type != 'MESH' or any(c.name.startswith('glTF_not_exported') for c in item.users_collection):
-                continue
-            holder = item.evaluated_get(graph) if evaluated else item
-            mesh = holder.to_mesh()
-            mesh.calc_loop_triangles()
-            points = np.empty(3*len(mesh.vertices), np.float32)
-            mesh.vertices.foreach_get('co', points)
-            points = points.reshape(-1, 3) @ np.array(holder.matrix_world)[:3, :3].T + np.array(holder.matrix_world)[:3, 3]
-            faces = np.empty(3*len(mesh.loop_triangles), np.int32)
-            mesh.loop_triangles.foreach_get('vertices', faces)
-            faces = faces.reshape(-1, 3)
-            triangles.append(points[faces])
-            names.append(item.name)
-            if mesh.color_attributes and mesh.color_attributes[0].domain == 'POINT':
-                values = np.empty(4*len(mesh.vertices), np.float32)
-                mesh.color_attributes[0].data.foreach_get('color', values)
-                colors.append(values.reshape(-1, 4)[:, :3][faces])
-            holder.to_mesh_clear()
-        found = np.concatenate(triangles)
-        if upright:
-            found = np.stack([found[..., 0], found[..., 2], -found[..., 1]], axis=-1)
-        return found, np.concatenate(colors) if len(colors) == len(triangles) else None, names
+    def corners(**how):
+        return blender_corners(bpy, **how)
+
+    def alone(*words):
+        """A USD step in a process of its own. Returns how it ended and its last words."""
+        try:
+            run = subprocess.run([sys.executable, __file__, 'blenderusd', *words], capture_output=True, text=True, timeout=900)
+        except subprocess.TimeoutExpired:
+            return -1, 'no answer within 15 minutes'
+        said = [line.strip() for line in (run.stderr + run.stdout).splitlines() if line.strip() and 'INFO' not in line]
+        return run.returncode, (said[-1] if said else 'no message')[:200]
     fbx = bpy.ops.wm.fbx_import if hasattr(bpy.types, 'WM_OT_fbx_import') else bpy.ops.import_scene.fbx
     loads = {'glb': lambda path: bpy.ops.import_scene.gltf(filepath=path), 'fbx': lambda path: fbx(filepath=path, anim_offset=0), 'obj': lambda path: bpy.ops.wm.obj_import(filepath=path),
-             'ply': lambda path: bpy.ops.wm.ply_import(filepath=path, forward_axis='NEGATIVE_Z', up_axis='Y'), 'stl': lambda path: bpy.ops.wm.stl_import(filepath=path, forward_axis='NEGATIVE_Z', up_axis='Y'),
-             'usda': lambda path: bpy.ops.wm.usd_import(filepath=path)}
+             'ply': lambda path: bpy.ops.wm.ply_import(filepath=path, forward_axis='NEGATIVE_Z', up_axis='Y'), 'stl': lambda path: bpy.ops.wm.stl_import(filepath=path, forward_axis='NEGATIVE_Z', up_axis='Y')}
     for subject in SUBJECTS:
         base, paint = ours(subject)[0], ours(subject, 'model-color.obj')[1]
         facts = facts_of(subject)
-        for file in ('model.glb', 'model.usda', 'model.obj', 'model-color.obj', 'model.ply', 'model.stl'):
+        for file in ('model.glb', 'model.obj', 'model-color.obj', 'model.ply', 'model.stl'):
             def work():
                 fresh()
                 kind = file.split('.')[-1]
                 loads[kind](str((OUT/subject/file).resolve()))
                 found, colors, names = corners()
-                extra = named(names, subject) if file in ('model.glb', 'model.obj', 'model.usda') else {}
+                extra = named(names, subject) if file in ('model.glb', 'model.obj') else {}
                 if file == 'model.glb':
                     # Finishes must arrive as settings a renderer understands.
                     shiny = [m.name for m in bpy.data.materials if m.use_nodes and any(n.type == 'BSDF_PRINCIPLED' and n.inputs['Metallic'].default_value > .5 for n in m.node_tree.nodes)]
@@ -257,13 +287,35 @@ def with_blender():
                     folder = back('Blender', subject)
                     bpy.ops.export_scene.gltf(filepath=str((folder/'model.glb').resolve()))
                     bpy.ops.export_scene.fbx(filepath=str((folder/'model.fbx').resolve()))
-                    bpy.ops.wm.usd_export(filepath=str((folder/'model.usda').resolve()))
                     bpy.ops.wm.obj_export(filepath=str((folder/'model.obj').resolve()), export_materials=False)
                     bpy.ops.wm.stl_export(filepath=str((folder/'model.stl').resolve()), forward_axis='NEGATIVE_Z', up_axis='Y')
                     bpy.ops.wm.ply_export(filepath=str((folder/'model.ply').resolve()), forward_axis='NEGATIVE_Z', up_axis='Y')
-                compare = colors is not None and file in ('model.ply', 'model-color.obj', 'model.glb', 'model.usda')
+                compare = colors is not None and file in ('model.ply', 'model-color.obj', 'model.glb')
                 return dict(match(base, found, paint if compare else None, to_srgb(colors) if compare else None), **extra)
             attempt('Blender', version, subject, file, work)
+
+        def reads_usd():
+            store = (OUT/subject/'blender-usd.npz').resolve()
+            code, said = alone('read', subject, str(store))
+            if code or not store.exists():
+                raise RuntimeError(f'Blender stopped while it read the file (exit {code}): {said}')
+            kept = np.load(store)
+            colors = kept['colors'] if 'colors' in kept else None
+            return dict(match(base, kept['triangles'], paint if colors is not None else None, to_srgb(colors) if colors is not None else None), **named([str(name) for name in kept['names']], subject))
+        attempt('Blender', version, subject, 'model.usda', reads_usd)
+        # The way back as USD. Where Blender's writer stops, it gets a plainer task before the file is given up.
+        target, failed = (back('Blender', subject)/'model.usda').resolve(), ''
+        for options in ({}, dict(export_materials=False), dict(export_materials=False, export_normals=False, export_uvmaps=False)):
+            code, said = alone('write', subject, str(target), json.dumps(options))
+            print('Blender writes USD:', subject, options or 'as it comes', 'exit', code, '' if not code else said)
+            if not code and target.exists() and target.stat().st_size > 2000:
+                if options:
+                    note(f'Blender {version} could not write the {subject} as USD with its usual settings: its writer stops ("{failed}"). It could with {" and ".join(options)} switched off.')
+                break
+            failed = failed or said
+            target.unlink(missing_ok=True)
+        else:
+            note(f'Blender {version} could not write the {subject} as USD: its own writer stops ("{failed}"). So that file could not come back.')
 
         def moving():
             fresh()
@@ -336,13 +388,8 @@ def with_usd():
             stage = Usd.Stage.Open(str(path))
             found, colors, names, bound, meshes = read(stage)
             facts = match(base, found, paint if colors is not None else None, to_srgb(colors) if colors is not None else None)
-            # The rules of the library's own checker, the one behind the usdchecker tool.
-            try:
-                checker = UsdUtils.ComplianceChecker()
-                checker.CheckCompliance(str(path))
-                problems, rules = [*checker.GetErrors(), *checker.GetFailedChecks()], 'usdchecker rules'
-            except AttributeError as missing:
-                problems, rules = [], f'no checker in this version: {missing}'
+            # The rules of the library itself, the ones behind its usdchecker tool.
+            problems, rules = validated(stage, path)
             print(subject, rules, problems)
             if UsdGeom.GetStageUpAxis(stage) != UsdGeom.Tokens.y or UsdGeom.GetStageMetersPerUnit(stage) != 1:
                 problems.append('the scene is not Y up in meters')
@@ -383,6 +430,32 @@ def with_usd():
             return dict(facts, **named(names, subject), materials=bound, rules=rules)
         attempt('OpenUSD', version, subject, 'model.usda', work)
     samples(Usd, UsdGeom, version)
+
+
+def validated(stage, path):
+    """What OpenUSD's own validators find wrong with a scene, and how many of them looked."""
+    from pxr import UsdUtils
+    if hasattr(UsdUtils, 'ComplianceChecker'):
+        checker = UsdUtils.ComplianceChecker()
+        checker.CheckCompliance(str(path))
+        return [*checker.GetErrors(), *checker.GetFailedChecks()], 'usdchecker rules'
+    try:
+        from pxr import UsdValidation
+        registry = UsdValidation.ValidationRegistry()
+        validators = registry.GetOrLoadAllValidators()
+        found = UsdValidation.ValidationContext(validators).Validate(stage)
+        worst = UsdValidation.ValidationErrorType.Error
+        for error in found:
+            print('  validator', error.GetType(), getattr(error, 'GetName', lambda: '')(), error.GetMessage())
+        return [f'{getattr(error, "GetName", lambda: "")()}: {error.GetMessage()}' for error in found if error.GetType() == worst], f'{len(validators)} OpenUSD validators'
+    except Exception as error:  # noqa: BLE001 - the log shows what this version offers instead
+        try:
+            from pxr import UsdValidation
+            offered = [name for name in dir(UsdValidation) if not name.startswith('_')]
+        except Exception:  # noqa: BLE001
+            offered = 'no UsdValidation module'
+        print('  validators did not run:', type(error).__name__, error, offered)
+        return [], f'validators did not run: {type(error).__name__}'
 
 
 def samples(Usd, UsdGeom, version):

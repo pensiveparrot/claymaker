@@ -132,7 +132,7 @@ function importUSDA(data){
       }
       fail('Unclosed bracket');
     }
-    while(at<end&&bytes[at]!==10&&bytes[at]!==40&&bytes[at]!==35)at++;
+    while(at<end&&bytes[at]!==10&&bytes[at]!==40&&bytes[at]!==35&&bytes[at]!==41&&bytes[at]!==44&&bytes[at]!==93&&bytes[at]!==125)at++;
   }
   // Every number up to the bracket that closes the one at `at`.
   function numbers(into=growing(Float64Array,64)){
@@ -206,8 +206,9 @@ function importUSDA(data){
   }
   let mesh=meshBuilder('USD'),names=[],firsts=[],looks=[];const notes=[];
   // `loose` is the second try at a file whose prims only adjust another file: then they are read as they stand.
-  let upZ=false,meters=.01,unresolved=0,meshes=0,sums=null,broken=0,adjusting=0,loose=false;
-  // Text between brackets after a prim or the file header: only a few entries matter.
+  let upZ=false,meters=.01,unresolved=0,meshes=0,sums=null,broken=0,loose=false;
+  const ascii=(from,to)=>String.fromCharCode.apply(null,bytes.subarray(from,to));
+  // Text between brackets after a prim, a variant or the file header: only a few entries matter.
   function metadata(layer){
     const found={};
     blank();if(bytes[at]!==40)return found;
@@ -215,9 +216,10 @@ function importUSDA(data){
       blank();
       if(bytes[at]===41){at++;return found}
       if(bytes[at]===34||bytes[at]===39){quoted();continue}
-      if(bytes[at]===60||bytes[at]===44){skipValue();if(bytes[at]===44)at++;continue}
-      let key=word();
-      if(['prepend','append','add','delete','reorder'].includes(key)){blank(true);key=word()}
+      if(bytes[at]===44){at++;continue}
+      if(bytes[at]===60){skipValue();continue}
+      let key=word(),taken=false;
+      if(['prepend','append','add','delete','reorder'].includes(key)){taken=key==='delete';blank(true);key=word()}
       if(!key)fail('Unexpected sign');
       blank(true);
       if(bytes[at]!==61){continue}
@@ -225,7 +227,18 @@ function importUSDA(data){
       if(layer&&key==='upAxis')upZ=quoted().toUpperCase()==='Z';
       else if(layer&&key==='metersPerUnit'){const v=numbersOf();if(v&&v[0]>0)meters=v[0]}
       else if(key==='active'||key==='instanceable')found[key]=word();
-      else if(key==='references'||key==='payload'){found.linked=true;skipValue()}
+      else if(!taken&&(key==='references'||key==='payload'||key==='inherits'||key==='specializes')){
+        // What this prim builds on: prims of this file, named by their path, or other files.
+        const list=found[key==='inherits'||key==='specializes'?key:'refs']??=[];
+        const one=()=>{
+          if(bytes[at]===64){skipValue();found.linked=true;blank(true);if(bytes[at]===60)skipValue()}
+          else if(bytes[at]===60){const from=++at;while(at<end&&bytes[at]!==62)at++;list.push(ascii(from,at));at++}
+          else skipValue();
+          blank(true);if(bytes[at]===40)skipValue();
+        };
+        if(bytes[at]===91)for(at++;;){blank();if(at>=end)fail('Unclosed list');if(bytes[at]===93){at++;break}if(bytes[at]===44){at++;continue}one()}
+        else one();
+      }
       else if(key==='variants'&&bytes[at]===123){
         // Which form of the prim is switched on: { string shape = "round" }.
         found.variants={};
@@ -241,34 +254,32 @@ function importUSDA(data){
     }
     fail('Unclosed bracket');
   }
-  function prim(parent,shown){
-    // After def, over or class: an optional type, the name, notes, then the body.
-    blank(true);const type=bytes[at]===34?'':word();blank(true);
-    if(bytes[at]!==34)fail('Expected the name of a prim');
-    const name=quoted(),meta=metadata(false);
-    blank();if(bytes[at]!==123)fail('Expected { after a prim');
-    at++;
-    const ops={},own={},choices={...meta.variants};let order=null,children=[];
-    // Everything between two braces. A variant that is switched on is read as part of its prim.
-    const body=()=>{for(;;){
+  // ---- First the file as a tree of prims. Long lists are only located, not read. ----
+  const byPath=new Map,LISTS=new Set(['points','faceVertexCounts','faceVertexIndices','primvars:displayColor','primvars:displayColor:indices']);
+  // "0:" or "0 :" before the first sample of a moving value.
+  const firstMoment=()=>{const w=word();if(!w)fail('Expected a time');if(!w.endsWith(':')){blank();if(bytes[at]!==58)fail('Expected : after a time');at++}blank()};
+  // Everything between two braces, up to and with the closing one.
+  function inside(path){
+    const props={},children=[],sets=[];
+    for(;;){
       blank();
       if(at>=end)fail('Unclosed prim');
-      if(bytes[at]===125){at++;break}
-      const start=at,first=word();
-      if(first==='def'||first==='over'||first==='class'){children.push([first,at]);at=start;skipPrim();continue}
+      if(bytes[at]===125){at++;return {props,children,sets}}
+      const first=word();
+      if(first==='def'||first==='over'||first==='class'){children.push(prim(first,path));continue}
       if(first==='variantSet'){
         blank(true);if(bytes[at]!==34)fail('Expected the name of a variant set');
-        const set=quoted();blank(true);if(bytes[at]===61)at++;
+        const set={name:quoted(),variants:[]};blank(true);if(bytes[at]===61)at++;
         blank();if(bytes[at]!==123)fail('Expected { after a variant set');
         for(at++;;){
           blank();if(at>=end)fail('Unclosed variant set');
           if(bytes[at]===125){at++;break}
           if(bytes[at]!==34)fail('Expected the name of a variant');
-          const choice=quoted(),inner=metadata(false);
+          const name=quoted(),meta=metadata(false);
           blank();if(bytes[at]!==123)fail('Expected { after a variant');
-          if(choice===choices[set]){Object.assign(choices,inner.variants);at++;body()}else skipValue();
+          at++;set.variants.push({name,meta,...inside(null)});
         }
-        continue;
+        sets.push(set);continue;
       }
       if(first==='reorder'){while(at<end&&bytes[at]!==10)at++;continue}
       if(!first)fail('Unexpected sign');
@@ -292,48 +303,95 @@ function importUSDA(data){
           if(bytes[at]!==123)fail('Expected { for time samples');
           const open=at;at++;blank();firstMoment();const v=read();at=open;skipValue();return v;
         };
-        if(key==='points'||key==='faceVertexCounts'||key==='faceVertexIndices'||key==='primvars:displayColor'||key==='primvars:displayColor:indices'){if((own[key]===undefined||!samples)&&(triples||key!=='points'&&key!=='primvars:displayColor'))own[key]=value(numbersOf);else skipValue()}
-        else if(key==='xformOpOrder')order=texts();
-        else if(key.startsWith('xformOp:')){if(ops[key]===undefined||!samples)ops[key]=value(numbersOf);else skipValue()}
-        else if(key==='orientation'||key==='purpose'||key==='visibility'||key==='userProperties:name')own[key]=value(()=>{blank(true);return bytes[at]===34||bytes[at]===39?quoted():(skipValue(),'')});
-        else if(key==='material:binding'){blank(true);if(bytes[at]===60){const from=++at;while(at<end&&bytes[at]!==62)at++;own.look=String.fromCharCode.apply(null,bytes.subarray(from,at)).split('/').pop();at++}else skipValue()}
+        if(LISTS.has(key)){
+          if((props[key]===undefined||!samples)&&(triples||key!=='points'&&key!=='primvars:displayColor'))props[key]={at,samples};
+          skipValue();
+        }
+        else if(key==='xformOpOrder')props[key]=texts();
+        else if(key.startsWith('xformOp:')){if(props[key]===undefined||!samples)props[key]=value(numbersOf);else skipValue()}
+        else if(key==='orientation'||key==='purpose'||key==='visibility'||key==='userProperties:name')props[key]=value(()=>{blank(true);return bytes[at]===34||bytes[at]===39?quoted():(skipValue(),'')});
+        else if(key==='material:binding'){blank(true);if(bytes[at]===60){const from=++at;while(at<end&&bytes[at]!==62)at++;props.look=ascii(from,at).split('/').pop();at++}else skipValue()}
         else skipValue();
         blank(true);
       }
       if(bytes[at]===40){
         // Notes on a property. How a color is spread over the mesh is one of them.
         const from=at;skipValue();
-        if(label.replace('.timeSamples','')==='primvars:displayColor'){const m=/interpolation\s*=\s*"(\w+)"/.exec(String.fromCharCode.apply(null,bytes.subarray(from,Math.min(at,from+4000))));if(m)own.spread=m[1]}
+        if(label.replace('.timeSamples','')==='primvars:displayColor'){const m=/interpolation\s*=\s*"(\w+)"/.exec(ascii(from,Math.min(at,from+4000)));if(m)props.spread=m[1]}
       }
-    }};
-    body();
-    const hidden=!shown||meta.active==='false'||own.visibility==='invisible'||own.purpose==='guide'||own.purpose==='proxy';
-    if(meta.linked||meta.instanceable==='true')unresolved++;
+    }
+  }
+  // After def, over or class: an optional type, the name, notes, then the body.
+  function prim(kind,parent){
+    blank(true);const type=bytes[at]===34?'':word();blank(true);
+    if(bytes[at]!==34)fail('Expected the name of a prim');
+    const name=quoted(),meta=metadata(false);
+    blank();if(bytes[at]!==123)fail('Expected { after a prim');
+    at++;
+    const path=parent===null?null:parent+'/'+name,spec={kind,type,name,meta,...inside(path)};
+    if(path!==null)byPath.set(path,spec);
+    return spec;
+  }
+  // ---- Then the scene: every prim put together from what it builds on. ----
+  // The strongest word counts: the prim itself, then what it inherits, its chosen
+  // variants, and last the prims it refers to.
+  const read=list=>{
+    if(!list)return undefined;
+    if(list.value===undefined){
+      at=list.at;
+      if(list.samples){if(bytes[at]!==123)fail('Expected { for time samples');at++;blank();firstMoment()}
+      list.value=numbersOf();
+    }
+    return list.value??undefined;
+  };
+  function choose(source,choices,depth){
+    for(const key in source.meta.variants)choices[key]??=source.meta.variants[key];
+    if(depth<12)for(const kind of ['inherits','refs','specializes'])for(const path of source.meta[kind]??[]){const to=byPath.get(path);if(to)choose(to,choices,depth+1)}
+  }
+  function gather(source,choices,parts,depth){
+    parts.push(source);
+    const follow=kind=>{for(const path of source.meta[kind]??[]){const to=byPath.get(path);if(to&&depth<12)gather(to,choices,parts,depth+1);else unresolved++}};
+    follow('inherits');
+    for(const set of source.sets){
+      const chosen=set.variants.find(v=>v.name===choices[set.name]);
+      if(!chosen)continue;
+      for(const key in chosen.meta.variants)choices[key]??=chosen.meta.variants[key];
+      gather(chosen,choices,parts,depth);
+    }
+    follow('refs');follow('specializes');
+    if(source.meta.linked)unresolved++;
+  }
+  function compose(specs,parent,shown,depth){
+    if(depth>48)throw Error('Prims of this USD file build on each other in a circle.');
+    const choices={},parts=[];
+    for(const spec of specs)choose(spec,choices,0);
+    for(const spec of specs)gather(spec,choices,parts,0);
+    const pick=key=>{for(const part of parts)if(part.props[key]!==undefined)return part.props[key]},note=key=>{for(const part of parts)if(part.meta[key]!==undefined)return part.meta[key]};
+    const type=parts.find(part=>part.type)?.type??'';
+    const hidden=!shown||note('active')==='false'||pick('visibility')==='invisible'||pick('purpose')==='guide'||pick('purpose')==='proxy';
     // Local placement: the first op named is applied last.
     let local=identity(),reset=false;
-    for(const entry of order||[]){
+    for(const entry of pick('xformOpOrder')||[]){
       if(entry==='!resetXformStack!'){reset=true;continue}
-      const undo=entry.startsWith('!invert!'),op=undo?entry.slice(8):entry,m=opMatrix(op,ops[op]);
+      const undo=entry.startsWith('!invert!'),op=undo?entry.slice(8):entry,m=opMatrix(op,pick(op));
       local=times(undo?inverse(m):m,local);
     }
     const world=reset?local:times(local,parent);
-    if(type==='Mesh'&&!hidden){if(own.points&&own.faceVertexIndices)addMesh(meta.title||own['userProperties:name']||name,own,world);else broken++}
+    if(type==='Mesh'&&!hidden){
+      const own={points:read(pick('points')),faceVertexIndices:read(pick('faceVertexIndices')),faceVertexCounts:read(pick('faceVertexCounts')),
+        'primvars:displayColor':read(pick('primvars:displayColor')),'primvars:displayColor:indices':read(pick('primvars:displayColor:indices')),spread:pick('spread'),orientation:pick('orientation'),look:pick('look')};
+      if(own.points&&own.faceVertexIndices)addMesh(note('title')||pick('userProperties:name')||specs[0].name,own,world);else broken++;
+    }
     if(type==='PointInstancer')unresolved++;
-    const resume=at;
-    // Only what is defined here stands in the scene. An "over" adjusts a prim of another file.
-    for(const [kind,where] of children)if(kind==='def'||loose&&kind==='over'){at=where;prim(world,!hidden&&type!=='PointInstancer')}
-    at=resume;
-  }
-  // "0:" or "0 :" before the first sample of a moving value.
-  const firstMoment=()=>{const w=word();if(!w)fail('Expected a time');if(!w.endsWith(':')){blank();if(bytes[at]!==58)fail('Expected : after a time');at++}blank()};
-  // Jump over a whole prim without reading it. Children are read afterwards, in place.
-  function skipPrim(named=false){
-    if(!named)word();
-    blank(true);if(bytes[at]!==34)word();blank(true);
-    if(bytes[at]!==34)fail('Expected the name of a prim');
-    quoted();blank();if(bytes[at]===40)skipValue();
-    blank();if(bytes[at]!==123)fail('Expected { after a prim');
-    skipValue();
+    // Children by name. One stands in the scene when any of its sources defines it:
+    // an "over" alone only adjusts a prim that is kept somewhere else.
+    const kids=new Map;
+    for(const part of parts)for(const child of part.children){
+      if(child.kind==='class')continue;
+      if(!kids.has(child.name))kids.set(child.name,[]);
+      kids.get(child.name).push(child);
+    }
+    for(const group of kids.values())if(loose||group.some(child=>child.kind==='def'))compose(group,world,!hidden&&type!=='PointInstancer',depth+1);
   }
   function addMesh(title,own,m){
     const points=own.points,ids=own.faceVertexIndices,counts=own.faceVertexCounts,first=mesh.count,count=points.length/3;
@@ -381,23 +439,23 @@ function importUSDA(data){
   // The header line, the file's notes, then the prims at the top.
   while(at<end&&bytes[at]!==10)at++;
   metadata(true);
-  const top=identity(),begin=at;
-  const scene=()=>{for(at=begin;;){
+  const roots=[];
+  for(;;){
     blank();if(at>=end)break;
     const kind=word();
-    if(kind==='def'||loose&&kind==='over')prim(top,true);
-    else if(kind==='class'||kind==='over'){skipPrim(true);if(kind==='over')adjusting++}
-    else fail('Expected def, over or class');
-  }};
+    if(kind!=='def'&&kind!=='over'&&kind!=='class')fail('Expected def, over or class');
+    roots.push(prim(kind,''));
+  }
+  const adjusts=roots.some(root=>root.kind==='over'),scene=()=>{for(const root of roots)if(root.kind==='def'||loose&&root.kind==='over')compose([root],identity(),true,0)};
   scene();
   // A layer that only adjusts a scene kept elsewhere still holds its meshes. Better those than nothing.
-  if(!meshes&&adjusting){
+  if(!meshes&&adjusts){
     loose=true;mesh=meshBuilder('USD');names=[];firsts=[];looks=[];unresolved=broken=0;sums=null;
     scene();
     if(meshes)notes.push('This file only adjusts a scene kept in another file. Its meshes were opened as they stand here.');
   }
   const left=broken?` ${broken} ${broken===1?'mesh was':'meshes were'} left out: ${broken===1?'its':'their'} points and faces are missing or do not fit together.`:'';
-  if(!meshes)throw Error((unresolved||adjusting?'This USD file holds no mesh of its own. It points to other files, or only adjusts them.':'No USD mesh found.')+left);
+  if(!meshes)throw Error((unresolved||adjusts?'This USD file holds no mesh of its own. It points to other files, or only adjusts them.':'No USD mesh found.')+left);
   const model=mesh.finish();
   namePieces(model,names,firsts);
   // ClayMaker's own materials carry the names of its finishes.
@@ -410,7 +468,7 @@ function importUSDA(data){
     model.levels[0].finishes=list.map(f=>f||'Matte');
   }
   model.instances=meshes;
-  if(unresolved)notes.push(`${unresolved} ${unresolved===1?'part points':'parts point'} to other files or repeated shapes. Those were not followed.`);
+  if(unresolved)notes.push(`${unresolved} ${unresolved===1?'part points':'parts point'} to other files or scattered copies. Those were not followed.`);
   if(sums)notes.push('Colors per face or per corner became one color per point.');
   if(left)notes.push(left.trim());
   if(mesh.crossed)notes.push(`${mesh.crossed} ${mesh.crossed===1?'polygon crosses itself and was':'polygons cross themselves and were'} filled as a fan.`);

@@ -109,6 +109,13 @@ def to_srgb(c):
     return np.where(c <= .0031308, 12.92*c, 1.055*c**(1/2.4) - .055)
 
 
+def note(text):
+    """Something a reader of the proof should know that is not a check of ClayMaker."""
+    with (OUT/'notes.txt').open('a', encoding='utf8') as f:
+        f.write(text + '\n')
+    print('note:', text)
+
+
 def record(program, version, subject, file, facts, **more):
     row = dict(program=program, version=str(version), subject=subject, file=file, **facts, **more)
     with (OUT/'results.jsonl').open('a', encoding='utf8') as f:
