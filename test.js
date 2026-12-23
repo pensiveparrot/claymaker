@@ -386,6 +386,11 @@ try {
     $('pressureMode').value=mode;check(strokePressure({pointerType:'pen',pressure:.125})===expected,'normalize before curve '+mode);
   }
   check(strokePressure({pointerType:'mouse',pressure:.2})===1&&strokePressure({pointerType:'pen',pressure:0})===0,'zero pressure stays zero; mouse unaffected');
+  check(!!$('contactForce'),'adjustable mouse and touch force');
+  $('contactForce').value=35;applyInputOptions(false);
+  for(const pointerType of ['mouse','touch'])check(strokePressure({pointerType,pressure:.9})===.35,'fixed force '+pointerType);
+  check(strokePressure({pointerType:'pen',pressure:.5})===1&&$('contactForce').getAttribute('aria-valuetext')==='35% of brush strength','pen independent of contact force');
+  $('contactForce').value=100;applyInputOptions(false);
   check(!!$('pressureMin'),'pen noise threshold');
   $('pressureMin').value=10;
   const quiet=calibratedPull(50,.1),mid=calibratedPull(50,.3);

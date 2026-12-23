@@ -14,7 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 VERSIONS = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
 LIMIT = 32_000_000
-MAX_POINTS = 131_148
+MAX_POINTS = 180_246
 
 
 def obj(properties, required=()):

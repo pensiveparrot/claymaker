@@ -135,21 +135,21 @@ test('project decoding accepts CRLF and rejects invalid triangle numbers before 
     assert(rejected);
   }
 });
-test('eight detail-three spheres fill the triangle budget and reject another copy',()=>{
-  const s=sphere(),p=new Float32Array(131088*3),faces=new Uint32Array(262144*3);
-  for(let j=0;j<8;j++){
+test('eleven detail-three spheres fill both budgets and reject another copy',()=>{
+  const s=sphere(),p=new Float32Array(180246*3),faces=new Uint32Array(360448*3);
+  for(let j=0;j<11;j++){
     p.set(s.p,j*s.p.length);
     for(let i=j*s.p.length;i<(j+1)*s.p.length;i+=3)p[i]+=j*3;
     for(let i=0;i<s.faces.length;i++)faces[j*s.faces.length+i]=s.faces[i]+j*s.mask.length;
   }
-  const m=singleLevel(p,new Float32Array(131088),faces),saved=encode(m);
+  const m=singleLevel(p,new Float32Array(180246),faces),saved=encode(m);
   assert(!partCapacity(m,0)&&encode(decode(saved))===saved);
   for(const copy of [importGLB(binaryGLB(m,[1,0,0])),importPLY(binaryPLY(m,[1,0,0])),importOBJ(obj(m)),importOFF(off(m)),importSTL(binarySTL(m))]){
-    assert(copy.mask.length===131088&&copy.faces.length===262144*3);
+    assert(copy.mask.length===180246&&copy.faces.length===360448*3);
     const world=sourceCoordinates(copy.p,copy.levels);
     assert(faces.every((v,i)=>[0,1,2].every(k=>Math.abs(p[3*v+k]-world(3*copy.faces[i]+k))<1e-5)));
   }
-  for(const extra of [('v 0 0 0\n').repeat(61),'f 1 2 3']){
+  for(const extra of ['v 0 0 0\n','f 1 2 3']){
     let failed=false;try{importOBJ(obj(m)+'\n'+extra)}catch(e){failed=/Maximum/.test(e.message)}assert(failed);
   }
 });

@@ -1,5 +1,5 @@
 'use strict';
-const inputOptions=['pressureMode','pressureMin','pressureMax','keyStep','spacing','touchNav','leftHand','largeUI','contrastUI','hotkeys'];
+const inputOptions=['pressureMode','pressureMin','pressureMax','contactForce','keyStep','spacing','touchNav','leftHand','largeUI','contrastUI','hotkeys'];
 const settingsKey='ClayMaker:input:'+location.pathname;
 function applyInputOptions(save){
   for(const id of ['leftHand','largeUI','contrastUI'])document.body.classList.toggle(id,$(id).checked);
@@ -10,6 +10,10 @@ function applyInputOptions(save){
     field.setAttribute('aria-valuetext',field.value+'% of pen force');
     field.style.setProperty('--progress',(field.value-field.min)/(field.max-field.min)*100+'%');
   }
+  const contact=$('contactForce');
+  $('contactForceText').value=contact.value+'%';
+  contact.setAttribute('aria-valuetext',contact.value+'% of brush strength');
+  contact.style.setProperty('--progress',(contact.value-10)/90*100+'%');
   const step=$('keyStep');
   $('keyStepText').value=step.value+' px';
   step.setAttribute('aria-valuetext',step.value+(step.value==='1'?' pixel':' pixels'));
@@ -84,6 +88,7 @@ $('strokePreset').onchange=e=>{
 let keyForce=100;
 function strokePressure(e){
   if(e.pointerType==='keyboard')return keyForce/100;
+  if(e.pointerType==='mouse'||e.pointerType==='touch')return Number($('contactForce').value)/100;
   if(e.pointerType!=='pen')return 1;
   // Calibrate first so soft and firm still cover the entire usable range.
   const min=Number($('pressureMin').value)/100,max=Number($('pressureMax').value)/100;

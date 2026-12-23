@@ -121,4 +121,6 @@ Assimp dense-bow.clay.obj via GLB2: 142172 triangles, max coordinate error 3.308
 Dense Bow: 71700 points, 142172 triangles; 10886675 bytes; Assimp, Babylon and Three direct project imports; exact editable return.
 Assimp full-glance.clay.obj via GLB2: 261136 triangles, max coordinate error 3.308722450212111e-24
 Full Glance: 131148 points, 261136 triangles; 17666620 bytes; Assimp, Babylon and Three direct project imports; exact editable return.
-123 independent geometry imports; 9 STL returns; 18 color PLY returns; 9 GLB returns; 17 editable round trips. PASS
+Assimp full-turn.clay.obj via GLB2: 338288 triangles, max coordinate error 3.308722450212111e-24
+Full Turn: 169758 points, 338288 triangles; 24449334 bytes; Assimp, Babylon and Three direct project imports; exact editable return.
+126 independent geometry imports; 9 STL returns; 18 color PLY returns; 9 GLB returns; 18 editable round trips. PASS

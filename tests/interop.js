@@ -276,7 +276,8 @@ async function run(){
   }
   await verifyDense('Dense Bow',refinePart(refinePart(atelierBow(),86),86),71700,142172);
   await verifyDense('Full Glance',subdivide(inkDancer(true)),131148,261136);
-  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} GLB returns; ${Object.keys(cases).length+8} editable round trips. PASS`);
+  await verifyDense('Full Turn',subdivide(atelierTurn()),169758,338288);
+  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} GLB returns; ${Object.keys(cases).length+9} editable round trips. PASS`);
 }
 run().catch(e=>log('FAIL: '+e.stack)).finally(()=>fetch('/report',{
   method:'POST',body:document.getElementById('report').textContent

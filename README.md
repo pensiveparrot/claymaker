@@ -140,7 +140,7 @@ Each pendant has 208 points held to Head, 391 blending and 479 following the dro
 **What matches the reference?** The [generator](figure.js) uses the supplied 400 × 500 still as a design plane. Compared with Glance, the head is narrower and tilted; the crown has its own track. The front coat folds lift over the legs, the embroidered panel sits in front of the brush shaft at rest, and the waist and ankle trails curl back on themselves. The sculpt also adds fine fringe lines, cuff ties, ferrule trim and a heel strap.
 
 - [Live checks](tests/figure.js) convert rest coordinates back to this plane with `x = 197 + 246X`, `y = 250 − 246Y`. The projected bounds of the two gaze groups center at **(216, 68)** and **(238, 70)** within 0.5 design units of the chosen landmarks. The bristle and balance pivots are (111, 331) and (244, 449). These are hand-selected targets, not a measured whole-image error. Neither a single view nor [the video previews](https://www.youtube.com/watch?v=gXh8yhcbLrY) establishes exact depth, scale or a 1:1 match to the game model.
-- **42,900 vertices, 84,572 triangles, 307 parts, 24 joints, two facial morphs and two hair morphs.** [Three.js verification](tests/models.js) checks 25 tracks across 120 frames: **5,148,000 posed positions**, maximum component error `3.758e−7` against independent calculations (limit `1e−6`). [Raw report](tests/models-results.txt). This measures animation exchange, not artistic likeness.
+- **42,900 vertices, 84,572 triangles, 307 parts, 24 joints, two facial morphs and two hair morphs.** [Three.js verification](tests/models.js) checks 25 tracks across 120 frames: **5,148,000 posed positions**, maximum component error `8.109e−8` against independent calculations (limit `1e−6`). [Raw report](tests/models-results.txt). This measures animation exchange, not artistic likeness.
 - Both the browser exporter and MCP reproduced the 8,116,488-byte GLB. SHA-256 `8b21d799353dd2118373235f0c6242cd5e752c163ab62122d9fabac4aff6a4ed`. The four-frame [full-body sheet](atelier.png) uses the same camera fit across frames. Earlier demonstrations below use their original rigs and geometry.
 
 ### Atelier · Three-axis turn
@@ -153,7 +153,7 @@ Each pendant has 208 points held to Head, 391 blending and 479 following the dro
 2. Select **Roll · Head** and edit the roll key at 65. The hierarchy is Tilt · Head (X) → Roll · Head (Z) → Head (Y). The eyes, pendants and ribbons follow the head. The supporting boot stays on its own branch. Cancel the preview and undo once to return to your original sculpt.
 3. [Rebuild the motion](tools/README.md#three-axis-turn) with a single parent insertion on Bow. The [browser test](tests/figure.js) compares rest positions with Bow, requires real facial displacement at 45 and checks the boot’s horizontal coordinates against Bow. The [MCP test](tests/mcp-results.txt) reopens all 26 joint reports and four sculpt tracks from both files.
 
-**Independent playback check:** Three.js r128 loaded the generated 8,121,316-byte GLB with 26 rotation tracks and one weights track. At 30 fps the [verifier](tests/models.js) compared all **120 × 42,900 = 5,148,000 vertex poses** with a separate calculation of morph offsets, joint rotations and painted parent blending. Maximum absolute XYZ component error **3.667e−7**, below `1e−6` in working units. Search [the raw report](tests/models-results.txt) for `Three-axis turn`. This is animation geometry evidence, not an appearance match to a physical figurine or a guarantee of editable controls in other software.
+**Independent playback check:** Three.js r128 loaded the generated 8,121,316-byte GLB with 26 rotation tracks and one weights track. At 30 fps the [verifier](tests/models.js) compared all **120 × 42,900 = 5,148,000 vertex poses** with a separate calculation of morph offsets, joint rotations and painted parent blending. Maximum absolute XYZ component error **8.307e−8**, below `1e−6` in working units. Search [the raw report](tests/models-results.txt) for `Three-axis turn`. This is animation geometry evidence, not an appearance match to a physical figurine or a guarantee of editable controls in other software.
 
 ### Tide · flex the brush while the character moves
 
@@ -183,7 +183,7 @@ To try the technique, open [Rose](rose.glb), press **I**, select **87** and choo
 
 ![Face in Solo before and after one local split](refine-face.png)
 
-Only the face changes from 3,840 to 15,360 triangles. A global split now fits at 261,136 triangles but uses the entire point budget. Local refinement gives **38,982 points and 76,804 triangles** across 290 parts, with all 21 joints and four animated layers. Cheek lift expands from 75 to 349 offsets. This works on whole disconnected parts, not arbitrary patches of a continuous surface. It consumes one of four shared levels. Save a new copy for older ClayMaker versions that cannot replay selective splits.
+Only the face changes from 3,840 to 15,360 triangles. A global split fits at 261,136 triangles but leaves less room for subsequent detail. Local refinement gives **38,982 points and 76,804 triangles** across 290 parts, with all 21 joints and four animated layers. Cheek lift expands from 75 to 349 offsets. This works on whole disconnected parts, not arbitrary patches of a continuous surface. It consumes one of four shared levels. Save a new copy for older ClayMaker versions that cannot replay selective splits.
 
 SHA-256: project `43f926848c375e7cab538eb89d4d11f611987c619479f85225ded3f6f0ab59bc`, GLB `2a31ebb7e3fe3d0851b4edf80ecd1b8cc3f3d268289fae6f6894fd0bad0c5d74`. [MCP verification](tests/mcp.py) rebuilds both byte for byte and reopens each.
 
@@ -379,7 +379,7 @@ Point counts are cached when opening or rebinding the rig. Selecting a branch ta
 
 ### Reproduce the animation tests
 
-- **In the workspace:** open `index.html?test#figure` locally. [1,779 checks passed on each layout](tests/browser-results.txt), including group binding and invalid-group rejection, restoring the assembly camera after opening and canceling Animate, Transform or New from Solo, all eleven connected freehand brushes on the face with Stay on part disabled (require an actual change, no changes beyond the face, and exact restoration after cancellation), an edge-distance Move stroke on the face with all reached paths inside its radius, exclusion of neighboring features, visible displacement, exact project restoration on cancel, a project round trip, invalid parenting, all 120 poses plus the closing frame, stationary pedestal, frame stepping, the clock with a controlled timestamp, playback cancellation, motion edits, bake and undo. At every frame the test compares rotated normals with a full triangle-based rebuild. It also checks nested rotations around an off-center depth pivot and verifies that changing the camera moves the skeleton overlay but leaves the sculpt unchanged.
+- **In the workspace:** open `index.html?test#figure` locally. [1,802 checks passed on each layout](tests/browser-results.txt), including group binding and invalid-group rejection, restoring the assembly camera after opening and canceling Animate, Transform or New from Solo, all eleven connected freehand brushes on the face with Stay on part disabled (require an actual change, no changes beyond the face, and exact restoration after cancellation), an edge-distance Move stroke on the face with all reached paths inside its radius, exclusion of neighboring features, visible displacement, exact project restoration on cancel, a project round trip, invalid parenting, all 120 poses plus the closing frame, stationary pedestal, frame stepping, the clock with a controlled timestamp, playback cancellation, motion edits, bake and undo. At every frame the test compares rotated normals with a full triangle-based rebuild. It also checks nested rotations around an off-center depth pivot and verifies that changing the camera moves the skeleton overlay but leaves the sculpt unchanged.
 - **Change a live hierarchy:** show the skeleton at frame 33, reject a blank rename without detaching anything, detach the waist trail, reattach it to Balance and rename it `Ink · 弧`. Check the connector count, all 17 pivot buttons, the accessible name, the changed pose and unchanged frame. Save, reopen, compare every binding run and undo to the original project text. This caught a stale connector when a joint became a root.
 - **Tracking stress test:** select Bristles, turn on close-up and tracking, then scrub every integer frame from 0 to 120. Check every one of the 1,162 bound points against the usable viewport, excluding the dialog. That’s **140,602 point checks per layout**. Zoom must stay constant, horizontal pan must change, and leaving Animate must restore the original project. Once the selected points are gathered, computing the rest-space sphere costs O(S) for S points. Tracking its center with the existing joint matrix is O(1) per frame. Posing and drawing the mesh still cost more. Child joints can swing outside the parent's rest-space fit.
 - **Direct rig selection:** at frame 30, project the center of a bristle ring into the viewport. Send mouse, pen and touch presses at that position. Check the selected joint, unchanged frame, keyboard activation of the root and staff, and removal of stale announcements. Picking and camera switching must not run another vertex pose pass. Synthetic inputs are not physical-device certification.
@@ -452,9 +452,31 @@ The test checks each triangle’s signed orientation relative to the sphere cent
 
 **What changed?** Repeated dabs used to chase the displaced surface. Recomputing normals between input events also made the result depend on how a browser grouped pen samples. Steady picks and displaces against the geometry and normals at stroke start. Pressure accumulates toward a smooth limit of 34% of radius for Standard and 26% for Clay, before masking. Clay uses a broader footprint. Steady caps requested spacing at 14% of radius (1 px minimum) and reduces flow for closely spaced dabs. Extremely long jumps are limited to 256 interpolated dabs per segment.
 
-## Full Glance: sculpt and animate at the point limit
+## Full Turn: sculpt and animate 169,758 points
 
-**New → Glance · facial animation → Subdivide → Animate → Play.** Use Glance for this test, not the larger Atelier mesh. One global split refines all 290 parts. The Subdivision panel forecasts 261,136 triangles before you commit. After the split you have **131,148 points, zero free points and 1,008 free triangles**. You can still sculpt, paint and animate, but another split cannot fit.
+**New → Atelier · Three-axis turn → Ctrl+D → Animate → Play.** This is a subdivision of the editable figurine, not a video loaded into the viewport. The split preserves 307 parts, 26 joints and four animated sculpt layers. Linear subdivision adds sampling density, not new anatomy.
+
+![Full Turn after global subdivision, frames 0, 32, 45 and 65](full-turn.png)
+
+1. Before splitting, check the forecast: **338,288 triangles**. Afterward, expect room for 10,488 more points and 22,160 triangles. Try the lighter original on a slower machine.
+2. Inspect Head → Joint close-up at **32** (lean), **45** (blink) and **65** (smile). Check the ribbons, pendants and brush in the full view. The [browser test](tests/figure.js) reads back all **509,274 WebGL position components** at 65 and requires movement above vertex 150,000.
+3. Cancel Animate. Set Input & accessibility → Mouse & touch force to 50%. Choose Move and lift the cheek slightly. Undo the pull, then undo subdivision. On both layouts an eight-pixel facial pull with simulated mouse and touch input matched half-pressure pen coordinates exactly, including new points. The test checks each undo. Pointer capture is stubbed for these synthetic contacts; no physical tablet claim.
+4. Save a `.clay.obj` for both levels. Use **Save motion** for playback. [Rebuild from the CLI](tools/README.md#full-turn) and compare the [direct OBJ imports](tests/interop-results.txt), [animated pose checks](tests/models-results.txt) and [editable returns](tests/mcp-results.txt).
+
+| What was verified | Result |
+|---|---|
+| Project as OBJ | Assimp, Babylon and Three read all 338,288 triangles. Assimp GLB2 max coordinate error `3.31e−24`. |
+| Editable return | 24,449,334-byte project re-encoded exactly. Both project and animated GLB restored all joint and layer reports. GLB carries only the active resolution. |
+| Animation | Three.js r128 evaluated 27 tracks at 120 frames × 169,758 vertices = **20,370,960 vertex poses**. Max component error `8.557e−8`, limit `1e−6`. |
+| Morph shading | All four decoded normal offsets matched full ClayMaker rebuilds. A one-byte edit to a sparse normal stream was rejected on editable reimport. |
+
+**A real export failure:** the first dense GLB was 32,008,624 bytes, **8,624 bytes too big to reopen**. For new clips above 131,148 points, ClayMaker now writes standard glTF sparse morph accessors when their vector payload is smaller. Position and normal streams use separate indices. Smile has 977 changed positions but 1,120 changed normals. The result is **16,436,192 bytes**, 48.7% smaller, without changing the 32 MB input limit. Older-sized clips retain their original layout. A reader needs glTF sparse morph and skin support; use the project’s evaluated OBJ for static exchange.
+
+**A test failure mattered too.** The reference calculation used moving ribbon positions to recompute radial weights. On refined points that gave `6.6701e−6` error. Like glTF skinning, the app binds at rest, then applies morphs before joint motion. The [independent calculation](tests/models.js) now uses fixed rest coordinates for the weights. The tolerance stayed at `1e−6`. This tests geometry and motion, not pixel appearance or third-party rig editing.
+
+## Full Glance: sculpt and animate the complete figure
+
+**New → Glance · facial animation → Subdivide → Animate → Play.** Use Glance for this test, not the larger Atelier mesh. One global split refines all 290 parts. The Subdivision panel forecasts 261,136 triangles before you commit. After the split you have **131,148 points, 49,098 free points and 99,312 free triangles**. Another global split cannot fit, but you can refine the face separately.
 
 ![Full Glance at frames 0, 30, 45 and 65, rendered from the subdivided mesh](full-glance.png)
 
@@ -468,7 +490,7 @@ The test checks each triangle’s signed orientation relative to the sphere cent
 
 ![Dense Bow portrait at frames 0, 30, 45, 48, 54, 59, 65 and 95, read left to right](dense-bow.png)
 
-**Build the same project manually:** New → Atelier · Bow animation → Island → part 87 → Refine part 87 twice. The original 65,538-point ceiling stopped after one refinement at 48,660 points. The second now completes. Check the Subdivision panel for **59,448 points and 119,972 triangles remaining**. This is room in the whole assembly, not a promise that another split fits.
+**Build the same project manually:** New → Atelier · Bow animation → Island → part 87 → Refine part 87 twice. The original 65,538-point ceiling stopped after one refinement at 48,660 points. The second now completes. Check the Subdivision panel for **108,546 points and 218,276 triangles remaining**. A third face split now fits: 163,860 points and 326,492 triangles at level four. Undo it to continue the three-level test.
 
 | Stage | Total points | Total triangles | Face triangles |
 |---|---:|---:|---:|
@@ -485,12 +507,12 @@ The test checks each triangle’s signed orientation relative to the sphere cent
 
 | Generated animated GLB | Bytes | Tracks | Vertex poses checked | Worst component error |
 |---|---:|---:|---:|---:|
-| Bow | 8,118,892 | 26 | 5,148,000 | 3.758e−7 |
-| Dense Bow | 13,402,116 | 26 | 8,604,000 | 3.758e−7 |
+| Bow | 8,118,892 | 26 | 5,148,000 | 8.097e−8 |
+| Dense Bow | 13,402,116 | 26 | 8,604,000 | 8.097e−8 |
 
 These are 25 rotation tracks plus one shared weights track. The check covers **13,752,000 vertex poses** across two generated clips, not downloaded inputs or rendered pixels. It does not establish third-party rig editability, shading equivalence or playback speed.
 
-**Triangle ceiling test.** Eight separate detail-3 spheres use **131,088 points and 262,144 triangles**. That leaves 60 points but no triangles. [Exchange tests](tests/exchange.html) require exact project text after reopening, check all corners after OBJ, OFF, PLY, STL and GLB returns within `1e−5` in source coordinates, and reject an OBJ that exceeds either limit by one. [MCP](tests/mcp.py) independently builds the assembly and reopens both project and GLB. These are generated ClayMaker tests, not extra downloaded files. The point and triangle limits are tested separately. These checks measure correctness, not frame rate or multi-million-polygon performance.
+**Exact ceiling test.** Eleven separate detail-3 spheres fill both budgets: **180,246 points and 360,448 triangles**. [Exchange tests](tests/exchange.html) require exact project text after reopening, check all corners after OBJ, OFF, PLY, STL and GLB returns within `1e−5` in source coordinates, and reject an OBJ that exceeds either limit by one. [MCP](tests/mcp.py) independently builds the assembly and reopens both project and GLB. These are generated ClayMaker tests, not extra downloaded files. The point and triangle limits are tested separately. These checks measure correctness, not frame rate or multi-million-polygon performance.
 
 ## Dragon Duel: live stress test
 
@@ -502,14 +524,16 @@ These are 25 rotation tracks plus one shared weights track. The check covers **1
 
 | Measured in Chromium | Result |
 |---|---:|
-| Vertices | 65,528 of 131,148 allowed |
-| Triangles | 130,464 of 262,144 allowed |
+| Vertices | 65,528 of 180,246 allowed |
+| Triangles | 130,464 of 360,448 allowed |
 | Connected painted parts | 148 |
 | Desktop, 1280 × 820 | 84/84 checks passed |
 | Compact, 660 × 760 | 84/84 checks passed |
 | Edited project | About 10.27 MB; stroke footprint varies with viewport size |
 
 **Pen leaves stray marks?** In Input & accessibility, raise **Ignore force up to** a little at a time (0–20%, default 0%). At a 10% threshold and 50% ceiling, a 10% contact adds nothing, 30% gives half strength on Linear and 50% gives full strength. On both layouts, simulated 30% pen strokes produced exactly the same vertex positions as 50% with default calibration. This tests pressure response, not physical pen hardware or palm rejection.
+
+**Lighter strokes without a pen.** Under Input & accessibility, Mouse & touch force scales the selected brush strength from 10–100% (default 100%). At 50%, a 40% brush gets 20% effective strength before falloff and masks. This also applies to trackpads reporting mouse events. Pen curves and keyboard pressure stay independent.
 
 **Reduced-force pen setup.** In Input & accessibility, lower **Full strength at** from 100% to 50% if pressing hard is uncomfortable. The pen now reaches the selected brush strength at half pressure. This adjustment runs before Light touch, Linear or Firm. Constant bypasses it. A synthetic half-force Standard stroke at 50% produced the exact same vertex positions as full force at 100% on both layouts. Mouse and keyboard strength are independent.
 
@@ -616,7 +640,7 @@ Drop a file onto the workspace or press **Ctrl+O**. Check the counts and select 
 - **ASCII or binary PLY:** import indexed triangles or convex quads with optional 8-bit RGB. Leave **Import vertex colors** checked to keep the paint, or turn it off to sculpt bare geometry. Color OBJ offers the same choice. Importing is undoable.
 - **ASCII or binary STL:** Consecutive ASCII `solid` blocks are read as a single mesh. Block names are not part labels. ClayMaker joins corners with exactly matching coordinates so you can sculpt across triangles. Touching shells may share vertices. Nearby but unequal coordinates stay separate. The import review reports skipped triangles with repeated corners. Files with no remaining triangles are rejected. This does not repair all invalid geometry. ASCII input expects one `solid`, lowercase facet keywords, a normal and three vertex lines per triangle. Output remains binary.
 - UVs, materials, groups, and custom normals aren’t imported. Make sure faces point outward.
-- Limits: **32 MB** per input file, **131,148 vertices**, and **262,144 triangles** after splitting. Check file size as well as geometry: text precision, paint, layers and rig metadata affect the total. Older versions may reject large new projects.
+- Limits: **32 MB** per input file, **180,246 vertices**, and **360,448 triangles** after splitting. Check file size as well as geometry: text precision, paint, layers and rig metadata affect the total. Older versions may reject large new projects.
 
 To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **File → Import → Wavefront (.obj)**. OBJ is unitless, so check scale and orientation.
 
@@ -624,7 +648,7 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 **Animated GLB return path:** ClayMaker writes a standard glTF skin and sampled animation plus an optional `extras.clayMotion` record for editable pivots, bindings and keyframes. On import it rebuilds the expected skin and animation from that record and the geometry bytes and checks the file byte for byte. The included example reopened with identical rest vertices, joint tree, keys and bindings. This deliberately narrow check can reject reserialized files even if they still play. Older exports without the record and arbitrary third-party animations are unsupported. GLB carries the active mesh, not editable subdivision history, masks or paint opacity. Keep `.clay.obj` as your master.
 
-**Static GLB import compatibility:** one embedded buffer, static triangle meshes (cameras are ignored), float XYZ and optional float or normalized 8/16-bit unsigned color channels. Indexed and non-indexed triangles are supported. `KHR_texture_transform` can be ignored for geometry-only import; textures and their transforms are not preserved. Remove animation, skins, morphs, GPU instancing and compression before exporting. Only the default scene (first if unspecified) is read. Its node hierarchy is not retained. Geometry limits apply after expanding instances. ClayMaker does not load external buffers, sparse accessors or separate `.gltf` files. [See the GLB import review](glb-open.png).
+**Static GLB import compatibility:** one embedded buffer, static triangle meshes (cameras are ignored), float XYZ and optional float or normalized 8/16-bit unsigned color channels. Indexed and non-indexed triangles are supported. `KHR_texture_transform` can be ignored for geometry-only import; textures and their transforms are not preserved. Remove animation, skins, morphs, GPU instancing and compression before exporting. Only the default scene (first if unspecified) is read. Its node hierarchy is not retained. Geometry limits apply after expanding instances. ClayMaker does not load external buffers, arbitrary sparse accessors or separate `.gltf` files. Its own verified motion files can use sparse morph targets. [See the GLB import review](glb-open.png).
 
 **PLY compatibility:** ASCII 1.0 (one vertex or face per line, up to 65,536 characters) or binary 1.0 (little- or big-endian), header up to 16 KB, vertices before faces. XYZ can be floats or doubles; `red`, `green`, `blue` must be unsigned bytes if present. Other scalar vertex attributes, including alpha, are ignored. Faces must have just one `vertex_indices` or `vertex_index` list with an unsigned byte count and 32-bit integer indices. Point clouds and extra face properties are not supported. [See the STL import dialog](stl.png).
 
@@ -632,7 +656,7 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 
 ### Downloaded models: what really came back?
 
-**435 files from 81 public repositories.** 432 imported, reopened as editable projects and passed **2,160/2,160 geometry comparisons**. One unsupported animation, one Draco-compressed GLB and one repeatedly wound OBJ face were rejected, not counted as successful imports. This suite is separate from the generated fixtures below. These are complete public sample files, not tests performed inside the original desktop software.
+**441 files from 81 public repositories.** 438 imported, reopened as editable projects and passed **2,190/2,190 geometry comparisons**. One unsupported animation, one Draco-compressed GLB and one repeatedly wound OBJ face were rejected, not counted as successful imports. This suite is separate from the generated fixtures below. These are complete public sample files, not tests performed inside the original desktop software.
 
 | Source and sample | Input | Triangles checked | Largest absolute coordinate difference¹ |
 |---|---|---:|---:|
@@ -914,7 +938,7 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 **Reproduce:** run `python tests/interop.py --models` from the repository root with Python 3, curl and Edge, or append a Chromium executable path. The runner downloads each model from `https://raw.githubusercontent.com/` plus its manifest path, verifies the exact bytes, and serves the temporary files only on localhost. If an upstream branch changes its sample, verification stops rather than silently testing a different file. Expected final line:
 
 ```text
-432 models; 2160 geometry comparisons; 3 expected rejections. PASS
+438 models; 2190 geometry comparisons; 3 expected rejections. PASS
 ```
 
 **Why did Drei’s Suzanne fail?** Its GLB requires `KHR_draco_mesh_compression`. ClayMaker does not ship a Draco decoder. The verifier checks the specific pinned file for the unsupported-GLB error, not just any failure. Use an uncompressed GLB for this workflow. No coordinates or animation are claimed for rejected files.
@@ -926,6 +950,17 @@ To try a ClayMaker mesh in ZBrush, use **Tool → Import**. In Blender, use **Fi
 **How do we know both bunnies were tested?** PyVista and Trimesh both publish `bunny.ply`. Storing by filename would silently overwrite one. The runner verifies each full SHA-256 and separates downloads by hash prefix. Search the [raw output](tests/models-results.txt) for `442bdd8f35bf/bunny.ply` (69,451 triangles) and `8faa052bb08c/bunny.ply` (16,301 triangles). Both passed independently. Google Draco’s two samples are ordinary OBJ files, not compressed Draco streams.
 
 **Why did two UR3 files initially fail?** Wrist 1 and forearm returned fewer corners than Three.js read. Counting distinct XYZ triples directly in the binary records confirmed that 184 of 3,672 wrist facets and 132 of 4,934 forearm facets repeat a corner. ClayMaker skips those on import. The verifier now checks both counts against Three.js and the importer for those exact [fixture hashes](tests/models.txt), then compares all 3,488 and 4,802 remaining triangles in order. This is not a lossless return of malformed facets. The ten new robot parts add 23,909 triangles per output path.
+
+**xArm5: 30/30 comparisons.** Six [visual meshes at a pinned revision](https://github.com/xArm-Developer/xarm_ros/tree/64ee0e91d4f2cc38b69c6650f0328d7fc7e494af/xarm_description/meshes/xarm5/visual), downloaded as individual STLs. All reopened as editable projects. The five paths checked 51,421 triangles each (257,105 total). Errors below are the largest absolute coordinate differences in source units across project OBJ, GLB, PLY, STL and OFF. Search the [manifest](tests/models.txt) and [raw report](tests/models-results.txt) by prefix. No robot constraints or source animation are implied.
+
+| STL | SHA-256 prefix | Points | Triangles | Worst XYZ error |
+|---|---|---:|---:|---:|
+| link_base | `19cf5702ffda` | 1,222 | 2,464 | 3.7253e−9 |
+| link1 | `5ae7c9188c56` | 1,882 | 3,760 | 3.7253e−9 |
+| link2 | `d038956dfd09` | 11,157 | 26,118 | 7.4506e−9 |
+| link3 | `82d8140e9493` | 4,416 | 8,824 | 7.4506e−9 |
+| link4 | `22fb8e4b4a9c` | 3,850 | 7,659 | 3.7253e−9 |
+| link5 | `b90cb1b373e6` | 1,300 | 2,596 | 1.8626e−9 |
 
 **Lite6 and xArm: 40/40 geometry comparisons.** Downloaded seven [Lite6 visual meshes](https://github.com/xArm-Developer/xarm_ros/tree/64ee0e91d4f2cc38b69c6650f0328d7fc7e494af/xarm_description/meshes/lite6/visual) and the [vacuum gripper](https://github.com/xArm-Developer/xarm_ros/blob/64ee0e91d4f2cc38b69c6650f0328d7fc7e494af/xarm_description/meshes/vacuum_gripper/xarm/visual/vacuum_gripper.stl) as separate binary STLs. All eight projects reopened and re-encoded exactly. Each project’s evaluated OBJ and four exported formats matched the reference for **76,012 triangles per path**, or **380,060 triangle comparisons**. This tests individual links, not a robot assembly or its URDF constraints.
 
@@ -1058,17 +1093,17 @@ The tires have equal counts but different hashes. The base alone reopened with 4
 
 **Six more robot parts.** [DeepMind AgileX Piper](https://github.com/google-deepmind/mujoco_menagerie/tree/a1fdbbd299fac0ac63c22b273f7eda270aed728b/agilex_piper/assets) `link3_19.obj` through `link3_24.obj` contributed 2,328, 1,702, 2,330, 3,646, 2,258 and 224 triangles respectively. All 30 comparisons passed. Largest reported XYZ error: `1.4901e−8`. Match [SHA-256 prefixes](tests/models.txt) to [per-format results](tests/models-results.txt). These are additional meshes from one repository, not six new applications.
 
-**Can those downloaded models carry new animation?** For each of the 432 accepted inputs, the [verifier](tests/models.js) adds a keyed root joint with an off-center pivot `(0.25, −0.125, 0.375)` and alternates X, Y and Z axes across the sample list. It exports animated GLB and checks that ClayMaker restores the controls. Three.js independently loads each GLB and evaluates the 20° pose at one second. All **1,584,646 posed vertices** were compared with a separate rotation calculation after undoing source placement. Maximum component error was **4.9197 × 10⁻⁶** normalized units (limit `10⁻⁵`). These 432 returns are separate from the static table. The test authors new motion; it does not recover animation from the original sample.
+**Can those downloaded models carry new animation?** For each of the 438 accepted inputs, the [verifier](tests/models.js) adds a keyed root joint with an off-center pivot `(0.25, −0.125, 0.375)` and alternates X, Y and Z axes across the sample list. It exports animated GLB and checks that ClayMaker restores the controls. Three.js independently loads each GLB and evaluates the 20° pose at one second. All **1,608,473 posed vertices** were compared with a separate rotation calculation after undoing source placement. Maximum component error was **4.9197 × 10⁻⁶** normalized units (limit `10⁻⁵`). These 438 returns are separate from the static table. The test authors new motion; it does not recover animation from the original sample.
 
 **A real failure in the new samples:** Point Cloud Library's binary `cube.ply` initially failed `Three.js PLY source count`. The verifier selected Assimp's ASCII quad cross-check by filename. It now keys those exceptions by digest prefix and filename. The binary cube's 12 triangles match exactly through all five paths. The ASCII cube still passes its independent diagonal check. No tolerance changed.
 
 **A blended GLB initially failed to reopen.** The [offset triangle regression](tests/exchange.html) starts at `(12.34567, 8, 0)`. Rounding transformed positions to Float32 changed reconstructed blend weights enough to fail exact clip verification. Animated exports with source placement and blended hinges now store local positions and restore placement on the armature. The test requires exact rest coordinates, source transform and radius. The verifier was not relaxed.
 
-**A robot part exposed a precision bug.** DeepMind’s `link2_10.obj` passed the static tests but failed the independent animated pose comparison at `0.0001075637210997682` normalized error. Storing a tiny offset part and its inverse bind directly in world-space Float32 lost detail. When any absolute source-center coordinate exceeds 64 times the normalization scale, new animated GLBs now store local positions and inverse binds, with the original translation and uniform scale on the armature node. The ordinary glTF transforms place the model; ClayMaker’s `extras.clayMotion.local` tells the editable reader not to undo placement twice. Older world-space clips remain readable. [A separate tiny triangle regression](tests/exchange.html) requires exact rest-point and source transform restoration. The unchanged `1e−5` animation limit now passes for all 432 accepted inputs. Readers that ignore skinning or node transforms should use a static export instead.
+**A robot part exposed a precision bug.** DeepMind’s `link2_10.obj` passed the static tests but failed the independent animated pose comparison at `0.0001075637210997682` normalized error. Storing a tiny offset part and its inverse bind directly in world-space Float32 lost detail. When any absolute source-center coordinate exceeds 64 times the normalization scale, new animated GLBs now store local positions and inverse binds, with the original translation and uniform scale on the armature node. The ordinary glTF transforms place the model; ClayMaker’s `extras.clayMotion.local` tells the editable reader not to undo placement twice. Older world-space clips remain readable. [A separate tiny triangle regression](tests/exchange.html) requires exact rest-point and source transform restoration. The unchanged `1e−5` animation limit now passes for all 438 accepted inputs. Readers that ignore skinning or node transforms should use a static export instead.
 
 **Download reliability:** one run stopped when the temporary `handle.stl` folder disappeared; another stopped on HTTP 500 fetching `truck.ply`. Neither counted as a pass. The runner now downloads with four workers, creates fixture folders after download, retries failed curl requests through Python TLS and verifies the same SHA-256 before use. Manifest order is preserved. Only the complete rerun is reported.
 
-**What counts as passing?** Three.js r128 reads OBJ, GLB, PLY and STL, applying GLB world transforms. OFF uses a separate text reference and Assimp as described below. ClayMaker imports the same source bytes, saves a `.clay.obj`, reopens it and must reproduce identical project text. The test reads that project as OBJ plus fresh GLB, OFF, PLY and STL exports from the reopened project. Each of the five paths must match the reference corner count, order and XYZ positions. That covers **2,853,765 triangles per path (14,268,825 across the five outputs, excluding Ink Dancer and Dragon Duel)**. The maximum absolute error must not exceed `0.000001 × max(1, largest absolute source coordinate)` for that model. This measures geometry, not textures, animation, vertex identity, colors or third-party preservation of editing metadata.
+**What counts as passing?** Three.js r128 reads OBJ, GLB, PLY and STL, applying GLB world transforms. OFF uses a separate text reference and Assimp as described below. ClayMaker imports the same source bytes, saves a `.clay.obj`, reopens it and must reproduce identical project text. The test reads that project as OBJ plus fresh GLB, OFF, PLY and STL exports from the reopened project. Each of the five paths must match the reference corner count, order and XYZ positions. That covers **2,905,186 triangles per path (14,525,930 across the five outputs, excluding all generated scenes)**. The maximum absolute error must not exceed `0.000001 × max(1, largest absolute source coordinate)` for that model. This measures geometry, not textures, animation, vertex identity, colors or third-party preservation of editing metadata.
 
 **Why check node order?** TextureSettingsTest initially failed with a 9.73-unit difference. The file declares children `10,9,8,7,6,5,4,3,2,1`; in one run Three.js attached the textured objects in order `5,10,9,8,7,6,4,3,1,2`. The reference reader now visits the loaded objects in declared sibling order, preserving each mesh’s index order and the original tolerance. All 72 triangles matched across all five paths within 0.000000239 units. These texture fixtures test geometry, not retention of their materials or UVs.
 
@@ -1084,18 +1119,18 @@ The first comparison using Assimp JSON directly failed on eight models. Its six-
 
 ### Generated fixtures and independent readers
 
-**176 checks passed: 123 independent geometry imports, 18 color PLY returns, 9 GLB returns, 9 STL returns and 17 editable project round trips.** These are parser tests in Chromium, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
+**180 checks passed: 126 independent geometry imports, 18 color PLY returns, 9 GLB returns, 9 STL returns and 18 editable project round trips.** These are parser tests in Chromium, not desktop application certifications. No direct Blender, ZBrush, Maya, or slicer test was performed. Software without OBJ support cannot be expected to open a `.clay.obj` project.
 
 ### What passed
 
-- **Assimp via assimpjs 0.0.10 (WebAssembly):** 35/35 imports across `.clay.obj`, plain OBJ and GLB. The four-level sphere project came back as two mesh parts, not one. No triangles were lost.
-- **Three.js r128:** 62/62 imports across `.clay.obj`, plain OBJ, color OBJ, binary STL, color PLY and GLB.
-- **Babylon.js 6.49.0:** 26/26 imports across `.clay.obj` and plain OBJ in a right-handed scene.
+- **Assimp via assimpjs 0.0.10 (WebAssembly):** 36/36 imports across `.clay.obj`, plain OBJ and GLB. The four-level sphere project came back as two mesh parts, not one. No triangles were lost.
+- **Three.js r128:** 63/63 imports across `.clay.obj`, plain OBJ, color OBJ, binary STL, color PLY and GLB.
+- **Babylon.js 6.49.0:** 27/27 imports across `.clay.obj` and plain OBJ in a right-handed scene.
 - **ClayMaker:** all 15 projects reopened and saved again with byte-for-byte identical project text. This checks ClayMaker editing data separately from the geometry seen by other software.
 
 ### Why these cases matter
 
-The [recorded run](tests/interop-results.txt) gives exact file sizes and triangle counts. **51/51 direct project imports passed.** Each reader opened nine multi-format fixtures, Porcelain, Dense Bow, Full Glance, two separately saved parts and three edited assemblies. Eight additional paths per multi-format fixture give 51 + 72 = 123 reads. The 36 external returns and 17 ClayMaker editing checks are counted separately.
+The [recorded run](tests/interop-results.txt) gives exact file sizes and triangle counts. **54/54 direct project imports passed.** Each reader opened nine multi-format fixtures, Porcelain, Dense Bow, Full Glance, Full Turn, two separately saved parts and three edited assemblies. Eight additional paths per multi-format fixture give 54 + 72 = 126 reads. The 36 external returns and 18 ClayMaker editing checks are counted separately.
 
 **Does local subdivision survive exchange?** Refining one of two tetrahedra twice gives 4 + 64 triangles, not 128. The 38-point result returned through Three.js STL, GLB and both PLY encodings with zero measured position error. All three readers also recovered all 76,804 triangles from Porcelain’s project. Assimp’s six-significant-digit JSON output initially failed at `4.0971e−6`. Instead of increasing the `1e−6` limit, the [test](tests/interop.js) reads Assimp’s binary GLB2 output through Three.js and checks transformed triangle corners (`3.31e−24` maximum error). This checks rest geometry, not playback.
 
@@ -1175,7 +1210,7 @@ The two-piece mesh, quad, sphere, torus and capsule had **zero measured coordina
 
 ### Reproduce the checks
 
-From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader and exporter scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. A temporary loopback server serves only the test files and receives the report when the exporters finish. It does not upload your projects. Only this optional verification needs internet access. Expect `123 independent geometry imports; 9 STL returns; 18 color PLY returns; 9 GLB returns; 17 editable round trips. PASS`.
+From the repository root run `python tests/interop.py` with Python 3, curl and Edge on Windows. For another Chromium-based browser pass its executable path as the first argument. The [runner](tests/interop.py) downloads version-pinned reader and exporter scripts from jsDelivr, verifies their checksums, and runs them in a temporary browser profile with generated meshes. A temporary loopback server serves only the test files and receives the report when the exporters finish. It does not upload your projects. Only this optional verification needs internet access. Expect `126 independent geometry imports; 9 STL returns; 18 color PLY returns; 9 GLB returns; 18 editable round trips. PASS`.
 
 ## Useful shortcuts
 

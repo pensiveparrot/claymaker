@@ -66,10 +66,31 @@ function animatedGLB(model,color,rig){
 function riggedClip(doc,geometry,model,{joints,runs,hinges,parentWeights},local=false){
   let size=geometry.byteLength;
   const chunks=[new Uint8Array(geometry)],count=model.p.length/3;
+  function store(array){
+    const view=doc.bufferViews.push({buffer:0,byteOffset:size,byteLength:array.byteLength})-1;
+    size+=array.byteLength;chunks.push(new Uint8Array(array.buffer,array.byteOffset,array.byteLength));
+    return view;
+  }
   function append(array,type,width,extra={}){
-    const bufferView=doc.bufferViews.push({buffer:0,byteOffset:size,byteLength:array.byteLength})-1;
-    size+=array.byteLength;chunks.push(new Uint8Array(array.buffer));
+    const bufferView=store(array);
     return doc.accessors.push({bufferView,type,count:array.length/width,componentType:array instanceof Uint8Array?5121:5126,...extra})-1;
+  }
+  function morph(array,extra={}){
+    // Keep the original dense layout for all previously supported clips:
+    // editable reimport reconstructs the exact bytes, including buffer views.
+    if(count<=131148)return append(array,'VEC3',3,extra);
+    let changed=0;
+    for(let i=0;i<array.length;i+=3)if(array[i]||array[i+1]||array[i+2])changed++;
+    if(!changed||16*changed>=array.byteLength)return append(array,'VEC3',3,extra);
+    // glTF initializes absent entries to zero. Normal offsets can extend
+    // outside the position footprint, so give each stream its own indices.
+    const ids=new Uint32Array(changed),values=new Float32Array(3*changed);
+    for(let i=0,j=0;i<array.length;i+=3){
+      if(!array[i]&&!array[i+1]&&!array[i+2])continue;
+      ids[j]=i/3;values[3*j]=array[i];values[3*j+1]=array[i+1];values[3*j+2]=array[i+2];j++;
+    }
+    const sparse={count:changed,indices:{bufferView:store(ids),componentType:5125},values:{bufferView:store(values)}};
+    return doc.accessors.push({type:'VEC3',count,componentType:5126,sparse,...extra})-1;
   }
   const ids=new Uint8Array(4*count),weights=new Float32Array(4*count);
   const active=activeRuns(runs,count);
@@ -140,7 +161,7 @@ function riggedClip(doc,geometry,model,{joints,runs,hinges,parentWeights},local=
       const k=i%3;min[k]=Math.min(min[k],offset[i]);max[k]=Math.max(max[k],offset[i]);
       normal[i]-=base[i];
     }
-    targets.push({POSITION:append(offset,'VEC3',3,{min,max}),NORMAL:append(normal,'VEC3',3)});
+    targets.push({POSITION:morph(offset,{min,max}),NORMAL:morph(normal)});
     controls.push({name,amount,pulse,delta:delta.slice(0,length)});
     }
     mesh.weights=layers.map(()=>0);mesh.extras={targetNames:layers.map(l=>l.name)};

@@ -1,6 +1,6 @@
 'use strict';
 // A fully split Glance sets the point budget, eight spheres the triangle budget.
-const MAX_POINTS=131148,MAX_TRIANGLES=262144,MAX_INDICES=3*MAX_TRIANGLES,MAX_FILE_BYTES=32000000;
+const MAX_POINTS=180246,MAX_TRIANGLES=360448,MAX_INDICES=3*MAX_TRIANGLES,MAX_FILE_BYTES=32000000;
 // Rebuild runs in output vertex order without mutating the undo source.
 // Keep the whole hierarchy: even an unweighted ancestor can drive a child.
 function rigRemap(rig){
@@ -512,7 +512,7 @@ function importOBJ(text){
     if(line.length>4096) throw Error(`Line ${lineNumber} is too long.`);
     const [type,...values]=line.split(/\s+/);
     if(type==='v'){
-      if(p.length>=MAX_POINTS*3) throw Error('Maximum 131,148 vertices. Reduce the mesh before importing.');
+      if(p.length>=MAX_POINTS*3) throw Error(`Maximum ${MAX_POINTS.toLocaleString()} vertices. Reduce the mesh before importing.`);
       for(let k=0;k<3;k++){
         const x=Number(values[k]);
         if(!Number.isFinite(x)||Math.abs(x)>1e12) throw Error(`Invalid vertex on line ${lineNumber}.`);
@@ -533,7 +533,7 @@ function importOBJ(text){
       if(new Set(ids).size!==ids.length) throw Error(`Repeated vertex on line ${lineNumber}.`);
       if(ids.length>4&&!validOBJFan(p,ids))throw Error(`Triangulate the polygon on line ${lineNumber} first.`);
       for(let i=2;i<ids.length;i++)faces.push(ids[0],ids[i-1],ids[i]);
-      if(faces.length>MAX_INDICES) throw Error('Maximum 262,144 triangles after triangulation.');
+      if(faces.length>MAX_INDICES) throw Error(`Maximum ${MAX_TRIANGLES.toLocaleString()} triangles after triangulation.`);
     }
   }
   if(!faces.length) throw Error('No polygon faces found. Choose an OBJ mesh or Claymaker project.');
@@ -573,7 +573,7 @@ function importOFF(text){
     if((size!==3&&size!==4)||ids.length!==size||!fields.every(x=>/^\d+$/.test(x))||ids.some(id=>id>=vertices)||new Set(ids).size!==size)throw Error('Expected indexed OFF triangle or quad at face '+(i+1)+'.');
     faces.push(ids[0],ids[1],ids[2]);
     if(size===4)faces.push(ids[0],ids[2],ids[3]);
-    if(faces.length>MAX_INDICES)throw Error('OFF exceeds 262,144 triangles.');
+    if(faces.length>MAX_INDICES)throw Error(`OFF exceeds ${MAX_TRIANGLES.toLocaleString()} triangles.`);
   }
   if(next().length)throw Error('Unexpected trailing OFF data.');
   return importedMesh(p,faces,lo,hi);
@@ -625,14 +625,14 @@ function importSTL(bytes){
   const count=data.byteLength>=84?data.getUint32(80,true):0;
   // Some binary headers start with 'solid'; prefer the exact record length.
   const text=data.byteLength===84+count*50?null:asciiFacets(bytes);
-  if(!text&&count>MAX_TRIANGLES)throw Error('STL exceeds 262,144 triangles. Reduce the mesh before importing.');
+  if(!text&&count>MAX_TRIANGLES)throw Error(`STL exceeds ${MAX_TRIANGLES.toLocaleString()} triangles. Reduce the mesh before importing.`);
   const vertices=new Map(),p=[],faces=[],lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
   const xyz=new Float64Array(9),keys=[];
   let face=0;
   for(;text||face<count;face++){
     const values=text?.next();
     if(values?.done)break;
-    if(face>=MAX_TRIANGLES)throw Error('STL exceeds 262,144 triangles. Reduce the mesh before importing.');
+    if(face>=MAX_TRIANGLES)throw Error(`STL exceeds ${MAX_TRIANGLES.toLocaleString()} triangles. Reduce the mesh before importing.`);
     for(let k=0;k<9;k++){
       const v=text?values.value[k]:data.getFloat32(96+50*face+4*k,true);
       if(!Number.isFinite(v)||Math.abs(v)>1e12)throw Error(`Invalid STL coordinate in triangle ${face+1}.`);
@@ -646,7 +646,7 @@ function importSTL(bytes){
       const key=keys[corner];
       let id=vertices.get(key);
       if(id===undefined){
-        if(vertices.size>=MAX_POINTS)throw Error('STL exceeds 131,148 unique vertices.');
+        if(vertices.size>=MAX_POINTS)throw Error(`STL exceeds ${MAX_POINTS.toLocaleString()} unique vertices.`);
         id=vertices.size;vertices.set(key,id);
         for(let k=0;k<3;k++){
           const v=xyz[3*corner+k];p.push(v);
@@ -738,7 +738,7 @@ function importPLY(bytes){
     }
     faces.push(ids[0],ids[1],ids[2]);
     if(size===4)faces.push(ids[0],ids[2],ids[3]);
-    if(faces.length>MAX_INDICES)throw Error('PLY exceeds 262,144 triangles.');
+    if(faces.length>MAX_INDICES)throw Error(`PLY exceeds ${MAX_TRIANGLES.toLocaleString()} triangles.`);
   }
   if(ascii?!records.next().done:offset!==data.byteLength)throw Error('Unexpected data after PLY faces.');
   return importedMesh(p,faces,lo,hi,colors);

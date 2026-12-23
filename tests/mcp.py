@@ -39,24 +39,24 @@ with tempfile.TemporaryDirectory() as folder:
             assert not list(root.glob('job-*'))
             seed=dict(shape='Box',size=[2,1,.5],name='Base',rgb=[80,45,180])
             for bad in [dict(source='pair.obj',primitives=[seed]),dict(primitives=[dict(seed,size=[1,0,1])]),
-                        dict(primitives=[dict(seed,detail=3)]*10),dict(transforms=[dict(part=999,move=[1,0,0])])]:
+                        dict(primitives=[dict(seed,detail=3)]*16),dict(transforms=[dict(part=999,move=[1,0,0])])]:
                 call('clay_build',fail=True,**bad)
             assert not list(root.glob('job-*'))
-            spheres=[dict(shape='Sphere',size=[1,1,1],detail=3,center=[i*2,0,0]) for i in range(8)]
+            spheres=[dict(shape='Sphere',size=[1,1,1],detail=3,center=[i*2,0,0]) for i in range(11)]
             ceiling,_=call('clay_build',primitives=spheres)
-            assert (ceiling['vertices'],ceiling['triangles'])==(131088,262144)
-            assert ceiling['remaining']==dict(points=60,triangles=0,levels=3)
+            assert (ceiling['vertices'],ceiling['triangles'])==(180246,360448)
+            assert ceiling['remaining']==dict(points=0,triangles=0,levels=3)
             for field in ['project','glb']:
                 restored,_=call('clay_inspect',source=ceiling['files'][field])
-                assert restored['vertices']==131088 and restored['triangles']==262144 and restored['parts']==8
-            print('Eight spheres: 131088 vertices / 262144 triangles, project and GLB reopened')
+                assert restored['vertices']==180246 and restored['triangles']==360448 and restored['parts']==11
+            print('Eleven spheres: 180246 vertices / 360448 triangles, project and GLB reopened')
             full,_=call('clay_build',expressive=True,subdivisions=1,focusJoint=3,frames=[0,30,45,65])
             assert full['vertices']==131148 and full['triangles']==261136
-            assert full['remaining']==dict(points=0,triangles=1008,levels=2)
+            assert full['remaining']==dict(points=49098,triangles=99312,levels=2)
             for field in ['project','glb']:
                 reopened,_=call('clay_inspect',source=full['files'][field])
                 assert reopened['joints']==full['joints'] and reopened['layers']==full['layers']
-                assert reopened['remaining']==dict(points=0,triangles=1008,levels=2 if field=='project' else 3)
+                assert reopened['remaining']==dict(points=49098,triangles=99312,levels=2 if field=='project' else 3)
             print('Full Glance: 131148 points / 261136 triangles, project and GLB bytes:',*( (root/full['files'][field]).stat().st_size for field in ['project','glb']))
             pieces=[seed]+[dict(shape=s,name=s,center=[0,i+1,0],size=[.6,.8,.3])
                            for i,s in enumerate(['Sphere','Torus','Cylinder','Capsule'])]
@@ -101,6 +101,12 @@ with tempfile.TemporaryDirectory() as folder:
                 restored,_=call('clay_inspect',source=turn['files'][field])
                 assert restored['joints']==turn['joints'] and restored['layers']==turn['layers']
             print('Three-axis turn: 26 joints and four layers reopened from project and GLB')
+            large,_=call('clay_build',source=turn['files']['project'],subdivisions=1,focusJoint=5,follow=True,frames=[0,32,45,65])
+            assert (large['vertices'],large['triangles'])==(169758,338288)
+            for field in ['project','glb']:
+                restored,_=call('clay_inspect',source=large['files'][field])
+                assert restored['joints']==large['joints'] and restored['layers']==large['layers']
+            print('Full Turn: project and animated GLB reopened, bytes:',*((root/large['files'][k]).stat().st_size for k in ['project','glb']))
             quick_info,_=call('clay_inspect',bow=True)
             assert quick_info['joints']==bow['joints']
             for flag in ['expressive','kingfisher','atelier']:

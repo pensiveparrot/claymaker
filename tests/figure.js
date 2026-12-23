@@ -218,9 +218,12 @@ async function testFigure(){
   $('islandShape').click();$('partNumber').value=87;$('partNumber').oninput();
   $('refinePart').click();$('refinePart').click();
   verify(mesh.mask.length===71700&&mesh.faces.length===142172*3,'dense Bow second face split: '+mesh.mask.length);
-  verify($('refinePart').disabled&&$('divide').disabled&&$('capacity').textContent.includes((MAX_POINTS-71700).toLocaleString()),'dense remaining capacity and blocked next split');
+  verify(!$('refinePart').disabled&&$('divide').disabled&&$('capacity').textContent.includes((MAX_POINTS-71700).toLocaleString()),'dense remaining capacity and third face split');
   const denseText=encode(mesh),denseRest=mesh.p.slice();
   verify(encode(decode(denseText))===denseText,'dense three-level Bow exact project');
+  $('refinePart').click();
+  verify(mesh.mask.length===163860&&mesh.faces.length===326492*3&&mesh.level===3,'four-level portrait '+mesh.mask.length);
+  $('undo').click();verify(encode(mesh)===denseText,'undo third face split');
   $('animate').click();$('timeline').value=45;$('timeline').oninput();
   verify(bowed.every((v,i)=>Math.abs(v-mesh.p[i])<1e-6),'dense Bow retains original animated points');
   renderModel(rotation,[1,1,0,0],true);
@@ -246,7 +249,43 @@ async function testFigure(){
   const faceIDs=islandPatch(mesh,86).vertices;
   verify(faceIDs.some(v=>Math.abs(mesh.p[v*3]-bowed[v*3])>.01),'roll offsets tilted face');
   verify(islandPatch(mesh,4).vertices.every(v=>mesh.p[v*3]===bowed[v*3]),'turn leaves supporting boot alone');
-  $('cancelMotion').click();$('undo').click();verify(encode(mesh)===beforeDense,'undo Turn restores Bow');
+  $('cancelMotion').click();const turnProject=encode(mesh);
+  verify(!$('divide').disabled,'whole Turn split available');$('divide').click();
+  verify(mesh.mask.length===169758&&mesh.faces.length===338288*3,'full Turn split '+mesh.mask.length);
+  const fullTurn=encode(mesh),restTurn=mesh.p.slice();
+  verify(encode(decode(fullTurn))===fullTurn&&mesh.levels[0].layers.length===4,'full Turn editable project');
+  const fullMotion=animatedGLB(mesh,clay,mesh.levels[0].rig);
+  verify(fullMotion.byteLength<=MAX_FILE_BYTES&&importGLB(fullMotion).mask.length===169758,'full Turn motion fits import budget: '+fullMotion.byteLength);
+  const jsonBytes=new DataView(fullMotion).getUint32(12,true),layout=JSON.parse(new TextDecoder().decode(new Uint8Array(fullMotion,20,jsonBytes)));
+  const targets=layout.meshes[0].primitives[0].targets;
+  for(const target of targets)for(const id of [target.POSITION,target.NORMAL]){
+    const a=layout.accessors[id];verify(a.count===169758&&a.sparse?.count>0&&a.sparse.count<a.count&&a.sparse.indices.componentType===5125,'sparse full Turn morph');
+  }
+  const damaged=fullMotion.slice(0),values=layout.accessors[targets[0].NORMAL].sparse.values;
+  new Uint8Array(damaged)[28+jsonBytes+layout.bufferViews[values.bufferView].byteOffset]^=1;
+  let staleMorph=false;try{importGLB(damaged)}catch(e){staleMorph=e.message.includes('animation no longer matches')}
+  verify(staleMorph,'reject changed sparse normal bytes');
+  $('animate').click();$('timeline').value=65;$('timeline').oninput();renderModel(rotation,[1,1,0,0],true);
+  const turnGPU=new Float32Array(mesh.p.length);gl.bindBuffer(gl.ARRAY_BUFFER,buffers[0]);gl.getBufferSubData(gl.ARRAY_BUFFER,0,turnGPU);
+  verify(turnGPU.every((x,i)=>x===mesh.p[i])&&turnGPU.some((v,i)=>i>=150000*3&&v!==restTurn[i]),'animated Turn above 150k');
+  $('cancelMotion').click();
+  const turnRect=canvas.getBoundingClientRect(),turnTap={pointerId:-1,button:0,preventDefault(){},
+    clientX:turnRect.left+turnRect.width/2+scale*29/246,clientY:turnRect.top+turnRect.height/2-scale*174/246};
+  $('brushes').children[1].click();$('contactForce').value=50;applyInputOptions(false);
+  let halfTurn;
+  for(const pointerType of ['pen','mouse','touch']){
+    const tap={...turnTap,pointerType,pressure:pointerType==='pen' ? .5 : 1},lift={...tap,clientY:tap.clientY-8};
+    // Direct handler calls have no browser-owned pointer to capture.
+    canvas.setPointerCapture=()=>{};
+    try{canvas.onpointerdown(tap)}finally{delete canvas.setPointerCapture}
+    canvas.onpointermove(lift);canvas.onpointerup({...lift,type:'pointerup'});
+    halfTurn??=mesh.p.slice();
+    verify(mesh.p.some((x,i)=>i>=42900*3&&x!==restTurn[i])&&mesh.p.every((x,i)=>x===halfTurn[i]),'half-strength face Move '+pointerType);
+    $('undo').click();verify(mesh.p.every((x,i)=>x===restTurn[i]),'undo full Turn Move '+pointerType);
+  }
+  $('contactForce').value=100;applyInputOptions(false);$('brushes').firstElementChild.click();
+  $('undo').click();verify(encode(mesh)===turnProject,'undo Turn refinement');
+  $('undo').click();verify(encode(mesh)===beforeDense,'undo Turn restores Bow');
   $('undo').click();verify(encode(mesh)===atelierRest,'undo preset restores Atelier');
   $('undo').click();verify(start===encode(mesh),'undo Atelier');
   $('newMesh').click();verify(!!$('kingfisherExample'),'Kingfisher example');$('kingfisherExample').click();
@@ -260,7 +299,7 @@ async function testFigure(){
   const coarseGlance=encode(mesh);
   verify(!$('divide').disabled&&$('capacity').textContent.includes((261136).toLocaleString()),'global Glance triangle forecast');$('divide').click();
   verify(mesh.mask.length===131148&&mesh.faces.length===261136*3,'full Glance counts '+mesh.mask.length);
-  verify($('divide').disabled&&!partCapacity(mesh,0)&&!$('capacity').textContent.includes('Refine part')&&$('capacity').textContent.includes('Point limit'),'no pointless refinement suggestion at zero room');
+  verify($('divide').disabled&&partCapacity(mesh,86)&&$('capacity').textContent.includes('Refine part'),'Glance has room for another face split');
   const fineGlance=encode(mesh);
   verify(encode(decode(fineGlance))===fineGlance,'full Glance exact project');
   $('animate').click();$('timeline').value=45;$('timeline').oninput();renderModel(rotation,[1,1,0,0],true);

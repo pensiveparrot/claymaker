@@ -185,6 +185,7 @@ async function runModels(){
   const bow=atelierBow();
   await verifyFigure(bow,'Bow',null,lines);
   await verifyFigure(atelierTurn(),'Three-axis turn',null,lines);
+  await verifyFigure(subdivide(atelierTurn()),'Full Turn',null,lines);
   await verifyFigure(refinePart(refinePart(bow,86),86),'Dense Bow',null,lines);
   await verifyTracks(figure,lines);
   lines.push(`${passed} models; ${5*passed} geometry comparisons; ${rejected} expected rejections. ${passed===files.length-3&&rejected===3?'PASS':'FAIL'}`);
@@ -206,10 +207,21 @@ async function verifyFigure(figure,name,file,lines){
   const asset=await new Promise((ok,fail)=>new THREE.GLTFLoader().parse(clipFile,'',ok,fail));
   const skinned=asset.scene.getObjectByProperty('isSkinnedMesh',true),clip=asset.animations[0];
   const [smile,blink,leftTip,rightTip]=figure.levels[0].layers||[],reference=figure.p.slice();
-  const shift=name==='Three-axis turn'?2:Number(name.endsWith('Bow')),atelier=shift||name==='Atelier';
+  const shift=name==='Three-axis turn'||name==='Full Turn'?2:Number(name.endsWith('Bow')),atelier=shift||name==='Atelier';
   if(atelier&&(!leftTip||!rightTip||skinned.morphTargetDictionary['Left flutter']!==2||skinned.morphTargetDictionary['Right flutter']!==3))throw Error('Missing flutter targets');
   if(smile&&(!skinned.morphTargetInfluences||skinned.morphTargetDictionary.Smile!==0||skinned.morphTargetDictionary.Blink!==1))throw Error('Missing facial targets');
   if(!skinned||clip.duration!==4||clip.tracks.length!==rig.joints.length+Number(!!smile))throw Error('Missing rig or clip');
+  if(name==='Full Turn'){
+    const attrs=skinned.geometry.morphAttributes,base=new Float32Array(figure.p.length);
+    normals(figure,base);
+    for(let j=0;j<4;j++){
+      const end=figure.p.slice(),offset=attrs.position[j].array,n=new Float32Array(base.length);
+      for(let i=0;i<end.length;i++)end[i]+=offset[i];
+      normals({p:end,faces:figure.faces},n);
+      if(!n.every((x,i)=>Math.fround(x-base[i])===attrs.normal[j].array[i]))throw Error('Sparse normal expansion mismatch');
+    }
+    lines.push('Full Turn: four Three.js normal targets match full ClayMaker normal rebuilds.');
+  }
   const mixer=new THREE.AnimationMixer(asset.scene);mixer.clipAction(clip).play();
   let maxPoseError=0,blended=0,painted=0,knee=0,brocade=0,nib=0,shin=0,drops=[0,0];
   if(rig.hinges[4+shift][2]!==.3)throw Error('Expected soft ribbon attachment');
@@ -268,7 +280,9 @@ async function verifyFigure(figure,name,file,lines){
           let w;
           if(radius==='mask')w=(255-rig.parentWeights[v])/255;
           else{
-            const t=Math.min(1,Math.hypot(ox-px,oy-py,oz-pz)/radius);
+            // glTF skin weights are fixed at binding. A fluttering midpoint
+            // can move inside the radius but must not change its own weight.
+            const t=Math.min(1,Math.hypot(figure.p[3*v]-px,figure.p[3*v+1]-py,figure.p[3*v+2]-pz)/radius);
             w=3*t*t-2*t*t*t;
           }
           if(!frame&&w>0&&w<1){if(radius!=='mask')blended++;else if(id===23+shift)knee++;else if(id===14+shift)brocade++;else if(id===13+shift)nib++;else if(id===1)shin++;else if(id===11+shift||id===12+shift)drops[id-11-shift]++;else painted++}
@@ -278,7 +292,10 @@ async function verifyFigure(figure,name,file,lines){
       maxPoseError=Math.max(maxPoseError,Math.abs(x-actual.x),Math.abs(y-actual.y),Math.abs(z-actual.z));
     }
   }
-  if(atelier){
+  if(name==='Full Turn'){
+    if(painted<=220||knee<=264||brocade<=2097||nib<=1717||drops[0]<=391||drops[1]<=391||shin<=127)throw Error('Missing subdivided joint weights');
+    lines.push(`Full Turn shared vertices: sleeve ${painted}, knee ${knee}, brocade ${brocade}, bristles ${nib}, pendants ${drops}, shin ${shin}`);
+  }else if(atelier){
     if(painted!==220)throw Error('Missing elbow gradient: '+painted);
     if(knee!==264)throw Error('Missing knee gradient: '+knee);
     if(brocade!==2097)throw Error('Missing brocade gradient: '+brocade);
