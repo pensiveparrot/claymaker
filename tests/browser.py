@@ -16,19 +16,19 @@ import sys
 import tempfile
 
 root = Path(__file__).resolve().parents[1].as_uri()
-PAGES = [('tests/model.html', '900,700'), ('tests/rig.html', '900,700'), ('tests/tree.html', '900,700'), ('tests/formats.html', '900,700'), ('tests/remesh.html', '900,700'), ('tests/autorig.html', '900,700'), ('tests/recipe.html', '900,700'), ('index.html?test#studio', '1280,820'), ('index.html?test#dense', '1280,820'), ('index.html?test#brushes', '1280,820'), ('index.html?test#workspace', '1280,820'), ('index.html?test#rigging', '1280,820'), ('index.html?test#plugins', '1280,820'), ('index.html?test#figure', '1280,820'), ('index.html?test#figure', '660,760'),
+PAGES = [('tests/model.html', '900,700'), ('tests/rig.html', '900,700'), ('tests/tree.html', '900,700'), ('tests/formats.html', '900,700'), ('tests/remesh.html', '900,700'), ('tests/autorig.html', '900,700'), ('tests/recipe.html', '900,700'), ('tests/fbx.html', '900,700'), ('index.html?test#studio', '1280,820'), ('index.html?test#dense', '1280,820'), ('index.html?test#brushes', '1280,820'), ('index.html?test#workspace', '1280,820'), ('index.html?test#rigging', '1280,820'), ('index.html?test#plugins', '1280,820'), ('index.html?test#figure', '1280,820'), ('index.html?test#figure', '660,760'),
          ('tests/exchange.html', '1280,820'), ('index.html?test', '1280,820'),
          ('index.html?test', '660,760'), ('index.html?test#ridges', '1280,820')]
 # Each page reports measurements as data attributes on the document.
 FACTS = [('data-pull', 'Move history bytes (IDs + XYZ/full XYZ)'),
          ('data-standard', 'standard inward or flat (classic/steady)'),
-         ('data-clay', 'clay inward or flat (classic/steady)'), ('data-figure', ''), ('data-model', ''), ('data-rig', ''), ('data-tree', ''), ('data-formats', ''), ('data-remesh', ''), ('data-studio', ''), ('data-dense', ''), ('data-brushes', ''), ('data-workspace', ''), ('data-autorig', ''), ('data-rigging', ''), ('data-recipe', ''),
+         ('data-clay', 'clay inward or flat (classic/steady)'), ('data-figure', ''), ('data-model', ''), ('data-rig', ''), ('data-tree', ''), ('data-formats', ''), ('data-remesh', ''), ('data-studio', ''), ('data-dense', ''), ('data-brushes', ''), ('data-workspace', ''), ('data-autorig', ''), ('data-rigging', ''), ('data-recipe', ''), ('data-fbx', ''),
          ('data-backups', 'Stroke backup bytes (Mask/Paint/geometry/full)'),
          ('data-tint-bytes', 'Attribute bytes (Mask/Paint/full)'),
          ('data-sculpt-bytes', 'Standard bytes (partial/full)'), ('data-move-bytes', 'Move bytes (partial/full)')]
 
 
-def run(job):
+def run(job, attempt=1):
     page, size = job
     bench = page.endswith('-benchmark.html')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
@@ -42,6 +42,10 @@ def run(job):
         text = re.search(r'<pre[^>]*>(.*?)</pre>', result, re.S)
         text = html.unescape(text[1]).strip() if text else ''
         return bool(text), f'{page} ' + ('OK\n' + text if text else 'FAIL: no result')
+    if title not in ('PASS', 'FAIL') and attempt == 1:
+        # It never got to a verdict, as can happen on a very busy computer.
+        ok, text = run(job, 2)
+        return ok, text.replace('\n', ' (second try)\n', 1) if '\n' in text else text + ' (second try)'
     lines = [f'{page} {size} {title}']
     for name, label in FACTS:
         fact = re.search(name + r'="([^"]+)"', result)

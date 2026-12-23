@@ -38,8 +38,13 @@ for path in sorted((OUT/'returned').glob('*/*/model.*')):
         (OUT/'back').mkdir(exist_ok=True)
         shutil.copyfile(jobs/made, OUT/'back'/'model.clay.obj')
         found = ours('back')[0]
-        tries = [match(ours(subject)[0], turn(found)) for turn in TURNS]
-        return next((t for t in tries if t['ok']), tries[0])
+        mine, first = ours(subject)[0], None
+        for turn in TURNS:
+            facts = match(mine, turn(found))
+            if facts['ok']:
+                return facts
+            first = first or facts
+        return first
     attempt(f'{program} → ClayMaker', '', subject, path.name, work)
 server.stdin.close()
 server.wait(30)

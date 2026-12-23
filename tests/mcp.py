@@ -360,10 +360,12 @@ def export(c):
     call = c.call
     call('clay_model', recipe=json.loads((ROOT/'recipes'/'snow-friend.recipe.json').read_text(encoding='utf8')))
     project = next(c.root.glob('job-*/scene.clay.obj')).relative_to(c.root).as_posix()
-    every = ['clay', 'glb', 'motion', 'obj', 'dyed', 'stl', 'ply', 'off']
+    every = ['clay', 'glb', 'motion', 'fbx', 'obj', 'dyed', 'stl', 'ply', 'off']
     files = call('clay_export', source=project, formats=every)[0]['files']
-    assert sorted(Path(f).name for f in files.values()) == sorted(['model.clay.obj', 'model.glb', 'model-motion.glb', 'model.obj', 'model-color.obj', 'model.stl', 'model.ply', 'model.off'])
+    assert sorted(Path(f).name for f in files.values()) == sorted(['model.clay.obj', 'model.glb', 'model-motion.glb', 'model.fbx', 'model.obj', 'model-color.obj', 'model.stl', 'model.ply', 'model.off'])
     plain = call('clay_inspect', source=project)[0]
+    motion = (c.root/files.pop('model.fbx')).read_bytes()
+    assert motion.startswith(b'Kaydara FBX Binary') and motion.count(b'LimbNode') >= 4 and b'\0\x01AnimStack' in motion
     for name, file in files.items():
         again = call('clay_inspect', source=file)[0]
         assert again['triangles'] == plain['triangles'] and (again['vertices'] == plain['vertices'] or name.endswith('stl')), name
@@ -371,9 +373,9 @@ def export(c):
     posed = call('clay_export', source=project, formats=['obj', 'stl'], frame=30)[0]['files']
     assert (c.root/posed['model.obj']).read_bytes() != (c.root/files['model.obj']).read_bytes()
     call('clay_export', fail='needs a model with joints', source='pair.obj', formats=['motion'])
-    call('clay_export', fail='formats[0]: choose one of clay, glb', source='pair.obj', formats=['fbx'])
+    call('clay_export', fail='formats[0]: choose one of clay, glb', source='pair.obj', formats=['blend'])
     call('clay_export', fail='has a pose', source='pair.obj', formats=['obj'], frame=10)
-    c.fact('Eight files from one project, all read back with the same triangles.')
+    c.fact('Nine files from one project. The eight ClayMaker can read come back with the same triangles.')
 
 
 @group

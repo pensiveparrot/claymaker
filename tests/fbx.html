@@ -1,0 +1,139 @@
+<!doctype html><meta charset="utf-8"><title>Running</title>
+<script src="../mesh.js"></script><script src="../formats.js"></script><script src="../tree.js"></script><script src="../rig.js"></script><script src="../model.js"></script><script src="../remesh.js"></script><script src="../autorig.js"></script><script src="../recipe.js"></script><script src="../figurine.js"></script><script src="../figure.js"></script><script src="../glb.js"></script><script src="../glb-import.js"></script><script src="../fbx.js"></script>
+<body><script>
+'use strict';
+// Binary FBX, read back by a reader that shares no code with the writer. It
+// poses the character from the file's own bones, curves and shapes, the way
+// Maya does, and must land where ClayMaker's playback puts every point.
+let checks=0;const facts=[];
+function check(ok,label){if(!ok)throw Error(label);checks++}
+function readTree(data){
+  const bytes=new Uint8Array(data),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength),text=(from,n)=>new TextDecoder().decode(bytes.subarray(from,from+n));
+  check(text(0,20)==='Kaydara FBX Binary  '&&bytes[20]===0&&bytes[21]===26&&bytes[22]===0&&view.getUint32(23,true)===7400,'FBX 7.4 header');
+  let at=27;
+  const lists={d:Float64Array,f:Float32Array,i:Int32Array,l:BigInt64Array};
+  function value(){
+    const type=String.fromCharCode(bytes[at++]);let result;
+    if(lists[type]){const n=view.getUint32(at,true),size=view.getUint32(at+8,true);check(view.getUint32(at+4,true)===0&&size===n*lists[type].BYTES_PER_ELEMENT,'array size');at+=12;result=new lists[type](bytes.slice(at,at+size).buffer);at+=size;return result}
+    if(type==='S'||type==='R'){const n=view.getUint32(at,true);at+=4;result=type==='S'?text(at,n):bytes.slice(at,at+n);at+=n;return result}
+    if(type==='I'){result=view.getInt32(at,true);at+=4}else if(type==='D'){result=view.getFloat64(at,true);at+=8}
+    else if(type==='L'){result=view.getBigInt64(at,true);at+=8}else if(type==='C')result=!!bytes[at++];else throw Error('unknown property '+type);
+    return result;
+  }
+  function node(){
+    const end=view.getUint32(at,true),count=view.getUint32(at+4,true),size=view.getUint32(at+8,true),n=bytes[at+12],name=text(at+13,n);
+    at+=13+n;if(!end){check(!count&&!size&&!n,'empty record');return null}
+    const start=at,props=[],nodes=[];while(props.length<count)props.push(value());
+    check(at===start+size,name+' property length');
+    while(at<end){const child=node();if(!child)break;nodes.push(child)}
+    check(at===end,name+' end offset');return {name,props,nodes};
+  }
+  const nodes=[];for(let next;next=node();)nodes.push(next);
+  check(bytes.at(-1)===0x0b&&bytes.at(-16)===0xf8&&view.getUint32(bytes.length-140,true)===7400,'footer');check((bytes.length-140)%16===0,'footer alignment');
+  return nodes;
+}
+const child=(node,name)=>node.nodes.find(n=>n.name===name),first=(node,name)=>child(node,name)?.props[0];
+const label=node=>node.props[1].split('\0\x01')[0],setting=(node,name)=>child(node,'Properties70')?.nodes.find(p=>p.props[0]===name)?.props.slice(4);
+function openScene(data){
+  const nodes=readTree(data),top=name=>nodes.find(n=>n.name===name),objects=new Map(),children=new Map(),parents=new Map();
+  for(const o of top('Objects').nodes){check(!objects.has(o.props[0]),'unique ids');objects.set(o.props[0],o)}
+  for(const {props:[kind,from,to,what]} of top('Connections').nodes){
+    check(objects.has(from)&&(to===0n||objects.has(to)),'connections join known objects');
+    children.set(to,[...(children.get(to)??[]),[objects.get(from),what]]);parents.set(from,[...(parents.get(from)??[]),[to,what]]);check((kind==='OP')===(what!==undefined),'property links name one');
+  }
+  const counts=new Map();for(const o of objects.values())counts.set(o.name,(counts.get(o.name)??0)+1);
+  for(const type of top('Definitions').nodes.filter(n=>n.name==='ObjectType'))if(type.props[0]!=='GlobalSettings')check(counts.get(type.props[0])===first(type,'Count'),type.props[0]+' count');
+  const kids=(id,name)=>(children.get(id)??[]).filter(([o])=>o.name===name);
+  return {objects:[...objects.values()],kids,parents,settings:top('GlobalSettings'),nodes};
+}
+const multiply=(a,b)=>{const m=Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[4*k+r]*b[4*c+k];m[4*c+r]=s}return m};
+const place=([x,y,z])=>[1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1];
+function turn(degrees){
+  const axes=degrees.map((d,k)=>{const a=d*Math.PI/180,c=Math.cos(a),s=Math.sin(a),u=(k+1)%3,v=(k+2)%3,m=place([0,0,0]);m[5*u]=c;m[5*v]=c;m[4*u+v]=s;m[4*v+u]=-s;return m});
+  return multiply(axes[2],multiply(axes[1],axes[0]));
+}
+const SECOND=46186158000n;
+function sample(curve,time){
+  const times=child(curve,'KeyTime').props[0],values=child(curve,'KeyValueFloat').props[0],flags=child(curve,'KeyAttrFlags').props[0],counts=child(curve,'KeyAttrRefCount').props[0],t=Number(time)/Number(SECOND);
+  check(times.length===values.length&&counts.reduce((a,b)=>a+b)===times.length&&child(curve,'KeyAttrDataFloat').props[0].length===4*flags.length,'curve arrays agree');
+  let i=0;while(i+1<times.length&&Number(times[i+1])/Number(SECOND)<=t+1e-9)i++;
+  if(i+1>=times.length||flags[0]&2)return values[i];
+  const a=Number(times[i])/Number(SECOND),b=Number(times[i+1])/Number(SECOND);return values[i]+(values[i+1]-values[i])*(t-a)/(b-a);
+}
+// Pose with bones, clusters, shapes and curves: linear blend skinning.
+function poseScene(scene,stackName,seconds,picks){
+  const {objects,kids,parents}=scene,time=BigInt(Math.round(seconds*Number(SECOND))),stack=objects.find(o=>o.name==='AnimationStack'&&label(o)===stackName);
+  const [[layer]]=kids(stack.props[0],'AnimationLayer'),driven=new Map();
+  for(const [node] of kids(layer.props[0],'AnimationCurveNode')){
+    const link=parents.get(node.props[0]).find(([,what])=>what);
+    driven.set(link[0]+link[1],kids(node.props[0],'AnimationCurve').reduce((all,[curve,what])=>({...all,[what]:sample(curve,time)}),{}));
+  }
+  const bones=objects.filter(o=>o.name==='Model'&&o.props[2]==='LimbNode'),world=new Map();
+  const globalOf=bone=>{
+    if(!bone||bone.name!=='Model')return place([0,0,0]);const id=bone.props[0];if(world.has(id))return world.get(id);
+    const angles=driven.get(id+'Lcl Rotation'),up=parents.get(id).find(([,what])=>!what)[0];
+    const m=multiply(globalOf(objects.find(o=>o.props[0]===up)),multiply(place(setting(bone,'Lcl Translation')),turn(angles?['d|X','d|Y','d|Z'].map(k=>angles[k]??0):[0,0,0])));
+    world.set(id,m);return m;
+  };
+  const geometry=objects.find(o=>o.name==='Geometry'&&o.props[2]==='Mesh'),points=child(geometry,'Vertices').props[0],rest=new Map(picks.map(v=>[v,[points[3*v],points[3*v+1],points[3*v+2]]]));
+  const deformers=kids(geometry.props[0],'Deformer').map(([d])=>d),skin=deformers.find(d=>d.props[2]==='Skin'),blend=deformers.find(d=>d.props[2]==='BlendShape');
+  if(blend)for(const [channel] of kids(blend.props[0],'Deformer')){
+    const share=(driven.get(channel.props[0]+'DeformPercent')?.['d|DeformPercent']??first(channel,'DeformPercent'))/100;if(!share)continue;
+    for(const [shape] of kids(channel.props[0],'Geometry')){const ids=child(shape,'Indexes').props[0],moves=child(shape,'Vertices').props[0];ids.forEach((v,i)=>{const p=rest.get(v);if(p)for(let k=0;k<3;k++)p[k]+=share*moves[3*i+k]})}
+  }
+  const out=new Map(picks.map(v=>[v,[0,0,0]])),total=new Map(picks.map(v=>[v,0]));
+  for(const [cluster] of kids(skin.props[0],'Deformer')){
+    const [[bone]]=kids(cluster.props[0],'Model'),link=child(cluster,'TransformLink').props[0],own=child(cluster,'Transform').props[0],still=multiply([...link],[...own]);
+    check(still.every((v,i)=>Math.abs(v-(i%5?0:1))<1e-9),'bind matrices cancel at rest');
+    const m=multiply(globalOf(bone),[...own]),ids=child(cluster,'Indexes')?.props[0]??[],weights=child(cluster,'Weights')?.props[0]??[];
+    ids.forEach((v,i)=>{const p=rest.get(v),q=out.get(v);if(!p)return;const w=weights[i];total.set(v,total.get(v)+w);for(let r=0;r<3;r++)q[r]+=w*(m[r]*p[0]+m[4+r]*p[1]+m[8+r]*p[2]+m[12+r])});
+  }
+  check([...total.values()].every(w=>Math.abs(w-1)<1e-6),'weights add up to one');return out;
+}
+function follow(model,name){
+  const started=performance.now(),data=MODEL_FORMATS.fbx.write(model,{base:[.85,.49,.35]}),wrote=performance.now()-started,scene=openScene(data),base=model.levels[0],{source}=base,count=model.p.length/3;
+  const picks=[];for(let v=3;v<count;v+=Math.max(1,Math.floor(count/2000)))picks.push(v);
+  const zero=new Float32Array(model.p.length),out=new Float32Array(model.p.length),n=new Float32Array(model.p.length);let worst=0,frames=0;
+  const clips=[base.rig.clip||'Sway',...(base.rig.clips??[]).map(c=>c.name)];
+  check(scene.objects.filter(o=>o.name==='AnimationStack').map(label).join()===clips.join(),'one take per clip');
+  check(scene.objects.filter(o=>o.props[2]==='LimbNode'&&o.name==='Model').map(label).join()===base.rig.joints.map(j=>j[0]).join(),'every joint by name');
+  clips.forEach((clip,c)=>{
+    const {rig,layers}=structuredClone(base);if(c)switchClip(rig,layers,c-1);
+    const posed={...model,levels:[{...base,rig,layers}]};
+    for(const frame of [0,17,43,88,119]){
+      const pulses=activePulses(posed,count);poseRig(rig,frame,model.p,out,n,zero,model.faces,pulses);
+      const found=poseScene(scene,clip,frame/30,picks);frames++;
+      for(const v of picks)for(let k=0;k<3;k++)worst=Math.max(worst,Math.abs(found.get(v)[k]-100*((source?.scale??1)*out[3*v+k]+(source?.center[k]??0))));
+    }
+  });
+  const size=200*(source?.scale??1);check(worst<2e-5*size,`${name}: bones land ${worst} away at size ${size}`);
+  facts.push(`${name}: ${base.rig.joints.length} joints, ${clips.length} clips, ${frames} poses x ${picks.length} points within ${(worst/size).toExponential(1)} of the size, ${(data.byteLength/1e6).toFixed(1)} MB in ${wrote.toFixed(0)} ms`);
+  return scene;
+}
+try{
+  // A still scene: one object per named part, in centimeters.
+  const still=buildRecipe({name:'Jar',parts:[{make:'solid',shape:'Box',size:[2,1,.5],at:[3,4,5],name:'Body',color:[200,40,10],finish:'Metal'},{make:'solid',shape:'Sphere',size:[1,1,1],at:[3,5,5],name:'Lid · é',color:[20,60,220]}]});
+  const scene=openScene(MODEL_FORMATS.fbx.write(still,{base:[1,1,1]})),meshes=scene.objects.filter(o=>o.name==='Geometry'),models=scene.objects.filter(o=>o.name==='Model'&&o.props[2]==='Mesh');
+  check(models.map(label).join()==='Body,Lid · é'&&meshes.length===2,'parts are objects, names keep every letter: '+models.map(label));
+  check(setting(scene.settings,'UnitScaleFactor')[0]===1&&setting(scene.settings,'UpAxis')[0]===1&&setting(scene.settings,'FrontAxis')[0]===2,'centimeters, Y up');
+  const lo=[1e9,1e9,1e9],hi=[-1e9,-1e9,-1e9];child(meshes[0],'Vertices').props[0].forEach((x,i)=>{lo[i%3]=Math.min(lo[i%3],x);hi[i%3]=Math.max(hi[i%3],x)});
+  check([200,350,475].every((v,k)=>Math.abs(lo[k]-v)<.01)&&[400,450,525].every((v,k)=>Math.abs(hi[k]-v)<.01),'the box is 200 x 100 x 50 cm where it was: '+lo+' '+hi);
+  let triangles=0;for(const g of meshes){
+    const points=child(g,'Vertices').props[0].length/3,corners=child(g,'PolygonVertexIndex').props[0],normal=child(child(g,'LayerElementNormal'),'Normals').props[0],colors=child(g,'LayerElementColor');triangles+=corners.length/3;
+    check(corners.every((v,i)=>i%3===2?v<0&&~v<points:v>=0&&v<points),'every third corner closes a triangle');check(normal.length===3*points&&[...Array(points).keys()].every(v=>Math.abs(Math.hypot(normal[3*v],normal[3*v+1],normal[3*v+2])-1)<1e-5),'unit normals');
+    check(child(colors,'Colors').props[0].length===4*points&&child(colors,'ColorIndex').props[0].length===corners.length,'one color per point');
+    const [a,b,c]=[...corners.slice(0,3)].map(v=>v<0?~v:v),p=child(g,'Vertices').props[0],at=v=>[0,1,2].map(k=>p[3*v+k]),e=at(b).map((x,k)=>x-at(a)[k]),f=at(c).map((x,k)=>x-at(a)[k]),face=[e[1]*f[2]-e[2]*f[1],e[2]*f[0]-e[0]*f[2],e[0]*f[1]-e[1]*f[0]];
+    check(face[0]*normal[3*a]+face[1]*normal[3*a+1]+face[2]*normal[3*a+2]>0,'triangles face outward');
+  }
+  check(triangles===still.faces.length/3,'all triangles');
+  const paint=child(child(meshes[0],'LayerElementColor'),'Colors').props[0];check([200,40,10].every((v,k)=>Math.abs(paint[k]-v/255)<1e-6)&&paint[3]===1,'paint arrives as it looks');
+  const metal=scene.objects.find(o=>o.name==='Material'&&label(o)==='Body');check(metal&&setting(metal,'DiffuseColor').every((v,k)=>Math.abs(v-[200,40,10][k]/255)<.01)&&setting(metal,'ReflectionFactor')[0]===1,'each part has a material of its color and finish');
+  // Rigs: posed by an independent reader.
+  const hero=follow(inkFigurine(),'Ink figurine');check(hero.objects.filter(o=>o.props[2]==='BlendShapeChannel').length>=2,'shape keys');
+  follow(atelierTurn(),'Three-axis turn');
+  const tiny=inkDancer(true);tiny.levels[0].source={center:[812.5,-33,4.25],scale:.0125};follow(tiny,'Glance, small and far away');
+  const held=buildRecipe({parts:[{make:'solid',shape:'Box',size:[1,1,1],at:[0,0,0],name:'A',joint:'Base'},{make:'solid',shape:'Box',size:[1,1,1],at:[0,2,0],name:'B',joint:'Tip'}],joints:[{name:'Base',at:[0,0,0]},{name:'Tip',parent:'Base',at:[0,1,0]}],clips:[{name:'Tick',tracks:[{joint:'Tip',axis:'Z',curve:'Hold',keys:[[0,0],[30,40],[60,-20]]}]},{name:'Steady',tracks:[{joint:'Tip',axis:'Y',curve:'Linear',keys:[[0,0],[60,140]]}]}]});
+  follow(held,'Held and linear keys');
+  document.documentElement.dataset.fbx=facts.join('\n')+`\n${checks} checks`;document.title='PASS';
+}catch(error){document.title='FAIL';document.body.textContent=error.stack}
+</script>

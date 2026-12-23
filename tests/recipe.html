@@ -28,6 +28,13 @@ try{
   }
   const solid=box(buildRecipe({parts:[kinds.solid]}));check(near(solid.lo[1],0)&&near(solid.hi[1],1)&&near(solid.hi[0],.2),'sizes are in your own units');
   const tall=buildRecipe({parts:[{...kinds.solid,size:[40,170,40],at:[0,85,0]}]});check(near(box(tall).hi[1],170,.05)&&tall.weights.length===buildRecipe({parts:[kinds.solid]}).weights.length,'any unit works');
+  // An outline that ends where it began is a ring with a hole, not a disc.
+  const ring=buildRecipe({parts:[{make:'lathe',profile:[[1,0],[1.2,.1],[1.2,.3],[1,.4],[1,0]]}]});let least=9;for(let v=0;v<ring.weights.length;v++)least=Math.min(least,Math.hypot(ring.p[3*v],ring.p[3*v+2]));
+  check(closed(ring)&&least>.8&&ring.weights.length-ring.faces.length/6===0,'a closed outline turns into a ring: '+least);
+  const back=buildRecipe({parts:[{make:'lathe',profile:[[1,0],[1,.4],[1.2,.3],[1.2,.1],[1,0]]}]}),amount=m=>{let v=0;for(let i=0;i<m.faces.length;i+=3){const [a,b,c]=[0,1,2].map(k=>m.p.subarray(3*m.faces[i+k],3*m.faces[i+k]+3));v+=a[0]*(b[1]*c[2]-b[2]*c[1])+a[1]*(b[2]*c[0]-b[0]*c[2])+a[2]*(b[0]*c[1]-b[1]*c[0])}return v/6};
+  check(amount(ring)>0&&near(amount(ring),amount(back),1e-6),'and faces outward, whichever way it was drawn: '+amount(ring)+' '+amount(back));
+  const [up,down]=[[[0,0],[.5,.2],[.3,1],[0,1]],[[0,1],[.3,1],[.5,.2],[0,0]]].map(profile=>amount(buildRecipe({parts:[{make:'lathe',profile}]})));check(up>0&&near(up,down,1e-6),'so does a vase drawn from the top down: '+up+' '+down);
+  check(amount(buildRecipe({parts:[{make:'lathe',profile:[[.5,1],[.5,0]]}]}))>0,'and a plain cylinder');
   // Mirrors: a whole part, and one shape inside a blend.
   const ears=buildRecipe({parts:[{...kinds.solid,name:'Left ear',at:[.6,1,0],mirror:true}]}),e=box(ears);
   check(names(ears).join()==='Left ear,Right ear'&&near(e.lo[0],-e.hi[0]),'left becomes right');check(closed(ears),'the copy faces outward');

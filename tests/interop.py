@@ -31,6 +31,10 @@ SCRIPTS = {
     'three@0.128.0/examples/js/exporters/STLExporter.js': 'f4d66fe588a813ec6eda415ef965553dd290bf7b27222698fbc1da076fb9865d',
     'three@0.128.0/examples/js/exporters/GLTFExporter.js': 'a228cae09518e5034600a1aec65c3b3453f706f8943e542721c63c5e5727499c',
     'three@0.128.0/examples/js/loaders/GLTFLoader.js': '5c15967ba830918a9caea6338712c994c354bccd4edc4569bde411c3ec06a3e6',
+    'three@0.128.0/examples/js/libs/fflate.min.js': '798b397d482f2ff743452362e880f1be4b683c43d7b2db3e8751f7412e7d5f4b',
+    'three@0.128.0/examples/js/curves/NURBSUtils.js': '775f543054208238176c9471c67015b68e24c45c2e60de9d2c59e3eadb5c47ee',
+    'three@0.128.0/examples/js/curves/NURBSCurve.js': '6bea9d35591160847730a5c799716b87f49ba012ebd9dc5d355bc7c7fe1abeb3',
+    'three@0.128.0/examples/js/loaders/FBXLoader.js': 'a5732b0dcdf530ecfd5ff21eb96e9343fc8e40dd75e548730352e6cfb79342b1',
     'three@0.128.0/examples/js/loaders/OBJLoader.js': 'e3c4cf3a6b061b6956e8e8d5cc360cf95da456dcced32961f859c8be6849a579',
     'three@0.128.0/examples/js/exporters/PLYExporter.js': 'dad11e24faa76f989286bd547d5a619b8f68b3a6b59bb2b12ee0ed6e8aaf06ff',
     'three@0.128.0/examples/js/loaders/PLYLoader.js': '0a75d83753f655fb8c1ab50ef2eacb1e31cd685aadfce31a9c5f6dc60a275961',
@@ -154,7 +158,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             data = b'const wasmBinary=Uint8Array.from(atob("' + base64.b64encode(data) + b'"),c=>c.charCodeAt(0));'
         path.write_bytes(data)
         scripts.append(path.name)
-    for path in [ROOT / 'mesh.js', ROOT / 'formats.js', ROOT / 'tree.js', ROOT / 'figure.js', ROOT / 'pose.js', ROOT / 'rig.js', ROOT / 'model.js', ROOT / 'figurine.js', ROOT / 'glb.js', ROOT / 'glb-import.js', ROOT / ('tests/models.js' if models else 'tests/interop.js')]:
+    for path in [ROOT / 'mesh.js', ROOT / 'formats.js', ROOT / 'tree.js', ROOT / 'figure.js', ROOT / 'pose.js', ROOT / 'rig.js', ROOT / 'model.js', ROOT / 'figurine.js', ROOT / 'glb.js', ROOT / 'glb-import.js', ROOT / 'fbx.js', ROOT / ('tests/models.js' if models else 'tests/interop.js')]:
         (temp / path.name).write_bytes(path.read_bytes())
         scripts.append(path.name)
     # A script that is missing or broken must fail at once, not time out.

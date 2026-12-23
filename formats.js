@@ -738,6 +738,8 @@ const MODEL_FORMATS={
     about:'All objects become one sculpt with named parts, in meters. Material and texture colors become paint.',use:'Blender, Unity, Unreal, Godot and the web. Shape and paint.'},
   motion:{title:'Animated glTF',suffix:'-motion.glb',button:'exportClip',needs:'rig',write:(model,{base})=>animatedGLB(model,base,model.levels[0].rig),
     use:'The same, with skeleton, shape keys and every clip.'},
+  fbx:{title:'Autodesk FBX',suffix:'.fbx',button:'exportFBX',write:(model,{base})=>writeFBX(model,{base}),
+    use:'Maya, 3ds Max, Cinema 4D, MotionBuilder, Unity and Unreal. Shape, paint, parts, skeleton, shape keys and every clip.'},
   obj:{title:'Wavefront OBJ',suffix:'.obj',button:'exportObj',read:importOBJ,write:model=>writeOBJ(model),
     about:'Polygons become triangles. Object names, point colors, ZBrush polypaint and masks are kept. Drop the .mtl and pictures together with the model to keep their colors.',use:'Nearly every 3D program. Shape and part names.'},
   dyed:{title:'OBJ with color',suffix:'-color.obj',button:'colorOBJ',write:(model,{base})=>writeOBJ(model,base,true),

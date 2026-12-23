@@ -7,13 +7,14 @@ its own exports go to out/returned/PROGRAM/SUBJECT/ for the way back.
 """
 import json
 from pathlib import Path
+import re
 import subprocess
 import sys
 
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from shared import FRAMES, OUT, SUBJECTS, attempt, match, ours, to_srgb  # noqa: E402
+from shared import FRAMES, OUT, SUBJECTS, attempt, match, ours, part_names, record, to_srgb  # noqa: E402
 
 STILL = ['glb', 'obj', 'ply', 'stl', 'off']
 
@@ -29,12 +30,10 @@ def facts_of(subject):
 
 
 def named(found, subject):
-    wanted = set(part_names(subject))
-    return dict(names=len(wanted & set(found)), of=len(wanted))
-
-
-def part_names(subject):
-    return [line[2:].strip() for line in (OUT/subject/'model.obj').read_text(encoding='utf8').splitlines() if line.startswith('o ')]
+    """How many part names arrived. Programs number doubles and swap odd letters."""
+    plain = lambda name: re.sub(r'[\W_]+', ' ', re.sub(r'\.\d{3}$', '', name)).strip().lower()
+    wanted = {plain(name) for name in part_names(subject)}
+    return dict(names=len(wanted & {plain(name) for name in found}), of=len(wanted))
 
 
 def with_trimesh():
@@ -134,11 +133,12 @@ def with_assimp():
     from importlib.metadata import version
     for subject in SUBJECTS:
         base = ours(subject)[0]
-        for kind in STILL:
+        for kind in [*STILL, 'fbx']:
             def work():
                 scene = assimp_py.import_file(str(OUT/subject/f'model.{kind}'), assimp_py.Process_Triangulate | assimp_py.Process_PreTransformVertices if hasattr(assimp_py, 'Process_PreTransformVertices') else assimp_py.Process_Triangulate)
                 triangles = [np.asarray(m.vertices, float).reshape(-1, 3)[np.asarray(m.indices, int).reshape(-1, 3)] for m in scene.meshes]
-                return dict(match(base, np.concatenate(triangles)), **(named([m.name for m in scene.meshes], subject) if kind in ('glb', 'obj') else {}))
+                # Assimp hands out FBX lengths as stored: centimeters.
+                return dict(match(base, np.concatenate(triangles)/(100 if kind == 'fbx' else 1)), **(named([m.name for m in scene.meshes], subject) if kind in ('glb', 'obj') else {}))
             attempt('Assimp', version('assimp-py'), subject, f'model.{kind}', work)
 
 
@@ -148,8 +148,7 @@ def with_validator():
     for subject in SUBJECTS:
         for file in ('model.glb', 'model-motion.glb'):
             def work():
-                subprocess.run([tool, '-a', str(OUT/subject/file)], capture_output=True)
-                report = json.loads((OUT/subject/file.replace('.glb', '.report.json')).read_text(encoding='utf8'))
+                report = json.loads(subprocess.run([tool, '--stdout', str(OUT/subject/file)], capture_output=True, check=False).stdout)
                 issues, info = report['issues'], report['info']
                 bad = issues['numErrors'] + issues['numWarnings']
                 first = issues['messages'][0] if issues['messages'] else {}
@@ -158,7 +157,6 @@ def with_validator():
                 facts, more = work()
             except Exception as error:  # noqa: BLE001
                 facts, more = dict(ok=False, why=str(error)[:200]), {}
-            from shared import record
             record('Khronos glTF Validator', '2.0.0-dev.3.10', subject, file, facts, **more)
 
 
@@ -168,7 +166,7 @@ def with_godot():
     version = subprocess.run([tool, '--version'], capture_output=True, text=True).stdout.split('.official')[0].strip()
     for subject in SUBJECTS:
         facts = facts_of(subject)
-        for file in ('model.glb', 'model-motion.glb'):
+        for file in ('model.glb', 'model-motion.glb', 'model.fbx'):
             def work():
                 run = subprocess.run([tool, '--headless', '--script', str(Path(__file__).with_name('godot.gd')), '--', str((OUT/subject/file).resolve())], capture_output=True, text=True, timeout=300)
                 line = next((l for l in run.stdout.splitlines() if l.startswith('FOUND ')), None)
@@ -176,7 +174,7 @@ def with_godot():
                     raise RuntimeError((run.stdout + run.stderr)[-250:])
                 found = json.loads(line[6:])
                 result = match(ours(subject)[0], np.array(found.pop('corners')).reshape(-1, 3, 3))
-                if 'motion' in file:
+                if file != 'model.glb':
                     clips = [facts['clip'], *facts['clips']]
                     result.update(bones=len(found['bones']), clips=len(found['clips']))
                     # Godot replaces a few characters in names.
@@ -213,7 +211,8 @@ def with_blender():
         triangles, colors, names = [], [], []
         graph = bpy.context.evaluated_depsgraph_get()
         for item in bpy.context.scene.objects:
-            if item.type != 'MESH':
+            # The importer adds a little ball as the look of its bones.
+            if item.type != 'MESH' or any(c.name.startswith('glTF_not_exported') for c in item.users_collection):
                 continue
             holder = item.evaluated_get(graph) if evaluated else item
             mesh = holder.to_mesh()
@@ -235,7 +234,8 @@ def with_blender():
         if upright:
             found = np.stack([found[..., 0], found[..., 2], -found[..., 1]], axis=-1)
         return found, np.concatenate(colors) if len(colors) == len(triangles) else None, names
-    loads = {'glb': lambda path: bpy.ops.import_scene.gltf(filepath=path), 'obj': lambda path: bpy.ops.wm.obj_import(filepath=path),
+    fbx = bpy.ops.wm.fbx_import if hasattr(bpy.types, 'WM_OT_fbx_import') else bpy.ops.import_scene.fbx
+    loads = {'glb': lambda path: bpy.ops.import_scene.gltf(filepath=path), 'fbx': lambda path: fbx(filepath=path, anim_offset=0), 'obj': lambda path: bpy.ops.wm.obj_import(filepath=path),
              'ply': lambda path: bpy.ops.wm.ply_import(filepath=path, forward_axis='NEGATIVE_Z', up_axis='Y'), 'stl': lambda path: bpy.ops.wm.stl_import(filepath=path, forward_axis='NEGATIVE_Z', up_axis='Y')}
     for subject in SUBJECTS:
         base, paint = ours(subject)[0], ours(subject, 'model-color.obj')[1]
@@ -262,10 +262,12 @@ def with_blender():
 
         def moving():
             fresh()
-            loads['glb'](str((OUT/subject/'model-motion.glb').resolve()))
+            loads[file.split('.')[-1]](str((OUT/subject/file).resolve()))
             scene = bpy.context.scene
             rig = next(o for o in scene.objects if o.type == 'ARMATURE')
             clips = {t.name: t for t in rig.animation_data.nla_tracks} if rig.animation_data else {}
+            # FBX takes arrive as actions, with the first one already playing.
+            clips = clips or {a.name: a for a in bpy.data.actions}
             for holder in [rig, *[o for o in scene.objects if o.type == 'MESH' and o.data.shape_keys and o.data.shape_keys.animation_data]]:
                 data = holder.animation_data if holder is rig else holder.data.shape_keys.animation_data
                 for track in data.nla_tracks:
@@ -283,11 +285,14 @@ def with_blender():
                 size = float(np.ptp(base.reshape(-1, 3), axis=0).max())
                 if facts_now.get('error', 9) > 2e-3*size:
                     worst.update(ok=False, why=f"frame {frame}: {facts_now.get('why', '')}")
+            if len(clips) < 1 + len(facts['clips']):
+                worst.update(ok=False, why=f'clips {list(clips)}')
             worst.update(bones=len(rig.data.bones), clips=len(clips), frames=len(FRAMES), keys=sum(len(o.data.shape_keys.key_blocks) - 1 for o in scene.objects if o.type == 'MESH' and o.data.shape_keys))
             if len(rig.data.bones) != len(facts['joints']):
                 worst.update(ok=False, why=f"{len(rig.data.bones)} bones instead of {len(facts['joints'])}")
             return worst
-        attempt('Blender', version, subject, 'model-motion.glb', moving)
+        for file in ('model-motion.glb', 'model.fbx'):
+            attempt('Blender', version, subject, file, moving)
     if '--picture' in sys.argv:
         portrait(bpy, fresh, loads)
 
@@ -302,24 +307,30 @@ def portrait(bpy, fresh, loads):
         scene.render.engine = 'CYCLES'
         scene.cycles.samples, scene.cycles.device, scene.cycles.use_denoising = 48, 'CPU', False
         scene.render.resolution_x = scene.render.resolution_y = 720
-        scene.render.film_transparent = False
+        # Plain sRGB: Blender's film look would wash out the paint.
+        scene.view_settings.view_transform = 'Standard'
         world = bpy.data.worlds.new('Room')
         scene.world = world
         world.use_nodes = True
-        world.node_tree.nodes['Background'].inputs[0].default_value = (.85, .87, .95, 1)
-        world.node_tree.nodes['Background'].inputs[1].default_value = .55
+        world.node_tree.nodes['Background'].inputs[0].default_value = (.9, .92, 1, 1)
+        world.node_tree.nodes['Background'].inputs[1].default_value = .8
         for material in bpy.data.materials:
             material.use_backface_culling = False
         time = FRAMES[0]/30*scene.render.fps/scene.render.fps_base
         scene.frame_set(int(time), subframe=time - int(time))
-        box = [o.matrix_world @ mathutils.Vector(c) for o in scene.objects if o.type == 'MESH' for c in o.bound_box]
+        box = [o.matrix_world @ mathutils.Vector(c) for o in scene.objects if o.type == 'MESH' and not any(c.name.startswith('glTF_not_exported') for c in o.users_collection) for c in o.bound_box]
         low, high = [mathutils.Vector(f(c[k] for c in box) for k in range(3)) for f in (min, max)]
         middle, size = (low + high)/2, max(high - low)
         sun = bpy.data.objects.new('Key', bpy.data.lights.new('Key', 'SUN'))
         sun.data.energy, sun.data.angle, sun.rotation_euler = 3.2, .15, (.75, .25, -.6)
+        floor = bpy.data.objects.new('Floor', bpy.data.meshes.new('Floor'))
+        r = 40*size
+        floor.data.from_pydata([(-r, -r, low.z), (r, -r, low.z), (r, r, low.z), (-r, r, low.z)], [], [(0, 1, 2, 3)])
+        scene.collection.objects.link(floor)
+        # The same view as ClayMaker's picture: 20 degrees round, 6 above.
         eye = bpy.data.objects.new('Eye', bpy.data.cameras.new('Eye'))
-        eye.data.lens = 85
-        eye.location = middle + mathutils.Vector((-.34, -.94, .1)).normalized()*size*2.9
+        eye.data.type, eye.data.ortho_scale = 'ORTHO', size*1.12
+        eye.location = middle + mathutils.Vector((.34, -.94, .105)).normalized()*size*2.9
         eye.rotation_euler = (middle - eye.location).to_track_quat('-Z', 'Y').to_euler()
         scene.collection.objects.link(sun)
         scene.collection.objects.link(eye)

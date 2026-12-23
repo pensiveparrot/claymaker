@@ -5,8 +5,11 @@ program may renumber or regroup triangles, so triangles are matched by place.
 """
 import json
 from pathlib import Path
+import sys
 
 import numpy as np
+
+sys.stdout.reconfigure(encoding='utf8')
 
 OUT = Path('out')
 SUBJECTS = ('fox', 'figurine', 'snow')
@@ -21,9 +24,23 @@ def ours(subject, name='model.clay.obj'):
     return rows[:, :3][faces], rows[:, 3:6][faces] if rows.shape[1] >= 6 else None
 
 
+def solid(triangles):
+    """Without triangles that cover nothing, or the same three points again."""
+    corners = np.unique(np.asarray(triangles, np.float32).reshape(-1, 3), axis=0, return_inverse=True)[1].reshape(-1, 3)
+    corners.sort(axis=1)
+    flat = (corners[:, 0] == corners[:, 1]) | (corners[:, 1] == corners[:, 2])
+    first = np.zeros(len(corners), bool)
+    first[np.unique(corners, axis=0, return_index=True)[1]] = True
+    return triangles[first & ~flat]
+
+
 def match(a, b, colors_a=None, colors_b=None):
     """Pair up triangles by place. Returns facts, or a reason for the failure."""
     a, b = np.asarray(a, float), np.asarray(b, float)
+    dropped = len(a) - len(b)
+    if dropped > 0 and colors_b is None:
+        # Some readers leave out triangles without an area. Then both sides do.
+        a, b = solid(a), solid(b)
     if len(a) != len(b):
         return dict(ok=False, why=f'{len(b):,} triangles instead of {len(a):,}')
     order = np.arange(len(a))
@@ -31,6 +48,8 @@ def match(a, b, colors_a=None, colors_b=None):
     if np.abs(a - b).max() > 1e-5*size:
         from scipy.spatial import cKDTree
         distance, order = cKDTree(b.mean(axis=1)).query(a.mean(axis=1))
+        if distance.max() > 1e-3*size:
+            return dict(ok=False, why=f'a triangle has no partner within {distance.max():.3g} at size {size:.3g}')
         # Triangles can share one center. Then each must still be used once.
         shared = np.bincount(order, minlength=len(b))[order] > 1
         if shared.any():
@@ -47,6 +66,8 @@ def match(a, b, colors_a=None, colors_b=None):
     best = turns.argmin(axis=0)
     error = float(turns.min(axis=0).max())
     facts = dict(ok=error <= 2e-5*size, triangles=len(a), error=error, relative=error/size)
+    if dropped > 0:
+        facts['dropped'] = dropped
     if not facts['ok']:
         facts['why'] = f'a corner is off by {error:.3g} at size {size:.3g}'
     if colors_a is not None and colors_b is not None:
@@ -55,6 +76,13 @@ def match(a, b, colors_a=None, colors_b=None):
         if facts['color'] > 1.6/255:
             facts.update(ok=False, why=f'a color is off by {facts["color"]*255:.1f} of 255')
     return facts
+
+
+def part_names(subject):
+    """Names as the glTF file stores them, one per object."""
+    data = (OUT/subject/'model.glb').read_bytes()
+    scene = json.loads(data[20:20 + int.from_bytes(data[12:16], 'little')])
+    return [node['name'] for node in scene['nodes'] if 'mesh' in node]
 
 
 def to_srgb(c):

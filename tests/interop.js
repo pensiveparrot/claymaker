@@ -90,6 +90,53 @@ function verifyAssimp(api,name,text,mesh){
     check(error<=1e-6,`Assimp ${name} error ${error}`);
   }finally{result.delete();files.delete()}
 }
+// FBX counts in centimeters. Assimp and Three.js must both find every corner,
+// name and color of every part.
+function verifyFBX(api,name,mesh,base,expectedRGB){
+  const bytes=writeFBX(mesh,{base}),whole=partOrder(mesh),coord=sourceCoordinates(mesh.p,mesh.levels),size=100*(mesh.levels[0].source?.scale??1);
+  const far=(list,label)=>{
+    check(list.length===3*whole.faces.length,label+' corner count '+list.length/3);let error=0;
+    for(let i=0;i<list.length;i++)error=Math.max(error,Math.abs(list[i]-100*coord(3*whole.faces[Math.floor(i/3)]+i%3)));
+    check(error<=2e-6*size+1e-5*Math.abs(coord(0)),`${label} is ${error} away`);return error;
+  };
+  const files=new api.FileList();files.AddFile(name+'.fbx',new Uint8Array(bytes));const result=api.ConvertFileList(files,'assjson');let error;
+  try{
+    check(result.IsSuccess(),'Assimp reads FBX '+result.GetErrorCode());const scene=JSON.parse(new TextDecoder().decode(result.GetFile(0).GetContent())),list=[];
+    for(const {vertices,faces} of scene.meshes)for(const face of faces)for(const v of face)list.push(vertices[3*v],vertices[3*v+1],vertices[3*v+2]);
+    // Six digits is all that Assimp's JSON keeps.
+    check(list.length===3*whole.faces.length&&list.every((x,i)=>Math.abs(x-100*coord(3*whole.faces[Math.floor(i/3)]+i%3))<=1e-5*size+1e-5*Math.abs(x)),'Assimp FBX corners');
+  }finally{result.delete();files.delete()}
+  const stream=streamOf(new THREE.FBXLoader().parse(bytes,''));error=far(stream.positions,'Three FBX');
+  check(stream.names.length===whole.names.length&&(whole.names.length===1||stream.names.join()===whole.names.map(THREE.PropertyBinding.sanitizeNodeName).join()),'FBX objects '+stream.names);
+  check(stream.normals.length===mesh.faces.length&&stream.normals.every(l=>Math.abs(l-1)<1e-5),'FBX unit normals');
+  stream.colors.forEach((c,i)=>check(Math.round(c*255)===expectedRGB[whole.faces[Math.floor(i/3)]%3][i%3],`${name} FBX color ${i}`));
+  log(`${name} FBX: Assimp and Three.js, ${stream.names.length} object${stream.names.length===1?'':'s'}, ${stream.colors.length/3} corner colors, max coordinate error ${error.toPrecision(3)} cm`);
+}
+// Three.js plays the skeleton, the shape keys and every take of a character.
+function verifyMotionFBX(name,model){
+  const base=model.levels[0],{source,rig}=base,count=model.p.length/3,root=new THREE.FBXLoader().parse(writeFBX(model,{base:[1,1,1]}),''),skin=root.getObjectByProperty('isSkinnedMesh',true),clips=[rig.clip||'Sway',...(rig.clips??[]).map(c=>c.name)];
+  check(root.animations.map(c=>c.name).join()===clips.join(),'FBX takes '+root.animations.map(c=>c.name));
+  const bones=[];root.traverse(node=>{if(node.isBone)bones.push(node.name)});check(bones.length===rig.joints.length,'FBX bones '+bones.length);
+  const zero=new Float32Array(3*count),out=new Float32Array(3*count),n=new Float32Array(3*count),actual=new THREE.Vector3(),step=3*Math.ceil(model.faces.length/9000)+1,morphs=skin.geometry.morphAttributes.position??[],place=skin.geometry.attributes.position;
+  let worst=0,samples=0;
+  clips.forEach((clip,c)=>{
+    const own=structuredClone(base);if(c)switchClip(own.rig,own.layers,c-1);const posed={...model,levels:[own]};
+    const mixer=new THREE.AnimationMixer(root);mixer.clipAction(root.animations[c]).play();
+    for(const frame of [0,17,43,88,119]){
+      poseRig(own.rig,frame,model.p,out,n,zero,model.faces,activePulses(posed,count));mixer.setTime(frame/30);root.updateMatrixWorld(true);
+      for(let i=0;i<model.faces.length;i+=step){
+        const v=model.faces[i],rest=[place.getX(i),place.getY(i),place.getZ(i)];
+        // boneTransform reads the rest shape. Add the shape keys first, as a shader does.
+        const mixed=morphs.reduce((p,m,k)=>{const w=skin.morphTargetInfluences[k];return w?p.map((x,a)=>x+w*(skin.geometry.morphTargetsRelative?m.array[3*i+a]:m.array[3*i+a]-rest[a])):p},rest);
+        place.setXYZ(i,...mixed);skin.boneTransform(i,actual);actual.applyMatrix4(skin.matrixWorld);place.setXYZ(i,...rest);
+        for(let k=0;k<3;k++)worst=Math.max(worst,Math.abs(actual.getComponent(k)-100*((source?.scale??1)*out[3*v+k]+(source?.center[k]??0))));samples++;
+      }
+    }
+    mixer.stopAllAction();mixer.uncacheRoot(root);
+  });
+  const size=200*(source?.scale??1);check(worst<2e-5*size,`${name} FBX pose is ${worst} away at size ${size}`);
+  log(`${name} FBX: Three.js plays ${bones.length} bones, ${morphs.length} shape keys and ${clips.length} take${clips.length===1?'':'s'}; ${samples} posed corners, max error ${worst.toPrecision(3)} cm at ${size} cm`);
+}
 async function run(){
   const api=await assimpjs({wasmBinary});
   const engine=new BABYLON.NullEngine(),scene=new BABYLON.Scene(engine);
@@ -260,6 +307,7 @@ async function run(){
       check(maxError<=1e-6,'PLY return coordinates');
       log(`${name} via Three PLYExporter ${littleEndian?'LE':'BE'}: ${colors.count} RGB triples, max coordinate error ${maxError}`);
     }
+    verifyFBX(api,name,colored,base,expectedRGB);comparisons+=2;
     const rgb=streamOf(new THREE.OBJLoader().parse(obj(colored,base)));
     verify('Three color OBJ',whole,rgb.positions);
     check(rgb.colors.length===3*mesh.faces.length,'color OBJ corner count');
@@ -294,6 +342,7 @@ async function run(){
     body.dispose();comparisons+=3;
     log(`${name}: ${points} points, ${triangles} triangles; ${new TextEncoder().encode(text).length} bytes; Assimp, Babylon and Three direct project imports; exact editable return.`);
   }
+  verifyMotionFBX('Ink figurine',inkFigurine());verifyMotionFBX('Glance',inkDancer(true));verifyMotionFBX('Three-axis turn',atelierTurn());comparisons+=3;
   await verifyDense('Dense Bow',refinePart(refinePart(atelierBow(),86),86),71700,142172);
   await verifyDense('Full Glance',subdivide(inkDancer(true)),131148,261136);
   await verifyDense('Full Turn',subdivide(atelierTurn()),169758,338288);

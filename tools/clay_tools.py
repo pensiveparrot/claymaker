@@ -128,7 +128,7 @@ pulse = obj(dict(index=integer(0, 7), frame=integer(1, 119), amount=number(0, 1)
 
 names = array(label, 1, 32)
 clip_rules = recipe_rule('clip')['properties']
-FORMATS = ['clay', 'glb', 'motion', 'obj', 'dyed', 'stl', 'ply', 'off']
+FORMATS = ['clay', 'glb', 'motion', 'fbx', 'obj', 'dyed', 'stl', 'ply', 'off']
 
 TOOLS = {
     'clay_model': dict(
@@ -164,7 +164,7 @@ TOOLS = {
     'clay_export': dict(
         title='Write files for other programs', read=False,
         schema=obj(dict(
-            **model, formats=dict(type='array', minItems=1, maxItems=8, items=dict(enum=FORMATS), description='clay: editable project. glb: shape and paint. motion: glb with skeleton, clips and shape keys. '
+            **model, formats=dict(type='array', minItems=1, maxItems=len(FORMATS), items=dict(enum=FORMATS), description='clay: editable project. glb: shape and paint. motion: glb with skeleton, clips and shape keys. fbx: the same for Maya, 3ds Max, Unity and Unreal. '
                                   'obj: shape and part names. dyed: OBJ with point colors for ZBrush, MeshLab and Blender. stl: 3D printing. ply: scanners and MeshLab. off: geometry tools.'),
             frame=integer(1, 119, 'Bake the pose of this frame into the files.')), ['formats']),
         about='Converts a model to one or more formats in a new job folder. Units and position of an imported model are restored.'),

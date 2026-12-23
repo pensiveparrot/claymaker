@@ -38,6 +38,7 @@ jobs:
       - name: Get the other programs
         run: |
           mkdir -p "$RUNNER_TEMP/programs" out/logs && cd "$RUNNER_TEMP/programs"
+          sudo apt-get install -qq --no-install-recommends libopengl0 libegl1 libgl1 libglu1-mesa libusb-1.0-0 > /dev/null
           pip install --quiet --only-binary :all: bpy==5.3.1 pymeshlab==2025.7.post1 open3d==0.20.0 trimesh==5.2.6 assimp-py==1.2.0 vtk==9.7.3 manifold3d==4.0.0 numpy scipy pillow networkx & installing=$!
           curl -fsSLo validator.tar.xz https://github.com/KhronosGroup/glTF-Validator/releases/download/2.0.0-dev.3.10/gltf_validator-2.0.0-dev.3.10-linux64.tar.xz
           curl -fsSLo godot.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip

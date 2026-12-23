@@ -276,13 +276,14 @@ function spline(rows,steps){
   });
   return out;
 }
-// Join rings of equal size. A single-point ring closes an end as a fan.
-function stitch(rings){
+// Join rings of equal size. A single-point ring closes an end as a fan, and
+// `loop` joins the last ring to the first.
+function stitch(rings,loop=false){
   const p=[],faces=[],starts=[];
   for(const ring of rings){starts.push(p.length/3);for(const q of ring)p.push(...q)}
   const gap=(a,b)=>(p[3*a]-p[3*b])**2+(p[3*a+1]-p[3*b+1])**2+(p[3*a+2]-p[3*b+2])**2;
-  for(let i=1;i<rings.length;i++){
-    const a=starts[i-1],b=starts[i],m=rings[i-1].length,n=rings[i].length,sides=Math.max(m,n);
+  for(let i=1;i<rings.length+Number(loop);i++){
+    const next=i%rings.length,a=starts[i-1],b=starts[next],m=rings[i-1].length,n=rings[next].length,sides=Math.max(m,n);
     if(m===1&&n===1)continue;
     for(let j=0;j<sides;j++){
       const k=(j+1)%sides;
@@ -361,10 +362,18 @@ function sideAxes(axis){
 // Profile rows are radius, height along the axis. `shape(angle)` scales the
 // radius, for hexagonal blocks and fluted bulbs.
 function lathe(profile,origin,axis,sides=32,shape=()=>1){
+  // An outline that returns to its start, away from the axis, is a ring.
+  const [first,last]=[profile[0],profile.at(-1)],loop=profile.length>3&&first[0]>1e-9&&Math.hypot(first[0]-last[0],first[1]-last[1])<1e-9;
+  if(loop)profile=profile.slice(1);
+  // Outlines may be drawn from either end. Solids always face outward.
+  const outline=loop?profile:[[0,first[1]],...profile,[0,last[1]]];
+  let area=0;outline.forEach(([r,h],i)=>{const [r0,h0]=outline.at(i-1);area+=r0*h-r*h0});
+  if(area<0)profile=profile.slice().reverse();
   const [u,v,n]=sideAxes(axis),place=(r,h,a)=>[0,1,2].map(k=>origin[k]+n[k]*h+r*(u[k]*Math.cos(a)-v[k]*Math.sin(a)));
   const rings=profile.map(([r,h],i)=>r>1e-9?Array.from({length:sides},(_,k)=>{
     const a=2*Math.PI*k/sides;return place(r*shape(a,i/(profile.length-1),h),h,a);
   }):[place(0,h,0)]);
+  if(loop)return stitch(rings,true);
   if(rings[0].length>1)rings.unshift([place(0,profile[0][1],0)]);
   if(rings.at(-1).length>1)rings.push([place(0,profile.at(-1)[1],0)]);
   return stitch(rings);
