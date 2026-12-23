@@ -133,11 +133,16 @@ const lazyPrograms={
 out vec4 pigment;
 flat out uint K;
 uniform vec2 stroke;
+uniform vec3 light;
 void main(){
   stand();
   vec3 p=rotation*at,m=rotation*facing;
   gl_Position=vec4(p.xy*viewport.xy+viewport.zw,-p.z/100.0+.00001,1.0);
-  gl_Position.xy+=normalize(m.xy+vec2(1e-5,0))*stroke*(kind==4u||kind==5u?.8:1.);
+  // Line weight as an inker varies it: fine on hair and small hard parts,
+  // full on skin and cloth, and heavier where the form turns from the lamp.
+  float fine=kind==2u?.72:kind==4u||kind==5u?.8:kind==1u?1.:1.1;
+  float heavy=mix(.8,1.3,smoothstep(-.6,.6,-dot(normalize(m),light)));
+  gl_Position.xy+=normalize(m.xy+vec2(1e-5,0))*stroke*fine*heavy;
   pigment=paint;K=kind;
 }`,`
 precision highp float;precision highp int;
@@ -148,7 +153,8 @@ out vec4 color;
 void main(){
   if(K>=6u)discard;
   vec3 base=pigment.rgb+clay*(1.-pigment.a);
-  color=vec4(K==1u?base*vec3(.58,.30,.27):K==4u?base*vec3(.42,.27,.16):base*.30+vec3(.02,.012,.03),1.);
+  vec3 rich=max(vec3(0.),mix(vec3(dot(base,vec3(.2126,.7152,.0722))),base,1.3));
+  color=vec4(K==1u?base*vec3(.58,.30,.27):K==4u?base*vec3(.42,.27,.16):rich*.30+vec3(.02,.012,.03),1.);
 }`),
   anime:()=>makeProgram(litVertex,litInputs+`
 void main(){
@@ -173,6 +179,12 @@ void main(){
     float lit=smoothstep(-soft-w,soft+w,d-.05)*day;
     vec3 tint=k==1?vec3(.925,.715,.695):vec3(.63,.585,.72);
     vec3 dark=base*tint*(.94+.1*finish.x);
+    // A shadow gains color as it loses light. Skin has its own warm shadow.
+    if(k!=1)dark=max(vec3(0.),mix(vec3(dot(dark,vec3(.2126,.7152,.0722))),dark,1.18));
+    // Black is drawn as a deep blue-grey: where the lamp reaches it, dark clay
+    // turns a little lighter and cooler, so both tones stay readable.
+    float deep=1.-smoothstep(.10,.42,dot(base,vec3(.2126,.7152,.0722)));
+    vec3 bright=base+deep*vec3(.050,.058,.085);
     if(k==4){
       // Painted metal: hard bands of one reflected studio, not a gradient.
       float r=n.y*.52+n.x*sign(light.x)*.34+n.z*.40;
@@ -181,7 +193,7 @@ void main(){
       c=mix(c,min(vec3(1.),base*.55+vec3(.52,.49,.42)),smoothstep(-w,w+.04,r-.76));
       c*=mix(.76,1.,day);
     }else{
-      c=mix(dark*mix(.86,1.,smoothstep(-.75,-.35,d)),base,lit);
+      c=mix(dark*mix(.86,1.,smoothstep(-.75,-.35,d)),bright,lit);
       if(k==1){
         // Light bleeds warm across the edge of a shadow on skin.
         float bleed=smoothstep(-.30,-.02,d-.05)*(1.-smoothstep(.0,.20,d-.05))*day;
@@ -189,7 +201,7 @@ void main(){
       }else if(k==2){
         // One bright ring across the hair, broken up by the locks themselves.
         float ring=1.-smoothstep(.02,.075+w,abs(n.y*.86+n.x*light.x*.35-.50));
-        c+=(base*1.1+vec3(.10,.09,.13))*ring*facing*mix(.18,1.,lit);
+        c+=(base*1.1+vec3(.10,.09,.13)+deep*vec3(.03,.04,.07))*ring*facing*mix(.18,1.,lit);
         c+=vec3(.035,.03,.05)*smoothstep(.2,1.,n.y)*lit;
       }else if(k==3)c+=(base*.5+vec3(.045,.045,.06))*smoothstep(.62,.98,h)*lit;
       else if(k==5){
@@ -200,6 +212,8 @@ void main(){
     // Flat tops catch no rim: only rounded, organic surfaces do.
     float rim=(k==1||k==2||k==3||k==5?1.:.0)*smoothstep(.60,.60+.12+w,edge)*smoothstep(-.15,.4,dot(n.xy,normalize(light.xy+vec2(1e-4))));
     c+=(base*.42+.045)*rim*mix(.35,1.,day);
+    // A cool edge light keeps black hair and cloth apart from a dark room.
+    c+=deep*vec3(.10,.13,.20)*rim*mix(.35,1.,day);
   }
   color=vec4(c*(1.-.73*masked),1.);
 }`),
@@ -467,10 +481,12 @@ function drawAnime(matrix,viewport,overlays,faces,exact){
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   drawFloor(matrix,viewport,sun,null,[.42,0,0,0]);
   const line=programFor('outline'),unit=viewport[1]*canvas.height/2;
-  const width=Math.min(3.2,Math.max(.7,unit*.0028));
+  // Nearly one width on screen at any distance, as inked lines are: a figure seen
+  // whole keeps a readable line, a close-up does not turn into rope.
+  const width=Math.min(3.2,Math.max(1.1,1+unit*.0016));
   gl.useProgram(line.program);gl.uniform1i(line.at('posed'),Number(playback.on));
   gl.uniform4fv(line.at('viewport'),viewport);gl.uniformMatrix3fv(line.at('rotation'),false,matrix);
-  gl.uniform3fv(line.at('clay'),clay);gl.uniform2f(line.at('stroke'),2*width/canvas.width,2*width/canvas.height);
+  gl.uniform3fv(line.at('clay'),clay);gl.uniform3fv(line.at('light'),light);gl.uniform2f(line.at('stroke'),2*width/canvas.width,2*width/canvas.height);
   gl.cullFace(gl.FRONT);gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_INT,0);gl.cullFace(gl.BACK);
   const kit=programFor('anime');
   surfaceUniforms(kit,matrix,viewport,overlays);gl.uniform2f(kit.at('jitter'),0,0);bindMap(kit,'shade',sun,0);

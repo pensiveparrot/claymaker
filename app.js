@@ -579,6 +579,8 @@ function chooseLook(name,store=true){
   look=LOOKS.includes(name)?name:'Clay';
   for(const b of lookButtons)b.setAttribute('aria-pressed',b.textContent===look);
   if(store)mesh.levels[0].look=look==='Clay'?undefined:look;
+  // The room behind the model belongs to the look: a drawing wants lighter paper.
+  canvas.closest('section').dataset.look=look;
   draw();
 }
 for(const button of lookButtons)button.onclick=()=>{

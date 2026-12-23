@@ -12,11 +12,39 @@
     check($('lookSwitch').children.length===3&&$('lookSwitch').children[0].getAttribute('aria-pressed')==='true','look switch starts on Clay');
     $('lookSwitch').children[1].click();check(look==='Anime'&&$('lookSwitch').children[1].getAttribute('aria-pressed')==='true','Anime look');
     const animeTone=paint();check(animeTone.join()!==clayTone.join()&&animeTone[3]===255&&gl.getError()===0,'Anime draws');
+    const stage=canvas.closest('section'),backdrop=()=>getComputedStyle(stage).backgroundImage;
+    check(stage.dataset.look==='Anime'&&backdrop().includes('rgb(148, 144, 150)'),'Anime lights the backdrop behind the figure, like paper behind a drawing: '+backdrop().slice(0,90));
     $('lookSwitch').children[2].click();const studioTone=paint(8);check(look==='Studio'&&studioTone.join()!==animeTone.join()&&gl.getError()===0,'Studio draws');
     check(studioCount===8,'Studio refines in steps');paint(4);check(studioCount===12,'a resting view keeps refining');
     yaw+=.2;camera();paint(4);check(studioCount===4,'moving the camera starts again');yaw-=.2;camera();
     document.body.dispatchEvent(new KeyboardEvent('keydown',{key:'k',bubbles:true,cancelable:true}));check(look==='Clay','K cycles looks');
+    check(stage.dataset.look==='Clay'&&!backdrop().includes('rgb(148, 144, 150)'),'and Clay keeps the dark room');
     mesh.levels[0].look=undefined;check(encode(mesh)===start,'looks leave geometry alone');
+    // The Anime look follows the rules of hand-drawn cel shading.
+    {
+      const view=()=>[2*scale/canvas.clientWidth,2*scale/canvas.clientHeight,2*panX/canvas.clientWidth,-2*panY/canvas.clientHeight];
+      const R=Math.hypot(mesh.p[0],mesh.p[1],mesh.p[2])*scale*.82,luma=c=>.2126*c[0]+.7152*c[1]+.0722*c[2],rich=c=>(Math.max(...c.slice(0,3))-Math.min(...c.slice(0,3)))/Math.max(1,...c.slice(0,3));
+      // Where the surface faces the lamp, and where it faces away but still shows.
+      const tones=()=>{renderModel(rotation,view(),true);const at=(x,y)=>pixel(.5+x*R/canvas.clientWidth,.5-y*R/canvas.clientHeight);return [at(light[0],light[1]),at(-light[0],-light[1])]};
+      const fill=hex=>{$('pigment').value=hex;$('pigment').dispatchEvent(new Event('input',{bubbles:true}));$('fillPaint').click()};
+      const steps=past.length;
+      [...$('brushes').children].find(b=>b.textContent==='Paint').click();$('lookSwitch').children[1].click();
+      fill('#2c2a32');let [lit,dark]=tones();
+      check(luma(lit)-luma(dark)>=26&&lit[2]-lit[0]>=8,'near-black clay still shows two tones, the lit one cooler: '+lit+' / '+dark);
+      fill('#bc1a28');[lit,dark]=tones();
+      check(rich(dark)-rich(lit)>=.03&&luma(dark)<luma(lit),'a shadow is richer in color, not only darker: '+lit+' / '+dark);
+      fill('#ffe2d3');mesh.levels[0].finishes=['Skin'];[lit,dark]=tones();
+      check(dark[0]-dark[2]>lit[0]-lit[2]+6,'skin turns warmer in shadow: '+lit+' / '+dark);
+      // Lines: thinner on hair than on cloth, and heavier where the form turns away from the lamp.
+      const ink=()=>{renderModel(rotation,view(),true);const w=canvas.width,h=canvas.height,data=new Uint8Array(4*w*h);gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,data);
+        let left=0,right=0,all=0;for(let y=0;y<h;y++)for(let x=0;x<w;x++){const a=data[4*(y*w+x)+3]/255;all+=a;if(y>h/2){if(x<w/2)left+=a;else right+=a}}return {left,right,all}};
+      mesh.levels[0].finishes=['Cloth'];const cloth=ink();mesh.levels[0].finishes=['Hair'];const hair=ink();
+      check(cloth.all-hair.all>100,'hair gets a finer line than cloth: '+(cloth.all-hair.all).toFixed(0)+' pixels');
+      check(light[0]<0&&cloth.right-cloth.left>30,'the line is heavier on the side away from the lamp: '+(cloth.right-cloth.left).toFixed(0)+' pixels');
+      delete mesh.levels[0].finishes;while(past.length>steps)$('undo').click();
+      $('lookSwitch').children[0].click();[...$('brushes').children].find(b=>b.textContent==='Standard').click();mesh.levels[0].look=undefined;
+      check(encode(mesh)===start,'and the sphere is as it was');
+    }
     // The figurine opens posed, rigged and in its own look.
     $('newMesh').click();$('figurineExample').click();
     const base=mesh.levels[0],rig=base.rig;
