@@ -1,7 +1,7 @@
 """Run isolated, version-pinned third-party importer checks. No app dependencies.
 
 python tests/interop.py [BROWSER]            eight exporters and importers, both ways
-python tests/interop.py [BROWSER] --models   461 models that other programs wrote
+python tests/interop.py [BROWSER] --models   462 files that other programs wrote
 
 Downloads are checked against their SHA-256 and kept in the temporary folder,
 so a second run needs no network.
@@ -42,12 +42,10 @@ SCRIPTS = {
 CACHE = Path(tempfile.gettempdir()) / 'claymaker-fixtures'
 CACHE.mkdir(exist_ok=True)
 # What a program calls itself inside the files it writes.
-AUTHORS = {'Blender': 'blender', 'MeshLab': 'vcglib|meshlab', '3ds Max': '3ds ?max|max2obj|guruware', 'Maya': 'maya',
-    'Rhino': 'rhino', 'SolidWorks': 'solidworks|sw_?stl', 'Autodesk Fusion or Inventor': 'fusion ?360|autodesk|inventor',
-    'FreeCAD': 'freecad', 'OpenSCAD': 'openscad', 'Open Cascade': 'open ?cascade|stlapi_writer', 'Onshape': 'onshape', 'Creo': 'creo|pro/e',
-    'CATIA': 'catia', 'SketchUp': 'sketchup', 'Cinema 4D': 'cinema ?4d', 'ZBrush': 'zbrush', 'trimesh': 'trimesh',
-    'Assimp': 'assimp|open asset import', 'VTK': r'\bvtk\b|visualization toolkit', 'LightWave': 'lightwave', 'Wings 3D': 'wings ?3d',
-    'Khronos and Cesium converters': 'collada2gltf|obj2gltf|khronos', 'FBX2glTF': 'fbx2gltf', 'Substance': 'substance', 'Siemens NX': 'unigraphics'}
+AUTHORS = {'Blender': 'blender', 'MeshLab': 'vcg|meshlab', 'Maya': 'maya|uses centimeters as units', '3ds Max': '3ds ?max|max2obj|guruware',
+    'Rhino': 'rhino', 'Unity': 'gltf tools for unity|unigltf', 'three.js': r'three\.gltfexporter', 'trueSpace': 'truespace',
+    'MilkShape 3D': 'milkshape', 'Stanford zipper': 'zipper|plyop', 'Open Cascade': 'open ?cascade|_occ', 'VTK': r'\bvtk\b|visualization toolkit',
+    'Assimp': 'assimp|open asset import', 'COLLADA2GLTF and obj2gltf': 'collada2gltf|obj2gltf', 'JglTF': 'jgltf', 'Khronos tools': 'khronos'}
 
 
 def author(name, data):
@@ -159,10 +157,11 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
     for path in [ROOT / 'mesh.js', ROOT / 'formats.js', ROOT / 'tree.js', ROOT / 'figure.js', ROOT / 'pose.js', ROOT / 'rig.js', ROOT / 'model.js', ROOT / 'figurine.js', ROOT / 'glb.js', ROOT / 'glb-import.js', ROOT / ('tests/models.js' if models else 'tests/interop.js')]:
         (temp / path.name).write_bytes(path.read_bytes())
         scripts.append(path.name)
-    # A script that does not even load must fail at once, not time out.
-    failure = "onerror=(text,file,line)=>{fetch('/report'+location.search,{method:'POST',body:`FAIL ${text} ${file}:${line}`})}"
-    page.write_text(f'<!doctype html><meta charset=utf-8><pre id="report"></pre><script>{failure}</script>' + ''.join(
-        f'<script src="{name}"></script>' for name in scripts))
+    # A script that is missing or broken must fail at once, not time out.
+    page.write_text('''<!doctype html><meta charset=utf-8><pre id="report"></pre><script>
+const fail=reason=>fetch('/report'+location.search,{method:'POST',body:'FAIL '+reason});
+onerror=(text,file,line)=>{fail(`${text} ${file}:${line}`)};
+</script>''' + ''.join(f'<script src="{name}" onerror="fail(this.src+\' did not load\')"></script>' for name in scripts))
     # --dump-dom can return while GLTFExporter is still writing its Blob.
     # Serve only the disposable fixtures, never the project or browser profile.
     # The corpus runs in independent pages: every other model, and the rigs.
@@ -187,7 +186,12 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             if len(reports) == len(pages) or reports[page].startswith('FAIL'):
                 done.set()
 
-    with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+    class Server(ThreadingHTTPServer):
+        # Three browsers open about twenty connections at once. The default
+        # queue of five refuses some, and a script goes missing.
+        request_queue_size = 128
+
+    with Server(('127.0.0.1', 0), Handler) as server:
         origin, began = 'http://127.0.0.1:' + str(server.server_port), time.monotonic()
         Thread(target=server.serve_forever, daemon=True).start()
         browsers = [subprocess.Popen([sys.argv[1] if len(sys.argv)>1 else EDGE, '--headless',

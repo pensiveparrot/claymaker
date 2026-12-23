@@ -100,13 +100,34 @@ function compare(expected,actual){
   if(!(error<=scale*1e-6))throw Error(`maximum error ${error} at scale ${scale}`);
   return error.toPrecision(5);
 }
-// A GLB with named parts holds one object per part, each in the file's order.
+// A GLB with named parts holds one object per part. Without names it holds one
+// run of triangles per finish. Both keep the file's own order inside.
 function byPart(model,reference){
-  if(!model.levels[0].partNames||model.levels[0].partNames.length>512)return reference;
-  const {labels,groups}=meshIslands(model),lists=groups.map(()=>[]),result=new Float64Array(reference.length);let at=0;
-  for(let i=0;i<model.faces.length;i+=3)lists[labels[model.faces[i]]].push(3*i);
-  for(const list of lists)for(const from of list)for(let k=0;k<9;k++)result[at++]=reference[from+k];
+  const {partNames,finishes}=model.levels[0],named=partNames?.some(Boolean)&&partNames.length<=512;
+  if(!named&&!finishes)return reference;
+  const {labels}=meshIslands(model),key=i=>{const part=labels[model.faces[3*i]];return named?part:PART_FINISHES.indexOf(finishes[part])};
+  const order=Array.from({length:model.faces.length/3},(_,i)=>i).sort((a,b)=>key(a)-key(b)||a-b),result=new Float64Array(reference.length);
+  order.forEach((from,to)=>{for(let k=0;k<9;k++)result[9*to+k]=reference[9*from+k]});
   return result;
+}
+// Three.js cuts every quad from its first corner, which folds a concave one.
+// Where ClayMaker cuts the other way, both pairs of triangles must have the
+// same four corners, and ClayMaker's pair must be the flatter one.
+function innerDiagonals(reference,actual){
+  const result=reference.slice(),scale=reference.reduce((a,x)=>Math.max(a,Math.abs(x)),1);let folded=0;
+  if(reference.length!==actual.length)throw Error('quad corner count');
+  const near=(a,i,b,j)=>Math.hypot(a[3*i]-b[3*j],a[3*i+1]-b[3*j+1],a[3*i+2]-b[3*j+2])<=1e-6*scale;
+  const facing=(list,i)=>{const [a,b,c]=[0,3,6].map(k=>new THREE.Vector3().fromArray(list,9*i+k));return b.sub(a).cross(c.sub(a)).normalize()};
+  const flatness=(list,i)=>facing(list,i).dot(facing(list,i+1));
+  for(let i=0;i<reference.length/9;i++){
+    if([0,1,2].every(k=>near(reference,3*i+k,actual,3*i+k)))continue;
+    const six=[0,1,2,3,4,5].map(k=>3*i+k),covers=(a,b)=>six.every(p=>six.some(q=>near(a,p,b,q)));
+    if(!covers(reference,actual)||!covers(actual,reference))throw Error('triangles changed at '+i);
+    if(!(flatness(actual,i)>flatness(reference,i)))throw Error('needless diagonal at '+i);
+    for(let k=9*i;k<9*i+18;k++)result[k]=actual[k];
+    folded++;i++;
+  }
+  return [result,folded];
 }
 async function exchange(model,reference){
   const project=encode(model),restored=decode(project);
@@ -149,6 +170,11 @@ async function runModels(){
       // Only use the raw ASCII cross-check on its pinned fixtures. PCL's
       // binary cube.ply shares a filename with Assimp's ASCII quad cube.
       if(['d180897405e3/cube.ply','f16bdf736cb9/cube_uv.ply','c7911cc2f592/Wuson.ply'].includes(path))reference=plyQuadReference(input,reference);
+      if(['adf32443e7ec/suzanne.obj','37b72a06f93b/cow.obj'].includes(path)){
+        const [cut,folded]=innerDiagonals(reference,await corners('obj',encode(model)));
+        if(!folded)throw Error('expected bent quads');
+        note(`${path}: ${folded} quads cut along the diagonal that keeps them flatter; Three.js always uses the first.`);reference=cut;
+      }
       const cleanup={'267fdc458d85/Spider_binary.stl':[1368,56],'fec8baaeffb3/wrist1.stl':[3672,184],'08a578aa50bb/forearm.stl':[4934,132]}[path];
       if(cleanup){
         // Independent check on the expanded Three.js stream, before welding.
