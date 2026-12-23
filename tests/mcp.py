@@ -121,7 +121,9 @@ def protocol(c):
     # Prompts and resources: the method, the guide and two example recipes.
     assert {'tools', 'prompts', 'resources'} <= hello['capabilities'].keys() and 'clay_model' in hello['instructions']
     prompts = {p['name']: p for p in c.rpc('prompts/list')['prompts']}
-    assert list(prompts) == ['model-character', 'rig-and-animate', 'review-model'] and prompts['rig-and-animate']['arguments'][0]['required']
+    assert list(prompts) == ['model-character', 'anime-character', 'rig-and-animate', 'review-model'] and prompts['rig-and-animate']['arguments'][0]['required']
+    anime = c.rpc('prompts/get', dict(name='anime-character', arguments=dict(request='a shrine fox girl')))['messages'][0]['content']['text']
+    assert 'a shrine fox girl' in anime and all(word in anime for word in ('heads', 'Glow', 'lock', 'two tones', 'outline', 'pure black')), anime[:200]
     text = c.rpc('prompts/get', dict(name='model-character', arguments=dict(request='a tiny {source} owl')))['messages'][0]['content']['text']
     assert text.startswith('Build this character with ClayMaker: a tiny {source} owl') and 'turntable: 4' in text and '## ' not in text
     for method, params in [('prompts/get', dict(name='nope')), ('prompts/get', dict(name='review-model')), ('resources/read', dict(uri='file:///etc/passwd'))]:
@@ -151,7 +153,7 @@ def protocol(c):
     assert not list(c.root.glob('job-*')), 'a refused job must leave no folder'
     run = subprocess.run([sys.executable, str(TOOLS/'clay_mcp.py'), '--workspace', str(c.root), '--run', 'clay_inspect'], input='{"source":"pair.obj"}', capture_output=True, text=True)
     assert run.returncode == 0 and json.loads(run.stdout)['parts'] == 2, run.stderr
-    c.fact('Four protocol versions, eight tools, three prompts, four resources, one-shot CLI.')
+    c.fact('Four protocol versions, eight tools, four prompts, four resources, one-shot CLI.')
 
 
 @group

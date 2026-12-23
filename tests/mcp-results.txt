@@ -1,5 +1,5 @@
 protocol: PASS
-    Four protocol versions, eight tools, three prompts, four resources, one-shot CLI.
+    Four protocol versions, eight tools, four prompts, four resources, one-shot CLI.
 browsers: PASS
 camera: PASS
     Three looks, six-sided turntable from one pose, picks on every side.

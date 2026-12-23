@@ -2,7 +2,7 @@
 
 A local MCP server and a one-shot command line. An AI model, or your own script, can **model, sculpt, paint, rig, animate, render and export** 3D characters with the same code the ClayMaker editor runs.
 
-- **Eight tools**, three ready prompts and four resources.
+- **Eight tools**, four ready prompts and four resources.
 - **Nothing to install** beyond Python 3.10+ and Chrome, Chromium or Edge. No pip packages, no account, no API key.
 - **A file workflow.** The server never touches your open ClayMaker tab. Every tool that writes returns a new project file. The model it started from is never changed.
 - **Every example on this page runs in the test suite** (`python tests/mcp.py`), so it works as written.
@@ -395,6 +395,7 @@ The server offers its method to the client, so a model does not have to guess.
 **Prompts** (in clients that show them, often behind `/`):
 
 - `model-character`: the full method for a new character, with a look after every step. Argument: `request`.
+- `anime-character`: the rules that make a character read as anime, from studio practice: proportions in heads, a smooth face with the eyes below the middle, eyes in five layers, hair in chunks, colors chosen for two-tone shading, lines and pose. Argument: `request`.
 - `rig-and-animate`: skeleton and motion for a model in one piece or in parts. Arguments: `source`, `request`.
 - `review-model`: look at a model like an art director and fix its three weakest points. Argument: `source`.
 

@@ -256,6 +256,7 @@ def listing():
 
 PROMPTS = {
     'model-character': ('Model a character', 'The full method: proportions, body, clothes, face, joints and clips, with a look after every step.', [('request', 'Who or what to model, in your own words', True)]),
+    'anime-character': ('Model an anime character', 'The rules that make a character read as anime: proportions, face, eyes, hair, colors for two-tone shading, lines and pose.', [('request', 'Who to model, in your own words', True)]),
     'rig-and-animate': ('Rig and animate a model', 'Give a model a skeleton and motion, for characters in one piece or in parts.', [('source', 'Workspace file, for example job-x/scene.clay.obj', True), ('request', 'What it should do', True)]),
     'review-model': ('Review and improve a model', 'Look at a model like an art director and fix its three weakest points.', [('source', 'Workspace file', True)])}
 RESOURCES = {
