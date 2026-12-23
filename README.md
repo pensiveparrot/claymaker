@@ -1,4 +1,4 @@
-**171 of 174 checks pass.** 112,719,312 triangle corners compared, largest difference 2.9e-06 of the model size.
+**174 of 174 checks pass.** 114,696,888 triangle corners compared, largest difference 2.9e-06 of the model size.
 
 | Opened in | GLB | Animated GLB | FBX | OBJ | OBJ + color | PLY | STL | OFF |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -15,7 +15,7 @@
 | Written by, opened in ClayMaker | GLB | FBX | OBJ | PLY | STL | OFF |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|
 | Blender | ✅ | ✅ | ✅ | ✅ | ✅ |  |
-| MeshLab |  |  | ✅ | ✅ | ✅ | ❌ figurine, fox, snow |
+| MeshLab |  |  | ✅ | ✅ | ✅ | ✅ |
 | Open3D | ✅ |  | ✅ | ✅ |  | ✅ |
 | trimesh | ✅ |  | ✅ | ✅ | ✅ | ✅ |
 
@@ -27,12 +27,6 @@ Blender plays the animation and lands every corner where ClayMaker does:
 - figurine, FBX: 47 bones, 4 clips, 5 shape keys, 3 frames compared, largest difference 3.8e-07
 - snow, GLB: 4 bones, 1 clips, 0 shape keys, 3 frames compared, largest difference 2.3e-07
 - snow, FBX: 4 bones, 1 clips, 0 shape keys, 3 frames compared, largest difference 3.0e-07
-
-What does not match:
-
-- MeshLab → ClayMaker figurine model.off: ValueError: Invalid OFF color.
-- MeshLab → ClayMaker fox model.off: ValueError: Invalid OFF color.
-- MeshLab → ClayMaker snow model.off: ValueError: Invalid OFF color.
 
 One animated GLB, drawn by ClayMaker (left) and by Blender (right):
 
