@@ -4,7 +4,7 @@
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | Khronos glTF Validator 2.0.0-dev.3.10 | ✅ | ✅ |  |  |  |  |  |  |  |
 | Blender 5.3.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
-| OpenUSD 0.26.11 |  |  |  | ✅ |  |  |  |  |  |
+| OpenUSD 26.11 |  |  |  | ✅ |  |  |  |  |  |
 | Godot 4.8.stable | ✅ | ✅ | ✅ |  |  |  |  |  |  |
 | Assimp 1.2.0 | ✅ |  | ✅ |  | ✅ |  | ✅ | ✅ | ✅ |
 | MeshLab 2025.7.post1 | ✅ |  |  |  | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -23,7 +23,9 @@
 | trimesh | ✅ |  |  | ✅ | ✅ | ✅ | ✅ |
 | usd-wg samples |  |  | ✅ |  |  |  |  |
 
-USD files that other programs wrote, from the [usd-wg asset library](https://github.com/usd-wg/assets). OpenUSD 0.26.11 says where each corner stands. ClayMaker must agree, or refuse the file with the right reason:
+OpenUSD 26.11 also held each of ClayMaker's USD scenes to its own rules (30 OpenUSD validators): no errors.
+
+USD files that other programs wrote, from the [usd-wg asset library](https://github.com/usd-wg/assets). OpenUSD 26.11 says where each corner stands. ClayMaker must agree, or refuse the file with the right reason:
 
 - ✅ `primvar_interpolation.usda`: 28 triangles, largest difference 2.1e-08
 - ✅ `McUsd.usda`: 880 triangles, largest difference 1.3e-08
@@ -55,7 +57,7 @@ Blender counts actions. From an FBX it makes one for the bones and one for the s
 
 Also seen in this run:
 
-- Blender 5.3.1 could not write the figurine as USD with its usual settings: its writer stops ("00:00.018  color_management | Using config from OCIO: "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/bpy/5.3/datafiles/colormanagement/config.ocio""). It could with export_materials switched off.
+- Blender 5.3.1 could not write the figurine as USD with its usual settings: its writer stops ("terminate called after throwing an instance of 'pxrBlender_v26_08__pxrReserved__::UsdExpiredPrimAccessError' what(): Used null prim"). It could with export_materials switched off.
 
 One animated GLB, drawn by ClayMaker (left) and by Blender (right):
 
