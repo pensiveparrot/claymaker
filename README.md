@@ -1,4 +1,4 @@
-**248 of 248 checks pass.** 139,236,561 triangle corners compared, largest difference 2.9e-06 of the model size.
+**249 of 249 checks pass.** 139,278,681 triangle corners compared, largest difference 2.9e-06 of the model size.
 
 | Opened in | GLB | Animated GLB | FBX | USD | OBJ | OBJ + color | PLY | STL | OFF |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -19,6 +19,7 @@
 | MeshLab |  |  |  |  |  | ✅ | ✅ | ✅ | ✅ |
 | Open3D | ✅ |  |  |  |  | ✅ | ✅ |  | ✅ |
 | OpenUSD placed |  |  | ✅ | ✅ |  |  |  |  |  |
+| OpenUSD solids |  |  | ✅ | ✅ |  |  |  |  |  |
 | OpenUSD |  |  | ✅ | ✅ | ✅ |  |  |  |  |
 | trimesh | ✅ |  |  |  |  | ✅ | ✅ | ✅ | ✅ |
 | usd-wg samples |  |  | ✅ | ✅ | ✅ |  |  |  |  |
@@ -69,7 +70,6 @@ USD files that other programs wrote, from the [usd-wg asset library](https://git
 - ✅ `Pyramid.usd` with 3 files it builds on: 48 triangles, largest difference 2.6e-08
 - ✅ `Teapot.usd` with 5 files it builds on: 2,472 triangles, largest difference 3.1e-08
 - ✅ `AlphaBlendSortTest.usda` with 2 files it builds on: 6 triangles, largest difference 2.0e-08
-- ✅ `simpleAsset.usd` with 3 files it builds on: refused: No USD mesh found. The scene holds 1 shape of another kind (Sphere), which ClayMaker does not read.
 - ✅ `chess_set.usda` with 28 files it builds on: 1,430,784 triangles, largest difference 3.6e-08
 
 Blender plays the animation and lands every corner where ClayMaker does:

@@ -1,99 +1,99 @@
-23:22:08 | INFO: Data are loaded, start creating Blender stuff
-23:22:08 | INFO: Blender create Mesh node Body
-23:22:08 | INFO: Blender create Mesh node Head
-23:22:08 | INFO: Blender create Mesh node Left eye
-23:22:08 | INFO: Blender create Mesh node Right eye
-23:22:08 | INFO: Blender create Mesh node Left eye light
-23:22:08 | INFO: Blender create Mesh node Right eye light
-23:22:08 | INFO: Blender create Mesh node Left lash
-23:22:08 | INFO: Blender create Mesh node Right lash
-23:22:08 | INFO: Blender create Mesh node Left closed eye
-23:22:08 | INFO: Blender create Mesh node Right closed eye
-23:22:08 | INFO: Blender create Mesh node Left brow
-23:22:08 | INFO: Blender create Mesh node Right brow
-23:22:08 | INFO: Blender create Mesh node Nose
-23:22:08 | INFO: Blender create Mesh node Mouth
-23:22:08 | INFO: Blender create Mesh node Sleeves
-23:22:08 | INFO: Blender create Mesh node Sleeves
-23:22:08 | INFO: Blender create Mesh node Coat
-23:22:08 | INFO: Blender create Mesh node Sash
-23:22:08 | INFO: Blender create Mesh node Sash knot
-23:22:08 | INFO: Blender create Mesh node Tail
-23:22:08 | INFO: Blender create Mesh node Left scarf end
-23:22:08 | INFO: Blender create Mesh node Scarf
-23:22:08 | INFO: Blender create Mesh node Lantern
-23:22:08 | INFO: Blender create Mesh node Lantern caps
-23:22:08 | INFO: Blender create Mesh node Lantern foot
-23:22:08 | INFO: Blender create Mesh node Lantern cord
-23:22:08 | INFO: Blender create Mesh node Stand
-23:22:08 | INFO: Blender create Mesh node Stand rim
-23:22:08 | INFO: glTF import finished in 0.54s
+23:40:25 | INFO: Data are loaded, start creating Blender stuff
+23:40:25 | INFO: Blender create Mesh node Body
+23:40:25 | INFO: Blender create Mesh node Head
+23:40:26 | INFO: Blender create Mesh node Left eye
+23:40:26 | INFO: Blender create Mesh node Right eye
+23:40:26 | INFO: Blender create Mesh node Left eye light
+23:40:26 | INFO: Blender create Mesh node Right eye light
+23:40:26 | INFO: Blender create Mesh node Left lash
+23:40:26 | INFO: Blender create Mesh node Right lash
+23:40:26 | INFO: Blender create Mesh node Left closed eye
+23:40:26 | INFO: Blender create Mesh node Right closed eye
+23:40:26 | INFO: Blender create Mesh node Left brow
+23:40:26 | INFO: Blender create Mesh node Right brow
+23:40:26 | INFO: Blender create Mesh node Nose
+23:40:26 | INFO: Blender create Mesh node Mouth
+23:40:26 | INFO: Blender create Mesh node Sleeves
+23:40:26 | INFO: Blender create Mesh node Sleeves
+23:40:26 | INFO: Blender create Mesh node Coat
+23:40:26 | INFO: Blender create Mesh node Sash
+23:40:26 | INFO: Blender create Mesh node Sash knot
+23:40:26 | INFO: Blender create Mesh node Tail
+23:40:26 | INFO: Blender create Mesh node Left scarf end
+23:40:26 | INFO: Blender create Mesh node Scarf
+23:40:26 | INFO: Blender create Mesh node Lantern
+23:40:26 | INFO: Blender create Mesh node Lantern caps
+23:40:26 | INFO: Blender create Mesh node Lantern foot
+23:40:26 | INFO: Blender create Mesh node Lantern cord
+23:40:26 | INFO: Blender create Mesh node Stand
+23:40:26 | INFO: Blender create Mesh node Stand rim
+23:40:26 | INFO: glTF import finished in 0.74s
 /home/runner/work/claymaker/claymaker/tests/programs/check.py:287: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
   shiny = [m.name for m in bpy.data.materials if m.use_nodes and any(n.type == 'BSDF_PRINCIPLED' and n.inputs['Metallic'].default_value > .5 for n in m.node_tree.nodes)]
 ERROR Draco is not available because library could not be found at /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/bpy/lib/libbf_intern_draco_bridge.so
 ERROR MeshOptimizer is not available because library could not be found at /opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/bpy/lib/libbf_intern_meshopt_bridge.so
-23:22:08 | INFO: Starting glTF 2.0 export
-23:22:08 | INFO: Extracting primitive: Body
-23:22:08 | INFO: Primitives created: 1
-23:22:08 | INFO: Extracting primitive: Coat
-23:22:08 | INFO: Primitives created: 1
-23:22:08 | INFO: Extracting primitive: Head
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Lantern
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Lantern caps
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Lantern cord
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Lantern foot
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Left brow
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Left closed eye
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Left eye
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Left eye light
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Left lash
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Left scarf end
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Mouth
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Nose
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Right brow
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Right closed eye
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Right eye
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Right eye light
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Right lash
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Sash
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Sash knot
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Scarf
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Sleeves
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Sleeves.001
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Stand
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Stand rim
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Extracting primitive: Tail
-23:22:09 | INFO: Primitives created: 1
-23:22:09 | INFO: Finished glTF 2.0 export in 0.34125375747680664 s
+23:40:26 | INFO: Starting glTF 2.0 export
+23:40:26 | INFO: Extracting primitive: Body
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Coat
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Head
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Lantern
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Lantern caps
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Lantern cord
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Lantern foot
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Left brow
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Left closed eye
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Left eye
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Left eye light
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Left lash
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Left scarf end
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Mouth
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Nose
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Right brow
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Right closed eye
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Right eye
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Right eye light
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Right lash
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Sash
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Sash knot
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Scarf
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Sleeves
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Sleeves.001
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Stand
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Stand rim
+23:40:26 | INFO: Primitives created: 1
+23:40:26 | INFO: Extracting primitive: Tail
+23:40:26 | INFO: Primitives created: 1
+23:40:27 | INFO: Finished glTF 2.0 export in 0.4458451271057129 s
 
 
 FBX export starting... '/home/runner/work/claymaker/claymaker/out/returned/Blender/fox/model.fbx'
-export finished in 0.4904 sec.
+export finished in 0.5455 sec.
 Info: File exported successfully
 Info: File exported successfully
 Info: File exported successfully
@@ -106,554 +106,554 @@ ok   Blender fox model.usda  242,500 triangles, error 1.5e-07
 Blender writes USD: fox as it comes exit 0 
 Blender writes USD: fox .usdc exit 0 
 Blender writes USD: fox .usdz exit 0 
-23:22:19 | INFO: Data are loaded, start creating Blender stuff
-23:22:19 | INFO: Blender create Mesh node 0
-23:22:19 | INFO: glTF import finished in 0.86s
+23:40:40 | INFO: Data are loaded, start creating Blender stuff
+23:40:40 | INFO: Blender create Mesh node 0
+23:40:41 | INFO: glTF import finished in 1.46s
 ok   Blender fox model-motion.glb  242,500 triangles, error 4.7e-07
 FBX version: 7400
 ok   Blender fox model.fbx  242,500 triangles, error 6.8e-07
-23:22:25 | INFO: Data are loaded, start creating Blender stuff
-23:22:25 | INFO: Blender create Mesh node Face
-23:22:25 | INFO: Blender create Mesh node Right eye white
-23:22:25 | INFO: Blender create Mesh node Right eye iris
-23:22:25 | INFO: Blender create Mesh node Right eye lid
-23:22:25 | INFO: Blender create Mesh node Right eye lashes
-23:22:25 | INFO: Blender create Mesh node Right eye lower lash
-23:22:25 | INFO: Blender create Mesh node Right eye crease
-23:22:25 | INFO: Blender create Mesh node Right brow
-23:22:25 | INFO: Blender create Mesh node Left eye white
-23:22:25 | INFO: Blender create Mesh node Left eye iris
-23:22:25 | INFO: Blender create Mesh node Left eye lid
-23:22:25 | INFO: Blender create Mesh node Left eye lashes
-23:22:25 | INFO: Blender create Mesh node Left eye lower lash
-23:22:25 | INFO: Blender create Mesh node Left eye crease
-23:22:25 | INFO: Blender create Mesh node Left brow
-23:22:25 | INFO: Blender create Mesh node Mouth
-23:22:25 | INFO: Blender create Mesh node Right ear
-23:22:25 | INFO: Blender create Mesh node Left ear
-23:22:25 | INFO: Blender create Mesh node Hair cap
-23:22:25 | INFO: Blender create Mesh node Fringe L3
-23:22:25 | INFO: Blender create Mesh node Fringe R3
-23:22:25 | INFO: Blender create Mesh node Fringe L2
-23:22:25 | INFO: Blender create Mesh node Fringe R2
-23:22:25 | INFO: Blender create Mesh node Fringe L1
-23:22:25 | INFO: Blender create Mesh node Fringe R1
-23:22:25 | INFO: Blender create Mesh node Fringe centre L
-23:22:25 | INFO: Blender create Mesh node Fringe centre R
-23:22:25 | INFO: Blender create Mesh node Fringe centre
-23:22:25 | INFO: Blender create Mesh node Side lock back
-23:22:25 | INFO: Blender create Mesh node Side lock
-23:22:25 | INFO: Blender create Mesh node Side tuft
-23:22:25 | INFO: Blender create Mesh node Side cord
-23:22:25 | INFO: Blender create Mesh node Ear lock
-23:22:25 | INFO: Blender create Mesh node Crown curl
-23:22:25 | INFO: Blender create Mesh node Right bun
-23:22:25 | INFO: Blender create Mesh node Right drum
-23:22:25 | INFO: Blender create Mesh node Right rim outer
-23:22:25 | INFO: Blender create Mesh node Right rim inner
-23:22:25 | INFO: Blender create Mesh node Right clasp
-23:22:25 | INFO: Blender create Mesh node Right clasp
-23:22:25 | INFO: Blender create Mesh node Right clasp
-23:22:25 | INFO: Blender create Mesh node Right clasp
-23:22:25 | INFO: Blender create Mesh node Right medallion
-23:22:25 | INFO: Blender create Mesh node Right medallion eye
-23:22:25 | INFO: Blender create Mesh node Right lattice
-23:22:25 | INFO: Blender create Mesh node Right lattice
-23:22:25 | INFO: Blender create Mesh node Right lattice
-23:22:25 | INFO: Blender create Mesh node Right lattice
-23:22:25 | INFO: Blender create Mesh node Right pin
-23:22:25 | INFO: Blender create Mesh node Right tassel knot
-23:22:25 | INFO: Blender create Mesh node Right tassel
-23:22:25 | INFO: Blender create Mesh node Left bun
-23:22:25 | INFO: Blender create Mesh node Left drum
-23:22:25 | INFO: Blender create Mesh node Left rim outer
-23:22:25 | INFO: Blender create Mesh node Left rim inner
-23:22:25 | INFO: Blender create Mesh node Left clasp
-23:22:25 | INFO: Blender create Mesh node Left clasp
-23:22:25 | INFO: Blender create Mesh node Left clasp
-23:22:25 | INFO: Blender create Mesh node Left clasp
-23:22:25 | INFO: Blender create Mesh node Left medallion
-23:22:25 | INFO: Blender create Mesh node Left medallion eye
-23:22:25 | INFO: Blender create Mesh node Left lattice
-23:22:25 | INFO: Blender create Mesh node Left lattice
-23:22:25 | INFO: Blender create Mesh node Left lattice
-23:22:25 | INFO: Blender create Mesh node Left lattice
-23:22:25 | INFO: Blender create Mesh node Left pin
-23:22:25 | INFO: Blender create Mesh node Left tassel knot
-23:22:25 | INFO: Blender create Mesh node Left tassel
-23:22:25 | INFO: Blender create Mesh node Right tail strand
-23:22:25 | INFO: Blender create Mesh node Right tail strand
-23:22:25 | INFO: Blender create Mesh node Right tail strand
-23:22:25 | INFO: Blender create Mesh node Right tail strand
-23:22:25 | INFO: Blender create Mesh node Right tail strand
-23:22:25 | INFO: Blender create Mesh node Right tail strand
-23:22:25 | INFO: Blender create Mesh node Left tail strand
-23:22:25 | INFO: Blender create Mesh node Left tail strand
-23:22:25 | INFO: Blender create Mesh node Left tail strand
-23:22:25 | INFO: Blender create Mesh node Left tail strand
-23:22:25 | INFO: Blender create Mesh node Left tail strand
-23:22:25 | INFO: Blender create Mesh node Left tail strand
-23:22:25 | INFO: Blender create Mesh node Neck and shoulders
-23:22:25 | INFO: Blender create Mesh node Bodice
-23:22:25 | INFO: Blender create Mesh node Yoke piping
-23:22:25 | INFO: Blender create Mesh node Yoke piping
-23:22:25 | INFO: Blender create Mesh node Yoke piping
-23:22:25 | INFO: Blender create Mesh node Under-bust piping
-23:22:25 | INFO: Blender create Mesh node Waist piping
-23:22:25 | INFO: Blender create Mesh node Collar
-23:22:25 | INFO: Blender create Mesh node Collar piping
-23:22:25 | INFO: Blender create Mesh node Collar piping
-23:22:25 | INFO: Blender create Mesh node Collar clasp
-23:22:25 | INFO: Blender create Mesh node Collar clasp
-23:22:25 | INFO: Blender create Mesh node Planted leg
-23:22:25 | INFO: Blender create Mesh node Raised leg
-23:22:25 | INFO: Blender create Mesh node Planted shoe
-23:22:25 | INFO: Blender create Mesh node Planted shoe sole trim
-23:22:25 | INFO: Blender create Mesh node Planted shoe strap
-23:22:25 | INFO: Blender create Mesh node Planted shoe buckle
-23:22:25 | INFO: Blender create Mesh node Raised shoe
-23:22:25 | INFO: Blender create Mesh node Raised shoe sole trim
-23:22:25 | INFO: Blender create Mesh node Raised shoe strap
-23:22:25 | INFO: Blender create Mesh node Raised shoe buckle
-23:22:25 | INFO: Blender create Mesh node Left sleeve
-23:22:25 | INFO: Blender create Mesh node Right sleeve
-23:22:25 | INFO: Blender create Mesh node Left arm band
-23:22:25 | INFO: Blender create Mesh node Right arm band
-23:22:25 | INFO: Blender create Mesh node Left blossom petal
-23:22:25 | INFO: Blender create Mesh node Left blossom petal
-23:22:25 | INFO: Blender create Mesh node Left blossom petal
-23:22:25 | INFO: Blender create Mesh node Left blossom petal
-23:22:25 | INFO: Blender create Mesh node Left blossom petal
-23:22:25 | INFO: Blender create Mesh node Left blossom heart
-23:22:25 | INFO: Blender create Mesh node Right blossom petal
-23:22:25 | INFO: Blender create Mesh node Right blossom petal
-23:22:25 | INFO: Blender create Mesh node Right blossom petal
-23:22:25 | INFO: Blender create Mesh node Right blossom petal
-23:22:25 | INFO: Blender create Mesh node Right blossom petal
-23:22:25 | INFO: Blender create Mesh node Right blossom heart
-23:22:25 | INFO: Blender create Mesh node Left glove
-23:22:26 | INFO: Blender create Mesh node Left glove cuff
-23:22:26 | INFO: Blender create Mesh node Left glove cord
-23:22:26 | INFO: Blender create Mesh node Left glove cord
-23:22:26 | INFO: Blender create Mesh node Left glove tie
-23:22:26 | INFO: Blender create Mesh node Lacquer shaft
-23:22:26 | INFO: Blender create Mesh node Butt cap
-23:22:26 | INFO: Blender create Mesh node Ferrule sleeve
-23:22:26 | INFO: Blender create Mesh node Ferrule block
-23:22:26 | INFO: Blender create Mesh node Petal guard
-23:22:26 | INFO: Blender create Mesh node Bracket
-23:22:26 | INFO: Blender create Mesh node Petal guard
-23:22:26 | INFO: Blender create Mesh node Bracket
-23:22:26 | INFO: Blender create Mesh node Petal guard
-23:22:26 | INFO: Blender create Mesh node Bracket
-23:22:26 | INFO: Blender create Mesh node Petal guard
-23:22:26 | INFO: Blender create Mesh node Bracket
-23:22:26 | INFO: Blender create Mesh node Bristles
-23:22:26 | INFO: Blender create Mesh node Right gauntlet
-23:22:26 | INFO: Blender create Mesh node Gauntlet cuff
-23:22:26 | INFO: Blender create Mesh node Gauntlet ring
-23:22:26 | INFO: Blender create Mesh node Gauntlet band
-23:22:26 | INFO: Blender create Mesh node Gauntlet band
-23:22:26 | INFO: Blender create Mesh node Front panel
-23:22:26 | INFO: Blender create Mesh node Front panel piping
-23:22:26 | INFO: Blender create Mesh node Front panel piping
-23:22:26 | INFO: Blender create Mesh node Front panel piping
-23:22:26 | INFO: Blender create Mesh node Right side panel
-23:22:26 | INFO: Blender create Mesh node Right side panel piping
-23:22:26 | INFO: Blender create Mesh node Right side panel piping
-23:22:26 | INFO: Blender create Mesh node Left side panel
-23:22:26 | INFO: Blender create Mesh node Left side panel piping
-23:22:26 | INFO: Blender create Mesh node Left side panel piping
-23:22:26 | INFO: Blender create Mesh node Back panel
-23:22:26 | INFO: Blender create Mesh node Back panel piping
-23:22:26 | INFO: Blender create Mesh node Right hip bow
-23:22:26 | INFO: Blender create Mesh node Right hip bow
-23:22:26 | INFO: Blender create Mesh node Right hip bow
-23:22:26 | INFO: Blender create Mesh node Right hip bow
-23:22:26 | INFO: Blender create Mesh node Right hip bow knot
-23:22:26 | INFO: Blender create Mesh node Left hip bow
-23:22:26 | INFO: Blender create Mesh node Left hip bow
-23:22:26 | INFO: Blender create Mesh node Left hip bow
-23:22:26 | INFO: Blender create Mesh node Left hip bow
-23:22:26 | INFO: Blender create Mesh node Left hip bow knot
-23:22:26 | INFO: Blender create Mesh node Chest cord
-23:22:26 | INFO: Blender create Mesh node Waist tassel bead
-23:22:26 | INFO: Blender create Mesh node Waist tassel
-23:22:26 | INFO: Blender create Mesh node Thigh strap
-23:22:26 | INFO: Blender create Mesh node Thigh strap
-23:22:26 | INFO: Blender create Mesh node Scroll case
-23:22:26 | INFO: Blender create Mesh node Scroll case band
-23:22:26 | INFO: Blender create Mesh node Scroll case band
-23:22:26 | INFO: Blender create Mesh node Stand
-23:22:26 | INFO: Blender create Mesh node Ink stroke
-23:22:26 | INFO: Blender create Mesh node Ink stroke
-23:22:26 | INFO: Blender create Mesh node Ink stroke
-23:22:26 | INFO: Blender create Mesh node Ink stroke
-23:22:26 | INFO: Blender create Mesh node Ink stroke
-23:22:26 | INFO: glTF import finished in 0.85s
+23:40:48 | INFO: Data are loaded, start creating Blender stuff
+23:40:48 | INFO: Blender create Mesh node Face
+23:40:49 | INFO: Blender create Mesh node Right eye white
+23:40:49 | INFO: Blender create Mesh node Right eye iris
+23:40:49 | INFO: Blender create Mesh node Right eye lid
+23:40:49 | INFO: Blender create Mesh node Right eye lashes
+23:40:49 | INFO: Blender create Mesh node Right eye lower lash
+23:40:49 | INFO: Blender create Mesh node Right eye crease
+23:40:49 | INFO: Blender create Mesh node Right brow
+23:40:49 | INFO: Blender create Mesh node Left eye white
+23:40:49 | INFO: Blender create Mesh node Left eye iris
+23:40:49 | INFO: Blender create Mesh node Left eye lid
+23:40:49 | INFO: Blender create Mesh node Left eye lashes
+23:40:49 | INFO: Blender create Mesh node Left eye lower lash
+23:40:49 | INFO: Blender create Mesh node Left eye crease
+23:40:49 | INFO: Blender create Mesh node Left brow
+23:40:49 | INFO: Blender create Mesh node Mouth
+23:40:49 | INFO: Blender create Mesh node Right ear
+23:40:49 | INFO: Blender create Mesh node Left ear
+23:40:49 | INFO: Blender create Mesh node Hair cap
+23:40:49 | INFO: Blender create Mesh node Fringe L3
+23:40:49 | INFO: Blender create Mesh node Fringe R3
+23:40:49 | INFO: Blender create Mesh node Fringe L2
+23:40:49 | INFO: Blender create Mesh node Fringe R2
+23:40:49 | INFO: Blender create Mesh node Fringe L1
+23:40:49 | INFO: Blender create Mesh node Fringe R1
+23:40:49 | INFO: Blender create Mesh node Fringe centre L
+23:40:49 | INFO: Blender create Mesh node Fringe centre R
+23:40:49 | INFO: Blender create Mesh node Fringe centre
+23:40:49 | INFO: Blender create Mesh node Side lock back
+23:40:49 | INFO: Blender create Mesh node Side lock
+23:40:49 | INFO: Blender create Mesh node Side tuft
+23:40:49 | INFO: Blender create Mesh node Side cord
+23:40:49 | INFO: Blender create Mesh node Ear lock
+23:40:49 | INFO: Blender create Mesh node Crown curl
+23:40:49 | INFO: Blender create Mesh node Right bun
+23:40:49 | INFO: Blender create Mesh node Right drum
+23:40:49 | INFO: Blender create Mesh node Right rim outer
+23:40:49 | INFO: Blender create Mesh node Right rim inner
+23:40:49 | INFO: Blender create Mesh node Right clasp
+23:40:49 | INFO: Blender create Mesh node Right clasp
+23:40:49 | INFO: Blender create Mesh node Right clasp
+23:40:49 | INFO: Blender create Mesh node Right clasp
+23:40:49 | INFO: Blender create Mesh node Right medallion
+23:40:49 | INFO: Blender create Mesh node Right medallion eye
+23:40:49 | INFO: Blender create Mesh node Right lattice
+23:40:49 | INFO: Blender create Mesh node Right lattice
+23:40:49 | INFO: Blender create Mesh node Right lattice
+23:40:49 | INFO: Blender create Mesh node Right lattice
+23:40:49 | INFO: Blender create Mesh node Right pin
+23:40:49 | INFO: Blender create Mesh node Right tassel knot
+23:40:49 | INFO: Blender create Mesh node Right tassel
+23:40:49 | INFO: Blender create Mesh node Left bun
+23:40:49 | INFO: Blender create Mesh node Left drum
+23:40:49 | INFO: Blender create Mesh node Left rim outer
+23:40:49 | INFO: Blender create Mesh node Left rim inner
+23:40:49 | INFO: Blender create Mesh node Left clasp
+23:40:49 | INFO: Blender create Mesh node Left clasp
+23:40:49 | INFO: Blender create Mesh node Left clasp
+23:40:49 | INFO: Blender create Mesh node Left clasp
+23:40:49 | INFO: Blender create Mesh node Left medallion
+23:40:49 | INFO: Blender create Mesh node Left medallion eye
+23:40:49 | INFO: Blender create Mesh node Left lattice
+23:40:49 | INFO: Blender create Mesh node Left lattice
+23:40:49 | INFO: Blender create Mesh node Left lattice
+23:40:49 | INFO: Blender create Mesh node Left lattice
+23:40:49 | INFO: Blender create Mesh node Left pin
+23:40:49 | INFO: Blender create Mesh node Left tassel knot
+23:40:49 | INFO: Blender create Mesh node Left tassel
+23:40:49 | INFO: Blender create Mesh node Right tail strand
+23:40:49 | INFO: Blender create Mesh node Right tail strand
+23:40:49 | INFO: Blender create Mesh node Right tail strand
+23:40:49 | INFO: Blender create Mesh node Right tail strand
+23:40:49 | INFO: Blender create Mesh node Right tail strand
+23:40:49 | INFO: Blender create Mesh node Right tail strand
+23:40:49 | INFO: Blender create Mesh node Left tail strand
+23:40:49 | INFO: Blender create Mesh node Left tail strand
+23:40:49 | INFO: Blender create Mesh node Left tail strand
+23:40:49 | INFO: Blender create Mesh node Left tail strand
+23:40:49 | INFO: Blender create Mesh node Left tail strand
+23:40:49 | INFO: Blender create Mesh node Left tail strand
+23:40:49 | INFO: Blender create Mesh node Neck and shoulders
+23:40:49 | INFO: Blender create Mesh node Bodice
+23:40:49 | INFO: Blender create Mesh node Yoke piping
+23:40:49 | INFO: Blender create Mesh node Yoke piping
+23:40:49 | INFO: Blender create Mesh node Yoke piping
+23:40:49 | INFO: Blender create Mesh node Under-bust piping
+23:40:49 | INFO: Blender create Mesh node Waist piping
+23:40:49 | INFO: Blender create Mesh node Collar
+23:40:49 | INFO: Blender create Mesh node Collar piping
+23:40:49 | INFO: Blender create Mesh node Collar piping
+23:40:49 | INFO: Blender create Mesh node Collar clasp
+23:40:49 | INFO: Blender create Mesh node Collar clasp
+23:40:49 | INFO: Blender create Mesh node Planted leg
+23:40:49 | INFO: Blender create Mesh node Raised leg
+23:40:49 | INFO: Blender create Mesh node Planted shoe
+23:40:49 | INFO: Blender create Mesh node Planted shoe sole trim
+23:40:49 | INFO: Blender create Mesh node Planted shoe strap
+23:40:49 | INFO: Blender create Mesh node Planted shoe buckle
+23:40:49 | INFO: Blender create Mesh node Raised shoe
+23:40:49 | INFO: Blender create Mesh node Raised shoe sole trim
+23:40:49 | INFO: Blender create Mesh node Raised shoe strap
+23:40:49 | INFO: Blender create Mesh node Raised shoe buckle
+23:40:49 | INFO: Blender create Mesh node Left sleeve
+23:40:49 | INFO: Blender create Mesh node Right sleeve
+23:40:49 | INFO: Blender create Mesh node Left arm band
+23:40:49 | INFO: Blender create Mesh node Right arm band
+23:40:49 | INFO: Blender create Mesh node Left blossom petal
+23:40:49 | INFO: Blender create Mesh node Left blossom petal
+23:40:49 | INFO: Blender create Mesh node Left blossom petal
+23:40:49 | INFO: Blender create Mesh node Left blossom petal
+23:40:49 | INFO: Blender create Mesh node Left blossom petal
+23:40:49 | INFO: Blender create Mesh node Left blossom heart
+23:40:49 | INFO: Blender create Mesh node Right blossom petal
+23:40:49 | INFO: Blender create Mesh node Right blossom petal
+23:40:49 | INFO: Blender create Mesh node Right blossom petal
+23:40:49 | INFO: Blender create Mesh node Right blossom petal
+23:40:49 | INFO: Blender create Mesh node Right blossom petal
+23:40:49 | INFO: Blender create Mesh node Right blossom heart
+23:40:49 | INFO: Blender create Mesh node Left glove
+23:40:49 | INFO: Blender create Mesh node Left glove cuff
+23:40:49 | INFO: Blender create Mesh node Left glove cord
+23:40:49 | INFO: Blender create Mesh node Left glove cord
+23:40:49 | INFO: Blender create Mesh node Left glove tie
+23:40:49 | INFO: Blender create Mesh node Lacquer shaft
+23:40:49 | INFO: Blender create Mesh node Butt cap
+23:40:49 | INFO: Blender create Mesh node Ferrule sleeve
+23:40:49 | INFO: Blender create Mesh node Ferrule block
+23:40:49 | INFO: Blender create Mesh node Petal guard
+23:40:49 | INFO: Blender create Mesh node Bracket
+23:40:49 | INFO: Blender create Mesh node Petal guard
+23:40:49 | INFO: Blender create Mesh node Bracket
+23:40:49 | INFO: Blender create Mesh node Petal guard
+23:40:49 | INFO: Blender create Mesh node Bracket
+23:40:49 | INFO: Blender create Mesh node Petal guard
+23:40:49 | INFO: Blender create Mesh node Bracket
+23:40:49 | INFO: Blender create Mesh node Bristles
+23:40:49 | INFO: Blender create Mesh node Right gauntlet
+23:40:49 | INFO: Blender create Mesh node Gauntlet cuff
+23:40:49 | INFO: Blender create Mesh node Gauntlet ring
+23:40:49 | INFO: Blender create Mesh node Gauntlet band
+23:40:49 | INFO: Blender create Mesh node Gauntlet band
+23:40:49 | INFO: Blender create Mesh node Front panel
+23:40:49 | INFO: Blender create Mesh node Front panel piping
+23:40:49 | INFO: Blender create Mesh node Front panel piping
+23:40:49 | INFO: Blender create Mesh node Front panel piping
+23:40:49 | INFO: Blender create Mesh node Right side panel
+23:40:49 | INFO: Blender create Mesh node Right side panel piping
+23:40:49 | INFO: Blender create Mesh node Right side panel piping
+23:40:49 | INFO: Blender create Mesh node Left side panel
+23:40:49 | INFO: Blender create Mesh node Left side panel piping
+23:40:49 | INFO: Blender create Mesh node Left side panel piping
+23:40:49 | INFO: Blender create Mesh node Back panel
+23:40:49 | INFO: Blender create Mesh node Back panel piping
+23:40:49 | INFO: Blender create Mesh node Right hip bow
+23:40:49 | INFO: Blender create Mesh node Right hip bow
+23:40:49 | INFO: Blender create Mesh node Right hip bow
+23:40:49 | INFO: Blender create Mesh node Right hip bow
+23:40:49 | INFO: Blender create Mesh node Right hip bow knot
+23:40:49 | INFO: Blender create Mesh node Left hip bow
+23:40:49 | INFO: Blender create Mesh node Left hip bow
+23:40:49 | INFO: Blender create Mesh node Left hip bow
+23:40:49 | INFO: Blender create Mesh node Left hip bow
+23:40:49 | INFO: Blender create Mesh node Left hip bow knot
+23:40:49 | INFO: Blender create Mesh node Chest cord
+23:40:49 | INFO: Blender create Mesh node Waist tassel bead
+23:40:49 | INFO: Blender create Mesh node Waist tassel
+23:40:49 | INFO: Blender create Mesh node Thigh strap
+23:40:49 | INFO: Blender create Mesh node Thigh strap
+23:40:49 | INFO: Blender create Mesh node Scroll case
+23:40:49 | INFO: Blender create Mesh node Scroll case band
+23:40:49 | INFO: Blender create Mesh node Scroll case band
+23:40:49 | INFO: Blender create Mesh node Stand
+23:40:49 | INFO: Blender create Mesh node Ink stroke
+23:40:49 | INFO: Blender create Mesh node Ink stroke
+23:40:49 | INFO: Blender create Mesh node Ink stroke
+23:40:49 | INFO: Blender create Mesh node Ink stroke
+23:40:49 | INFO: Blender create Mesh node Ink stroke
+23:40:49 | INFO: glTF import finished in 1.02s
 /home/runner/work/claymaker/claymaker/tests/programs/check.py:287: DeprecationWarning: 'Material.use_nodes' is expected to be removed in Blender 6.0
   shiny = [m.name for m in bpy.data.materials if m.use_nodes and any(n.type == 'BSDF_PRINCIPLED' and n.inputs['Metallic'].default_value > .5 for n in m.node_tree.nodes)]
-23:22:26 | INFO: Starting glTF 2.0 export
-23:22:26 | INFO: Extracting primitive: Back panel
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Back panel piping
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Bodice
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Bracket
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Bracket.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Bracket.002
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Bracket.003
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Bristles
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Butt cap
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Chest cord
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Collar
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Collar clasp
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Collar clasp.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Collar piping
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Collar piping.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Crown curl
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Ear lock
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Face
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Ferrule block
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Ferrule sleeve
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Fringe centre
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Fringe centre L
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Fringe centre R
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Fringe L1
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Fringe L2
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Fringe L3
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Fringe R1
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Fringe R2
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Fringe R3
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Front panel
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Front panel piping
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Front panel piping.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Front panel piping.002
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Gauntlet band
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Gauntlet band.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Gauntlet cuff
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Gauntlet ring
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Hair cap
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Ink stroke
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Ink stroke.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Ink stroke.002
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Ink stroke.003
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Ink stroke.004
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Lacquer shaft
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left arm band
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left blossom heart
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left blossom petal
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left blossom petal.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left blossom petal.002
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left blossom petal.003
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left blossom petal.004
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left brow
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left bun
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left clasp
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left clasp.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left clasp.002
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left clasp.003
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left drum
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left ear
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left eye crease
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left eye iris
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left eye lashes
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left eye lid
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left eye lower lash
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left eye white
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left glove
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left glove cord
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left glove cord.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left glove cuff
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left glove tie
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left hip bow
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left hip bow knot
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left hip bow.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left hip bow.002
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left hip bow.003
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left lattice
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left lattice.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left lattice.002
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left lattice.003
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left medallion
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left medallion eye
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left pin
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left rim inner
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left rim outer
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left side panel
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left side panel piping
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left side panel piping.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left sleeve
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left tail strand
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left tail strand.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left tail strand.002
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left tail strand.003
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left tail strand.004
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left tail strand.005
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left tassel
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Left tassel knot
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Mouth
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Neck and shoulders
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Petal guard
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Petal guard.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Petal guard.002
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Petal guard.003
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Planted leg
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Planted shoe
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Planted shoe buckle
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Planted shoe sole trim
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Planted shoe strap
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Raised leg
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Raised shoe
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Raised shoe buckle
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Raised shoe sole trim
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Raised shoe strap
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right arm band
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right blossom heart
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right blossom petal
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right blossom petal.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right blossom petal.002
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right blossom petal.003
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right blossom petal.004
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right brow
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right bun
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right clasp
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right clasp.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right clasp.002
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right clasp.003
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right drum
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right ear
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right eye crease
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right eye iris
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right eye lashes
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right eye lid
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right eye lower lash
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right eye white
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right gauntlet
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right hip bow
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right hip bow knot
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right hip bow.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right hip bow.002
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right hip bow.003
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right lattice
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right lattice.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right lattice.002
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right lattice.003
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right medallion
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right medallion eye
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right pin
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right rim inner
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right rim outer
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right side panel
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right side panel piping
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right side panel piping.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right sleeve
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right tail strand
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right tail strand.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right tail strand.002
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right tail strand.003
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right tail strand.004
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right tail strand.005
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right tassel
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Right tassel knot
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Scroll case
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Scroll case band
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Scroll case band.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Side cord
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Side lock
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Side lock back
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Side tuft
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Stand
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Thigh strap
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Thigh strap.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Under-bust piping
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Waist piping
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Waist tassel
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Waist tassel bead
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Yoke piping
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Yoke piping.001
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Extracting primitive: Yoke piping.002
-23:22:26 | INFO: Primitives created: 1
-23:22:26 | INFO: Finished glTF 2.0 export in 0.6000463962554932 s
-00:22.635  io.stl           | WARNING Removed 140 degenerate triangles during import
+23:40:50 | INFO: Starting glTF 2.0 export
+23:40:50 | INFO: Extracting primitive: Back panel
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Back panel piping
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Bodice
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Bracket
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Bracket.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Bracket.002
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Bracket.003
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Bristles
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Butt cap
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Chest cord
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Collar
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Collar clasp
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Collar clasp.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Collar piping
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Collar piping.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Crown curl
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Ear lock
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Face
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Ferrule block
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Ferrule sleeve
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Fringe centre
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Fringe centre L
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Fringe centre R
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Fringe L1
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Fringe L2
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Fringe L3
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Fringe R1
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Fringe R2
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Fringe R3
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Front panel
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Front panel piping
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Front panel piping.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Front panel piping.002
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Gauntlet band
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Gauntlet band.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Gauntlet cuff
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Gauntlet ring
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Hair cap
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Ink stroke
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Ink stroke.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Ink stroke.002
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Ink stroke.003
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Ink stroke.004
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Lacquer shaft
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left arm band
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left blossom heart
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left blossom petal
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left blossom petal.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left blossom petal.002
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left blossom petal.003
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left blossom petal.004
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left brow
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left bun
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left clasp
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left clasp.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left clasp.002
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left clasp.003
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left drum
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left ear
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left eye crease
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left eye iris
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left eye lashes
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left eye lid
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left eye lower lash
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left eye white
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left glove
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left glove cord
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left glove cord.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left glove cuff
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left glove tie
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left hip bow
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left hip bow knot
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left hip bow.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left hip bow.002
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left hip bow.003
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left lattice
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left lattice.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left lattice.002
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left lattice.003
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left medallion
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left medallion eye
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left pin
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left rim inner
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left rim outer
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left side panel
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left side panel piping
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left side panel piping.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left sleeve
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left tail strand
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left tail strand.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left tail strand.002
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left tail strand.003
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left tail strand.004
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left tail strand.005
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left tassel
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Left tassel knot
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Mouth
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Neck and shoulders
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Petal guard
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Petal guard.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Petal guard.002
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Petal guard.003
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Planted leg
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Planted shoe
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Planted shoe buckle
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Planted shoe sole trim
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Planted shoe strap
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Raised leg
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Raised shoe
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Raised shoe buckle
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Raised shoe sole trim
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Raised shoe strap
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right arm band
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right blossom heart
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right blossom petal
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right blossom petal.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right blossom petal.002
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right blossom petal.003
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right blossom petal.004
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right brow
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right bun
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right clasp
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right clasp.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right clasp.002
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right clasp.003
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right drum
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right ear
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right eye crease
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right eye iris
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right eye lashes
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right eye lid
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right eye lower lash
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right eye white
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right gauntlet
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right hip bow
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right hip bow knot
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right hip bow.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right hip bow.002
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right hip bow.003
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right lattice
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right lattice.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right lattice.002
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right lattice.003
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right medallion
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right medallion eye
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right pin
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right rim inner
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right rim outer
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right side panel
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right side panel piping
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right side panel piping.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right sleeve
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right tail strand
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right tail strand.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right tail strand.002
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right tail strand.003
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right tail strand.004
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right tail strand.005
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right tassel
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Right tassel knot
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Scroll case
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Scroll case band
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Scroll case band.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Side cord
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Side lock
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Side lock back
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Side tuft
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Stand
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Thigh strap
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Thigh strap.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Under-bust piping
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Waist piping
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Waist tassel
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Waist tassel bead
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Yoke piping
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Yoke piping.001
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Extracting primitive: Yoke piping.002
+23:40:50 | INFO: Primitives created: 1
+23:40:50 | INFO: Finished glTF 2.0 export in 0.6596980094909668 s
+00:29.807  io.stl           | WARNING Removed 140 degenerate triangles during import
 
 
 FBX export starting... '/home/runner/work/claymaker/claymaker/out/returned/Blender/figurine/model.fbx'
-export finished in 0.5487 sec.
+export finished in 0.6191 sec.
 Info: File exported successfully
 Info: File exported successfully
 Info: File exported successfully
@@ -668,44 +668,44 @@ Blender writes USD: figurine {'export_materials': False} exit 0
 note: Blender 5.3.1 could not write the figurine as USD with its usual settings: its writer stops ("terminate called after throwing an instance of 'pxrBlender_v26_08__pxrReserved__::UsdExpiredPrimAccessError' what(): Used null prim"). It could with export_materials switched off.
 Blender writes USD: figurine .usdc exit 0 
 Blender writes USD: figurine .usdz exit 0 
-23:22:42 | INFO: Data are loaded, start creating Blender stuff
-23:22:42 | INFO: Blender create Mesh node 0
-23:22:43 | INFO: glTF import finished in 0.88s
+23:41:11 | INFO: Data are loaded, start creating Blender stuff
+23:41:11 | INFO: Blender create Mesh node 0
+23:41:12 | INFO: glTF import finished in 1.23s
 ok   Blender figurine model-motion.glb  341,360 triangles, error 3.2e-07
 FBX version: 7400
 ok   Blender figurine model.fbx  341,360 triangles, error 3.8e-07
-23:22:48 | INFO: Data are loaded, start creating Blender stuff
-23:22:48 | INFO: Blender create Mesh node Body
-23:22:48 | INFO: Blender create Mesh node Left eye
-23:22:48 | INFO: Blender create Mesh node Right eye
-23:22:48 | INFO: Blender create Mesh node Nose
-23:22:48 | INFO: Blender create Mesh node Left arm
-23:22:48 | INFO: Blender create Mesh node Right arm
-23:22:48 | INFO: Blender create Mesh node Scarf
-23:22:48 | INFO: Blender create Mesh node Hat
-23:22:48 | INFO: glTF import finished in 0.12s
-23:22:48 | INFO: Starting glTF 2.0 export
-23:22:48 | INFO: Extracting primitive: Body
-23:22:48 | INFO: Primitives created: 1
-23:22:48 | INFO: Extracting primitive: Hat
-23:22:48 | INFO: Primitives created: 1
-23:22:48 | INFO: Extracting primitive: Left arm
-23:22:48 | INFO: Primitives created: 1
-23:22:48 | INFO: Extracting primitive: Left eye
-23:22:48 | INFO: Primitives created: 1
-23:22:48 | INFO: Extracting primitive: Nose
-23:22:48 | INFO: Primitives created: 1
-23:22:48 | INFO: Extracting primitive: Right arm
-23:22:48 | INFO: Primitives created: 1
-23:22:48 | INFO: Extracting primitive: Right eye
-23:22:48 | INFO: Primitives created: 1
-23:22:48 | INFO: Extracting primitive: Scarf
-23:22:48 | INFO: Primitives created: 1
-23:22:48 | INFO: Finished glTF 2.0 export in 0.07476973533630371 s
+23:41:19 | INFO: Data are loaded, start creating Blender stuff
+23:41:19 | INFO: Blender create Mesh node Body
+23:41:19 | INFO: Blender create Mesh node Left eye
+23:41:19 | INFO: Blender create Mesh node Right eye
+23:41:19 | INFO: Blender create Mesh node Nose
+23:41:19 | INFO: Blender create Mesh node Left arm
+23:41:19 | INFO: Blender create Mesh node Right arm
+23:41:19 | INFO: Blender create Mesh node Scarf
+23:41:19 | INFO: Blender create Mesh node Hat
+23:41:19 | INFO: glTF import finished in 0.17s
+23:41:19 | INFO: Starting glTF 2.0 export
+23:41:19 | INFO: Extracting primitive: Body
+23:41:20 | INFO: Primitives created: 1
+23:41:20 | INFO: Extracting primitive: Hat
+23:41:20 | INFO: Primitives created: 1
+23:41:20 | INFO: Extracting primitive: Left arm
+23:41:20 | INFO: Primitives created: 1
+23:41:20 | INFO: Extracting primitive: Left eye
+23:41:20 | INFO: Primitives created: 1
+23:41:20 | INFO: Extracting primitive: Nose
+23:41:20 | INFO: Primitives created: 1
+23:41:20 | INFO: Extracting primitive: Right arm
+23:41:20 | INFO: Primitives created: 1
+23:41:20 | INFO: Extracting primitive: Right eye
+23:41:20 | INFO: Primitives created: 1
+23:41:20 | INFO: Extracting primitive: Scarf
+23:41:20 | INFO: Primitives created: 1
+23:41:20 | INFO: Finished glTF 2.0 export in 0.10108065605163574 s
 
 
 FBX export starting... '/home/runner/work/claymaker/claymaker/out/returned/Blender/snow/model.fbx'
-export finished in 0.0790 sec.
+export finished in 0.1178 sec.
 Info: File exported successfully
 Info: File exported successfully
 Info: File exported successfully
@@ -718,47 +718,47 @@ ok   Blender snow model.usda  75,332 triangles, error 1.4e-07
 Blender writes USD: snow as it comes exit 0 
 Blender writes USD: snow .usdc exit 0 
 Blender writes USD: snow .usdz exit 0 
-23:22:52 | INFO: Data are loaded, start creating Blender stuff
-23:22:52 | INFO: Blender create Mesh node 0
-23:22:52 | INFO: glTF import finished in 0.17s
+23:41:25 | INFO: Data are loaded, start creating Blender stuff
+23:41:25 | INFO: Blender create Mesh node 0
+23:41:25 | INFO: glTF import finished in 0.24s
 ok   Blender snow model-motion.glb  75,332 triangles, error 2.3e-07
 FBX version: 7400
 ok   Blender snow model.fbx  75,332 triangles, error 3e-07
-23:22:53 | INFO: Data are loaded, start creating Blender stuff
-23:22:53 | INFO: Blender create Mesh node 0
-23:22:53 | INFO: glTF import finished in 0.60s
-/home/runner/work/claymaker/claymaker/tests/programs/check.py:638: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
+23:41:26 | INFO: Data are loaded, start creating Blender stuff
+23:41:26 | INFO: Blender create Mesh node 0
+23:41:27 | INFO: glTF import finished in 0.81s
+/home/runner/work/claymaker/claymaker/tests/programs/check.py:692: DeprecationWarning: 'World.use_nodes' is expected to be removed in Blender 6.0
   world.use_nodes = True
-01:01.429  render           | Saved: '/home/runner/work/claymaker/claymaker/out/fox/blender.png'
-23:23:08 | INFO: Data are loaded, start creating Blender stuff
-23:23:08 | INFO: Blender create Mesh node 0
-23:23:09 | INFO: glTF import finished in 0.85s
-01:13.764  render           | Saved: '/home/runner/work/claymaker/claymaker/out/figurine/blender.png'
-23:23:20 | INFO: Data are loaded, start creating Blender stuff
-23:23:20 | INFO: Blender create Mesh node 0
-23:23:21 | INFO: glTF import finished in 0.16s
-01:27.360  render           | Saved: '/home/runner/work/claymaker/claymaker/out/snow/blender.png'
+01:26.692  render           | Saved: '/home/runner/work/claymaker/claymaker/out/fox/blender.png'
+23:41:50 | INFO: Data are loaded, start creating Blender stuff
+23:41:50 | INFO: Blender create Mesh node 0
+23:41:52 | INFO: glTF import finished in 1.25s
+01:48.397  render           | Saved: '/home/runner/work/claymaker/claymaker/out/figurine/blender.png'
+23:42:12 | INFO: Data are loaded, start creating Blender stuff
+23:42:12 | INFO: Blender create Mesh node 0
+23:42:12 | INFO: glTF import finished in 0.24s
+02:11.460  render           | Saved: '/home/runner/work/claymaker/claymaker/out/snow/blender.png'
 Writing to /home/runner/work/claymaker/claymaker/out/returned/Blender/fox/model.obj
-OBJ export of 'model.obj' took 69.83 ms
-Timer 'STL Export' took 28.24 ms
-PLY export of 'model.ply' took 27.26 ms
-OBJ import of 'model.obj' took 261.36 ms
-OBJ import of 'model-color.obj' took 148.29 ms
-PLY import of 'model.ply' took 65.65 ms
-Timer 'STL Import' took 129.74 ms
+OBJ export of 'model.obj' took 113.96 ms
+Timer 'STL Export' took 38.60 ms
+PLY export of 'model.ply' took 38.62 ms
+OBJ import of 'model.obj' took 348.08 ms
+OBJ import of 'model-color.obj' took 120.14 ms
+PLY import of 'model.ply' took 59.77 ms
+Timer 'STL Import' took 96.13 ms
 Writing to /home/runner/work/claymaker/claymaker/out/returned/Blender/figurine/model.obj
-OBJ export of 'model.obj' took 80.30 ms
-Timer 'STL Export' took 41.63 ms
-PLY export of 'model.ply' took 33.41 ms
-OBJ import of 'model.obj' took 120.87 ms
-OBJ import of 'model-color.obj' took 178.43 ms
-PLY import of 'model.ply' took 64.42 ms
-Timer 'STL Import' took 126.66 ms
+OBJ export of 'model.obj' took 146.75 ms
+Timer 'STL Export' took 58.03 ms
+PLY export of 'model.ply' took 48.05 ms
+OBJ import of 'model.obj' took 160.81 ms
+OBJ import of 'model-color.obj' took 169.38 ms
+PLY import of 'model.ply' took 78.95 ms
+Timer 'STL Import' took 121.92 ms
 Writing to /home/runner/work/claymaker/claymaker/out/returned/Blender/snow/model.obj
-OBJ export of 'model.obj' took 23.07 ms
-Timer 'STL Export' took 6.73 ms
-PLY export of 'model.ply' took 5.86 ms
-OBJ import of 'model.obj' took 24.56 ms
-OBJ import of 'model-color.obj' took 27.83 ms
-PLY import of 'model.ply' took 11.54 ms
-Timer 'STL Import' took 19.31 ms
+OBJ export of 'model.obj' took 32.53 ms
+Timer 'STL Export' took 10.19 ms
+PLY export of 'model.ply' took 7.70 ms
+OBJ import of 'model.obj' took 29.86 ms
+OBJ import of 'model-color.obj' took 32.22 ms
+PLY import of 'model.ply' took 13.66 ms
+Timer 'STL Import' took 19.65 ms
