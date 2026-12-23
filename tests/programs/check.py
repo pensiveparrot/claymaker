@@ -1,6 +1,6 @@
 """Open ClayMaker's files in another program and compare every corner.
 
-    python tests/programs/check.py trimesh|meshlab|open3d|vtk|assimp|blender|validator|godot PATH|printing
+    python tests/programs/check.py trimesh|meshlab|open3d|vtk|assimp|blender|usd|validator|godot PATH|printing
 
 Each run adds lines to out/results.jsonl. Where a program can write files,
 its own exports go to out/returned/PROGRAM/SUBJECT/ for the way back.
@@ -14,7 +14,9 @@ import sys
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).parent))
-from shared import FRAMES, OUT, SUBJECTS, attempt, match, ours, part_names, record, to_srgb  # noqa: E402
+from shared import FRAMES, OUT, SUBJECTS, attempt, match, ours, part_names, record, same_surface, to_srgb  # noqa: E402
+
+ROOT = Path(__file__).resolve().parents[2]
 
 STILL = ['glb', 'obj', 'ply', 'stl', 'off']
 
@@ -236,17 +238,18 @@ def with_blender():
         return found, np.concatenate(colors) if len(colors) == len(triangles) else None, names
     fbx = bpy.ops.wm.fbx_import if hasattr(bpy.types, 'WM_OT_fbx_import') else bpy.ops.import_scene.fbx
     loads = {'glb': lambda path: bpy.ops.import_scene.gltf(filepath=path), 'fbx': lambda path: fbx(filepath=path, anim_offset=0), 'obj': lambda path: bpy.ops.wm.obj_import(filepath=path),
-             'ply': lambda path: bpy.ops.wm.ply_import(filepath=path, forward_axis='NEGATIVE_Z', up_axis='Y'), 'stl': lambda path: bpy.ops.wm.stl_import(filepath=path, forward_axis='NEGATIVE_Z', up_axis='Y')}
+             'ply': lambda path: bpy.ops.wm.ply_import(filepath=path, forward_axis='NEGATIVE_Z', up_axis='Y'), 'stl': lambda path: bpy.ops.wm.stl_import(filepath=path, forward_axis='NEGATIVE_Z', up_axis='Y'),
+             'usda': lambda path: bpy.ops.wm.usd_import(filepath=path)}
     for subject in SUBJECTS:
         base, paint = ours(subject)[0], ours(subject, 'model-color.obj')[1]
         facts = facts_of(subject)
-        for file in ('model.glb', 'model.obj', 'model-color.obj', 'model.ply', 'model.stl'):
+        for file in ('model.glb', 'model.usda', 'model.obj', 'model-color.obj', 'model.ply', 'model.stl'):
             def work():
                 fresh()
                 kind = file.split('.')[-1]
                 loads[kind](str((OUT/subject/file).resolve()))
                 found, colors, names = corners()
-                extra = named(names, subject) if file in ('model.glb', 'model.obj') else {}
+                extra = named(names, subject) if file in ('model.glb', 'model.obj', 'model.usda') else {}
                 if file == 'model.glb':
                     # Finishes must arrive as settings a renderer understands.
                     shiny = [m.name for m in bpy.data.materials if m.use_nodes and any(n.type == 'BSDF_PRINCIPLED' and n.inputs['Metallic'].default_value > .5 for n in m.node_tree.nodes)]
@@ -254,10 +257,11 @@ def with_blender():
                     folder = back('Blender', subject)
                     bpy.ops.export_scene.gltf(filepath=str((folder/'model.glb').resolve()))
                     bpy.ops.export_scene.fbx(filepath=str((folder/'model.fbx').resolve()))
+                    bpy.ops.wm.usd_export(filepath=str((folder/'model.usda').resolve()))
                     bpy.ops.wm.obj_export(filepath=str((folder/'model.obj').resolve()), export_materials=False)
                     bpy.ops.wm.stl_export(filepath=str((folder/'model.stl').resolve()), forward_axis='NEGATIVE_Z', up_axis='Y')
                     bpy.ops.wm.ply_export(filepath=str((folder/'model.ply').resolve()), forward_axis='NEGATIVE_Z', up_axis='Y')
-                compare = colors is not None and file in ('model.ply', 'model-color.obj', 'model.glb')
+                compare = colors is not None and file in ('model.ply', 'model-color.obj', 'model.glb', 'model.usda')
                 return dict(match(base, found, paint if compare else None, to_srgb(colors) if compare else None), **extra)
             attempt('Blender', version, subject, file, work)
 
@@ -296,6 +300,164 @@ def with_blender():
             attempt('Blender', version, subject, file, moving)
     if '--picture' in sys.argv:
         portrait(bpy, fresh, loads)
+
+
+def with_usd():
+    """Pixar's own library reads the scene, holds it to its rules and writes it back twice."""
+    from pxr import Gf, Sdf, Usd, UsdGeom, UsdShade, UsdUtils, Vt
+    version = '.'.join(str(n) for n in Usd.GetVersion())
+
+    def read(stage):
+        cache, triangles, colors, names, bound, meshes = UsdGeom.XformCache(), [], [], [], 0, []
+        for prim in stage.Traverse():
+            if not prim.IsA(UsdGeom.Mesh):
+                continue
+            mesh = UsdGeom.Mesh(prim)
+            if (np.array(mesh.GetFaceVertexCountsAttr().Get()) != 3).any():
+                raise ValueError('a face is not a triangle')
+            faces = np.array(mesh.GetFaceVertexIndicesAttr().Get()).reshape(-1, 3)
+            matrix = np.array(cache.GetLocalToWorldTransform(prim))
+            local = np.array(mesh.GetPointsAttr().Get(), float)
+            triangles.append((local @ matrix[:3, :3] + matrix[3, :3])[faces])
+            color = UsdGeom.PrimvarsAPI(prim).GetPrimvar('displayColor')
+            tint = np.array(color.Get(), float) if color and color.GetInterpolation() == UsdGeom.Tokens.vertex else None
+            if tint is not None:
+                colors.append(tint[faces])
+            title = prim.GetAttribute('userProperties:name')
+            names.append(title.Get() if title and title.HasValue() else prim.GetName())
+            bound += bool(UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial()[0])
+            meshes.append((prim.GetName(), local, faces, tint))
+        return np.concatenate(triangles), np.concatenate(colors) if len(colors) == len(triangles) else None, names, bound, meshes
+    for subject in SUBJECTS:
+        base, paint = ours(subject)[0], ours(subject, 'model-color.obj')[1]
+
+        def work():
+            path = OUT/subject/'model.usda'
+            stage = Usd.Stage.Open(str(path))
+            found, colors, names, bound, meshes = read(stage)
+            facts = match(base, found, paint if colors is not None else None, to_srgb(colors) if colors is not None else None)
+            # The rules of the library's own checker, the one behind the usdchecker tool.
+            try:
+                checker = UsdUtils.ComplianceChecker()
+                checker.CheckCompliance(str(path))
+                problems, rules = [*checker.GetErrors(), *checker.GetFailedChecks()], 'usdchecker rules'
+            except AttributeError as missing:
+                problems, rules = [], f'no checker in this version: {missing}'
+            print(subject, rules, problems)
+            if UsdGeom.GetStageUpAxis(stage) != UsdGeom.Tokens.y or UsdGeom.GetStageMetersPerUnit(stage) != 1:
+                problems.append('the scene is not Y up in meters')
+            if bound != len(meshes):
+                problems.append(f'{len(meshes) - bound} meshes without a material')
+            if problems:
+                facts.update(ok=False, why='OpenUSD: ' + '; '.join(str(p) for p in problems)[:260])
+            # The same scene in the library's own words.
+            stage.Export(str(back('OpenUSD', subject)/'model.usda'))
+            # And placed the way other programs place things: Z up, in centimeters, under a
+            # group that is moved and turned and a model that is turned, sized and has a pivot.
+            # The library itself says where each point then stands, so the points are
+            # written such that every corner must land where ClayMaker first put it.
+            placed = Usd.Stage.CreateInMemory()
+            UsdGeom.SetStageUpAxis(placed, UsdGeom.Tokens.z)
+            UsdGeom.SetStageMetersPerUnit(placed, .01)
+            group = UsdGeom.Xform.Define(placed, '/Scene')
+            group.AddTranslateOp().Set(Gf.Vec3d(120, -40, 15))
+            group.AddRotateXYZOp().Set(Gf.Vec3f(20, -35, 70))
+            model = UsdGeom.Xform.Define(placed, '/Scene/Model')
+            model.AddTranslateOp(opSuffix='pivot').Set(Gf.Vec3d(3, 4, 5))
+            model.AddOrientOp().Set(Gf.Quatf(.5, .5, -.5, .5))
+            model.AddScaleOp().Set(Gf.Vec3f(2, .5, 1.5))
+            model.AddTranslateOp(opSuffix='pivot', isInverseOp=True)
+            placed.SetDefaultPrim(group.GetPrim())
+            for name, local, faces, tint in meshes:
+                mesh = UsdGeom.Mesh.Define(placed, '/Scene/Model/' + name)
+                matrix = np.array(UsdGeom.XformCache().GetLocalToWorldTransform(mesh.GetPrim()))
+                # ClayMaker's (x, y, z) in meters is (x, -z, y) in a Z-up scene, times 100 for centimeters.
+                wanted = np.stack([local[:, 0], -local[:, 2], local[:, 1]], axis=1)*100
+                mesh.CreatePointsAttr(Vt.Vec3fArray.FromNumpy(np.ascontiguousarray((wanted - matrix[3, :3]) @ np.linalg.inv(matrix[:3, :3]), np.float32)))
+                mesh.CreateFaceVertexCountsAttr(Vt.IntArray.FromNumpy(np.full(len(faces), 3, np.int32)))
+                mesh.CreateFaceVertexIndicesAttr(Vt.IntArray.FromNumpy(np.ascontiguousarray(faces.reshape(-1), np.int32)))
+                mesh.CreateSubdivisionSchemeAttr(UsdGeom.Tokens.none)
+                if tint is not None:
+                    UsdGeom.PrimvarsAPI(mesh.GetPrim()).CreatePrimvar('displayColor', Sdf.ValueTypeNames.Color3fArray, UsdGeom.Tokens.vertex).Set(Vt.Vec3fArray.FromNumpy(np.ascontiguousarray(tint, np.float32)))
+            placed.GetRootLayer().Export(str(back('OpenUSD placed', subject)/'model.usda'))
+            return dict(facts, **named(names, subject), materials=bound, rules=rules)
+        attempt('OpenUSD', version, subject, 'model.usda', work)
+    samples(Usd, UsdGeom, version)
+
+
+def samples(Usd, UsdGeom, version):
+    """USD files that other programs wrote, opened in ClayMaker and in the library itself.
+
+    The library says where every corner stands, with the scene's units, its up
+    axis and every placement applied. ClayMaker must put the same corners there.
+    """
+    import hashlib
+    import shutil
+    from urllib.request import urlopen
+    jobs, kept = OUT/'jobs', OUT/'samples'
+    kept.mkdir(exist_ok=True)
+    server = subprocess.Popen([sys.executable, str(ROOT/'tools'/'clay_mcp.py'), '--workspace', str(jobs)], text=True, encoding='utf8', stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+
+    def call(tool, **arguments):
+        print(json.dumps(dict(jsonrpc='2.0', id=1, method='tools/call', params=dict(name=tool, arguments=arguments))), file=server.stdin, flush=True)
+        result = json.loads(server.stdout.readline())['result']
+        if result.get('isError'):
+            raise ValueError(result['content'][0]['text'])
+        return json.loads(result['content'][0]['text'])
+
+    def theirs(path):
+        stage, when = Usd.Stage.Open(str(path)), Usd.TimeCode.EarliestTime()
+        cache, unit, z_up, triangles = UsdGeom.XformCache(when), UsdGeom.GetStageMetersPerUnit(stage), UsdGeom.GetStageUpAxis(stage) == UsdGeom.Tokens.z, []
+        prims = [prim for prim in stage.Traverse() if prim.IsA(UsdGeom.Mesh)]
+        # A layer that only adjusts a scene kept elsewhere: ClayMaker then opens its meshes as they stand.
+        prims = prims or [prim for prim in Usd.PrimRange.AllPrims(stage.GetPseudoRoot()) if prim.IsA(UsdGeom.Mesh) and prim.IsActive() and not prim.IsAbstract()]
+        for prim in prims:
+            look = UsdGeom.Imageable(prim)
+            if look.ComputeVisibility(when) == UsdGeom.Tokens.invisible or look.ComputePurpose() in (UsdGeom.Tokens.guide, UsdGeom.Tokens.proxy):
+                continue
+            mesh = UsdGeom.Mesh(prim)
+            points, counts, ids = (attribute.Get(when) for attribute in (mesh.GetPointsAttr(), mesh.GetFaceVertexCountsAttr(), mesh.GetFaceVertexIndicesAttr()))
+            points = np.array(points, float) if points is not None else np.zeros(0)
+            # A mesh that cannot be drawn is left out on both sides.
+            if points.ndim != 2 or len(points) < 3 or counts is None or ids is None:
+                continue
+            counts, ids = np.array(counts), np.array(ids)
+            if counts.sum() > len(ids) or (len(ids) and (ids.min() < 0 or ids.max() >= len(points))):
+                continue
+            matrix = np.array(cache.GetLocalToWorldTransform(prim))
+            world = (points @ matrix[:3, :3] + matrix[3, :3])*unit
+            if z_up:
+                world = np.stack([world[:, 0], world[:, 2], -world[:, 1]], axis=1)
+            start = 0
+            for count in counts:
+                ring = ids[start:start + count]
+                start += count
+                triangles += [world[[ring[0], ring[k], ring[k + 1]]] for k in range(1, count - 1)]
+        return np.array(triangles)
+    for line in (ROOT/'tests'/'usd-models.txt').read_text(encoding='utf8').splitlines():
+        entry, _, refusal = line.partition('\t')
+        digest, path = entry.split()
+        name = digest[:8] + '-' + Path(path).name
+
+        def work():
+            data = urlopen('https://raw.githubusercontent.com/' + path, timeout=60).read()
+            if hashlib.sha256(data).hexdigest() != digest:
+                raise ValueError('the download is not the file that was listed')
+            (kept/name).write_bytes(data)
+            shutil.copyfile(kept/name, jobs/name)
+            if refusal:
+                try:
+                    call('clay_export', source=name, formats=['clay'])
+                except ValueError as said:
+                    return dict(ok=refusal in str(said), refused=str(said)[:200], why='' if refusal in str(said) else f'refused for another reason: {said}'[:200])
+                return dict(ok=False, why='opened, but should have been refused: ' + refusal)
+            made = call('clay_export', source=name, formats=['clay'], joinSeams=False)['files']['model.clay.obj']
+            (OUT/'back').mkdir(exist_ok=True)
+            shutil.copyfile(jobs/made, OUT/'back'/'model.clay.obj')
+            return same_surface(ours('back')[0], theirs(kept/name))
+        attempt('usd-wg samples → ClayMaker', version, Path(path).name, 'model.usda', work)
+    server.stdin.close()
+    server.wait(30)
 
 
 def portrait(bpy, fresh, loads):

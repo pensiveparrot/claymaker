@@ -77,7 +77,7 @@ ClayMaker is designed with interoperability in mind. ClayMaker clayfiles should 
 - Three looks: **Clay** for form, **Anime** with two flat tones and ink outlines, **Studio** with soft light and shadows.
 - Four lenses: **Flat** keeps sizes true at any depth. **Long**, **Normal** and **Wide** show the model as a camera would. Every brush, mask and handle works through all of them.
 - A finish per part: Matte, Skin, Hair, Cloth, Metal, Lacquer, Glow or Glass.
-- PNG snapshots, four-view model sheets, and [nine export formats](#which-file-for-what).
+- PNG snapshots, four-view model sheets, and [ten export formats](#which-file-for-what).
 - **[Plugins](plugins/README.md):** one `.js` file adds brushes, shapes, file formats and commands.
 
 ![The Ink figurine in the Clay, Anime and Studio looks, and her face in the Anime look](docs/looks.jpg)
@@ -251,7 +251,7 @@ Every one of these passed ClayMaker's own tests. Only another program showed the
 
 - **ZBrush, Maya, 3ds Max, Cinema 4D, Unity and Unreal were not run.** They cost money or have no command line a public test can use. What is proven: files they wrote open here (see the table above), and the FBX and glTF files ClayMaker writes are read by Blender, Godot, Assimp and Three.js.
 - Skeletons and animation **from other programs** are not imported. Their files open as shape, paint and named parts at rest. Fit a skeleton in ClayMaker.
-- There is no USD and no GoZ. Draco-compressed glTF is refused.
+- There is no GoZ. Draco-compressed glTF is refused. Binary USD (`.usdc`, `.usdz`) is refused with the way to turn it into text.
 
 ### Repeat it yourself
 
@@ -436,7 +436,7 @@ The reference: [a review of SculptForge by InspirationTuts](https://www.youtube.
 | 5:38 | Sculpt layers that work like blend shapes | Yes. Layers export as shape keys and animate in clips |
 | 5:43 | Dynamic topology | **No.** Refine one part, or remesh |
 | 6:41 | One-click chains of lighter versions for a game | Reduce and subdivision levels, one at a time. **No one-click chain** |
-| 6:54 | FBX, glTF, USD, OBJ, PLY, STL | FBX, glTF, OBJ, PLY, STL and OFF. **No USD** |
+| 6:54 | FBX, glTF, USD, OBJ, PLY, STL | FBX, glTF, USD, OBJ, PLY, STL and OFF. USD as text (`.usda`), in and out |
 | 6:14 | Exchange with ZBrush through GoZ | **No GoZ.** OBJ with polypaint and masks is read and written |
 | 8:24 | Pen support | Four pressure curves, pressure to size, the eraser end, a stabilizer |
 | 8:28 | A key map you can change | **No.** Single-key shortcuts can be turned off, and Ctrl+K runs any command |
@@ -466,7 +466,7 @@ ClayMaker comes with a local [MCP server](tools/README.md). Connect it to an AI 
 | `clay_inspect` | Reads counts, parts, joints, clips and layers |
 | `clay_render` | Takes pictures, turntables and frame sheets in three looks |
 | `clay_pick` | Says which part, joint and point a pixel shows |
-| `clay_export` | Writes nine formats for other programs |
+| `clay_export` | Writes ten formats for other programs |
 
 - It needs Python and a browser. No packages, no account, nothing uploaded by ClayMaker.
 - It works on files in one folder you choose, and never touches your open editor.
@@ -486,13 +486,14 @@ Press **Export** for the list. Exports use the level on screen. **Save project**
 | **glTF** `.glb` | Shape, paint, named parts, materials | Blender, Unity, Unreal, Godot, the web |
 | **Animated glTF** `-motion.glb` | The same, with skeleton, shape keys and every clip | The same programs, moving |
 | **FBX** `.fbx` | Shape, paint, parts, skeleton, shape keys, every clip | Maya, 3ds Max, Cinema 4D, MotionBuilder, Unity, Unreal |
+| **USD** `.usda` | Shape, paint, named parts, a material per finish | Blender, Houdini, Maya, Unreal, Omniverse |
 | **OBJ** `.obj` | Shape and part names | Nearly every 3D program |
 | **OBJ with color** `-color.obj` | Shape and paint as point colors | ZBrush, MeshLab, Blender |
 | **STL** `.stl` | Shape | 3D printing |
 | **PLY** `.ply` | Shape and paint | Scanners, MeshLab |
 | **OFF** `.off` | Shape | Geometry tools |
 
-**Opening:** drop a file on the window, or press **Ctrl+O**. FBX (6.0 to 7.7, text or binary), GLB, glTF with its `.bin` and pictures, OBJ with its `.mtl` and pictures, PLY, STL and OFF. Material colors and pictures become paint. Units and position are restored when you export again. **Add to the current sculpt** puts the file beside what is open.
+**Opening:** drop a file on the window, or press **Ctrl+O**. FBX (6.0 to 7.7, text or binary), GLB, glTF with its `.bin` and pictures, USD as text (`.usda`), OBJ with its `.mtl` and pictures, PLY, STL and OFF. Material colors and pictures become paint. Units and position are restored when you export again. **Add to the current sculpt** puts the file beside what is open.
 
 ## Input and accessibility
 
@@ -529,7 +530,7 @@ Recorded results of the last runs are in [`tests/`](tests): `browser-results.txt
 - 4,200,000 points and 8,400,000 triangles in one sculpt. 12 subdivision levels. Files up to 480 MB.
 - Color lives on points. There are no UV maps, no texture pictures and no baking.
 - Triangles only. No quad remeshing, no dynamic topology.
-- Skeletons and clips from other programs are not imported. No USD, no GoZ, no Draco.
+- Skeletons and clips from other programs are not imported. No GoZ, no Draco. USD is text only (`.usda`), without skeletons: a binary `.usdc` or `.usdz` has to be saved as text first.
 - A clip is 120 frames, four seconds, and loops.
 - Through a lens the eye's distance is measured when the lens is chosen, when a model opens and when it is framed, not while it is sculpted. The eye always looks at the middle of the model. Model sheets are flat.
 - Every frame draws every triangle. A weak graphics card will show it in the lit looks first.

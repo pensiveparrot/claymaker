@@ -120,11 +120,11 @@ no joint called Nose. Known: Hips, Spine, Chest, Neck, Head, …
 | [`clay_build`](#clay_build) | Shapes, sculpts, paints, remeshes and binds parts | yes |
 | [`clay_rig`](#clay_rig) | Fits, corrects and skins a skeleton | yes |
 | [`clay_animate`](#clay_animate) | Writes animation clips by joint name | yes |
-| [`clay_export`](#clay_export) | Converts to nine formats for other programs | yes |
+| [`clay_export`](#clay_export) | Converts to ten formats for other programs | yes |
 
 Every tool takes its model the same way:
 
-- `source`: a file in the workspace. A project from an earlier job, or `.obj`, `.glb`, `.gltf`, `.fbx`, `.ply`, `.stl`, `.off` from any program.
+- `source`: a file in the workspace. A project from an earlier job, or `.obj`, `.glb`, `.gltf`, `.fbx`, `.usda`, `.ply`, `.stl`, `.off` from any program. USD opens as text only.
 - `companions`: files that belong to it, such as the `.mtl` and pictures of an OBJ, or the `.bin` of a `.gltf`.
 - `demo`: a built-in character instead. `Ink Figurine` (47 joints, two clips, five face layers), `Ink Storm` (her and a dragon, 71 joints, 368 parts), `Ink Dancer`, `Glance`, `Kingfisher`, `Atelier`, `Bow`, `Filigree`.
 
@@ -311,6 +311,7 @@ Writes files for other programs into a new job folder.
 | `glb` | `model.glb` | Blender, Unity, Unreal, Godot and the web. Shape and paint |
 | `motion` | `model-motion.glb` | The same, with skeleton, shape keys and every clip |
 | `fbx` | `model.fbx` | Maya, 3ds Max, Cinema 4D, MotionBuilder, Unity, Unreal. Skeleton, shape keys, every clip |
+| `usd` | `model.usda` | Blender, Houdini, Maya, Unreal and Omniverse. A text scene with shape, paint, named parts and a material per finish |
 | `obj` | `model.obj` | Nearly every 3D program. Shape and part names |
 | `dyed` | `model-color.obj` | ZBrush, MeshLab and Blender. Paint as point colors |
 | `stl` | `model.stl` | 3D printing |

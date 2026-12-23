@@ -46,6 +46,8 @@ jobs:
           df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893  godot.zip' | sed 's/^ *//' | sha256sum --check
           tar -xf validator.tar.xz && unzip -q godot.zip
           wait $installing
+          # Pixar's USD library, in a folder of its own: Blender carries its own copy.
+          pip install --quiet --only-binary :all: --target "$RUNNER_TEMP/usd" usd-core==26.11
       - name: Write three characters with ClayMaker
         run: python tests/programs/fixtures.py 2>&1 | tee out/logs/fixtures.txt
       - name: Open them everywhere
@@ -56,6 +58,7 @@ jobs:
           run validator validator "$tools/gltf_validator" &
           run godot godot "$tools/Godot_v4.8-stable_linux.x86_64" &
           for name in trimesh meshlab open3d vtk assimp printing; do run "$name" "$name"; done
+          PYTHONPATH="$RUNNER_TEMP/usd" run usd usd
           wait
       - name: Bring their exports back
         run: python tests/programs/returns.py 2>&1 | tee out/logs/returns.txt

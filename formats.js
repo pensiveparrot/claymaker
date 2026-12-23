@@ -1,5 +1,6 @@
 'use strict';
-// Every file ClayMaker reads or writes. GLB lives in glb.js and glb-import.js.
+// Every file ClayMaker reads or writes. GLB lives in glb.js and glb-import.js,
+// FBX in fbx.js and fbx-import.js, USD in usd.js.
 // Readers walk the bytes once and writers fill one growing byte array, so time
 // and memory follow the file size, with no string or object per line.
 //
@@ -144,7 +145,12 @@ function textWriter(size=65536){
     }
     text(String(x));
   }
-  return {text,decimal,whole:n=>digits(n,0,false),done:()=>bytes.subarray(0,at)};
+  // A number rounded to this many places, without zeros at its end.
+  function fixed(x,places){
+    const n=Math.round(Math.abs(x)*TENS[places]);
+    if(n)digits(n,places,x<0);else text('0');
+  }
+  return {text,decimal,fixed,whole:n=>digits(n,0,false),done:()=>bytes.subarray(0,at)};
 }
 // Typed arrays travel inside JSON as base64, a quarter of their decimal size.
 function toBase64(view){
@@ -772,6 +778,9 @@ const MODEL_FORMATS={
   fbx:{title:'Autodesk FBX',suffix:'.fbx',button:'exportFBX',seams:true,read:(data,companions)=>importFBX(data,companions),write:(model,{base})=>writeFBX(model,{base}),
     about:'All meshes become one sculpt with named parts, in meters. Point colors, material colors and pictures become paint.',
     use:'Maya, 3ds Max, Cinema 4D, MotionBuilder, Unity and Unreal. Shape, paint, parts, skeleton, shape keys and every clip.'},
+  usd:{title:'Universal Scene Description',suffix:'.usda',also:['usda','usdc','usdz'],button:'exportUSD',read:data=>importUSDA(data),write:(model,{base})=>writeUSDA(model,base),
+    about:'Every mesh becomes a named part, in meters, with its place in the scene applied. Display colors become paint. Only the text form opens here: save .usdc and .usdz files as .usda first.',
+    use:'Blender, Houdini, Maya, Unreal and Omniverse. Shape, paint, parts and a material per finish.'},
   obj:{title:'Wavefront OBJ',suffix:'.obj',button:'exportObj',read:importOBJ,write:model=>writeOBJ(model),
     about:'Polygons become triangles. Object names, point colors, ZBrush polypaint and masks are kept. Drop the .mtl and pictures together with the model to keep their colors.',use:'Nearly every 3D program. Shape and part names.'},
   dyed:{title:'OBJ with color',suffix:'-color.obj',button:'colorOBJ',write:(model,{base})=>writeOBJ(model,base,true),

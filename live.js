@@ -102,7 +102,7 @@
     while(mesh.level<mesh.levels.length-1)$('higher').click();
     check(print()===still,'Playing leaves the sculpt untouched');row('Play the battle',`${played[0][1].toFixed(0)} frames a second at ${played[0][0]} points`,`${played.slice(1).map(([n,f])=>`${f.toFixed(0)} at ${n}`).join(', ')}. In Studio light, with ${mesh.levels[0].rig.joints.length} joints, soft skin and shape keys`);bar.value=7;
 
-    await say('8 · Save, reopen, compare','The whole project in one file, then glTF, FBX and four more.');
+    await say('8 · Save, reopen, compare','The whole project in one file, then glTF, FBX, USD and four more.');
     const model=mesh;let bytes;const [save]=await timed(()=>{bytes=MODEL_FORMATS.clay.write(model)});let again;const [open]=await timed(()=>{again=decode(bytes)});
     check(print(again)===print(model)&&again.levels.length===3&&again.levels[0].rig.joints.length===model.levels[0].rig.joints.length,'The reopened project is identical, bit by bit');row('Save and reopen the project',`${ms(save)}, ${ms(open)}`,`${(bytes.length/1e6).toFixed(0)} MB with all three levels, joints, clips and layers`);again=bytes=null;
     const middleLevel=atLevel(model,1),files=[];

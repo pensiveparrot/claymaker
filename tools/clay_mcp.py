@@ -23,11 +23,11 @@ from clay_tools import MAX_BYTES, TOOLS, check, publish
 
 ROOT = Path(__file__).resolve().parents[1]
 VERSIONS = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
-MODELS = ('.obj', '.glb', '.fbx', '.gltf', '.ply', '.off', '.stl')
+MODELS = ('.obj', '.glb', '.fbx', '.gltf', '.usda', '.usd', '.ply', '.off', '.stl')
 COMPANIONS = ('.mtl', '.bin', '.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif')
 KINDS = {'.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript; charset=utf-8'}
 OUTPUTS = {'image': 'preview.png', 'glb': 'scene.glb', 'project': 'scene.clay.obj'}
-EXPORT = re.compile(r'model(-color|-motion)?(\.clay)?\.(obj|glb|fbx|stl|ply|off)')
+EXPORT = re.compile(r'model(-color|-motion)?(\.clay)?\.(obj|glb|fbx|usda|stl|ply|off)')
 
 
 def find_browser():

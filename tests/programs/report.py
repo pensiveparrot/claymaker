@@ -12,9 +12,9 @@ if not (OUT/'results.jsonl').exists():
     (OUT/'proof.md').write_text('No results. The logs say why.\n', encoding='utf8')
     sys.exit('No results')
 rows = [json.loads(line) for line in (OUT/'results.jsonl').read_text(encoding='utf8').splitlines()]
-order = ['Khronos glTF Validator', 'Blender', 'Godot', 'Assimp', 'MeshLab', 'Open3D', 'ParaView (VTK)', 'trimesh', 'Manifold (3D printing)']
-RETURNS = ('model.glb', 'model.fbx', 'model.obj', 'model.ply', 'model.stl', 'model.off')
-titles = {'model.glb': 'GLB', 'model-motion.glb': 'Animated GLB', 'model.fbx': 'FBX', 'model.obj': 'OBJ', 'model-color.obj': 'OBJ + color', 'model.ply': 'PLY', 'model.stl': 'STL', 'model.off': 'OFF'}
+order = ['Khronos glTF Validator', 'Blender', 'OpenUSD', 'Godot', 'Assimp', 'MeshLab', 'Open3D', 'ParaView (VTK)', 'trimesh', 'Manifold (3D printing)']
+RETURNS = ('model.glb', 'model.fbx', 'model.usda', 'model.obj', 'model.ply', 'model.stl', 'model.off')
+titles = {'model.glb': 'GLB', 'model-motion.glb': 'Animated GLB', 'model.fbx': 'FBX', 'model.usda': 'USD', 'model.obj': 'OBJ', 'model-color.obj': 'OBJ + color', 'model.ply': 'PLY', 'model.stl': 'STL', 'model.off': 'OFF'}
 opened, returned = [r for r in rows if '→' not in r['program']], [r for r in rows if '→' in r['program']]
 corners = 3*sum(r.get('triangles', 0) for r in rows if r['ok'])
 worst = max((r.get('relative', 0) for r in rows if r['ok']), default=0)
@@ -38,6 +38,10 @@ lines += ['', '| Written by, opened in ClayMaker | ' + ' | '.join(t for f, t in 
 for program in sorted({r['program'] for r in returned}):
     own = [r for r in returned if r['program'] == program]
     lines.append(f"| {program.split(' →')[0]} | " + ' | '.join(cell([r for r in own if r['file'] == f]) for f in RETURNS) + ' |')
+foreign = [r for r in returned if r['program'].startswith('usd-wg samples')]
+if foreign:
+    lines += ['', f'USD files that other programs wrote, from the [usd-wg asset library](https://github.com/usd-wg/assets). OpenUSD {foreign[0]["version"]} says where each corner stands. ClayMaker must agree, or refuse the file with the right reason:', '']
+    lines += [f"- {'✅' if r['ok'] else '❌'} `{r['subject']}`: " + (f"refused: {r['refused']}" if r.get('refused') else f"{r.get('triangles', 0):,} triangles, largest difference {r.get('relative', 0):.1e}" if r['ok'] else r.get('why', '')) for r in foreign]
 motion = [r for r in opened if r['file'] in ('model-motion.glb', 'model.fbx') and r['program'] == 'Blender']
 if motion:
     lines += ['', 'Blender plays the animation and lands every corner where ClayMaker does:', '']

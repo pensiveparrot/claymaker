@@ -11,7 +11,7 @@
 <header>
   <button id="about" aria-label="About ClayMaker" title="About ClayMaker"><b><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 1 30 9 23 13 16 9 9 13v7l7 4 14-8v8l-14 8L2 24V9z"/></svg>ClayMaker <small>ⓘ</small></b></button>
   <button id="newMesh" title="Choose a base mesh">＋ New</button><button id="openFile" title="Open a project, FBX, GLB, glTF, OBJ, PLY, STL or OFF · Ctrl+O">Open / Import</button>
-  <input hidden type="file" id="file" accept=".clay,.obj,.fbx,.off,.stl,.ply,.glb,.gltf,.json,.bin,.mtl,image/png,image/jpeg,image/webp" multiple>
+  <input hidden type="file" id="file" accept=".clay,.obj,.fbx,.usda,.usd,.usdc,.usdz,.off,.stl,.ply,.glb,.gltf,.json,.bin,.mtl,image/png,image/jpeg,image/webp" multiple>
   <div class="history"><button id="undo" title="Undo · Ctrl+Z">↶ Undo</button><button id="redo" title="Redo · Ctrl+Y">↷ Redo</button></div>
   <button id="commands" title="Search every command · Ctrl+K" aria-haspopup="dialog" aria-keyshortcuts="Control+K">Search <kbd>Ctrl K</kbd></button>
   <button id="preferences" title="Input & accessibility" aria-haspopup="dialog">Input &amp; access</button>
@@ -655,7 +655,7 @@
   <button id="saveMotion">Save motion</button>
   </div>
 </dialog>
-<script src="mesh.js"></script><script src="formats.js"></script><script src="tree.js"></script><script src="rig.js"></script><script src="combine.js"></script><script src="model.js"></script><script src="render.js"></script><script src="remesh.js"></script><script src="autorig.js"></script><script src="recipe.js"></script><script src="brushes.js"></script><script src="figurine.js"></script><script src="storm.js"></script><script src="figure.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="fbx.js"></script><script src="fbx-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="workspace.js"></script><script src="animation.js"></script><script src="plugins.js"></script>
+<script src="mesh.js"></script><script src="formats.js"></script><script src="tree.js"></script><script src="rig.js"></script><script src="combine.js"></script><script src="model.js"></script><script src="render.js"></script><script src="remesh.js"></script><script src="autorig.js"></script><script src="recipe.js"></script><script src="brushes.js"></script><script src="figurine.js"></script><script src="storm.js"></script><script src="figure.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="fbx.js"></script><script src="fbx-import.js"></script><script src="usd.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="workspace.js"></script><script src="animation.js"></script><script src="plugins.js"></script>
 <script>
 if(location.search==='?live')document.body.append(Object.assign(document.createElement('script'),{src:'live.js'}));
 if(location.search==='?test') {

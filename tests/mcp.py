@@ -453,15 +453,21 @@ def guide(c):
     c.fact(f'Tool guide: {len(ran)} examples run as written, covering all {len(set(ran))} tools.')
 
 
+def plain_parts(call, project):
+    return call('clay_inspect', source=project)[0]['parts']
+
+
 @group
 def export(c):
     """Every format, posed or at rest."""
     call = c.call
     call('clay_model', recipe=json.loads((ROOT/'recipes'/'snow-friend.recipe.json').read_text(encoding='utf8')))
     project = next(c.root.glob('job-*/scene.clay.obj')).relative_to(c.root).as_posix()
-    every = ['clay', 'glb', 'motion', 'fbx', 'obj', 'dyed', 'stl', 'ply', 'off']
+    every = ['clay', 'glb', 'motion', 'fbx', 'usd', 'obj', 'dyed', 'stl', 'ply', 'off']
     files = call('clay_export', source=project, formats=every)[0]['files']
-    assert sorted(Path(f).name for f in files.values()) == sorted(['model.clay.obj', 'model.glb', 'model-motion.glb', 'model.fbx', 'model.obj', 'model-color.obj', 'model.stl', 'model.ply', 'model.off'])
+    assert sorted(Path(f).name for f in files.values()) == sorted(['model.clay.obj', 'model.glb', 'model-motion.glb', 'model.fbx', 'model.usda', 'model.obj', 'model-color.obj', 'model.stl', 'model.ply', 'model.off'])
+    scene = (c.root/files['model.usda']).read_text(encoding='utf8')
+    assert scene.startswith('#usda 1.0') and scene.count('def Mesh ') == plain_parts(call, project) and 'UsdPreviewSurface' in scene, scene[:300]
     plain = call('clay_inspect', source=project)[0]
     motion = (c.root/files['model.fbx']).read_bytes()
     assert motion.startswith(b'Kaydara FBX Binary') and motion.count(b'LimbNode') >= 4 and b'\0\x01AnimStack' in motion
@@ -474,7 +480,9 @@ def export(c):
     call('clay_export', fail='needs a model with joints', source='pair.obj', formats=['motion'])
     call('clay_export', fail='formats[0]: choose one of clay, glb', source='pair.obj', formats=['blend'])
     call('clay_export', fail='has a pose', source='pair.obj', formats=['obj'], frame=10)
-    c.fact('Nine files from one project, all read back with the same triangles.')
+    usd = call('clay_inspect', source=files['model.usda'])[0]
+    assert [(p['name'], p.get('finish')) for p in usd['components']] == [(p['name'], p.get('finish')) for p in plain['components']], 'USD keeps part names and finishes'
+    c.fact('Ten files from one project, all read back with the same triangles. USD also returns every part name and finish.')
 
 
 @group

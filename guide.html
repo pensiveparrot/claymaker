@@ -423,13 +423,14 @@ footer{margin-top:4rem;border-top:1px solid #545963;padding-top:1rem;color:#c5ca
 
 <h2 id="files">14. Save, open, export</h2>
 <div class="tip" role="note"><strong>Save project</strong> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) is the only file that keeps everything: every level, layer, mask, joint and clip. Keep it. Export copies for other programs from it.</div>
-<figure class="side"><img src="docs/guide/export.jpg" loading="lazy" alt="The export dialog listing glTF, animated glTF, FBX, OBJ, OBJ with color, STL, PLY and OFF, each with the programs it suits"><figcaption>Export. Each format says which programs it suits and what it keeps.</figcaption></figure>
+<figure class="side"><img src="docs/guide/export.jpg" loading="lazy" alt="The export dialog listing glTF, animated glTF, FBX, USD, OBJ, OBJ with color, STL, PLY and OFF, each with the programs it suits"><figcaption>Export. Each format says which programs it suits and what it keeps.</figcaption></figure>
 <div class="scroll" tabindex="0"><table>
 <thead><tr><th scope="col">Format</th><th scope="col">Keeps</th><th scope="col">For</th></tr></thead>
 <tbody>
 <tr><th scope="row">glTF 2.0 <code>.glb</code></th><td>Shape, paint, named parts, finishes</td><td>Blender, Unity, Unreal, Godot, the web</td></tr>
 <tr><th scope="row">Animated glTF</th><td>The same, with skeleton, shape keys, every clip</td><td>The same programs, moving</td></tr>
 <tr><th scope="row">Autodesk FBX</th><td>Shape, paint, parts, skeleton, shape keys, every clip</td><td>Maya, 3ds Max, Cinema 4D, MotionBuilder, Unity, Unreal</td></tr>
+<tr><th scope="row">USD <code>.usda</code></th><td>Shape, paint, named parts, a material per finish</td><td>Blender, Houdini, Maya, Unreal, Omniverse</td></tr>
 <tr><th scope="row">Wavefront OBJ</th><td>Shape and part names</td><td>Nearly every 3D program</td></tr>
 <tr><th scope="row">OBJ with color</th><td>Shape, paint as point colors</td><td>ZBrush, MeshLab, Blender</td></tr>
 <tr><th scope="row">STL</th><td>Shape</td><td>3D printing. Check the size in your slicer</td></tr>
@@ -444,7 +445,8 @@ footer{margin-top:4rem;border-top:1px solid #545963;padding-top:1rem;color:#c5ca
 <h3>Open files from other programs</h3>
 <figure class="side"><img src="docs/guide/import.jpg" loading="lazy" alt="The import review showing 866 vertices, 1,728 triangles and the option Add to the current sculpt"><figcaption>Every import is shown before it replaces anything.</figcaption></figure>
 <ul>
-<li>Drop a file on the window, or press <kbd>Ctrl</kbd>+<kbd>O</kbd>. FBX, GLB, glTF, OBJ, PLY, STL and OFF open.</li>
+<li>Drop a file on the window, or press <kbd>Ctrl</kbd>+<kbd>O</kbd>. FBX, GLB, glTF, USD, OBJ, PLY, STL and OFF open.</li>
+<li><strong>USD opens as text</strong>, the form that ends in <code>.usda</code>. Every mesh becomes a named part where the scene places it, also when the scene is Z up or in centimeters. A binary <code>.usdc</code> or <code>.usdz</code> is named as such: save it as <code>.usda</code> in the program it came from, or with <code>usdcat</code>.</li>
 <li><strong>Drop the companions in the same drop</strong>: the <code>.mtl</code> and pictures of an OBJ, the <code>.bin</code> and pictures of a <code>.gltf</code>. Material colors and pictures become paint.</li>
 <li><strong>Import colors</strong> keeps or drops the colors. <strong>Join split points</strong> closes the seams that renderers cut into a surface, so a brush does not tear them open.</li>
 <li><strong>Add to the current sculpt</strong> puts the file beside what is open.</li>
@@ -530,7 +532,7 @@ ClayMaker.plugin({
 <tr><th scope="row"><code>clay_inspect</code></th><td>Read parts, joints, clips and layers</td></tr>
 <tr><th scope="row"><code>clay_render</code></th><td>Take pictures in three looks, flat or through a lens</td></tr>
 <tr><th scope="row"><code>clay_pick</code></th><td>Find out what a pixel shows</td></tr>
-<tr><th scope="row"><code>clay_export</code></th><td>Write nine formats</td></tr>
+<tr><th scope="row"><code>clay_export</code></th><td>Write ten formats</td></tr>
 </tbody></table></div>
 <h3>Without an AI</h3>
 <p>The same tools run from a terminal, one call at a time:</p>

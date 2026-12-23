@@ -78,6 +78,25 @@ def match(a, b, colors_a=None, colors_b=None):
     return facts
 
 
+def same_surface(mine, theirs):
+    """Two ways of cutting one surface into triangles: the same corners and the same area.
+
+    A polygon may be cut along another diagonal, so triangles are not paired here.
+    """
+    from scipy.spatial import cKDTree
+    mine, theirs = np.asarray(mine, float), np.asarray(theirs, float)
+    if not len(mine) or not len(theirs):
+        return dict(ok=False, why=f'{len(mine):,} triangles for {len(theirs):,}')
+    area = lambda t: float(np.linalg.norm(np.cross(t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]), axis=1).sum()/2)
+    size = float(np.ptp(theirs.reshape(-1, 3), axis=0).max())
+    error = float(max(cKDTree(theirs.reshape(-1, 3)).query(mine.reshape(-1, 3))[0].max(), cKDTree(mine.reshape(-1, 3)).query(theirs.reshape(-1, 3))[0].max()))
+    a, b = area(mine), area(theirs)
+    facts = dict(ok=error <= 2e-5*size and abs(a - b) <= 1e-4*b and len(mine) <= len(theirs), triangles=len(mine), error=error, relative=error/size)
+    if not facts['ok']:
+        facts['why'] = f'corners off by {error:.3g} at size {size:.3g}, area {a:.6g} for {b:.6g}, {len(mine):,} triangles for {len(theirs):,}'
+    return facts
+
+
 def part_names(subject):
     """Names as the glTF file stores them, one per object."""
     data = (OUT/subject/'model.glb').read_bytes()
