@@ -80,6 +80,17 @@ try{
   for(const [head,row] of [['NCOFF','9 8 7 255 0.6 0 0.8'],['CNOFF','0.6 0 0.8 9 8 7 255'],['STCNOFF','0.6 0 0.8 9 8 7 255 0.5 0.25'],['NCSTOFF','9 8 7 255 0.6 0 0.8 0.5 0.25'],['CNOFF','0.6 0 0.8 9 8 7'],['STCOFF','9 8 7 255 0.5 0.25']]){
     const file=importOFF(`${head}\n3 1 0\n0 0 0 ${row}\n1 0 0 ${row}\n0 1 0 ${row}\n3 0 1 2\n`);check([...file.paint.slice(4,8)].join()==='9,8,7,255'&&file.p.length===9,head+' point colors: '+file.paint.slice(4,8));
   }
+  // MeshLab writes the color first, then normals of any length. One corner alone
+  // could be read either way, so the whole file decides.
+  const colorFirst=importOFF('NCOFF\n4 2 0\n0 0 0 9 8 7 255 0.2 0.1 0.4 \n1 0 0 1 2 3 255 0.3 0.2 -0.1 \n1 1 0 0 0 0 255 0 0 0.5 \n0 1 0 255 254 253 255 0.1 0.1 0.1 \n3 0 1 2 \n3 0 2 3 \n');
+  check([...colorFirst.paint].join()==='9,8,7,255,1,2,3,255,0,0,0,255,255,254,253,255','MeshLab colors before long and short normals: '+[...colorFirst.paint]);
+  const strict=importOFF('NCOFF\n3 1 0\n0 0 0 0 0 1 9 8 7 255\n1 0 0 0 0 1 0 0 1 255\n0 1 0 0 0 1 4 5 6 255\n3 0 1 2\n');
+  check([...strict.paint].join()==='9,8,7,255,0,0,1,255,4,5,6,255','whole numbers in every column still find the normal first: '+[...strict.paint]);
+  // Full brightness is 1 or 255. That too is a matter for the whole file.
+  const bright=importOFF('COFF\n3 1 0\n0 0 0 1 1 1 1\n1 0 0 0.2 0.4 0.6 1\n0 1 0 0 0 1 1\n3 0 1 2\n');
+  check([...bright.paint].join()==='255,255,255,255,51,102,153,255,0,0,255,255','a white point among fractions: '+[...bright.paint]);
+  let shortRow='';try{importOFF('NCOFF\n3 1 0\n0 0 0 0 0 1 9 8 7\n1 0 0 0 0 1 9 8\n0 1 0 0 0 1 4 5 6\n3 0 1 2\n')}catch(e){shortRow=e.message}
+  check(shortRow==='Missing OFF color at vertex 2.','a short row is named: '+shortRow);
   check(!importOFF('STNOFF\n3 1 0\n0 0 0 0 0 1 .5 .5\n1 0 0 0 0 1 .5 .5\n0 1 0 0 0 1 .5 .5\n3 0 1 2\n').paint.some(Boolean),'normals and texture spots alone paint nothing');
   check(importOFF('OFF\n5 1 0\n0 0 0\n2 0 0\n2 1 0\n1 2 0\n0 1 0\n5 0 1 2 3 4').faces.length===9,'OFF polygons');
   // STL welding is exact, whatever the triangle order.

@@ -173,9 +173,10 @@ function meshBuilder(format){
     if(x<lo[0])lo[0]=x;if(x>hi[0])hi[0]=x;if(y<lo[1])lo[1]=y;if(y>hi[1])hi[1]=y;if(z<lo[2])lo[2]=z;if(z>hi[2])hi[2]=z;
     points.add(x,y,z);return points.length/3-1;
   }
-  // Paint the point added last. Points before the first color stay bare.
-  function color(r,g,b,scale=1){
-    const at=4*(points.length/3-1);
+  // Paint the point added last, or point `id` when a file is painted in order
+  // afterwards. Points before the first color stay bare.
+  function color(r,g,b,scale=1,id=points.length/3-1){
+    const at=4*id;
     colors??=growing(Uint8Array,Math.max(4096,at+4));
     if(colors.length<at)colors.append(new Uint8Array(at-colors.length));
     const channel=v=>{v=Math.round(v*scale);if(!(v>=0&&v<=255))throw Error(`Invalid ${format} color.`);return v};
@@ -434,29 +435,48 @@ const obj=(model,rgb=null)=>asText(writeOBJ(model,rgb)).trimEnd();
 function importOFF(data){
   const mesh=meshBuilder('OFF'),file=textReader(data,{comment:35});
   // Letters say what follows the place of a point: C a color, N a normal, ST a
-  // spot on a picture. Programs write them, and the numbers, in either order.
+  // spot on a picture.
   const header=file.next()?file.word():'',kind=/^((?:ST|C|N)*)OFF$/.exec(header);
   if(!kind)throw Error('Expected an ASCII OFF file.');
-  const spots=kind[1].includes('ST'),letters=kind[1].replace('ST',''),colored=letters.includes('C'),facing=letters.includes('N'),unit=at=>Math.abs(Math.hypot(rgb[at],rgb[at+1],rgb[at+2])-1)<.01;
+  const spots=kind[1].includes('ST')?2:0,letters=kind[1].replace('ST',''),colored=letters.includes('C'),facing=letters.includes('N')?3:0;
   if(file.ended()&&!file.next())throw Error('Missing OFF counts.');
   const points=file.number(),polygons=file.number();file.number();
   if(!(Number.isInteger(points)&&Number.isInteger(polygons)&&points>=3&&polygons>=1&&file.ended())||points>MAX_POINTS||polygons>MAX_TRIANGLES)throw Error('Invalid or oversized OFF counts.');
-  const ids=[],rgb=[];
+  const ids=[],row=[],kept=growing(Float32Array,colored?4096:0);
+  let width=0;
   for(let i=0;i<points;i++){
     const where=' '+(i+1);
     if(!file.next())throw Error('Missing OFF vertex'+where+'.');
     mesh.point(file.number(),file.number(),file.number(),where);
     if(kind[1]){
-      rgb.length=0;while(!file.ended())rgb.push(file.number());
-      if(spots)rgb.length=Math.max(0,rgb.length-2);
-      // Whichever end holds a unit vector is the normal.
-      if(facing)rgb.splice(colored&&unit(rgb.length-3)&&!unit(0)?rgb.length-3:0,3);
+      row.length=0;while(!file.ended())row.push(file.number());
+      row.length=Math.max(0,row.length-spots);
       if(colored){
-        if(rgb.length<3)throw Error('Missing OFF color at vertex'+where+'.');
-        mesh.color(rgb[0],rgb[1],rgb[2],rgb.every(v=>v<=1)&&rgb.some(v=>v%1)?255:1);
+        width||=Math.max(row.length,facing+3);
+        if(row.length<width)throw Error('Missing OFF color at vertex'+where+'.');
+        if(row.length>width)throw Error('Unexpected data at OFF vertex'+where+'.');
+        kept.append(row);
       }
     }
     if(!file.ended())throw Error('Unexpected data at OFF vertex'+where+'.');
+  }
+  if(colored){
+    // MeshLab writes the color before the normal, others after it. The whole
+    // file decides: a color is never negative, and a normal is usually 1 long.
+    const data=kept.data,misfit=(color,normal)=>{
+      let bad=0;
+      for(let i=0;i<kept.length;i+=width){
+        let low=0,high=0,split=0;
+        for(let k=i+color;k<i+color+width-facing;k++){low=Math.min(low,data[k]);high=Math.max(high,data[k]);split+=data[k]%1!==0}
+        if(low<0||high>255)bad+=1e7;
+        if(split&&high>1)bad++;
+        if(Math.abs(Math.hypot(data[i+normal],data[i+normal+1],data[i+normal+2])-1)>.01)bad++;
+      }
+      return bad;
+    },at=facing&&misfit(3,0)<=misfit(0,width-3)?3:0;
+    // Full brightness is 1 in some files and 255 in others.
+    let peak=0;for(let i=at;i<kept.length;i+=width)peak=Math.max(peak,data[i],data[i+1],data[i+2]);
+    for(let i=0;i<points;i++)mesh.color(data[i*width+at],data[i*width+at+1],data[i*width+at+2],peak<=1?255:1,i);
   }
   for(let i=0;i<polygons;i++){
     const where=' at face '+(i+1);
