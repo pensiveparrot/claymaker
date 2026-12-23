@@ -3,6 +3,8 @@ protocol: PASS
 browsers: PASS
 camera: PASS
     Three looks, six-sided turntable from one pose, picks on every side.
+lens: PASS
+    Four lenses, each its own picture. A pick lands on the spot the lens shows, within 1.2% of a radius.
 surface: PASS
     Two overlapping solids fused into one skin of 26,604 triangles, then reduced to 1,000.
 strokes: PASS
@@ -34,4 +36,4 @@ sheet: PASS
 dancer: PASS
     Ink Dancer frame 86, pixel (1266,300): part 201 joint 13 RGB [138, 130, 128] -> [31, 103, 184]
     Bristles: 751 changed points, 4648 before-image bytes vs 9966600 for full snapshots
-PASS: 16 scenarios over stdio, 155 bad requests refused with a reason
+PASS: 17 scenarios over stdio, 156 bad requests refused with a reason

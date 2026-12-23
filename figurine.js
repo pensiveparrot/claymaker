@@ -562,7 +562,8 @@ function inkFigurine({detail=1}={}){
 
   // ---- Stand and ink ----
   const top=P(238,450.8,24)[1],middleX=P(229,0,0)[0];
-  kit.add(lathe([[0,-22],[60,-22],[119,-22],[122.6,-21.4],[124.8,-19.4],[125.6,-16.6],[125.6,-11],[125.6,-4.2],[124.8,-1.6],[122.8,-.3],[120,0],[112,0],[60,0],[0,0]].map(([a,b])=>[a*px,b*px]),[middleX,top,0],[0,1,0],128),{name:'Stand',finish:'Matte',bind:stand,color:q=>blend(tone.violet,[92,76,142],ease(top-S(1),top-S(6),q[1]))});
+  // A thin disc: 13 of the photo's pixels, as its rim shows there.
+  kit.add(lathe([[0,-13],[60,-13],[119,-13],[122.6,-12.4],[124.8,-10.6],[125.6,-8.2],[125.6,-6.4],[125.6,-4.2],[124.8,-1.6],[122.8,-.3],[120,0],[112,0],[60,0],[0,0]].map(([a,b])=>[a*px,b*px]),[middleX,top,0],[0,1,0],128),{name:'Stand',finish:'Matte',bind:stand,color:q=>blend(tone.violet,[92,76,142],ease(top-S(1),top-S(6),q[1]))});
   // Brush strokes frozen in clear resin, thick at the turn, dry at the tips.
   const inkTrail=(name,rows,joint)=>{
     const path=rows.map(([x,y,z,w,h])=>[...P(x,y,z),S(w),S(h)]);
@@ -580,7 +581,8 @@ function inkFigurine({detail=1}={}){
 
   // ---- Performances ----
   const model=kit.build('Ink figurine'),base=model.levels[0],rig=base.rig,layers=base.layers;
-  base.look='Anime';base.view=[0,FIGURE_TILT];
+  // She opens the way the reference was photographed: inked, through a lens, from a little above.
+  base.look='Anime';base.lens='Normal';base.view=[0,FIGURE_TILT];
   const id=name=>{const i=rig.joints.findIndex(j=>j[0]===name);if(i<0)throw Error('No joint '+name);return i};
   const axes={x:0,y:1,z:2},layer=name=>layers.findIndex(l=>l.name===name);
   const act=(name,moves)=>{for(const [axis,keys] of Object.entries(moves)){const {track,at}=axisTrack(rig,id(name),axes[axis],true);setTrack(track,at,keys,'Flow')}};
