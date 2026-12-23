@@ -33,6 +33,7 @@ function commandList(){
   }
   for(const {name,run} of pluginCommands)add(name,'Plugin',run);
   add('Plugins','Setting',openPlugins);
+  add('Add a file to this sculpt','File',()=>{adding=true;$('file').click()});
   for(const el of document.querySelectorAll('#accessDialog label')){
     const field=el.control;if(!field)continue;
     add(label(el).replace(/\s*\d+.*$/,''),'Setting',()=>{$('preferences').click();field.focus();field.scrollIntoView({block:'center'})});

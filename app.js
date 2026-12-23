@@ -60,6 +60,8 @@ const regionActive=()=>brush==='Mask'&&maskShape!=='Brush'&&!preview;
 const past=[],future=[],pins=[];
 let currentEdit='Starting sphere';
 let light,finish,snapshotName=null;
+// Studio takes up to four light samples per frame, fewer when frames run late.
+let effort=4,lastFrame=0;
 function draw(){
   if(queued) return;
   queued=true;
@@ -68,7 +70,9 @@ function draw(){
     if(preview?.transform) positionAxes();
     const w=canvas.clientWidth,h=canvas.clientHeight;
     // A saved picture waits for every Studio sample. The screen refines.
-    renderModel(rotation,[2*scale/w,2*scale/h,2*panX/w,-2*panY/h],true,snapshotName?STUDIO_SAMPLES:4);
+    const now=performance.now(),gap=now-lastFrame;lastFrame=now;
+    if(gap<400)effort=Math.max(1,Math.min(4,effort+(gap>40?-1:gap<20?1:0)));
+    renderModel(rotation,[2*scale/w,2*scale/h,2*panX/w,-2*panY/h],true,snapshotName?STUDIO_SAMPLES:effort);
     if(look==='Studio'&&studioCount<STUDIO_SAMPLES)draw();
     if(!drag&&!preview){window.recovery?.capture();warmUp()}
     // Read the drawing buffer before WebGL discards it after compositing.
@@ -556,6 +560,7 @@ function openExample(make){
   notify(name+' · '+(scene.levels[0].rig?'Choose Animate to pose the figure.':'Undo to return to your sculpt.'));
 }
 $('figurineExample').onclick=()=>openExample(inkFigurine);
+$('stormExample').onclick=()=>openExample(inkStorm);
 $('atelierExample').onclick=()=>openExample(()=>inkDancer(true,false,true));
 $('bowExample').onclick=()=>openExample(atelierBow);
 $('turnExample').onclick=()=>openExample(atelierTurn);
@@ -1383,6 +1388,7 @@ importDialog.onsubmit=e=>{
     const data=sewnImport&&$('joinPoints').checked?sewnImport:pendingImport;
     if(!$('keepColors').checked)data.paint.fill(0);
     delete data.owners;
+    if($('keepBoth').checked&&!$('bothOption').hidden){addSculpt(data);return}
     replace(data,'Import · '+data.levels[0].name);notify('Mesh imported · '+mesh.levels[0].name);
   }
 };
@@ -1398,11 +1404,22 @@ function reviewImport(data,format='obj'){
   $('colorOption').hidden=!data.paint.some(Boolean);$('keepColors').checked=true;
   $('joinOption').hidden=!joined;$('joinPoints').checked=!!seams&&!data.own;$('joinCount').textContent=joined.toLocaleString();
   $('joinPoints').onchange=()=>{$('vertexCount').value=(joined&&$('joinPoints').checked?model:data).mask.length.toLocaleString()};
+  $('bothOption').hidden=!past.length;$('keepBoth').checked=adding;adding=false;
   $('importName').textContent=data.levels[0].name+'.'+format;
   $('joinPoints').onchange();
   $('triangleCount').value=(data.faces.length/3).toLocaleString();
   importDialog.showModal();
 }
+// Another sculpt joins the one on screen, as one undo step.
+let adding=false;
+function addSculpt(data){
+  const name=data.levels[0].name||'Sculpt';
+  try{
+    const scene=combine(finest(),data);
+    leaveSolo();checkpoint('Add · '+name);past.at(-1).seen=seenNow();install(scene);frame();notify(`Added · ${name}. Both keep their parts${scene.levels[0].rig?', joints and clips':''}.`);
+  }catch(error){notify(error.message,true)}
+}
+$('file').oncancel=()=>{adding=false};
 const extension=name=>name.split('.').pop().toLowerCase();
 const formatFor=name=>Object.keys(MODEL_FORMATS).find(key=>key!=='clay'&&MODEL_FORMATS[key].read&&(key===extension(name)||MODEL_FORMATS[key].also?.includes(extension(name))));
 const isProject=name=>/\.clay(\.obj)?$/i.test(name);
@@ -1433,7 +1450,11 @@ async function openModel(file,others=[]){
     }
     const recipe=isRecipe(bytes),name=recipe&&data.levels[0].name!=='Recipe'?data.levels[0].name:file.name.replace(/(\.clay|\.recipe)?\.[^.]+$/i,'')||'Sculpt';
     data.levels[0].name=name;
-    if(own){replace(data,'Open · '+name);notify(`${recipe?'Built from the recipe':'Opened'} · ${name}`)}
+    if(own&&adding){adding=false;addSculpt(data)}
+    else if(own){
+      const both=past.length?{label:'Keep both',run(){if(mesh===data||currentEdit==='Open · '+name){$('undo').click();addSculpt(data)}}}:null;
+      replace(data,'Open · '+name);notify(`${recipe?'Built from the recipe':'Opened'} · ${name}`,false,both);
+    }
     else reviewImport(data,format);
   }catch(error){notify(error.message,true)}
   finally{loading=false}

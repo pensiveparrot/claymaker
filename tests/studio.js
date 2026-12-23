@@ -65,6 +65,29 @@
     // A recovered draft keeps everything a project keeps.
     const draft=draftRecord(mesh,'id'),restored=restoreDraft(structuredClone(draft));
     check(encode(restored)===encode(mesh),'draft keeps rig, clips, layers, names, finishes and look');
-    document.documentElement.dataset.studio=checks+' checks';document.title='PASS';
+    // Playback poses on the graphics card. It must draw what the exact pose draws.
+    const whole=()=>{const c=new Uint8Array(4*canvas.width*canvas.height);gl.readPixels(0,0,canvas.width,canvas.height,gl.RGBA,gl.UNSIGNED_BYTE,c);return c};
+    const differ=(a,b)=>{let far=0,solid=0;for(let i=0;i<a.length;i+=4){if(a[i+3]||b[i+3])solid++;if(Math.abs(a[i]-b[i])+Math.abs(a[i+1]-b[i+1])+Math.abs(a[i+2]-b[i+2])>60)far++}return far/solid};
+    const actor=mesh.levels[0],resting=mesh.p.slice(),lit=n.slice(),out=mesh.p.slice(),facing=n.slice(),empty=mesh;let widest=0,parted=0;
+    for(const [style,clip,f] of [['Clay','Flourish',52],['Anime','Flourish',38],['Clay','Idle',103]]){
+      if(actor.rig.clip!==clip)switchClip(actor.rig,actor.layers,0);const pulses=activePulses(mesh);
+      const bones=poseRig(actor.rig,f,resting,out,lit,facing,mesh.faces,pulses);
+      look=style;mesh={...empty,p:out};const kept=n;n=facing;dirty|=GEOMETRY;pendingRanges=null;paint();const exact=whole(),box=structuredClone(modelBounds());n=kept;mesh=empty;
+      check(beginPlayback(actor.rig,resting,lit,pulses),'playback is available');const world=playbackFrame(f);check(world.every((m,i)=>m.every((x,k)=>near(x,bones[i][k],1e-6))),'the same bones');
+      paint();const quick=whole(),share=differ(exact,quick);widest=Math.max(widest,share);check(share<.012,`${style} ${clip} ${f}: ${(100*share).toFixed(2)}% of the figure differs`);
+      check(modelBounds().lo.every((x,k)=>x<=box.lo[k]+1e-5)&&modelBounds().hi.every((x,k)=>x>=box.hi[k]-1e-5),'shadows reach every pose');
+      paint();playbackFrame(f+9);paint();parted=Math.max(parted,differ(quick,whole()));endPlayback();dirty|=GEOMETRY;pendingRanges=null;paint();check(gl.getError()===0,'no graphics errors');
+    }
+    check(parted>.03,'later frames look different');
+    // Moving frames borrow shadows from a coarser level and draw clear parts once.
+    if(actor.rig.clip!=='Idle')switchClip(actor.rig,actor.layers,0);
+    install(subdivide(mesh));const all=mesh.faces.length,cage=mesh.levels[0].faces.length,plain=gl.drawElements;let drawn=0,calls=0;gl.drawElements=function(mode,amount,...rest){drawn+=amount;calls++;return plain.call(gl,mode,amount,...rest)};
+    try{
+      const spent=(style,samples)=>{chooseLook(style,false);yaw+=.01;camera();drawn=0;paint(samples);const moving=drawn;drawn=0;paint(samples);return [moving,drawn]};
+      const [turn,rest]=spent('Studio',1);check(turn<=all+2*cage+.05*all&&rest>=3*all,`Studio in motion draws ${(turn/all).toFixed(2)} x the model, at rest ${(rest/all).toFixed(2)} x`);
+      const [spin,still]=spent('Anime');check(spin<=2*all+cage+.05*all&&still>=3*all,`Anime in motion draws ${(spin/all).toFixed(2)} x, at rest ${(still/all).toFixed(2)} x`);
+      const [,once]=spent('Clay');check(once===all,'Clay draws it once');
+    }finally{gl.drawElements=plain}
+    document.documentElement.dataset.studio=`${checks} checks / playback on the graphics card differs from the exact pose in ${(100*widest).toFixed(2)}% of the figure`;document.title='PASS';
   }catch(error){document.title='FAIL: '+error.message+' '+(error.stack||'').split('\n').slice(1,3).join(' ')}
 })();

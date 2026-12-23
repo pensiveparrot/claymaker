@@ -141,6 +141,10 @@
     if(layerMenu.length)pulseKeyFields(frame);
     time.style.setProperty('--progress',frame/1.2+'%');
     $('frameValue').value=frame+' / 120';time.setAttribute('aria-valuetext',frame+' of 120');
+    if(request!==null&&(playback.on||beginPlayback(rig,preview.original.p,restNormals,preview.pulses))){
+      matrices=playbackFrame(frame);if(preview.tracking)track();updateOverlay();draw();return;
+    }
+    endPlayback();
     matrices=poseRig(rig,frame,preview.original.positions,mesh.positions,restNormals,n,mesh.faces,preview.pulses);
     if(preview.tracking)track();
     updateOverlay();
@@ -148,6 +152,8 @@
   }
   function pause(){
     cancelAnimationFrame(request);request=null;play.textContent='Play';play.setAttribute('aria-pressed','false');
+    // The exact pose of this frame, for every tool that touches the points.
+    if(playback.on)show();
   }
   play.onclick=()=>{
     if(request!==null){pause();return}

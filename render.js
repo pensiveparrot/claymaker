@@ -22,7 +22,9 @@ function makeProgram(vertex,fragment){
   }
   gl.linkProgram(program);
   if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
-  const places=new Map();
+  const places=new Map(),bones=gl.getUniformLocation(program,'bones');
+  // Its own unit: two kinds of texture must never share one.
+  if(bones){gl.useProgram(program);gl.uniform1i(bones,7)}
   return {program,at(name){
     if(!places.has(name))places.set(name,gl.getUniformLocation(program,name));
     return places.get(name);
@@ -35,18 +37,36 @@ layout(location=1) in vec3 normal;
 layout(location=2) in float mask;
 layout(location=3) in vec4 paint;
 layout(location=4) in uint kind;
+layout(location=5) in uvec2 held;
 uniform mat3 rotation;
 uniform vec4 viewport;
 uniform bool showMask;
+uniform bool posed;
+uniform sampler2D bones;
+vec3 at,facing;
+// During playback the joints move each point here, on the graphics card: by
+// its own joint, softened toward the joint before it.
+void stand(){
+  at=position;facing=normal;
+  if(!posed)return;
+  int j=int(held.x);float w=float(held.y)/65535.;
+  vec4 a=texelFetch(bones,ivec2(0,j),0),b=texelFetch(bones,ivec2(1,j),0),c=texelFetch(bones,ivec2(2,j),0);
+  if(w<1.){
+    int k=int(texelFetch(bones,ivec2(3,j),0).x);
+    a=mix(texelFetch(bones,ivec2(0,k),0),a,w);b=mix(texelFetch(bones,ivec2(1,k),0),b,w);c=mix(texelFetch(bones,ivec2(2,k),0),c,w);
+  }
+  vec4 q=vec4(position,1.);at=vec3(dot(a,q),dot(b,q),dot(c,q));facing=vec3(dot(a.xyz,normal),dot(b.xyz,normal),dot(c.xyz,normal));
+}
 `;
 const clayProgram=makeProgram(vertexInputs+`
 out vec4 pigment;
 out vec3 N;
 out float masked;
 void main(){
-  vec3 p=rotation*position;
+  stand();
+  vec3 p=rotation*at;
   gl_Position=vec4(p.xy*viewport.xy+viewport.zw,-p.z/100.0,1.0);
-  N=rotation*normal;
+  N=rotation*facing;
   masked=showMask?mask:0.;
   pigment=paint;
 }`,`
@@ -77,9 +97,10 @@ out float masked;
 flat out uint K;
 uniform vec2 jitter;
 void main(){
-  P=rotation*position;
+  stand();
+  P=rotation*at;
   gl_Position=vec4(P.xy*viewport.xy+viewport.zw+jitter,-P.z/100.0,1.0);
-  N=rotation*normal;K=kind;
+  N=rotation*facing;K=kind;
   masked=showMask?mask:0.;
   pigment=paint;
 }`;
@@ -113,7 +134,8 @@ out vec4 pigment;
 flat out uint K;
 uniform vec2 stroke;
 void main(){
-  vec3 p=rotation*position,m=rotation*normal;
+  stand();
+  vec3 p=rotation*at,m=rotation*facing;
   gl_Position=vec4(p.xy*viewport.xy+viewport.zw,-p.z/100.0+.00001,1.0);
   gl_Position.xy+=normalize(m.xy+vec2(1e-5,0))*stroke*(kind==4u||kind==5u?.8:1.);
   pigment=paint;K=kind;
@@ -230,7 +252,8 @@ uniform mat3 lamp;
 uniform vec4 lampFit;
 flat out uint K;
 void main(){
-  vec3 q=(lamp*(rotation*position)-lampFit.xyz)*lampFit.w;
+  stand();
+  vec3 q=(lamp*(rotation*at)-lampFit.xyz)*lampFit.w;
   gl_Position=vec4(q.xy,-q.z,1.);K=kind;
 }`,`
 precision highp float;precision highp int;
@@ -298,6 +321,8 @@ const buffers=[3,3,1,4].map((size,i)=>{
 });
 const triangles=gl.createBuffer(),edges=gl.createBuffer(),finishBuffer=gl.createBuffer();
 gl.bindBuffer(gl.ARRAY_BUFFER,finishBuffer);gl.vertexAttribIPointer(4,1,gl.UNSIGNED_BYTE,0,0);
+// Whole-number inputs need whole-number defaults while their lists are off.
+gl.vertexAttribI4ui(4,0,0,0,0);gl.vertexAttribI4ui(5,0,65535,0,0);
 gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
 let wire=false,edgeSource=null;
 function drawWire(faces){
@@ -316,6 +341,31 @@ function drawWire(faces){
   gl.uniform3f(uniform('clay'),.1,.09,.08);
   gl.drawElements(gl.LINES,faces.length*2,gl.UNSIGNED_INT,0);
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
+}
+// Clear parts are drawn a second time, over the rest. Keep their triangles in
+// a short list of their own instead of sending the whole model twice.
+const clearLists=new WeakMap();
+function clearList(faces){
+  const list=mesh.levels[0].finishes,known=clearLists.get(faces);
+  if(known?.finishes===list)return known;
+  const {labels}=meshIslands(mesh),glass=list.map(f=>f==='Glass'),out=growing(Uint32Array,3072);
+  for(let i=0;i<faces.length;i+=3)if(glass[labels[faces[i]]])out.add(faces[i],faces[i+1],faces[i+2]);
+  const entry=known??{buffer:gl.createBuffer()};entry.finishes=list;entry.count=out.length;
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,entry.buffer);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,out.done(),gl.STATIC_DRAW);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
+  clearLists.set(faces,entry);return entry;
+}
+// While something moves, shadows may come from a coarser level: its triangles
+// use the same points, so nothing needs to be uploaded or kept in step.
+const shadowBuffers=new WeakMap();
+function roughFaces(faces){
+  if(faces!==mesh.faces)return faces;
+  for(const level of mesh.levels.slice(0,mesh.level))if(level.faces.length>=120000||level===mesh.levels[mesh.level-1])return level.faces;
+  return faces;
+}
+function withFaces(faces,main,draw){
+  if(faces===main){draw(faces.length);return}
+  if(!shadowBuffers.has(faces)){const b=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,b);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,faces,gl.STATIC_DRAW);shadowBuffers.set(faces,b)}
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,shadowBuffers.get(faces));draw(faces.length);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
 }
 // One byte per point, rebuilt only when the topology or a finish changes.
 let finishKey=[],hasGlass=false;
@@ -352,7 +402,7 @@ function shadowMap(size){
   return {texture,target,size,basis:new Float32Array(9),fit:new Float32Array(4)};
 }
 const lamps3={};
-function cast(name,size,direction,matrix,faces){
+function cast(name,size,direction,matrix,faces,main=faces){
   const map=lamps3[name]??=shadowMap(size),{center:[x,y,z],radius}=modelBounds();
   const l=Math.hypot(...direction),t=direction.map(v=>v/l);
   const u=Math.abs(t[1])<.95?[t[2],0,-t[0]]:[1,0,0],q=u[0]*t[0]+u[1]*t[1]+u[2]*t[2];
@@ -365,8 +415,8 @@ function cast(name,size,direction,matrix,faces){
   const {program,at}=programFor('depth');
   gl.useProgram(program);gl.bindFramebuffer(gl.FRAMEBUFFER,map.target);gl.viewport(0,0,map.size,map.size);
   gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.CULL_FACE);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,3);
-  gl.uniformMatrix3fv(at('rotation'),false,matrix);gl.uniformMatrix3fv(at('lamp'),false,map.basis);gl.uniform4fv(at('lampFit'),map.fit);
-  gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_INT,0);
+  gl.uniformMatrix3fv(at('rotation'),false,matrix);gl.uniformMatrix3fv(at('lamp'),false,map.basis);gl.uniform4fv(at('lampFit'),map.fit);gl.uniform1i(at('posed'),Number(playback.on));
+  withFaces(faces,main,length=>gl.drawElements(gl.TRIANGLES,length,gl.UNSIGNED_INT,0));
   gl.disable(gl.POLYGON_OFFSET_FILL);gl.enable(gl.CULL_FACE);
   return map;
 }
@@ -378,7 +428,7 @@ function bindMap({at},name,map,unit){
 }
 function surfaceUniforms({program,at},matrix,viewport,overlays,sun=light){
   gl.useProgram(program);
-  gl.uniform4fv(at('viewport'),viewport);
+  gl.uniform4fv(at('viewport'),viewport);gl.uniform1i(at('posed'),Number(playback.on));
   gl.uniformMatrix3fv(at('rotation'),false,matrix);
   gl.uniform1i(at('showMask'),overlays&&(maskVisible||!!preview?.highlight));
   gl.uniform3fv(at('clay'),clay);
@@ -391,8 +441,9 @@ function drawLit(kit,faces){
   gl.uniform1i(kit.at('layer'),0);
   gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_INT,0);
   if(!hasGlass)return;
+  const {buffer,count}=clearList(faces);
   gl.uniform1i(kit.at('layer'),1);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
-  gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_INT,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,buffer);gl.drawElements(gl.TRIANGLES,count,gl.UNSIGNED_INT,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
   gl.depthMask(true);gl.disable(gl.BLEND);
 }
 function drawFloor(matrix,viewport,sun,dome,tone,shift=[0,0]){
@@ -406,14 +457,18 @@ function drawFloor(matrix,viewport,sun,dome,tone,shift=[0,0]){
   gl.enable(gl.CULL_FACE);gl.depthMask(true);gl.disable(gl.BLEND);
 }
 // Outline width follows the model's size on screen, within readable limits.
-function drawAnime(matrix,viewport,overlays,faces){
-  const sun=cast('sun',2048,light,matrix,faces);
+let animeKey='';
+function drawAnime(matrix,viewport,overlays,faces,exact){
+  // A frame that differs from the last one is in motion. The next one rests.
+  const key=[geometryVersion,...matrix,...viewport,...light].join(),rough=exact||key===animeKey?faces:roughFaces(faces);animeKey=key;
+  if(rough!==faces)draw();
+  const sun=cast('sun',2048,light,matrix,rough,faces);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height);
   gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
   drawFloor(matrix,viewport,sun,null,[.42,0,0,0]);
   const line=programFor('outline'),unit=viewport[1]*canvas.height/2;
   const width=Math.min(3.2,Math.max(.7,unit*.0028));
-  gl.useProgram(line.program);
+  gl.useProgram(line.program);gl.uniform1i(line.at('posed'),Number(playback.on));
   gl.uniform4fv(line.at('viewport'),viewport);gl.uniformMatrix3fv(line.at('rotation'),false,matrix);
   gl.uniform3fv(line.at('clay'),clay);gl.uniform2f(line.at('stroke'),2*width/canvas.width,2*width/canvas.height);
   gl.cullFace(gl.FRONT);gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_INT,0);gl.cullFace(gl.BACK);
@@ -454,15 +509,15 @@ function drawStudio(matrix,viewport,overlays,faces,count){
     studioKey=key;studioCount=0;
     gl.bindFramebuffer(gl.FRAMEBUFFER,total.target);gl.clear(gl.COLOR_BUFFER_BIT);
   }
-  const kit=programFor('studio'),end=Math.min(STUDIO_SAMPLES,studioCount+count),up=[matrix[3],matrix[4],matrix[5]];
+  const kit=programFor('studio'),fresh=!studioCount&&count<STUDIO_SAMPLES,rough=fresh?roughFaces(faces):faces,end=Math.min(STUDIO_SAMPLES,studioCount+count),up=[matrix[3],matrix[4],matrix[5]];
   for(;studioCount<end;studioCount++){
     // Low-discrepancy sequences keep partial averages usable immediately.
     const i=studioCount+.5,a=i*2.399963,r=Math.sqrt(i/STUDIO_SAMPLES)*.11;
     const spin=(i*.7548777)%1*2*Math.PI,height2=1-1.12*((i*.5698403)%1),ring=Math.sqrt(Math.max(0,1-height2*height2));
     const world=[ring*Math.cos(spin),height2,ring*Math.sin(spin)];
     const sky=[0,1,2].map(k=>matrix[k]*world[0]+matrix[k+3]*world[1]+matrix[k+6]*world[2]);
-    const sun=cast('sun',2048,[light[0]+r*Math.cos(a),light[1]+r*Math.sin(a),light[2]],matrix,faces);
-    const dome=cast('dome',1024,sky,matrix,faces);
+    const sun=cast('sun',2048,[light[0]+r*Math.cos(a),light[1]+r*Math.sin(a),light[2]],matrix,rough,faces);
+    const dome=cast('dome',1024,sky,matrix,rough,faces);
     const shift=[((i*.8191725)%1-.5)*2/width,((i*.6710436)%1-.5)*2/height];
     gl.bindFramebuffer(gl.FRAMEBUFFER,frame.target);gl.viewport(0,0,width,height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
     drawFloor(matrix,viewport,sun,dome,[.62,0,0,.55],shift);
@@ -491,13 +546,75 @@ function uploadAttributes(){
     });dirty=0;pendingRanges=null;pendingAttributes.length=0;
   }
 }
+// ---- Playback -------------------------------------------------------------
+// The graphics card holds the resting points and moves them by their joints,
+// so a clip plays at the speed of drawing. Pausing brings back the exact pose
+// with rebuilt normals, which every tool and export uses.
+const playback={on:false,key:[],buffer:gl.createBuffer(),bones:null,boxes:null,rest:null,pulses:null,moved:null,weights:[]};
+function beginPlayback(rig,rest,normals,pulses){
+  const count=rest.length/3,runs=activeRuns(rig.runs,count);
+  if(rig.joints.length>256||gl.getParameter(gl.MAX_VERTEX_TEXTURE_IMAGE_UNITS)<8)return false;
+  const key=[rest,rig.runs,rig.parentWeights,JSON.stringify([rig.hinges,rig.joints.map(j=>j.slice(1,4))])];
+  if(playback.key.length!==key.length||key.some((v,i)=>v!==playback.key[i])){
+    // Which joint holds each point, how firmly, and how far its points reach.
+    const held=new Uint16Array(2*count),boxes=rig.joints.map(()=>[Infinity,Infinity,Infinity,-Infinity,-Infinity,-Infinity]);let v=0;
+    for(const [end,id] of runs){
+      const joint=rig.joints[id],hinge=rig.hinges?.[id],soft=hinge?.[2],box=boxes[id];
+      for(;v<end;v++){
+        held[2*v]=id;held[2*v+1]=soft?Math.round(65535*hingeWeight(rest,3*v,joint,hinge,rig.parentWeights)):65535;
+        for(let k=0;k<3;k++){const x=rest[3*v+k];if(x<box[k])box[k]=x;if(x>box[3+k])box[3+k]=x}
+      }
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER,playback.buffer);gl.bufferData(gl.ARRAY_BUFFER,held,gl.STATIC_DRAW);
+    playback.key=key;playback.boxes=boxes;
+  }
+  playback.bones??=gl.createTexture();
+  gl.bindBuffer(gl.ARRAY_BUFFER,playback.buffer);gl.vertexAttribIPointer(5,2,gl.UNSIGNED_SHORT,0,0);gl.enableVertexAttribArray(5);
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffers[0]);gl.bufferData(gl.ARRAY_BUFFER,rest,gl.DYNAMIC_DRAW);
+  gl.bindBuffer(gl.ARRAY_BUFFER,buffers[1]);gl.bufferData(gl.ARRAY_BUFFER,normals,gl.DYNAMIC_DRAW);
+  dirty&=~GEOMETRY;pendingRanges=null;
+  Object.assign(playback,{on:true,rig,rest,pulses,moved:pulses?rest.slice():null,weights:[]});return true;
+}
+function playbackFrame(frame){
+  const {rig,rest,pulses,moved,boxes}=playback,{world}=rigWorld(rig,frame),joints=rig.joints.length,data=new Float32Array(16*joints),lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  world.forEach((m,j)=>{data.set(m,16*j);data[16*j+12]=Math.max(0,rig.joints[j][1])});
+  gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,playback.bones);
+  gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA32F,4,joints,0,gl.RGBA,gl.FLOAT,data);
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);gl.activeTexture(gl.TEXTURE0);
+  // Shape keys move few points. Send only the stretch that changed.
+  if(pulses){
+    const now=pulses.map(({amount,pulse:[peak,target,start,end,keys]})=>(target-amount)*pulseWeight(peak,frame,start,end,keys)),changed=pulses.filter((_,i)=>now[i]!==(playback.weights[i]??0));
+    if(changed.length){
+      let first=rest.length,last=0;
+      const each=(delta,work)=>{for(let i=0;i<delta.length&&3*delta[i]<rest.length;i+=4)work(3*delta[i],i)};
+      for(const {delta} of changed)each(delta,j=>{moved[j]=rest[j];moved[j+1]=rest[j+1];moved[j+2]=rest[j+2];if(j<first)first=j;if(j>last)last=j});
+      pulses.forEach(({delta},i)=>{const w=now[i];if(w)each(delta,(j,at)=>{if(j>=first&&j<=last)for(let k=0;k<3;k++)moved[j+k]+=w*delta[at+1+k]})});
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffers[0]);gl.bufferSubData(gl.ARRAY_BUFFER,4*first,moved,first,last+3-first);
+    }
+    playback.weights=now;
+  }
+  // Room for the shadows: every joint's box, where it and its parent stand.
+  boxes.forEach((box,j)=>{
+    if(box[0]>box[3])return;
+    for(const m of rig.hinges?.[j][2]?[world[j],world[rig.joints[j][1]]]:[world[j]])for(let row=0;row<3;row++){
+      let low=m[4*row+3],high=low;for(let k=0;k<3;k++){const a=m[4*row+k]*box[k],b=m[4*row+k]*box[3+k];low+=Math.min(a,b);high+=Math.max(a,b)}
+      if(low<lo[row])lo[row]=low;if(high>hi[row])hi[row]=high;
+    }
+  });
+  boundsKey=++geometryVersion;bounds={lo,hi,center:lo.map((x,k)=>(x+hi[k])/2),radius:Math.max(.001,Math.hypot(...lo.map((x,k)=>hi[k]-x))/2)};
+  return world;
+}
+function endPlayback(){
+  if(!playback.on)return;
+  playback.on=false;gl.disableVertexAttribArray(5);dirty|=GEOMETRY;pendingRanges=null;
+}
 // `samples` only affects Studio: a few per frame on screen, all for a file.
 function renderModel(matrix,viewport,overlays,samples=STUDIO_SAMPLES){
   uploadAttributes();
   const faces=solo?.faces||mesh.faces;
   if(look!=='Clay'){
     uploadFinishes();
-    if(look==='Anime')drawAnime(matrix,viewport,overlays,faces);
+    if(look==='Anime')drawAnime(matrix,viewport,overlays,faces,samples>=STUDIO_SAMPLES&&!!snapshotName);
     else drawStudio(matrix,viewport,overlays,faces,samples);
     if(overlays&&wire){
       surfaceUniforms(clayProgram,matrix,viewport,false);

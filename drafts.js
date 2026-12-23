@@ -1,6 +1,6 @@
 'use strict';
 // Browser-local recovery. The smoke-test page never reads or writes real drafts.
-if(location.search==='?test') $('drafts').disabled=true;
+if(/^\?(test|live)$/.test(location.search)) $('drafts').disabled=true;
 else window.recovery=(()=>{
   const library=$('library'),list=$('draftList'),toggle=$('autosave');
   const ids=new WeakMap();

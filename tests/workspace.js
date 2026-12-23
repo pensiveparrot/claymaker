@@ -23,6 +23,10 @@
     $('newMesh').click();const builder=$('builder');check($('shapes').getBoundingClientRect().top<$('figurineExample').getBoundingClientRect().top,'shapes come first');
     check(!$('olderStudies').open&&!seen($('atelierExample'))&&$('olderStudies').contains($('kingfisherExample')),'older studies are folded');
     check(inside($('createMesh'))&&builder.scrollWidth<=builder.clientWidth,'create stays in view');$('cancelMesh').click();
+    // The storm opens like any example: both figures, both skeletons, both clips.
+    // Without its Studio light, which software rendering takes minutes to draw.
+    $('newMesh').click();openExample(()=>{const scene=inkStorm();scene.levels[0].look='Clay';return scene});const storm=mesh.levels[0];check(typeof $('stormExample').onclick==='function'&&storm.name==='Ink Storm'&&storm.rig.joints.length===71&&storm.rig.clips.length===1&&storm.partNames.includes('Dragon pearl')&&storm.partNames.includes('Left eye iris'),'Ink Storm opens');
+    const count=mesh.weights.length;check(16*count<MAX_POINTS+16&&16*count>.98*MAX_POINTS,'and fills the limit after two subdivisions: '+16*count);validateRig(storm.rig,count);check([...$('liveHint').querySelectorAll('a')][0].href.endsWith('index.html?live'),'the live test is one click away');$('undo').click();
     // Command search reaches buttons, brushes and panels by name.
     press('k',{ctrlKey:true});const box=$('commandDialog'),field=$('commandText'),list=$('commandList');
     check(box.open&&document.activeElement===field&&list.children.length>30,'Ctrl+K lists commands: '+list.children.length);
@@ -42,6 +46,13 @@
     paste('{"claymaker":"recipe","parts":[{"make":"blob"}]}');await until(()=>document.body.textContent.includes('recipe.parts[0].make: choose one of'));check(mesh.levels[0].name==='Pasted bell','a mistake is explained on screen');
     $('undo').click();check(mesh.levels[0].name!=='Pasted bell'&&look==='Clay'&&yaw===.4&&zoom===1.3,'undo brings back the last sculpt, its look and its camera');
     $('redo').click();check(mesh.levels[0].name==='Pasted bell'&&look==='Anime'&&yaw===0,'and redo the bell');$('undo').click();yaw=0;zoom=1;camera();
+    // A second sculpt may replace the first or join it. Both ways are one undo step.
+    const bell=(name,x)=>({claymaker:'recipe',name,parts:[{name,make:'lathe',at:[x,0,0],profile:[[0,1],[.2,.9],[.3,.3],[.45,0],[0,0]]}]}),steps=()=>past.length;
+    paste(JSON.stringify(bell('Low bell',0)));await until(()=>mesh.levels[0].name==='Low bell');const low=mesh.weights.length,then=steps();
+    paste(JSON.stringify(bell('High bell',2)));await until(()=>mesh.levels[0].name==='High bell');check(!$('noticeAction').hidden&&$('noticeAction').textContent==='Keep both','opening offers to keep both');
+    $('noticeAction').click();check(mesh.levels[0].partNames.join()==='Low bell,High bell'&&mesh.weights.length===2*low&&steps()===then+1,'both stand in one scene');$('undo').click();check(mesh.levels[0].name==='Low bell'&&mesh.weights.length===low,'undo parts them');
+    openFiles([new File(['v 5 0 0\nv 6 0 0\nv 5 1 0\nf 1 2 3'],'Chip.obj')]);await until(()=>$('importDialog').open);check(seen($('bothOption'))&&!$('keepBoth').checked,'imports ask, and replace by default');$('keepBoth').click();$('confirmImport').click();
+    check(mesh.weights.length===low+3&&currentEdit==='Add · Chip','and can join as well');while(mesh.levels[0].name!=='Sculpt'&&past.length)$('undo').click();
     // Animate docks beside the model, keeps the view, and orbits freely.
     $('newMesh').click();$('figurineExample').click();yaw=.5;pitch=.1;camera();
     $('animate').click();const dialog=$('motion'),dock=dialog.getBoundingClientRect(),bar=$('timelineBar').getBoundingClientRect(),stage=canvas.getBoundingClientRect();

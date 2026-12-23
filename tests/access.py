@@ -2,13 +2,16 @@
 
     python tests/access.py [--verbose]
 
-The library is downloaded once per run and must match its pinned SHA-256.
+The library is downloaded once, kept in the temporary folder, and must match
+its pinned SHA-256 on every run.
 Nothing about the project is sent anywhere. Needs Playwright and Edge.
 """
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 from pathlib import Path
+import subprocess
 import sys
+import tempfile
 from urllib.request import urlopen
 from playwright.sync_api import sync_playwright
 
@@ -27,6 +30,7 @@ SCREENS += [
     ('Export', "$('exportMenu').click()", WIDE), ('Command search', "$('commands').click()", WIDE), ('Command search, no match', "$('commands').click();commandText.value='zzz';commandText.oninput()", WIDE),
     ('Input and access', "$('preferences').click()", WIDE), ('Drafts', "$('drafts').click()", WIDE), ('About', "$('about').click()", WIDE), ('Model sheet', "$('openSheet').click()", WIDE),
     ('Plugins, asking first', "ClayMaker.plugin({name:'Bells',about:'One bell',setup:clay=>clay.command('Ring',()=>{})});reviewPlugin(new File(['// Makes bells.'],'bells.js'))", WIDE), ('Plugins, phone', "openPlugins()", PHONE),
+    ('Import beside a sculpt', "checkpoint('Edit');reviewImport(importSTL(binarySTL(primitive('Box',1))),'stl')", WIDE),
     ('Import review', "reviewImport(importOBJ('v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nf 1 2 3'))", WIDE),
     ('Animate', "$('newMesh').click();$('figurineExample').click();$('animate').click();" + OPEN, WIDE),
     ('Animate, phone', "$('newMesh').click();$('figurineExample').click();$('animate').click();" + OPEN, PHONE),
@@ -58,9 +62,17 @@ def audit(screens, library):
 
 
 if __name__ == '__main__':
-    with urlopen(AXE[0], timeout=45) as response:
-        data = response.read()
+    kept = Path(tempfile.gettempdir())/'claymaker-fixtures'/AXE[1]
+    kept.parent.mkdir(exist_ok=True)
+    if not kept.exists():
+        try:
+            with urlopen(AXE[0], timeout=45) as response:
+                kept.write_bytes(response.read())
+        except OSError:  # Some networks let curl through, but not Python.
+            subprocess.run(['curl', '-fsSL', '--max-time', '60', '-o', str(kept), AXE[0]], check=True)
+    data = kept.read_bytes()
     if hashlib.sha256(data).hexdigest() != AXE[1]:
+        kept.unlink()
         sys.exit('Unexpected content: ' + AXE[0])
     groups = [SCREENS[i::4] for i in range(4)]
     with ThreadPoolExecutor(4) as pool:

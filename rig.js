@@ -41,7 +41,8 @@ function turnAbout(base,axis,degrees,pivot){
   }
   return m;
 }
-function skinPose(rig,frame,rest,out,restNormals,normalsOut,faces,bind,layers){
+// Where every joint stands at one frame. Still joints share their parent's row.
+function rigWorld(rig,frame){
   const world=[],identity=[1,0,0,0,0,1,0,0,0,0,1,0];
   let moving=false;
   for(const joint of rig.joints){
@@ -55,6 +56,10 @@ function skinPose(rig,frame,rest,out,restNormals,normalsOut,faces,bind,layers){
     if(m!==base)moving=true;
     world.push(m);
   }
+  return {world,moving};
+}
+function skinPose(rig,frame,rest,out,restNormals,normalsOut,faces,bind,layers){
+  const {world,moving}=rigWorld(rig,frame);
   if(!moving&&!layers){out.set(rest);normalsOut.set(restNormals);return world}
   let i=0,soft=false;
   for(const [end,id] of rig.runs){

@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Running</title>
-<script src="../mesh.js"></script><script src="../formats.js"></script><script src="../model.js"></script><script src="../glb.js"></script><script src="../glb-import.js"></script><script src="../rig.js"></script>
+<script src="../mesh.js"></script><script src="../formats.js"></script><script src="../model.js"></script><script src="../glb.js"></script><script src="../glb-import.js"></script><script src="../rig.js"></script><script src="../combine.js"></script>
 <script>
 'use strict';
 // Rig maths without the editor: 3-axis joints, seams, clips and chains.
@@ -54,6 +54,27 @@ try{
   for(const f of [0,11,30,77])for(const [i,j] of [[1,3],[2,4]]){
     const a=posed(model,ball,f).world[i],b=posed(model,stack,f).world[j];
     check(a.every((x,k)=>near(x,b[k],1e-9)),`ball joint matches stacked axes at ${f}`);
+  }
+  // Two sculpts in one scene. Each must move as if it were alone.
+  {
+    const one=kit(),two=kit(),a=one.levels[0],b=two.levels[0],n=one.weights.length,zero=new Float32Array(3*n);
+    a.rig.joints[1][5]=[[30,40]];a.rig.clip='Walk';b.rig.joints[1][5]=[[60,-25]];b.rig.turns=[null,[[0,0,[[30,15]]]],null];b.rig.clip='Walk';addClip(b.rig,b.layers,'Jump');b.rig.joints[2][5]=[[20,70]];switchClip(b.rig,b.layers,0);
+    a.source={center:[1,2,3],scale:2};b.source={center:[5,2,3],scale:.5};a.name='Left';b.partNames=meshIslands(two).groups.map((_,i)=>'Piece '+i);b.finishes=b.partNames.map(()=>'Metal');b.locks=b.partNames.map((_,i)=>i===0);
+    two.paint.set([9,8,7,255],0);two.weights[2]=.5;b.layers=[{name:'Puff',amount:0,delta:[0,1,0,0],pulse:[60,1]}];
+    const scene=combine(one,two),s=scene.levels[0];validateRig(s.rig,2*n);
+    check(scene.weights.length===2*n&&scene.faces.length===2*one.faces.length&&s.name==='Left'&&s.rig.joints.length===a.rig.joints.length+b.rig.joints.length,'both are in');
+    const world=(m,p,v)=>[0,1,2].map(k=>p[3*v+k]*m.scale+m.center[k]),play=(model,frame)=>{const p=new Float32Array(model.p.length),z=new Float32Array(model.p.length);poseRig(model.levels[0].rig,frame,model.p,p,z,z.slice(),model.faces,activePulses(model));return p};
+    const together=(clip,frame)=>{const both=play(scene,frame),l=play(one,frame),r=play(two,frame);let far=0;for(let v=0;v<n;v++)for(let k=0;k<3;k++){far=Math.max(far,Math.abs(world(s.source,both,v)[k]-world(a.source,l,v)[k]),Math.abs(world(s.source,both,n+v)[k]-world(b.source,r,v)[k]))}return far};
+    for(const f of [0,25,60,100])check(together('Walk',f)<2e-5,'clips of the same name play together at '+f);
+    check([s.rig.clip,...s.rig.clips.map(c=>c.name)].join()==='Walk,Jump','other clips stay: '+[s.rig.clip,...(s.rig.clips??[]).map(c=>c.name)]);
+    switchClip(s.rig,s.layers,0);switchClip(b.rig,b.layers,0);applyClip(a.rig,a.layers,{name:'Jump',motion:[],pulses:[]});check(together('Jump',40)<2e-5,'the first stands still in the clip of the second');
+    const m=b.partNames.length;check(s.partNames.length===s.finishes.length&&s.partNames.slice(-m).join()===b.partNames.join()&&s.finishes.slice(-m).every(f=>f==='Metal')&&s.finishes[0]===(a.finishes?.[0]??'Matte')&&s.locks.slice(-m).join()===b.locks.join()&&!s.locks.slice(0,-m).some(Boolean),'names, finishes and locks follow');
+    check(scene.paint[4*n]===9&&scene.weights[n+2]===.5&&s.layers[0].delta[0]===n&&near(s.layers[0].delta[1],.25),'paint, masks and layers too');
+    // A still sculpt beside a rigged one gets a joint of its own.
+    const still=singleLevel(one.p.slice(),new Float32Array(n),one.faces.slice());still.levels[0].name='Rock';const mixed=combine(still,two).levels[0].rig;validateRig(mixed,2*n);check(mixed.joints[0][0]==='Rock'&&mixed.runs[0].join()===n+',0','a still sculpt can join');
+    check(!combine(still,still).levels[0].rig,'two still ones need no joints');
+    const fine=combine(subdivide(still),still);check(fine.levels.length===1&&fine.weights.length>4*n,'levels are merged at the finest');
+    refuses(()=>combine(still,{...still,levels:[{...still.levels[0],source:{center:[1e6,0,0],scale:1}}]}),'too far apart is refused');
   }
   // Full turns, but nothing beyond half a revolution per key.
   const wide=structuredClone(rig);wide.joints[1][5]=[[40,170]];validateRig(wide,model.weights.length);check(near(jointAngle(wide.joints[1],40),170),'170 degrees');

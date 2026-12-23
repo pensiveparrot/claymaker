@@ -277,15 +277,16 @@ async function testFigure(){
     $('playDirection').value='bounce';$('playDirection').onchange();
     verify($('previewLoop').querySelector('summary').textContent.includes('Back and forth')&&$('playMotion').getAttribute('aria-describedby')==='loopStatus','loop mode visible and announced when collapsed');
     $('playMotion').click();
-    const frame32=mesh.p.slice();let blinkPose;
+    const frame32=mesh.p.slice();
+    // While it plays, the graphics card moves the points and these stay put.
     for(const [step,frame] of [[13,45],[33,65],[53,45],[66,32]]){
       replayTick(1001+step*1000/30);renderModel(rotation,[1,1,0,0],true);
-      gl.bindBuffer(gl.ARRAY_BUFFER,buffers[0]);gl.getBufferSubData(gl.ARRAY_BUFFER,0,turnGPU);
-      if(step===13)blinkPose=turnGPU.slice();
-      const expected=frame===45?blinkPose:frame===32?frame32:mesh.p;
-      verify(+$('timeline').value===frame&&turnGPU.every((x,i)=>x===expected[i]&&x===mesh.p[i]),'Full Turn round trip '+step);
+      verify(+$('timeline').value===frame&&playback.on&&mesh.p.every((x,i)=>x===frame32[i]),'Full Turn round trip '+step);
     }
-    $('playMotion').click();download=(name,data)=>exported=new Uint8Array(data);$('exportMotion').click();
+    replayTick(1001+13*1000/30);$('playMotion').click();renderModel(rotation,[1,1,0,0],true);
+    gl.bindBuffer(gl.ARRAY_BUFFER,buffers[0]);gl.getBufferSubData(gl.ARRAY_BUFFER,0,turnGPU);
+    verify(!playback.on&&+$('timeline').value===45&&mesh.p.some((x,i)=>x!==frame32[i])&&turnGPU.every((x,i)=>x===mesh.p[i]),'pausing brings the exact pose back to every tool');
+    download=(name,data)=>exported=new Uint8Array(data);$('exportMotion').click();
     const original=new Uint8Array(fullMotion);
     verify(exported?.length===original.length&&exported.every((x,i)=>x===original[i]),'bounce preview leaves exported clip unchanged');
   }finally{window.requestAnimationFrame=replayRAF;delete performance.now;download=originalDownload}

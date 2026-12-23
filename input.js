@@ -27,7 +27,7 @@ function applyInputOptions(save){
   $('spacingText').value=$('spacing').value+'% of radius';
   $('spacing').setAttribute('aria-valuetext',$('spacingText').value);
   $('spacing').style.setProperty('--progress',($('spacing').value-5)/55*100+'%');
-  if(!save||location.search==='?test')return;
+  if(!save||/^\?(test|live)$/.test(location.search))return;
   const prefs={};
   for(const id of inputOptions)prefs[id]=$(id).type==='checkbox'?$(id).checked:$(id).value;
   try{localStorage.setItem(settingsKey,JSON.stringify(prefs))}catch{notify('Settings apply to this tab only.')}

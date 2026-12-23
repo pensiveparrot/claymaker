@@ -10,7 +10,7 @@
 <a class="skipLink" href="#viewport">Skip to sculpting canvas</a>
 <header>
   <button id="about" aria-label="About ClayMaker" title="About ClayMaker"><b><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="currentColor" d="M16 1 30 9 23 13 16 9 9 13v7l7 4 14-8v8l-14 8L2 24V9z"/></svg>ClayMaker <small>ⓘ</small></b></button>
-  <button id="newMesh" title="Choose a base mesh">＋ New</button><button id="openFile" title="Open project, OBJ, GLB, glTF, OFF, PLY or STL · Ctrl+O">Open / Import</button>
+  <button id="newMesh" title="Choose a base mesh">＋ New</button><button id="openFile" title="Open a project, FBX, GLB, glTF, OBJ, PLY, STL or OFF · Ctrl+O">Open / Import</button>
   <input hidden type="file" id="file" accept=".clay,.obj,.fbx,.off,.stl,.ply,.glb,.gltf,.json,.bin,.mtl,image/png,image/jpeg,image/webp" multiple>
   <div class="history"><button id="undo" title="Undo · Ctrl+Z">↶ Undo</button><button id="redo" title="Redo · Ctrl+Y">↷ Redo</button></div>
   <button id="commands" title="Search every command · Ctrl+K" aria-haspopup="dialog" aria-keyshortcuts="Control+K">Search <kbd>Ctrl K</kbd></button>
@@ -84,6 +84,7 @@
     <div id="transformActions"><button id="cancelTransform" title="Escape">Cancel</button><button id="applyTransform" title="Enter">Apply</button></div>
   </aside>
   <aside id="builder" hidden aria-label="New sculpt">
+    <div id="builderBody">
     <div>
       <h2>New sculpt</h2>
       <div class="choices" id="shapes" role="group" aria-label="Base mesh">
@@ -93,8 +94,10 @@
         <button><svg viewBox="0 0 36 36"><rect x="9" y="2" width="18" height="32" rx="9"/><path d="M9 12q9 5 18 0M9 23q9 5 18 0"/></svg>Capsule</button>
         <button><svg viewBox="0 0 36 36"><ellipse cx="18" cy="18" rx="16" ry="11"/><ellipse cx="18" cy="18" rx="7" ry="4"/><path d="M11 19q7-4 14 0"/></svg>Torus</button>
       </div>
-      <h2>Example</h2>
+      <h2>Examples</h2>
       <button id="figurineExample" aria-describedby="figureHint"><strong>Ink figurine</strong><small>Rigged character · 47 joints · two clips</small></button>
+      <button id="stormExample" aria-describedby="figureHint"><strong>Ink Storm</strong><small>She and her dragon · 71 joints · two clips</small></button>
+      <p id="liveHint"><a href="index.html?live" target="_blank" rel="noopener">Watch the live test</a> push this scene to 4.2 million points.</p>
       <p id="figureHint">Opens at once and replaces this preview. Undo brings your sculpt back.</p>
       <p id="recipeHint">An AI chat can write a character as a <a href="guide.html#recipes" target="_blank" rel="noopener">recipe</a>. Copy it and press Ctrl+V here.</p>
       <details id="olderStudies"><summary>Older studies</summary>
@@ -117,6 +120,7 @@
     </div>
     <div><h2>Starting level</h2><div class="choices" id="startLevel" role="group" aria-label="Starting level"><button>Low</button><button>Mid</button><button>High</button></div>
       <p>Drag to orbit. You can undo creation to restore your current sculpt.</p>
+    </div>
     </div>
     <div id="builderActions"><button id="cancelMesh" title="Escape">Cancel</button><button id="createMesh">Create sculpt</button></div>
   </aside>
@@ -424,7 +428,7 @@
   <p>I haven’t tested ZBrush because I don’t support these companies. Try it out yourself and see!</p>
   <form method="dialog"><button>Back to sculpting</button></form>
 </dialog>
-<div id="dropHint" hidden><strong>Drop to open</strong>Project, OBJ, GLB, glTF, OFF, PLY or STL. Add .mtl, .bin and pictures in the same drop</div>
+<div id="dropHint" hidden><strong>Drop to open</strong>A project, FBX, GLB, glTF, OBJ, PLY, STL or OFF. Add .mtl, .bin and pictures in the same drop</div>
 <div id="notice" hidden><span id="noticeText" role="status"></span><button id="noticeAction" hidden></button></div>
 <dialog id="importDialog" aria-labelledby="importTitle">
   <h2 id="importFormat">Wavefront OBJ</h2>
@@ -433,6 +437,7 @@
   <div id="summary"><span><output id="vertexCount"></output>Vertices</span><span><output id="triangleCount"></output>Triangles</span></div>
   <label id="colorOption" hidden><input type="checkbox" id="keepColors" checked> Import colors</label>
   <label id="joinOption" hidden><input type="checkbox" id="joinPoints" aria-describedby="joinHelp"> Join <output id="joinCount"></output> split points <small id="joinHelp">Closes seams that would tear under a brush</small></label>
+  <label id="bothOption" hidden><input type="checkbox" id="keepBoth"> Add to the current sculpt</label>
   <p id="importAbout"></p>
   <ul id="importNotes" hidden></ul>
   <p id="repairNote" role="status" hidden></p>
@@ -648,8 +653,9 @@
   <button id="saveMotion">Save motion</button>
   </div>
 </dialog>
-<script src="mesh.js"></script><script src="formats.js"></script><script src="tree.js"></script><script src="rig.js"></script><script src="model.js"></script><script src="render.js"></script><script src="remesh.js"></script><script src="autorig.js"></script><script src="recipe.js"></script><script src="brushes.js"></script><script src="figurine.js"></script><script src="figure.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="fbx.js"></script><script src="fbx-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="workspace.js"></script><script src="animation.js"></script><script src="plugins.js"></script>
+<script src="mesh.js"></script><script src="formats.js"></script><script src="tree.js"></script><script src="rig.js"></script><script src="combine.js"></script><script src="model.js"></script><script src="render.js"></script><script src="remesh.js"></script><script src="autorig.js"></script><script src="recipe.js"></script><script src="brushes.js"></script><script src="figurine.js"></script><script src="storm.js"></script><script src="figure.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="fbx.js"></script><script src="fbx-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="workspace.js"></script><script src="animation.js"></script><script src="plugins.js"></script>
 <script>
+if(location.search==='?live')document.body.append(Object.assign(document.createElement('script'),{src:'live.js'}));
 if(location.search==='?test') {
   const script=document.createElement('script');
   script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#ridges':'tests/ridges.js','#studio':'tests/studio.js','#dense':'tests/dense.js','#brushes':'tests/brushes.js','#workspace':'tests/workspace.js','#rigging':'tests/rigging.js','#plugins':'tests/plugins.js'})[location.hash]||'test.js';
