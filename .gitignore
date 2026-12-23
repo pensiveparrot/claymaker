@@ -1,3 +1,4 @@
 # Local CLI/MCP models and generated artifacts
 /jobs/
 __pycache__/
+/out/

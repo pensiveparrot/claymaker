@@ -7,7 +7,6 @@ import json
 from pathlib import Path
 
 import numpy as np
-from scipy.spatial import cKDTree
 
 OUT = Path('out')
 SUBJECTS = ('fox', 'figurine', 'snow')
@@ -16,17 +15,10 @@ FRAMES = (17, 43, 88)
 
 def ours(subject, name='model.clay.obj'):
     """Corners and colors straight from the OBJ text, without any mesh library."""
-    points, colors, faces = [], [], []
-    for line in (OUT/subject/name).read_text(encoding='utf8').splitlines():
-        kind, *rest = line.split()
-        if kind == 'v':
-            points.append([float(x) for x in rest[:3]])
-            if len(rest) >= 6:
-                colors.append([float(x) for x in rest[3:6]])
-        elif kind == 'f':
-            faces.append([int(x.split('/')[0]) - 1 for x in rest])
-    faces = np.array(faces)
-    return np.array(points)[faces], np.array(colors)[faces] if len(colors) == len(points) else None
+    lines = (OUT/subject/name).read_bytes().splitlines()
+    table = lambda kind: np.array(b' '.join(line[2:] for line in lines if line.startswith(kind)).split(), float)
+    rows, faces = table(b'v ').reshape(sum(line.startswith(b'v ') for line in lines), -1), table(b'f ').astype(int).reshape(-1, 3) - 1
+    return rows[:, :3][faces], rows[:, 3:6][faces] if rows.shape[1] >= 6 else None
 
 
 def match(a, b, colors_a=None, colors_b=None):
@@ -37,17 +29,19 @@ def match(a, b, colors_a=None, colors_b=None):
     order = np.arange(len(a))
     size = float(np.ptp(a.reshape(-1, 3), axis=0).max())
     if np.abs(a - b).max() > 1e-5*size:
+        from scipy.spatial import cKDTree
         distance, order = cKDTree(b.mean(axis=1)).query(a.mean(axis=1))
-        # Two triangles can share one center. Then each must still be used once.
-        if len(np.unique(order)) < len(a):
-            pairs = cKDTree(b.mean(axis=1)).query(a.mean(axis=1), k=8)[1]
-            used, order = np.zeros(len(b), bool), []
-            for row, options in enumerate(pairs):
-                fits = [o for o in options if not used[o]]
-                best = min(fits, key=lambda o: min(np.abs(a[row] - np.roll(b[o], s, axis=0)).max() for s in range(3))) if fits else options[0]
-                used[best] = True
-                order.append(best)
-            order = np.array(order)
+        # Triangles can share one center. Then each must still be used once.
+        shared = np.bincount(order, minlength=len(b))[order] > 1
+        if shared.any():
+            free = np.ones(len(b), bool)
+            free[order[~shared]] = False
+            rows = np.flatnonzero(shared)
+            for row, options in zip(rows, cKDTree(b.mean(axis=1)).query(a[rows].mean(axis=1), k=min(8, len(b)))[1]):
+                fits = [o for o in options if free[o]]
+                if fits:
+                    order[row] = min(fits, key=lambda o: min(np.abs(a[row] - np.roll(b[o], s, axis=0)).max() for s in range(3)))
+                    free[order[row]] = False
     b = b[order]
     turns = np.stack([np.abs(a - np.roll(b, s, axis=1)).max(axis=(1, 2)) for s in range(3)])
     best = turns.argmin(axis=0)

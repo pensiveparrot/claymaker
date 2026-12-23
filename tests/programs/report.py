@@ -1,8 +1,16 @@
-"""Turn out/results.jsonl into one page a person can read in a minute."""
+"""Turn out/results.jsonl into one page a person can read in a minute.
+
+Fails when a check failed, so the workflow's badge tells the truth.
+"""
 import json
 from pathlib import Path
+import sys
 
 OUT = Path('out')
+sys.stdout.reconfigure(encoding='utf8')
+if not (OUT/'results.jsonl').exists():
+    (OUT/'proof.md').write_text('No results. The logs say why.\n', encoding='utf8')
+    sys.exit('No results')
 rows = [json.loads(line) for line in (OUT/'results.jsonl').read_text(encoding='utf8').splitlines()]
 order = ['Khronos glTF Validator', 'Blender', 'Godot', 'Assimp', 'MeshLab', 'Open3D', 'ParaView (VTK)', 'trimesh', 'Manifold (3D printing)']
 titles = {'model.glb': 'GLB', 'model-motion.glb': 'Animated GLB', 'model.obj': 'OBJ', 'model-color.obj': 'OBJ + color', 'model.ply': 'PLY', 'model.stl': 'STL', 'model.off': 'OFF'}
@@ -36,5 +44,18 @@ if motion:
 broken = [r for r in rows if not r['ok']]
 if broken:
     lines += ['', 'What does not match:', ''] + [f"- {r['program']} {r['subject']} {r['file']}: {r.get('why', '')}" for r in broken]
+# ClayMaker's own picture beside Blender's, of one and the same file.
+pairs = [(OUT/s/'claymaker.png', OUT/s/'blender.png') for s in ('fox', 'figurine', 'snow')]
+pairs = [pair for pair in pairs if all(p.exists() for p in pair)]
+if pairs:
+    from PIL import Image
+    for pair in pairs:
+        both = Image.new('RGB', (1440, 720), 'white')
+        for i, path in enumerate(pair):
+            image = Image.open(path).convert('RGBA').resize((720, 720))
+            both.paste(image, (720*i, 0), image)
+        both.save(OUT/f'{pair[0].parent.name}.jpg', quality=86, optimize=True)
+    lines += ['', 'One animated GLB, drawn by ClayMaker (left) and by Blender (right):', ''] + [f'![{p[0].parent.name}]({p[0].parent.name}.jpg)' for p in pairs]
 (OUT/'proof.md').write_text('\n'.join(lines) + '\n', encoding='utf8')
 print('\n'.join(lines))
+sys.exit(bool(broken))
