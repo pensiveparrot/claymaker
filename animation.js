@@ -713,7 +713,7 @@
     listClips();$('clipTools').open=$('swayTools').open=false;skinStatus.textContent='';
     // Without joints of its own, a model needs a skeleton before anything else.
     $('skeletonTools').open=rig.joints.length<2&&!rig.joints[0][5];softness.oninput();clipTitle.value=$('swayStatus').textContent='';
-    direction.value='forward';time.value=0;setLoop(0,119);$('motionView').value='current';dock();dialog.showModal();dialog.scrollTop=0;glide=null;
+    direction.value='forward';time.value=0;setLoop(0,119);$('motionView').value='current';dock();dialog.showModal();$('motionBody').scrollTop=0;glide=null;
     camera();show();baseline=edits();
     if(inspecting)joint.focus({preventScroll:true});
   }

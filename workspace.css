@@ -311,7 +311,10 @@ aside :is(nav,.choices){display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #bones circle:focus-visible{outline:2px solid white;outline-offset:4px}
 #bones .selected{fill:#32f7db}
 #motion #pivotHelp{color:#adddd6}
-#motion{inset:var(--top,60px) 0 var(--bottom,40px) auto;margin:0;width:var(--side,242px);height:auto;max-height:none;padding:0 16px;overflow:auto;border-radius:0;border-width:0 0 0 1px;border-color:var(--line);background:var(--panel);box-shadow:none;scrollbar-width:thin}
+#motion{inset:var(--top,60px) 0 var(--bottom,40px) auto;margin:0;width:var(--side,242px);height:auto;max-height:none;padding:0;overflow:hidden;border-radius:0;border-width:0 0 0 1px;border-color:var(--line);background:var(--panel);box-shadow:none;scrollbar-width:thin}
+/* Title and actions stay put. Only the middle scrolls, so nothing hides under them. */
+#motion[open]{display:flex;flex-direction:column}
+#motionBody{flex:1;min-height:0;overflow:auto;padding:0 16px 12px}
 #motion h3{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#a9b0bd;margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--line)}
 #motion details{border-bottom:1px solid var(--line);margin:0;padding:0}
 #motion summary{cursor:pointer;color:#dfe3ea;padding:10px 0}
@@ -324,10 +327,10 @@ aside :is(nav,.choices){display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #motion #track input{display:block;margin:2px 0 0;min-height:22px}
 #keyMarks{position:absolute;left:7px;right:7px;bottom:0;height:6px;pointer-events:none}
 #keyMarks i{position:absolute;width:6px;height:6px;margin-left:-3px;background:#ffd2b8;transform:rotate(45deg);border-radius:1px}
-#motionActions{position:sticky;bottom:0;display:grid;grid-template-columns:2fr 3fr;gap:6px;margin:14px -16px 0;padding:10px 16px;background:var(--panel);border-top:1px solid var(--line);z-index:2}
+#motionActions{display:grid;grid-template-columns:2fr 3fr;gap:6px;padding:10px 16px;border-top:1px solid var(--line)}
 #motion #motionActions button{margin:0;min-height:36px}
 #motion::backdrop{background:none;backdrop-filter:none}
-#motionTop{position:sticky;top:0;background:var(--panel);z-index:2;display:flex;gap:6px;align-items:center;padding:12px 0 8px}
+#motionTop{display:flex;gap:6px;align-items:center;padding:12px 16px 8px}
 #motion #motionView{min-width:0;flex:1;padding-inline:3px}
 #motionClose{font-size:19px;min-width:30px;padding:3px}
 @media(max-width:720px){#motionTop h2{font-size:11px}#motion #motionView{font-size:12px}}
@@ -340,13 +343,15 @@ body:has(#motion[open]) :is(.viewportTools,#navBar,#inspector>*,#wire,#lookSwitc
 #motion #swing:disabled{opacity:.65}
 #motion #swing:disabled::-webkit-slider-thumb{background:#999}
 #motion label{justify-content:space-between;margin:7px 0 3px}
-#motion input,#motion select,#motion>button{width:100%;margin:4px 0;min-height:32px}
+#motion input,#motion select,#motionBody>button{width:100%;margin:4px 0;min-height:32px}
 #motion .transport{display:grid;grid-template-columns:1fr 2fr 1fr;gap:5px}
 #motion .pair{display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #motion .pair button{margin:4px 0;padding:6px 4px;min-height:36px}
 #motion #skeletonTools>button{width:100%}
-/* The result of a button stays in view while its group is on screen. */
-#motion #skinStatus:not(:empty){position:sticky;bottom:62px;margin:8px 0 0;padding:8px 10px;border-radius:7px;background:#23333a;color:#c9f3ec}
+#motion #chainLabel{display:flex;align-items:center;justify-content:flex-start;gap:8px;margin:4px 0}
+#motion #chainJoints{width:58px;margin:0;min-height:36px}
+#motion #skinStatus{grid-column:1/-1;margin:0;color:#c9f3ec}
+#motion #skinStatus:empty{display:none}
 #motion #rateLabel{display:flex;align-items:center;gap:6px;margin:0;font-size:12px}
 #motion #playRate{width:64px;margin:0;padding:3px}
 #motion .transport button{min-height:36px;padding:4px}
@@ -370,7 +375,7 @@ body:has(#motion[open]) :is(.viewportTools,#navBar,#inspector>*,#wire,#lookSwitc
 #blendInfo,#copyResult,#editResult,#rigTools #bindStatus{color:var(--accent)}
 #motion #playMotion,#motion #saveMotion{background:var(--accent);color:#241c18;font-weight:600}
 #animate{color:var(--accent)}
-@media(max-width:720px){#motion{padding:0 8px;width:155px}#timelineBar{position:static;grid-template-columns:1fr;gap:4px;padding:4px 0;border:0;background:none}#motion #timelineBar .transport{grid-template-columns:1fr 2fr 1fr}#motionActions{margin:10px -8px 0;padding:8px}#motion button{padding:5px}#motion label{margin:7px 0 3px}#motion p{line-height:1.35}#motion #keyStrip button{padding:1px;min-width:0}}
+@media(max-width:720px){#motion{width:155px}#motionBody{padding:0 8px 8px}#motionTop{padding-inline:8px}#timelineBar{position:static;grid-template-columns:1fr;gap:4px;padding:4px 0;border:0;background:none}#motion #timelineBar .transport{grid-template-columns:1fr 2fr 1fr}#motionActions{padding:8px}#motion button{padding:5px}#motion label{margin:7px 0 3px}#motion p{line-height:1.35}#motion #keyStrip button{padding:1px;min-width:0}}
 button[aria-describedby="figureHint"]{width:100%;min-height:38px;margin-top:5px;white-space:normal}
 #filigreeExample{width:100%;min-height:40px;white-space:normal;padding:6px;color:var(--accent);border-color:#985f48;background:linear-gradient(105deg,#422621,#1c3443)}
 #builder #figureHint{margin-bottom:14px}

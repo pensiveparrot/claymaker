@@ -458,6 +458,7 @@
     <select id="motionView" aria-label="Animation camera"><option value="current">Current view</option><option value="front">Front</option><option value="angle">¾ view</option><option value="side">Right</option><option value="leftView">Left</option><option value="topView">Top</option><option value="backView">Back</option></select>
     <button id="motionClose" aria-label="Cancel animation changes" title="Cancel · Escape">×</button>
   </div>
+  <div id="motionBody">
   <p id="rigTitle"></p>
   <div id="motionLooks" role="group" aria-label="Look"><button>Clay</button><button>Anime</button><button>Studio</button></div>
   <div id="timelineBar" role="group" aria-label="Timeline">
@@ -480,8 +481,8 @@
   </details>
   <details id="skeletonTools">
     <summary>Skeleton and skin</summary>
-    <div class="pair"><button id="fitPerson" aria-describedby="fitHelp">Fit a person</button><button id="fitChain" aria-describedby="fitHelp">Fit a chain</button></div>
-    <label for="chainJoints">Joints in the chain</label><input id="chainJoints" type="number" min="2" max="32" step="1" value="6" required>
+    <button id="fitPerson" aria-describedby="fitHelp">Fit a person</button>
+    <div class="pair"><button id="fitChain" aria-describedby="fitHelp">Fit a chain of</button><label id="chainLabel"><input id="chainJoints" type="number" min="2" max="32" step="1" value="6" required> joints</label></div>
     <p id="fitHelp">Person: one standing figure facing the front view. Chain: a tail, snake or strand. Either replaces the current skeleton.</p>
     <label for="skinSoftness">Softness of bends <output id="softnessValue" for="skinSoftness">100%</output></label>
     <input id="skinSoftness" type="range" min="0" max="200" step="10" value="100">
@@ -490,7 +491,6 @@
     <div class="pair"><button id="addJointHere">Add child joint</button><button id="removeJoint">Remove joint</button></div>
     <label for="motionPreset">Ready-made motion</label><select id="motionPreset"><option>Idle</option><option>Walk</option><option>Run</option><option>Wave</option></select>
     <button id="addPreset">Add as a clip</button>
-    <p id="skinStatus" role="status"></p>
   </details>
   <h3>Pose</h3>
   <label for="joint">Joint</label><select id="joint" aria-describedby="pickHint"></select>
@@ -627,7 +627,9 @@
   <button id="bakeMotion" aria-describedby="bakeHint">Bake pose</button>
   <p id="bakeHint">Bake freezes this frame and removes the rig. Undo restores it.</p>
   </details>
+  </div>
   <div id="motionActions">
+  <p id="skinStatus" role="status"></p>
   <button id="cancelMotion">Cancel</button>
   <button id="saveMotion">Save motion</button>
   </div>

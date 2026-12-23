@@ -1118,7 +1118,7 @@ async function testFigure(){
     seek(20);$('loopKeys').click();verify(runs===4,'range edits never evaluate pose');
   }finally{poseRig=kernel}
   verify($('loopRange').textContent.startsWith('20–38')&&dialog.scrollWidth<=dialog.clientWidth,'staff preview fits');
-  $('showRig').click();dialog.scrollTop=0;
+  $('showRig').click();$('motionBody').scrollTop=0;
   document.body.dataset.figure=`${checks} checks / ${mesh.mask.length} vertices / ${mesh.faces.length/3} triangles / ${meshIslands(mesh).groups.length} parts / ${rig.joints.length} joints / max normal delta ${worst.toPrecision(5)} / Atelier sleeve to shaft axis min ${clearance.toFixed(4)} / knee gap ${kneeGap.toFixed(4)} / pendant gap ${dropGap.toFixed(4)} / boot drift ${slip.toFixed(6)}`;
   document.title='PASS';
 }
