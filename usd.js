@@ -229,6 +229,8 @@ function importUSD(data,companions={}){
         'primvars:displayColor':list('primvars:displayColor'),'primvars:displayColor:indices':list('primvars:displayColor:indices'),spread:pick('spread'),orientation:pick('orientation'),look:pick('look')};
       if(own.points&&own.faceVertexIndices)addMesh(note('title')||pick('userProperties:name')||specs[0].name,own,world);else broken++;
     }
+    // A solid has no points of its own: its sizes say it all.
+    if(USD_SOLIDS.includes(type)&&!hidden)addMesh(note('title')||pick('userProperties:name')||specs[0].name,{...usdSolid(type,pick),'primvars:displayColor':list('primvars:displayColor'),look:pick('look')},world);
     if(USD_SHAPES.includes(type)&&!hidden)shapes.push(type);
     if(type==='Skeleton'||type==='SkelAnimation')boned=true;
     // Children by name. One stands in the scene when any of its sources defines it:
@@ -358,8 +360,54 @@ function importUSD(data,companions={}){
   if(notes.length)model.notes=notes;
   return model;
 }
-// Shapes of USD that are no meshes. They are counted and named, not read.
-const USD_SHAPES=['Sphere','Cube','Cylinder','Cone','Capsule','Plane','BasisCurves','NurbsCurves','NurbsPatch','Points','Volume'];
+// Shapes of USD that are no meshes and cannot become one here. They are counted and named, not read.
+const USD_SHAPES=['BasisCurves','NurbsCurves','NurbsPatch','Points','Volume','Cylinder_1','Capsule_1'];
+// USD's own solids, and the sizes they are given by.
+const USD_SOLIDS=['Sphere','Cube','Cylinder','Cone','Capsule','Plane'],USD_SIZES=new Set(['radius','size','height','width','length']);
+// A solid as a mesh: a box, a sheet, or an outline turned about the shape's axis.
+// Sizes that are not given are USD's own: a cube of 2, a radius of 1, a height of 2, and Z as the axis.
+function usdSolid(type,pick){
+  const sized=(key,usual)=>{const v=pick(key);return typeof v==='number'&&v>=0?v:usual},points=[],counts=[],ids=[];
+  const axis=Math.max(0,'XYZ'.indexOf(String(pick('axis')??'Z').toUpperCase())),done=()=>({points:Float64Array.from(points),faceVertexCounts:Int32Array.from(counts),faceVertexIndices:Int32Array.from(ids)});
+  // Across, across and along: along is the shape's axis, and the order keeps the faces looking outward.
+  const put=(u,v,w)=>axis===2?points.push(u,v,w):axis===0?points.push(w,u,v):points.push(v,w,u);
+  if(type==='Cube'){
+    const h=sized('size',2)/2;
+    for(let i=0;i<8;i++)points.push(i&1?h:-h,i&2?h:-h,i&4?h:-h);
+    for(const face of [[0,2,3,1],[4,5,7,6],[0,1,5,4],[2,6,7,3],[0,4,6,2],[1,3,7,5]]){counts.push(4);ids.push(...face)}
+    return done();
+  }
+  if(type==='Plane'){
+    const w=sized('width',2)/2,l=sized('length',2)/2;
+    put(-w,-l,0);put(w,-l,0);put(w,l,0);put(-w,l,0);counts.push(4);ids.push(0,1,2,3);
+    return done();
+  }
+  // The outline from the bottom of the axis to its top: how far out, how far along.
+  const capsule=type==='Capsule',r=sized('radius',capsule?.5:1),half=sized('height',capsule?1:2)/2,outline=[],AROUND=48,ARC=12;
+  const arc=(from,to,lift)=>{for(let i=from;i<=to;i++){const a=Math.PI/2*i/ARC;outline.push([i===ARC||i===-ARC?0:r*Math.cos(a),lift+r*Math.sin(a)])}};
+  if(type==='Sphere')arc(-ARC,ARC,0);
+  else if(capsule){arc(-ARC,0,-half);arc(0,ARC,half)}
+  else if(type==='Cone')outline.push([0,-half],[r,-half],[0,half]);
+  else outline.push([0,-half],[r,-half],[r,half],[0,half]);
+  // A ring of points for each step of the outline, a single point where it meets the axis.
+  const rings=outline.map(([out,along])=>{
+    const first=points.length/3;
+    if(!out){put(0,0,along);return [first,1]}
+    for(let k=0;k<AROUND;k++){const a=2*Math.PI*k/AROUND;put(out*Math.cos(a),out*Math.sin(a),along)}
+    return [first,AROUND];
+  });
+  for(let j=0;j+1<rings.length;j++){
+    const [low,lows]=rings[j],[high,highs]=rings[j+1];
+    for(let k=0;k<AROUND;k++){
+      const next=(k+1)%AROUND;
+      if(lows===1&&highs===1)break;
+      if(lows===1){counts.push(3);ids.push(low,high+next,high+k)}
+      else if(highs===1){counts.push(3);ids.push(low+k,low+next,high)}
+      else{counts.push(4);ids.push(low+k,low+next,high+next,high+k)}
+    }
+  }
+  return done();
+}
 // Of several USD files opened together, the scene is the one no other builds on.
 function usdRootOf(files){
   const names=Object.keys(files),named=new Set;
@@ -594,7 +642,8 @@ function usdText(bytes){
         }
         else if(key==='xformOpOrder')props[key]=texts();
         else if(key.startsWith('xformOp:')){if(settles)props[key]=value(numbersOf);else skipValue()}
-        else if(key==='orientation'||key==='purpose'||key==='visibility'||key==='userProperties:name'){if(settles)props[key]=value(()=>{blank(true);return bytes[at]===34||bytes[at]===39?quoted():(skipValue(),'')});else skipValue()}
+        else if(key==='orientation'||key==='purpose'||key==='visibility'||key==='userProperties:name'||key==='axis'){if(settles)props[key]=value(()=>{blank(true);return bytes[at]===34||bytes[at]===39?quoted():(skipValue(),'')});else skipValue()}
+        else if(USD_SIZES.has(key)){if(settles){const v=value(numbersOf);if(v&&v.length)props[key]=v[0]}else skipValue()}
         else if(key==='material:binding'){blank(true);if(bytes[at]===60){const from=++at;while(at<end&&bytes[at]!==62)at++;props.look=ascii(from,at).split('/').pop();at++}else skipValue()}
         else if(key==='prototypes')props[key]=targets();
         else skipValue();
@@ -912,7 +961,8 @@ function usdCrateTables(bytes,fail,guarded){
       if(LISTS[name]){if(fits(first,LISTS[name]))props[name]={rep:first}}
       else if(name==='xformOpOrder'){const order=value(first);if(Array.isArray(order))props[name]=order}
       else if(name.startsWith('xformOp:')){const v=numbers(value(first));if(v)props[name]=v}
-      else if(name==='orientation'||name==='purpose'||name==='visibility'||name==='userProperties:name'){const v=value(first);if(typeof v==='string')props[name]=v}
+      else if(name==='orientation'||name==='purpose'||name==='visibility'||name==='userProperties:name'||name==='axis'){const v=value(first);if(typeof v==='string')props[name]=v}
+      else if(USD_SIZES.has(name)){const v=value(first);if(typeof v==='number')props[name]=v}
       if(name==='primvars:displayColor'&&own.interpolation!==undefined){const spread=value(rep(own.interpolation));if(typeof spread==='string')props.spread=spread}
     }
     // Each name once: a damaged list must not multiply the work.

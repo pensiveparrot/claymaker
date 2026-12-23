@@ -617,6 +617,60 @@ def samples(Usd, UsdGeom, version):
             shutil.copyfile(jobs/made, OUT/'back'/'model.clay.obj')
             return same_surface(ours('back')[0], theirs(packed))
         attempt('usd-wg samples → ClayMaker', version, Path(path).name + ', packed in binary by OpenUSD', 'model.usdc', repacked)
+    # ---- USD's own solids have no points: a radius, a size, a height and an axis say it all. ----
+    # The library says how much room each one takes. ClayMaker's mesh must fill exactly that
+    # room, and hold the volume of the solid itself.
+    from pxr import Gf
+    SOLIDS = [('Ball', UsdGeom.Sphere, dict(radius=1.5), 1, lambda r=1.5: 4/3*np.pi*r**3),
+              ('Crate', UsdGeom.Cube, dict(size=3), 2, lambda: 27.0),
+              ('Rod', UsdGeom.Cylinder, dict(height=4, radius=.5, axis='X'), 1, lambda: np.pi*.25*4),
+              ('Tip', UsdGeom.Cone, dict(height=3, radius=1, axis='Y'), 1, lambda: np.pi*3/3),
+              ('Pill', UsdGeom.Capsule, dict(height=2, radius=.5), 3, lambda: np.pi*.25*2 + 4/3*np.pi*.125),
+              ('Plain', UsdGeom.Sphere, {}, 1, lambda: 4/3*np.pi)]
+    for ending in ('.usda', '.usdc'):
+        def work():
+            path = kept/('solids' + ending)
+            path.unlink(missing_ok=True)
+            stage = Usd.Stage.CreateNew(str(path))
+            UsdGeom.SetStageUpAxis(stage, UsdGeom.Tokens.z)
+            UsdGeom.SetStageMetersPerUnit(stage, 1)
+            for at, (name, kind, sizes, grow, _) in enumerate(SOLIDS):
+                shape = kind.Define(stage, '/' + name)
+                for key, value in sizes.items():
+                    getattr(shape, f'Create{key.capitalize()}Attr')(value)
+                place = UsdGeom.XformCommonAPI(shape.GetPrim())
+                place.SetTranslate(Gf.Vec3d(20*at, 3, -2))
+                place.SetScale(Gf.Vec3f(grow, grow, grow))
+            stage.GetRootLayer().Save()
+            shutil.copyfile(path, jobs/path.name)
+            made = call('clay_export', formats=['clay'], joinSeams=False, source=path.name)['files']['model.clay.obj']
+            (OUT/'back').mkdir(exist_ok=True)
+            shutil.copyfile(jobs/made, OUT/'back'/'model.clay.obj')
+            mine = np.asarray(ours('back')[0], float)
+            worst, size = 0.0, 0.0
+            for name, kind, sizes, grow, volume in SOLIDS:
+                # The room a solid takes, worked out by the library from its sizes, then put where the solid stands.
+                prim = stage.GetPrimAtPath('/' + name)
+                room = UsdGeom.Boundable.ComputeExtentFromPlugins(UsdGeom.Boundable(prim), Usd.TimeCode.Default())
+                matrix = np.array(UsdGeom.XformCache().GetLocalToWorldTransform(prim))
+                ends = np.array([list(room[0]), list(room[1])], float) @ matrix[:3, :3] + matrix[3, :3]
+                low, high = ends.min(axis=0), ends.max(axis=0)
+                # Z is up in the scene and Y in ClayMaker: (x, y, z) stands at (x, z, -y).
+                low, high = np.array([low[0], low[2], -high[1]]), np.array([high[0], high[2], -low[1]])
+                own = mine[(mine[:, :, 0].min(axis=1) > low[0] - 1) & (mine[:, :, 0].max(axis=1) < high[0] + 1)]
+                if not len(own):
+                    return dict(ok=False, why=f'{name} did not open')
+                corners = own.reshape(-1, 3)
+                off = float(max(np.abs(corners.min(axis=0) - low).max(), np.abs(corners.max(axis=0) - high).max()))
+                middle = (low + high)/2
+                held = float(np.einsum('ij,ij->i', own[:, 0] - middle, np.cross(own[:, 1] - middle, own[:, 2] - middle)).sum()/6)
+                wanted = volume()*grow**3
+                print(f'  {name}: room off by {off:.2e}, volume {held:.4f} for {wanted:.4f}')
+                if off > 2e-5*float((high - low).max()) or abs(held - wanted) > .01*wanted:
+                    return dict(ok=False, why=f'{name}: its room is off by {off:.3g}, its volume is {held:.5g} for {wanted:.5g}')
+                worst, size = max(worst, off), max(size, float((high - low).max()))
+            return dict(ok=True, triangles=len(mine), error=worst, relative=worst/size)
+        attempt('OpenUSD solids → ClayMaker', version, 'six solids', 'model' + ending, work)
     server.stdin.close()
     server.wait(30)
 

@@ -8,7 +8,7 @@
 
 - **Dense:** 4.2 million points, 8.4 million triangles. A brush dab costs the same 1 to 2 ms on 65 thousand points and on 4 million. [Measured](#speed-and-how-the-cost-grows).
 - **Complete:** 14 brushes, masks, parts, paint, sculpt layers, remesh, reduce, skeleton fitting, skinning, clips, three looks.
-- **Open:** FBX, glTF, USD, OBJ, PLY, STL and OFF, in and out. [205 of 205 checks pass in ten other programs](#proof-that-the-files-open-elsewhere), in public, on every push.
+- **Open:** FBX, glTF, USD, OBJ, PLY, STL and OFF, in and out. [248 of 248 checks pass in ten other programs](#proof-that-the-files-open-elsewhere), in public, on every push.
 - **For every hand:** mouse, pen, touch, keyboard alone, gamepad. An accessibility audit of 37 screens finds 0 problems.
 - **For AI models too:** [eight MCP tools](#build-with-an-ai-model) model, rig, animate and export characters.
 - **Small:** 29 plain script files, 0.8 MB together, no dependencies, no build step.
@@ -156,7 +156,7 @@ Three layers of proof, from strongest to broadest. Each one compares **every cor
 
 A [GitHub workflow](.github/workflows/interop.yml) installs the real programs, opens ClayMaker's files in each, and sends their own exports back into ClayMaker. Results, logs and pictures are committed to the branch [`interop-proof`](https://github.com/pensiveparrot/claymaker/tree/interop-proof), where anyone can read them. Nobody can edit a result by hand without it showing in the history.
 
-**The last run: 205 of 205 checks pass.** 124,712,055 triangle corners compared, largest difference 2.9e-06 of the model size.
+**The last run: 248 of 248 checks pass.** 139,236,561 triangle corners compared, largest difference 2.9e-06 of the model size.
 
 | Opened in | GLB | Animated GLB | FBX | USD | OBJ | OBJ + color | PLY | STL | OFF |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -177,18 +177,22 @@ OpenUSD does more than open the three USD scenes. It holds each one to its own 3
 
 And the way back, files **those programs wrote**, opened in ClayMaker:
 
-| Written by | GLB | FBX | USD | OBJ | PLY | STL | OFF |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Blender | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
-| OpenUSD |  |  | ✅ |  |  |  |  |
-| OpenUSD, placed |  |  | ✅ |  |  |  |  |
-| MeshLab |  |  |  | ✅ | ✅ | ✅ | ✅ |
-| Open3D | ✅ |  |  | ✅ | ✅ |  | ✅ |
-| trimesh | ✅ |  |  | ✅ | ✅ | ✅ | ✅ |
+| Written by | GLB | FBX | USD text | USD binary | USD package | OBJ | PLY | STL | OFF |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Blender | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
+| OpenUSD |  |  | ✅ | ✅ | ✅ |  |  |  |  |
+| OpenUSD, placed |  |  | ✅ | ✅ |  |  |  |  |  |
+| MeshLab |  |  |  |  |  | ✅ | ✅ | ✅ | ✅ |
+| Open3D | ✅ |  |  |  |  | ✅ | ✅ |  | ✅ |
+| trimesh | ✅ |  |  |  |  | ✅ | ✅ | ✅ | ✅ |
+
+USD comes in three forms: text (`.usda`), packed in binary (`.usdc`, and most `.usd`), and as a package of files (`.usdz`). Blender writes binary unless told otherwise, so that is the form most USD files have. ClayMaker opens all three.
 
 **Placed** is the hard version of the same scene: Z up, centimetres, the model inside a moved and turned group, with a pivot, a quaternion and an uneven scale of its own. ClayMaker has to undo all of it and land every corner where OpenUSD's own arithmetic puts it.
 
-**USD files from elsewhere.** Files from the [usd-wg asset library](https://github.com/usd-wg/assets), the reference collection of the USD working group. OpenUSD says where each corner stands. ClayMaker must agree, or refuse the file and say why:
+**USD files from elsewhere.** 29 files and scenes from the [usd-wg asset library](https://github.com/usd-wg/assets), the reference collection of the USD working group, in 43 checks. OpenUSD says where each corner stands. ClayMaker must agree, or refuse the file and say why.
+
+Text files. Each is checked twice: as it is, and packed in binary by OpenUSD itself, so the binary reader meets everything the text reader does.
 
 | File | Written by, and what it tests | Triangles | Largest difference |
 |---|---|--:|--:|
@@ -201,13 +205,32 @@ And the way back, files **those programs wrote**, opened in ClayMaker:
 | `primvar_interpolation.usda` | Seven meshes: color for the whole mesh, per face, per point and per corner | 28 | 2.1e-08 |
 | `pointsTypes.usda`, `normalsTypes.usda` | Points and normals stored as each number type. Eight meshes have points no program can use: both leave them out | 96 and 204 | 1.0e-08 |
 | `NormalsTextureBiasAndScale.usda` | A normal-map test: three meshes among a camera and lights | 36 | 3.1e-17 |
-| `AlphaBlendSortTest.usda` | Three.js. Its meshes are in other files | refused when alone | names the files it needs |
 
-**A scene of many files.** The [Open Chess Set](https://github.com/usd-wg/assets/tree/main/full_assets/OpenChessSet) is kept the way studios keep their work: one scene file that builds on 28 others, text and binary, with the sixteen pawns as scattered copies of one shape. Dropped together, the 29 files open as one sculpt of 1,429,632 triangles:
+Binary files and packages, as other programs wrote them:
+
+| File | Written by, and what it tests | Triangles | Largest difference |
+|---|---|--:|--:|
+| `AnimatedTriangle.usdz`, `BoxAnimated.usdz`, `InterpolationTest.usdz` | Apple's Reality Converter, from the glTF sample models. They move, and open at their first moment | 1, 254, 110 | 1.8e-08 |
+| `RiggedSimple.usdz`, `RiggedFigure.usdz`, `CesiumMan.usdz` | The same converter. Each carries a skeleton, which stays behind and is named | 188, 256, 4,672 | 2.9e-08 |
+| `RoughnessTest.usdz` | Blender 3.2. Z up, six placed meshes | 504 | 2.7e-08 |
+| `SoC-ElephantWithMonochord.usdc` | Unity. Three skinned meshes in centimetres | 2,762 | 3.2e-08 |
+| `Rook_geom.usd` | The rook of the Open Chess Set: 15,264 four-sided faces, left-handed | 30,528 | 3.1e-08 |
+
+Scenes kept in several files, the way studios keep their work. The files are given together, and each scene is followed through all of them:
+
+| Scene | Files | What it tests | Triangles | Largest difference |
+|---|--:|---|--:|--:|
+| `Rook.usd` | 4 | A payload whose file lays look and geometry over each other as sub-layers. Its MaterialX file is named as left out | 30,528 | 3.1e-08 |
+| `Pyramid.usd` | 4 | The scene picks a variant that lives two files down | 48 | 2.6e-08 |
+| `Teapot.usd` | 6 | A variant decides which geometry file the scene builds on. The file of the other variant is never asked for | 2,472 | 3.1e-08 |
+| `AlphaBlendSortTest.usda` | 3 | Three.js. Alone it is refused, and the refusal names the two files it needs. With them it opens | 6 | 2.0e-08 |
+| `chess_set.usda` | 29 | The whole Open Chess Set: every piece a reference, the sixteen pawns scattered copies of one shape | 1,430,784 | 3.6e-08 |
+
+**The chess set** is by Moeen Sayed and Mujtaba Sayed, given to the MaterialX project by SideFX. Its 29 files are text and binary, and OpenUSD itself works out where each scattered pawn stands. Opened in ClayMaker:
 
 ![The Open Chess Set, opened from 29 USD files](docs/usd-chess.jpg)
 
-The set is by Moeen Sayed and Mujtaba Sayed, given to the MaterialX project by SideFX. It also found a mistake: a negative number written with more than fifteen digits lost its minus sign, and half the pieces stood on the wrong side. That is fixed, and a test keeps it so.
+It also found a mistake. A negative number written with more than fifteen digits lost its minus sign, and half the pieces stood on the wrong side of the board. That is fixed, and a test keeps it so.
 
 One finding about another program came out of this. Blender 5.3.1 cannot write the Ink figurine as USD with its usual settings: its own writer gives up. With materials switched off it writes the file, and that file comes back whole. The run reports this under "Also seen in this run" each time.
 
@@ -230,7 +253,7 @@ One animated GLB each, drawn by ClayMaker on the left and **by Blender on the ri
 
 ![The snow friend in ClayMaker and in Blender](docs/proof-snow.jpg)
 
-The pictures and numbers above are copied from the run for commit `0591f7f`. The branch always holds the newest.
+The pictures above are copied from the run for commit `0591f7f`, the numbers from the run for `874b131`. The branch always holds the newest.
 
 ### 2. 625 files that other programs wrote
 
@@ -560,7 +583,7 @@ Recorded results of the last runs are in [`tests/`](tests): `browser-results.txt
 - 4,200,000 points and 8,400,000 triangles in one sculpt. 12 subdivision levels. Files up to 480 MB.
 - Color lives on points. There are no UV maps, no texture pictures and no baking.
 - Triangles only. No quad remeshing, no dynamic topology.
-- Skeletons and clips from other programs are not imported. No GoZ, no Draco. USD is written as text (`.usda`). It is read as text, binary and package, with references into other files, variants and scattered copies, but without skeletons, materials and the built-in shapes (spheres, cubes): the import names what it left out.
+- Skeletons and clips from other programs are not imported. No GoZ, no Draco. USD is written as text (`.usda`). It is read as text, binary and package, with references into other files, variants, scattered copies and USD's own solids (sphere, cube, cylinder, cone, capsule), but without skeletons, materials, curves and point clouds: the import names what it left out.
 - A clip is 120 frames, four seconds, and loops.
 - Through a lens the eye's distance is measured when the lens is chosen, when a model opens and when it is framed, not while it is sculpted. The eye always looks at the middle of the model. Model sheets are flat.
 - Every frame draws every triangle. A weak graphics card will show it in the lit looks first.

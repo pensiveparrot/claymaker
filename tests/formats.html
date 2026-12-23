@@ -337,9 +337,33 @@ def Xform "group1"
     const dressed=open(`#usda 1.0\ndef Xform "A" (\n references = @./look/wood.mtlx@</Materials>\n)\n{\n def Mesh "M"\n {\n  ${corner}\n }\n}\n`);
     check(/wood\.mtlx/.test(dressed.notes.join())&&/reads USD files only/.test(dressed.notes.join())&&!/together/.test(dressed.notes.join()),'a file of another kind is named as left out: '+dressed.notes);
     // USD has shapes that are not meshes. They are counted, not passed over in silence.
-    const shapes=open(`#usda 1.0\ndef Xform "A"\n{\n def Sphere "Ball"\n {\n }\n def Cube "Box"\n {\n }\n def Sphere "Hidden"\n {\n  token visibility = "invisible"\n }\n def Mesh "M"\n {\n  ${corner}\n }\n}\n`);
-    check(/2 shapes that are not meshes were left out \(Sphere, Cube\)/.test(shapes.notes.join()),'shapes that are not meshes are counted: '+shapes.notes);
-    refused(()=>open('#usda 1.0\ndef Sphere "Ball"\n{\n}\n'),'No USD mesh found. The scene holds 1 shape of another kind (Sphere)','a scene of built-in shapes only');
+    const shapes=open(`#usda 1.0\ndef Xform "A"\n{\n def BasisCurves "Hair"\n {\n }\n def Points "Dust"\n {\n }\n def BasisCurves "Hidden"\n {\n  token visibility = "invisible"\n }\n def Mesh "M"\n {\n  ${corner}\n }\n}\n`);
+    check(/2 shapes that are not meshes were left out \(BasisCurves, Points\)/.test(shapes.notes.join()),'shapes that are not meshes are counted: '+shapes.notes);
+    refused(()=>open('#usda 1.0\ndef BasisCurves "Hair"\n{\n}\n'),'No USD mesh found. The scene holds 1 shape of another kind (BasisCurves)','a scene of curves only');
+    // USD's own solids have no points: a size, a radius, a height and an axis say it all. They open as meshes of that size.
+    const solid=(type,words='')=>open(`#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\ndef ${type} "Shape"\n{\n${words}}\n`);
+    const spots=m=>{const c=sourceCoordinates(m.p,m.levels),out=[];for(let i=0;i<m.p.length;i++)out.push(c(i));return out};
+    const span=m=>{const at=spots(m),low=[Infinity,Infinity,Infinity],high=[-Infinity,-Infinity,-Infinity];for(let i=0;i<at.length;i++){low[i%3]=Math.min(low[i%3],at[i]);high[i%3]=Math.max(high[i%3],at[i])}return [...low,...high].map(v=>+v.toFixed(4)).join()};
+    // Six times the volume inside, counted from the triangles: positive only when every face looks outward.
+    const volume=m=>{const at=spots(m);let sum=0;for(let f=0;f<m.faces.length;f+=3){const [a,b,c]=[0,1,2].map(k=>at.slice(3*m.faces[f+k],3*m.faces[f+k]+3));sum+=a[0]*(b[1]*c[2]-b[2]*c[1])-a[1]*(b[0]*c[2]-b[2]*c[0])+a[2]*(b[0]*c[1]-b[1]*c[0])}return sum/6};
+    const near=(found,wanted,share=.01)=>Math.abs(found-wanted)<=share*wanted;
+    const orb=solid('Sphere',' double radius = 2\n'),orbPoints=spots(orb);
+    let off=0;for(let i=0;i<orbPoints.length;i+=3)off=Math.max(off,Math.abs(Math.hypot(orbPoints[i],orbPoints[i+1],orbPoints[i+2])-2));
+    check(off<1e-5&&span(orb)==='-2,-2,-2,2,2,2'&&near(volume(orb),4/3*Math.PI*8)&&!orb.notes&&orb.levels[0].partNames.join()==='Shape','a sphere opens as a sphere: '+[off,span(orb),volume(orb),orb.notes]);
+    check(span(solid('Sphere'))==='-1,-1,-1,1,1,1','a sphere without a radius has radius 1');
+    const cube3=solid('Cube',' double size = 3\n');
+    check(span(cube3)==='-1.5,-1.5,-1.5,1.5,1.5,1.5'&&Math.abs(volume(cube3)-27)<1e-4&&cube3.mask.length===8&&span(solid('Cube'))==='-1,-1,-1,1,1,1','a cube opens with its eight corners: '+[span(cube3),volume(cube3),cube3.mask.length]);
+    // Height runs along the axis, Z unless the shape says otherwise.
+    const rod=solid('Cylinder',' uniform token axis = "X"\n double height = 4\n double radius = 1\n');
+    check(span(rod)==='-2,-1,-1,2,1,1'&&near(volume(rod),4*Math.PI)&&span(solid('Cylinder'))==='-1,-1,-1,1,1,1','a cylinder lies along its axis: '+[span(rod),volume(rod)]);
+    const tip=solid('Cone',' uniform token axis = "Y"\n double height = 3\n double radius = 1\n'),peak=spots(tip);
+    let top=0;for(let i=0;i<peak.length;i+=3)if(peak[i+1]>1.4999)top=Math.max(top,Math.hypot(peak[i],peak[i+2]));
+    check(span(tip)==='-1,-1.5,-1,1,1.5,1'&&near(volume(tip),Math.PI)&&top<1e-6,'a cone points up its axis: '+[span(tip),volume(tip),top]);
+    const pill=solid('Capsule',' uniform token axis = "Y"\n double height = 2\n double radius = 0.5\n');
+    check(span(pill)==='-0.5,-1.5,-0.5,0.5,1.5,0.5'&&near(volume(pill),Math.PI*.25*2+4/3*Math.PI*.125)&&span(solid('Capsule'))==='-0.5,-0.5,-1,0.5,0.5,1','a capsule is a cylinder with orbPoints ends: '+[span(pill),volume(pill),span(solid('Capsule'))]);
+    // A solid takes its place, its color and its name like any mesh.
+    const placed=open(`#usda 1.0\n(\n upAxis = "Y"\n metersPerUnit = 1\n)\ndef Xform "World"\n{\n double3 xformOp:translate = (10, 0, 0)\n uniform token[] xformOpOrder = ["xformOp:translate"]\n def Cube "Crate" (\n  displayName = "Red crate"\n )\n {\n  double size = 2\n  color3f[] primvars:displayColor = [(1, 0, 0)]\n }\n def Sphere "Gone"\n {\n  token visibility = "invisible"\n }\n}\n`);
+    check(span(placed)==='9,-1,-1,11,1,1'&&placed.levels[0].partNames.join()==='Red crate'&&[...placed.paint.slice(0,4)].join()==='255,0,0,255'&&!placed.notes,'a solid takes its place, color and name: '+[span(placed),placed.levels[0].partNames,[...placed.paint.slice(0,4)],placed.notes]);
     // Scattered copies: shapes kept once and placed many times, each with a position, a turn and a size.
     // The first copy stands as it is, the second is the moved shape turned a quarter about Z, the third is twice the size.
     const swarm=(extra='',home='World')=>`def PointInstancer "Copies"\n {\n  point3f[] positions = [(0, 0, 0), (5, 0, 0), (0, 5, 0)]\n  quath[] orientations = [(1, 0, 0, 0), (0.70710678, 0, 0, 0.70710678), (1, 0, 0, 0)]\n  float3[] scales = [(1, 1, 1), (1, 1, 1), (2, 2, 2)]\n  int[] protoIndices = [0, 1, 0]\n  rel prototypes = [</${home}/Copies/Protos/A>, </${home}/Copies/Protos/B>]\n${extra}  def Scope "Protos"\n  {\n   def Mesh "A"\n   {\n    ${corner}\n   }\n   def Xform "B"\n   {\n    double3 xformOp:translate = (1, 0, 0)\n    uniform token[] xformOpOrder = ["xformOp:translate"]\n    def Mesh "Inner"\n    {\n     ${corner}\n    }\n   }\n  }\n }\n`;
