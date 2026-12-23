@@ -1,0 +1,59 @@
+'use strict';
+// Layout, discovery and focus: can people find, reach and leave everything?
+(async()=>{
+  let checks=0;
+  const check=(ok,label)=>{if(!ok)throw Error(label);checks++};
+  const seen=el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0&&el.checkVisibility({visibilityProperty:true,opacityProperty:true})};
+  const press=(key,more={})=>{const e=new KeyboardEvent('keydown',{key,bubbles:true,cancelable:true,...more});(document.activeElement||document.body).dispatchEvent(e);return e};
+  const inside=(el,box=document.documentElement.getBoundingClientRect())=>{const r=el.getBoundingClientRect();return r.left>=-1&&r.right<=innerWidth+1&&r.top>=-1&&r.bottom<=innerHeight+1};
+  idle=work=>setTimeout(work,0);warming='';
+  try{
+    // Every brush is on screen without scrolling.
+    const rail=$('brushes');check([...rail.children].every(b=>seen(b)&&inside(b))&&rail.scrollHeight<=rail.clientHeight+1&&rail.scrollWidth<=rail.clientWidth+1,'all brushes fit');
+    check([...rail.children].every(b=>b.getBoundingClientRect().width>=40&&b.getBoundingClientRect().height>=40),'and stay easy to hit');
+    // One Export menu lists every format the table knows.
+    $('exportMenu').click();check($('exportDialog').open&&document.activeElement.closest('#exportDialog'),'export opens with focus inside');
+    for(const f of Object.values(MODEL_FORMATS)){const b=$(f.button);check(f.whole||b.closest('#exportDialog')&&seen(b)===!f.needs&&b.textContent.length>12,f.title+' has a described button')}
+    check($('exportSize').textContent.includes('32,768'),'shows what will be written');
+    const real=download;let saved;try{download=(name,data)=>saved={name,data};$('exportGLB').click()}finally{download=real}
+    check(saved.name.endsWith('.glb')&&!$('exportDialog').open,'exporting closes the menu');check(document.activeElement===$('exportMenu'),'focus returns to the button');
+    // New: shapes first, one featured example, older studies folded away.
+    $('newMesh').click();const builder=$('builder');check($('shapes').getBoundingClientRect().top<$('figurineExample').getBoundingClientRect().top,'shapes come first');
+    check(!$('olderStudies').open&&!seen($('atelierExample'))&&$('olderStudies').contains($('kingfisherExample')),'older studies are folded');
+    check(inside($('createMesh'))&&builder.scrollWidth<=builder.clientWidth,'create stays in view');$('cancelMesh').click();
+    // Command search reaches buttons, brushes and panels by name.
+    press('k',{ctrlKey:true});const box=$('commandDialog'),field=$('commandText'),list=$('commandList');
+    check(box.open&&document.activeElement===field&&list.children.length>30,'Ctrl+K lists commands: '+list.children.length);
+    const type=text=>{field.value=text;field.oninput()};
+    type('cre');check(list.firstElementChild.textContent.startsWith('Crease'),'typing narrows to '+list.firstElementChild?.textContent);
+    press('ArrowDown');check(field.getAttribute('aria-activedescendant')===list.children[1]?.id,'arrows move the choice');press('ArrowUp');press('Enter');
+    check(!box.open&&brush==='Crease','Enter runs it');
+    press('k',{ctrlKey:true});type('stl');press('Enter');check(!box.open,'a format can be exported by name');
+    press('k',{ctrlKey:true});type('zzzz');check(!list.children.length&&$('commandStatus').textContent.includes('No match'),'says when nothing matches');press('Escape');box.close();
+    press('k',{ctrlKey:true});type('undo');check(list.firstElementChild.getAttribute('aria-disabled')==='true','unavailable commands say so');box.close();
+    $('brushes').firstElementChild.click();
+    // Animate docks beside the model, keeps the view, and orbits freely.
+    $('newMesh').click();$('figurineExample').click();yaw=.5;pitch=.1;camera();
+    $('animate').click();const dialog=$('motion'),dock=dialog.getBoundingClientRect(),bar=$('timelineBar').getBoundingClientRect(),stage=canvas.getBoundingClientRect();
+    check(Math.abs(yaw-.5)<1e-9&&Math.abs(pitch-.1)<1e-9&&$('motionView').value==='current','opening keeps the camera');
+    check(Math.abs(dock.right-innerWidth)<2&&dock.top>=$('exportMenu').getBoundingClientRect().bottom-1,'docks below the header');
+    check(bar.left>=stage.left-1&&bar.right<=dock.left+1&&bar.bottom<=stage.bottom+1&&bar.height<90,'the timeline runs under the model');
+    check(seen($('playMotion'))&&seen($('swing'))&&seen($('saveMotion'))&&inside($('saveMotion')),'play, pose and save need no scrolling');
+    const at=(x,y,type,more={})=>dialog.dispatchEvent(new PointerEvent(type,{pointerId:5,isPrimary:true,button:0,clientX:stage.left+x,clientY:stage.top+y,bubbles:true,cancelable:true,...more}));
+    dialog.setPointerCapture=()=>{};const y0=yaw;at(40,40,'pointerdown');at(120,60,'pointermove');at(120,60,'pointerup');check(yaw>y0+.3&&$('motionView').value==='current','dragging orbits while animating');
+    const z0=zoom;dialog.dispatchEvent(new WheelEvent('wheel',{deltaY:-120,clientX:stage.left+300,clientY:stage.top+300,bubbles:true,cancelable:true}));check(zoom>z0,'the wheel zooms while animating');
+    const j=$('joint').selectedIndex,rig=mesh.levels[0].rig;let picked=false;for(let x=.3;x<.7&&!picked;x+=.05)for(let y=.3;y<.8&&!picked;y+=.05){at(stage.width*x,stage.height*y,'pointerdown');at(stage.width*x,stage.height*y,'pointerup');picked=$('joint').selectedIndex!==j}check(picked,'a tap still selects a joint');
+    // Keys of the current joint are marked along the timeline.
+    const keyed=rig.joints.findIndex(q=>q[5]?.length>2);$('joint').selectedIndex=keyed;$('joint').onchange();check($('keyMarks').children.length===rig.joints[keyed][5].length,'keys are marked on the timeline');
+    // Leaving by accident is recoverable.
+    $('timeline').value=rig.joints[keyed][5][0][0];$('timeline').oninput();$('swing').value=33;$('swing').oninput();const edited=jointAngle({...mesh.levels[0].rig.joints[keyed]},+$('timeline').value);
+    $('motionClose').click();check(!dialog.open&&!$('noticeAction').hidden&&$('noticeAction').textContent.includes('Restore'),'discarded edits can be restored');
+    $('noticeAction').click();check(dialog.open&&$('joint').selectedIndex===keyed&&+$('swing').value===33,'and come back exactly');$('saveMotion').click();check(jointAngle(mesh.levels[0].rig.joints[keyed],rig.joints[keyed][5][0][0])===33,'then save');
+    // Focus always lands somewhere sensible after a dialog.
+    check(document.activeElement===$('animate'),'focus returns to Animate');
+    // Nothing on the page overflows sideways, also with larger controls.
+    for(const big of [false,true]){document.body.classList.toggle('largeUI',big);resize();check(document.documentElement.scrollWidth<=innerWidth,'no sideways scroll, large '+big);check($('inspector').scrollWidth<=$('inspector').clientWidth+1,'inspector fits, large '+big)}
+    document.body.classList.remove('largeUI');
+    document.body.dataset.workspace=checks+' checks';document.title='PASS';
+  }catch(e){document.title='FAIL: '+e.message+' '+(e.stack||'').split('\n').slice(1,3).join(' ')}
+})();

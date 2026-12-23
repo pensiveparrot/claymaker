@@ -651,7 +651,7 @@ async function testFigure(){
   const panel=meshIslands(mesh).groups.filter(g=>partJoint(rig,g[0])===tab);
   verify(panel.length===11&&panel.every(g=>g.every(v=>partJoint(rig,v)===tab)),'tabard piping and embroidery move together');
   verify(!!$('frameJoint'),'accessible joint close-up');
-  $('animate').click();$('joint').selectedIndex=3;$('joint').onchange();$('timeline').value=24;$('timeline').oninput();
+  frame();$('animate').click();$('joint').selectedIndex=3;$('joint').onchange();$('timeline').value=24;$('timeline').oninput();
   const wideZoom=zoom,posedHead=mesh.p.slice(),headIds=mesh.mask.map((_,v)=>partJoint(rig,v));
   $('frameJoint').click();
   verify(zoom>wideZoom*2&&$('frameJoint').getAttribute('aria-pressed')==='true','frame the posed head');
@@ -932,7 +932,7 @@ async function testFigure(){
     projectPoint(mid,rotation,screen,0);
     const sampleTip={clientX:rect.left+rect.width/2+panX+screen[0]*scale,clientY:rect.top+rect.height/2+panY-screen[1]*scale,button:0};
     for(const pointerType of ['mouse','touch','pen']){
-      dialog.dispatchEvent(new PointerEvent('pointerdown',{...sampleTip,pointerType,isPrimary:true,pointerId:42}));
+      for(const type of ['pointerdown','pointerup'])dialog.dispatchEvent(new PointerEvent(type,{...sampleTip,pointerType,isPrimary:true,pointerId:42}));
       verify($('joint').selectedIndex===tuft&&$('timeline').value==='30','posed bristles selection '+pointerType);
       verify($('pickHint').textContent.includes('Bristles'),'announce surface joint '+pointerType);
       fire('pointerdown',pen);fire('pointerup',pen);

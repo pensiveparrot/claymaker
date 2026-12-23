@@ -13,12 +13,14 @@
   <button id="newMesh" title="Choose a base mesh">＋ New</button><button id="openFile" title="Open project, OBJ, GLB, glTF, OFF, PLY or STL · Ctrl+O">Open / Import</button>
   <input hidden type="file" id="file" accept=".clay,.obj,.off,.stl,.ply,.glb,.gltf,.bin,.mtl,image/png,image/jpeg,image/webp" multiple>
   <div class="history"><button id="undo" title="Undo · Ctrl+Z">↶ Undo</button><button id="redo" title="Redo · Ctrl+Y">↷ Redo</button></div>
+  <button id="commands" title="Search every command · Ctrl+K" aria-haspopup="dialog" aria-keyshortcuts="Control+K">Search <kbd>Ctrl K</kbd></button>
   <button id="preferences" title="Input & accessibility" aria-haspopup="dialog">Input &amp; access</button>
   <button id="drafts" title="Local drafts and recovery"><span id="draftDot"></span>Drafts <span id="draftState"></span></button>
-  <button id="exportObj" title="Export geometry at the current subdivision level">Export OBJ</button>
+  <button id="exportMenu" title="Export to another program" aria-haspopup="dialog">Export</button>
   <button id="save" title="Save editable .clay.obj with full-resolution geometry · Ctrl+S">Save project</button>
 </header>
 <main>
+  <h1 class="unseen">ClayMaker sculpting workspace</h1>
   <nav id="brushes" aria-label="Sculpting brushes"></nav>
   <section>
     <canvas id="viewport" tabindex="0" aria-keyshortcuts="PageUp PageDown Home End Shift+Home Shift+End" aria-label="Sculpting viewport" aria-describedby="keyboardHelp"></canvas><canvas id="outline" hidden aria-hidden="true"></canvas><div hidden id="ring"></div><div id="echoes" aria-hidden="true"></div><div hidden id="guide"></div>
@@ -42,6 +44,7 @@
       <button id="navDraw" aria-pressed="true">Draw</button><button id="navOrbit" aria-pressed="false">Orbit</button><button id="navPan" aria-pressed="false">Pan</button>
       <button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button>
       <button id="quick" title="Brush menu · Space">Brushes <kbd>Space</kbd></button>
+      <button id="panelToggle" aria-expanded="false" aria-controls="inspector">Options</button>
     </div>
     <div id="modelInfo"><strong id="modelName"></strong><span id="stats"></span></div><div id="display"><div id="lookSwitch" role="group" aria-label="Viewport look" title="Change how the model is drawn · K"><button aria-pressed="true">Clay</button><button aria-pressed="false">Anime</button><button aria-pressed="false">Studio</button></div><button id="wire" title="Toggle wireframe · W" aria-pressed="false">Wireframe</button></div>
   </section>
@@ -49,7 +52,7 @@
     <div>
       <h2>Transform <button id="resetTransform" title="Reset both tabs">Reset all</button></h2>
       <output id="poseScope"></output>
-      <nav id="transformTabs" aria-label="Transform tools"><button id="poseTab" aria-pressed="true">Position</button><button id="deformTab" aria-pressed="false" title="Deform · G">Deform</button></nav>
+      <div class="choices" id="transformTabs" role="group" aria-label="Transform tools"><button id="poseTab" aria-pressed="true">Position</button><button id="deformTab" aria-pressed="false" title="Deform · G">Deform</button></div>
       <label for="pivot">Pivot</label>
       <select id="pivot"><option value="selection">Unmasked center</option><option value="origin">Local origin</option></select>
       <p id="poseHint">Drag an axis or use fine steps. Masks protect the surface.</p>
@@ -64,13 +67,13 @@
     <div id="scaleControls"><h2>Scale <button id="linkScale" aria-pressed="true">Linked</button></h2></div>
     <div id="deformTools" hidden>
       <h2>Deform axis</h2>
-      <nav id="deformAxes" aria-label="Deformation axis"><button>X</button><button aria-pressed="true">Y</button><button>Z</button></nav>
-      <nav id="deformPresets" aria-label="Shape presets">
+      <div class="choices" id="deformAxes" role="group" aria-label="Deformation axis"><button>X</button><button aria-pressed="true">Y</button><button>Z</button></div>
+      <div class="choices" id="deformPresets" role="group" aria-label="Shape presets">
         <button><svg viewBox="0 0 32 32"><path d="M6 4h20C26 14 6 18 6 28h20C26 18 6 14 6 4zM7 8q12 2 18 15M7 24Q19 22 25 9"/></svg>Twist</button>
         <button><svg viewBox="0 0 32 32"><path d="M10 4h12c-7 10 10 14 2 24H8C0 18 17 14 10 4zM8 24h16"/></svg>Vase</button>
         <button><svg viewBox="0 0 32 32"><path d="M3 26v-8a13 13 0 1 1 26 0v8h-7v-8a6 6 0 1 0-12 0v8z"/></svg>Arch</button>
         <button><svg viewBox="0 0 32 32"><path d="M5 4h22q-14 12 0 24H5Q19 16 5 4zM9 8h14M9 24h14"/></svg>Waist</button>
-      </nav>
+      </div>
       <label for="twist">Twist <output></output></label><input id="twist" type="range" min="-360" max="360" value="0">
       <label for="taper">Taper <output></output></label><input id="taper" type="range" min="-90" max="90" value="0">
       <label for="bulge">Bulge <output></output></label><input id="bulge" type="range" min="-90" max="120" value="0">
@@ -83,7 +86,17 @@
   <aside id="builder" hidden aria-label="New sculpt">
     <div>
       <h2>New sculpt</h2>
-      <button id="figurineExample" class="primary" aria-describedby="figureHint" title="170,000-point rigged character in the Anime look">Ink figurine</button>
+      <div class="choices" id="shapes" role="group" aria-label="Base mesh">
+        <button><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14"/><ellipse cx="18" cy="18" rx="7" ry="14"/><path d="M4 18q14 8 28 0"/></svg>Sphere</button>
+        <button><svg viewBox="0 0 36 36"><path d="M18 3 32 10v16l-14 7-14-7V10z M4 10l14 7 14-7M18 17v16"/></svg>Box</button>
+        <button><svg viewBox="0 0 36 36"><ellipse cx="18" cy="8" rx="12" ry="5"/><path d="M6 8v20a12 5 0 0 0 24 0V8"/></svg>Cylinder</button>
+        <button><svg viewBox="0 0 36 36"><rect x="9" y="2" width="18" height="32" rx="9"/><path d="M9 12q9 5 18 0M9 23q9 5 18 0"/></svg>Capsule</button>
+        <button><svg viewBox="0 0 36 36"><ellipse cx="18" cy="18" rx="16" ry="11"/><ellipse cx="18" cy="18" rx="7" ry="4"/><path d="M11 19q7-4 14 0"/></svg>Torus</button>
+      </div>
+      <h2>Example</h2>
+      <button id="figurineExample" aria-describedby="figureHint"><strong>Ink figurine</strong><small>Rigged character · 47 joints · two clips</small></button>
+      <p id="figureHint">Opens at once and replaces this preview. Undo brings your sculpt back.</p>
+      <details id="olderStudies"><summary>Older studies</summary>
       <button id="filigreeExample" aria-describedby="figureHint" title="Three-axis head motion with independently swinging gold tassels">Atelier · Filigree</button>
       <button id="atelierExample" aria-describedby="figureHint">Atelier · posed figurine</button>
       <button id="bowExample" aria-describedby="figureHint">Atelier · Bow animation</button>
@@ -92,14 +105,7 @@
       <button id="figureExample" aria-describedby="figureHint">Open Ink Dancer</button>
       <button id="expressionExample" aria-describedby="figureHint">Glance · facial animation</button>
       <button id="kingfisherExample" aria-describedby="figureHint">Kingfisher · animated hairpins</button>
-      <p id="figureHint">Rigged figurine · Choose Animate to play or pose. Opens immediately. Undo to return.</p>
-      <nav id="shapes" aria-label="Base mesh">
-        <button><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="14"/><ellipse cx="18" cy="18" rx="7" ry="14"/><path d="M4 18q14 8 28 0"/></svg>Sphere</button>
-        <button><svg viewBox="0 0 36 36"><path d="M18 3 32 10v16l-14 7-14-7V10z M4 10l14 7 14-7M18 17v16"/></svg>Box</button>
-        <button><svg viewBox="0 0 36 36"><ellipse cx="18" cy="8" rx="12" ry="5"/><path d="M6 8v20a12 5 0 0 0 24 0V8"/></svg>Cylinder</button>
-        <button><svg viewBox="0 0 36 36"><rect x="9" y="2" width="18" height="32" rx="9"/><path d="M9 12q9 5 18 0M9 23q9 5 18 0"/></svg>Capsule</button>
-        <button><svg viewBox="0 0 36 36"><ellipse cx="18" cy="18" rx="16" ry="11"/><ellipse cx="18" cy="18" rx="7" ry="4"/><path d="M11 19q7-4 14 0"/></svg>Torus</button>
-      </nav>
+      </details>
     </div>
     <div id="dimensions">
       <h2>Proportions</h2>
@@ -108,7 +114,7 @@
       <label for="depthScale">Depth <output></output></label><input type="range" id="depthScale" min="25" max="200" value="100">
       <button id="resetScale">Reset proportions</button>
     </div>
-    <div><h2>Starting level</h2><nav id="startLevel"><button>Low</button><button>Mid</button><button>High</button></nav>
+    <div><h2>Starting level</h2><div class="choices" id="startLevel" role="group" aria-label="Starting level"><button>Low</button><button>Mid</button><button>High</button></div>
       <p>Drag to orbit. You can undo creation to restore your current sculpt.</p>
     </div>
     <div id="builderActions"><button id="cancelMesh" title="Escape">Cancel</button><button id="createMesh">Create sculpt</button></div>
@@ -189,14 +195,12 @@
         <p id="layerHelp">Retrace without building up. Lift and start another stroke to add height. Strength and pressure scale the limit. Shift + Alt + wheel over the canvas adjusts height. With canvas focus, use Alt + brackets for the next stroke.</p>
       </div>
       <div id="paintTools" hidden>
-        <label for="pigment"><input id="pigment" type="color" value="#289d9b"><output id="hex"></output></label>
+        <label for="pigment"><input id="pigment" type="color" value="#289d9b" aria-label="Paint color"><output id="hex"></output></label>
         <button id="sampleColor" aria-pressed="false" aria-keyshortcuts="C" title="Pick unlit surface color · C at cursor">Sample surface · C</button>
         <div id="pigments" role="group" aria-label="Paint colors" aria-describedby="paletteHelp"></div>
         <p id="paletteHelp">Arrows browse colors. Enter or Space selects.</p>
         <div id="paintActions"><button id="fillPaint" title="Fill unmasked vertices">Fill</button><button id="clearPaint" title="Erase paint on unmasked vertices">Clear</button></div>
-        <button id="colorOBJ" title="Export active level with nonstandard RGB vertex colors">Export color OBJ</button>
-        <button id="exportPLY" aria-describedby="plyHint">Export color PLY</button>
-        <p id="plyHint">Binary PLY includes active geometry and vertex RGB over the base material.</p>
+        <button class="openExport">Export with color…</button>
       </div>
       <div id="maskTools" hidden>
         <div id="maskShapes" role="group" aria-label="Mask shape">
@@ -291,7 +295,7 @@
     </div>
     <div>
       <h2>Subdivision <output id="level"></output></h2>
-      <nav><button id="lower" title="Shift+D">− Lower</button><button id="higher" title="D">+ Higher</button></nav>
+      <div class="choices" role="group" aria-label="Subdivision level"><button id="lower" title="Shift+D">− Lower</button><button id="higher" title="D">+ Higher</button></div>
       <button id="divide" aria-describedby="capacity" title="Ctrl+D at highest level">Subdivide</button>
       <label id="roundLabel"><input type="checkbox" id="roundSplit" checked> Round the new points</label>
       <p id="capacity" role="status"></p>
@@ -310,7 +314,7 @@
     </div>
     <div>
       <h2>Mask <button id="maskVisibility" title="Toggle mask shading · V" aria-pressed="true">Visible</button></h2>
-      <nav><button id="invertMask" title="Ctrl+I">Invert</button><button id="clearMask">Clear</button><button id="growMask">Grow</button><button id="shrinkMask">Shrink</button><button id="blurMask">Blur</button><button id="sharpMask">Sharpen</button></nav>
+      <div class="choices" role="group" aria-label="Mask actions"><button id="invertMask" title="Ctrl+I">Invert</button><button id="clearMask">Clear</button><button id="growMask">Grow</button><button id="shrinkMask">Shrink</button><button id="blurMask">Blur</button><button id="sharpMask">Sharpen</button></div>
     </div>
     <div id="surface">
       <h2>Material <span id="materialName"></span></h2>
@@ -318,7 +322,7 @@
     </div>
     <div id="lighting">
       <h2>Studio lighting</h2>
-      <nav id="presets"><button>Classic</button><button>Side</button><button>Overhead</button><button>Low key</button></nav>
+      <div class="choices" id="presets" role="group" aria-label="Light presets"><button>Classic</button><button>Side</button><button>Overhead</button><button>Low key</button></div>
       <label for="azimuth">Direction <output></output></label><input id="azimuth" type="range" min="-180" max="180" value="33">
       <label for="tilt">Tilt <output></output></label><input id="tilt" type="range" min="0" max="95" value="57">
       <label for="ambient">Fill <output></output></label><input id="ambient" type="range" min="0" max="80" value="34">
@@ -332,11 +336,7 @@
       <button id="openSheet">Create model sheet</button>
       <h2 id="geometryTitle">Geometry</h2>
       <output id="stlCount"></output>
-      <p id="glbHint">Active mesh, smooth normals and vertex colors in one glTF 2.0 file. Check scale in meters.</p>
-      <button id="exportGLB" aria-describedby="stlCount glbHint">Export GLB</button>
-      <p id="stlHint">Active level only. No color or units. Check size and watertightness before printing.</p>
-      <button id="exportOFF" title="ASCII OFF · active triangles without paint or masks">Export OFF</button>
-      <button id="exportSTL" aria-describedby="stlCount stlHint">Export binary STL</button>
+      <button class="openExport">Export for another program…</button>
     </div>
   </aside>
 </main>
@@ -395,9 +395,9 @@
       <h2>Studio <button id="closeSheet" aria-label="Close model sheet">×</button></h2>
       <h1 id="sheetTitle">Model sheet</h1>
       <div id="sheetPresets"><button>Technical</button><button>Showcase</button></div>
-      <h3>Views</h3>
+      <h2>Views</h2>
       <div id="sheetViews"></div>
-      <h3>Background</h3>
+      <h2>Background</h2>
       <div id="sheetBackground"><button>Dark</button><button>Light</button><button>Clear</button></div>
       <label for="sheetLabels">View labels <input type="checkbox" id="sheetLabels" checked></label>
       <p>Shared scale across all four angles. Includes paint and lighting, without masks or wireframe.</p>
@@ -424,7 +424,7 @@
   <form method="dialog"><button>Back to sculpting</button></form>
 </dialog>
 <div id="dropHint" hidden><strong>Drop to open</strong>Project, OBJ, GLB, glTF, OFF, PLY or STL. Add .mtl, .bin and pictures in the same drop</div>
-<div id="notice" hidden role="status"></div>
+<div id="notice" hidden><span id="noticeText" role="status"></span><button id="noticeAction" hidden></button></div>
 <dialog id="importDialog" aria-labelledby="importTitle">
   <h2 id="importFormat">Wavefront OBJ</h2>
   <h1 id="importTitle">Import mesh</h1>
@@ -438,15 +438,37 @@
   <p>Scale and placement are restored on export. Undo brings back your previous sculpt.</p>
   <form method="dialog"><button value="cancel">Cancel</button><button id="confirmImport" value="import">Import mesh</button></form>
 </dialog>
-<div id="popup" popover="auto" aria-label="Quick brushes"><nav id="picker"></nav></div>
+<dialog id="exportDialog" aria-labelledby="exportTitle">
+  <h2>Export <button id="closeExport" aria-label="Close export">×</button></h2>
+  <h1 id="exportTitle">For another program</h1>
+  <p id="exportSize"></p>
+  <div id="exportList"></div>
+  <p>Exports use the level on screen. Save project keeps everything editable.</p>
+</dialog>
+<dialog id="commandDialog" aria-label="Search commands">
+  <input id="commandText" type="text" role="combobox" aria-expanded="true" aria-controls="commandList" aria-autocomplete="list" aria-label="Search commands" placeholder="Search commands, brushes and settings" autocomplete="off" spellcheck="false">
+  <div id="commandList" role="listbox" aria-label="Commands"></div>
+  <p id="commandStatus" role="status"></p>
+</dialog>
+<div id="popup" popover="auto" aria-label="Quick brushes"><div class="choices" id="picker" role="group" aria-label="Quick brushes"></div></div>
 <footer><span id="status" role="status"></span><span>Drag background to orbit　 Right drag to pan　 Scroll to zoom</span><span><kbd>Shift</kbd> Smooth　 <kbd>Alt</kbd> Invert　 <kbd>Ctrl</kbd> Mask</span></footer>
 <dialog id="motion" aria-labelledby="motionTitle">
   <svg id="bones" role="group" aria-label="Joint pivots" aria-describedby="pivotHelp"></svg>
   <div id="motionTop"><h2 id="motionTitle">Animate</h2>
-    <select id="motionView" aria-label="Animation camera"><option value="front">Front</option><option value="angle">¾ view</option><option value="side">Right</option><option value="leftView">Left</option><option value="topView">Top</option><option value="backView">Back</option></select>
+    <select id="motionView" aria-label="Animation camera"><option value="current">Current view</option><option value="front">Front</option><option value="angle">¾ view</option><option value="side">Right</option><option value="leftView">Left</option><option value="topView">Top</option><option value="backView">Back</option></select>
     <button id="motionClose" aria-label="Cancel animation changes" title="Cancel · Escape">×</button>
   </div>
   <p id="rigTitle"></p>
+  <div id="motionLooks" role="group" aria-label="Look"><button>Clay</button><button>Anime</button><button>Studio</button></div>
+  <div id="timelineBar" role="group" aria-label="Timeline">
+  <div class="transport"><button id="prevFrame" aria-label="Previous frame">−1</button><button id="playMotion" autofocus aria-pressed="false" aria-describedby="loopStatus">Play</button><button id="nextFrame" aria-label="Next frame">+1</button></div>
+    <div id="track">
+  <label for="timeline">Frame <output id="frameValue"></output></label>
+  <input id="timeline" type="range" min="0" max="120" value="0">
+      <div id="keyMarks" aria-hidden="true"></div>
+    </div>
+  <label id="rateLabel" for="playRate">Preview speed<select id="playRate" aria-label="Preview speed, does not affect export"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option></select></label>
+  </div>
   <label for="clipSelect">Clip</label><select id="clipSelect" aria-describedby="clipStatus"></select>
   <details id="clipTools">
     <summary>Manage clips</summary>
@@ -456,62 +478,9 @@
     <p>Every clip shares one skeleton. GLB export writes each clip as its own animation.</p>
     <p id="clipStatus" role="status"></p>
   </details>
-  <details id="pulseTools" hidden>
-    <summary>Animate sculpt layer</summary>
-    <label for="pulseLayer">Layer</label><select id="pulseLayer"></select>
-    <button id="togglePulse" aria-pressed="false" aria-describedby="pulseHint">Animate selected layer</button>
-    <label for="pulseStart">Start frame</label><input type="number" id="pulseStart" min="0" max="118" required>
-    <label for="pulseFrame">Target frame</label><input type="number" id="pulseFrame" min="1" max="119" required>
-    <label for="pulseEnd">End frame</label><input type="number" id="pulseEnd" min="2" max="120" required>
-    <label for="pulseAmount">Target strength (%)</label><input type="number" id="pulseAmount" min="0" max="100" step="any" required>
-    <label for="pulseKey">At frame <span id="pulseAt"></span> · % of effect</label>
-    <input type="number" id="pulseKey" min="0" max="100" step="any" required aria-describedby="pulseKeys">
-    <button id="setPulseKey">Set layer key</button><button id="removePulseKey">Remove layer key</button>
-    <button id="prevPulseKey" aria-describedby="pulseKeys">Previous layer key</button><button id="nextPulseKey" aria-describedby="pulseKeys">Next layer key</button>
-    <p id="pulseKeys"></p>
-    <p id="pulseHint" role="status">From saved strength to target and back. Save motion to keep.</p>
-  </details>
-  <label for="timeline">Frame <output id="frameValue"></output></label>
-  <input id="timeline" type="range" min="0" max="120" value="0">
-  <div class="transport"><button id="prevFrame" aria-label="Previous frame">−1</button><button id="playMotion" aria-pressed="false" aria-describedby="loopStatus">Play</button><button id="nextFrame" aria-label="Next frame">+1</button></div>
-  <details id="previewLoop">
-    <summary>Preview loop <span id="loopStatus"></span></summary>
-    <output id="loopRange" aria-live="polite"></output>
-    <button id="loopKeys" aria-label="Loop current joint’s key interval">Loop key interval</button>
-    <label for="playDirection">Direction</label>
-    <select id="playDirection" aria-describedby="loopHelp"><option value="forward">Forward</option><option value="reverse">Reverse</option><option value="bounce">Back and forth</option></select>
-    <p id="loopHelp">Scrub to each end, then mark In and Out. Back and forth turns around without repeating the end frames. Frame 120 repeats 0. Export keeps the full forward clip.</p>
-    <div class="transport" aria-describedby="loopHelp" role="group" aria-label="Preview range">
-      <button id="loopIn" aria-label="Mark In at current frame">In</button>
-      <button id="clearLoop" aria-label="Reset to full loop">Reset</button>
-      <button id="loopOut" aria-label="Mark Out at current frame">Out</button>
-    </div>
-  </details>
-  <label id="rateLabel" for="playRate">Preview speed<select id="playRate" aria-label="Preview speed, does not affect export"><option value=".25">¼×</option><option value=".5">½×</option><option selected value="1">1×</option><option value="2">2×</option></select></label>
-  <button id="showRig" aria-pressed="false" aria-controls="bones">Show skeleton</button>
-  <p id="pivotHelp" hidden>Select a dot to pause. Drag or use arrows to move its pivot. Shift moves 10 px. Escape cancels a drag.</p>
+  <h3>Pose</h3>
   <label for="joint">Joint</label><select id="joint" aria-describedby="pickHint"></select>
   <p id="pickHint" role="status">Tap a surface to pause and select its joint.</p>
-  <button id="frameJoint" aria-pressed="false" aria-describedby="jointCount" title="Fit the posed joint or branch. Press again for the whole model.">Joint close-up</button>
-  <label id="followLabel" hidden><input id="followJoint" hidden type="checkbox">Follow motion</label>
-  <button id="spotlight" aria-pressed="false" aria-describedby="jointCount" title="Dim geometry outside the selected joint during playback">Spotlight joint</button>
-  <label id="branchLabel" for="includeChildren"><input type="checkbox" id="includeChildren">Include child joints</label>
-  <output id="jointCount" for="joint includeChildren" aria-live="polite"></output>
-  <button id="parentJoint" aria-controls="joint"></button>
-  <label for="blendRadius">Parent blend radius</label>
-  <input type="number" id="blendRadius" min="0" max="20" step="0.01" aria-describedby="blendHelp">
-  <p id="blendHelp">0 is rigid. Raise to soften the attachment near the pivot. Requires a parent.</p>
-  <details id="weightTools">
-    <summary>Painted weights</summary>
-    <p id="weightHelp">Paint a Mask before opening Animate. Dark areas follow the parent. Clear areas follow this joint. Replaces the radius on this joint only.</p>
-    <button id="editWeights" aria-describedby="editWeightsHelp">Save &amp; edit as mask</button>
-    <p id="editWeightsHelp">Return to sculpting with this joint’s influence loaded into its mask. Other masks stay intact.</p>
-    <button id="maskBlend" aria-describedby="weightHelp">Use mask as weights</button>
-    <button id="showInfluence" aria-pressed="false" aria-describedby="weightLegend">Show influence</button>
-    <p id="weightLegend">On this joint: bright follows the joint, dark follows its parent. Other joints dim.</p>
-    <button id="clearBlend">Reset to rigid</button>
-    <p role="status" id="blendInfo"></p>
-  </details>
   <div id="axisTabs" role="group" aria-label="Rotation axis to pose" aria-describedby="axisTabsHelp"><button data-axis="0">X · Tilt</button><button data-axis="1">Y · Turn</button><button data-axis="2">Z · Roll</button></div>
   <p id="axisTabsHelp">Each joint can turn on all three axes. A dot marks an axis that already moves.</p>
   <div class="transport"><button id="prevKey" aria-label="Previous keyframe">‹ ◆</button><button id="setKey">Key here</button><button id="nextKey" aria-label="Next keyframe">◆ ›</button></div>
@@ -529,6 +498,29 @@
   <label for="keyCurve">Between keys</label>
   <select id="keyCurve" aria-describedby="curveHelp"><option>Smooth</option><option>Flow</option><option>Linear</option><option>Hold</option></select>
   <p id="curveHelp">Add a key to choose timing.</p>
+  <h3>See the joint</h3>
+  <button id="showRig" aria-pressed="false" aria-controls="bones">Show skeleton</button>
+  <p id="pivotHelp" hidden>Select a dot to pause. Drag or use arrows to move its pivot. Shift moves 10 px. Escape cancels a drag.</p>
+  <button id="frameJoint" aria-pressed="false" aria-describedby="jointCount" title="Fit the posed joint or branch. Press again for the whole model.">Joint close-up</button>
+  <label id="followLabel" hidden><input id="followJoint" hidden type="checkbox">Follow motion</label>
+  <button id="spotlight" aria-pressed="false" aria-describedby="jointCount" title="Dim geometry outside the selected joint during playback">Spotlight joint</button>
+  <label id="branchLabel" for="includeChildren"><input type="checkbox" id="includeChildren">Include child joints</label>
+  <output id="jointCount" for="joint includeChildren" aria-live="polite"></output>
+  <button id="parentJoint" aria-controls="joint"></button>
+  <h3>More tools</h3>
+  <details id="previewLoop">
+    <summary>Preview loop <span id="loopStatus"></span></summary>
+    <output id="loopRange" aria-live="polite"></output>
+    <button id="loopKeys" aria-label="Loop current joint’s key interval">Loop key interval</button>
+    <label for="playDirection">Direction</label>
+    <select id="playDirection" aria-describedby="loopHelp"><option value="forward">Forward</option><option value="reverse">Reverse</option><option value="bounce">Back and forth</option></select>
+    <p id="loopHelp">Scrub to each end, then mark In and Out. Back and forth turns around without repeating the end frames. Frame 120 repeats 0. Export keeps the full forward clip.</p>
+    <div class="transport" aria-describedby="loopHelp" role="group" aria-label="Preview range">
+      <button id="loopIn" aria-label="Mark In at current frame">In</button>
+      <button id="clearLoop" aria-label="Reset to full loop">Reset</button>
+      <button id="loopOut" aria-label="Mark Out at current frame">Out</button>
+    </div>
+  </details>
   <details id="transferMotion">
     <summary>Copy motion</summary>
     <label for="motionSource">From joint</label><select id="motionSource" aria-describedby="transferHelp"></select>
@@ -548,6 +540,35 @@
     <label for="swayCycles">Swings per loop</label><select id="swayCycles"><option>1</option><option>2</option><option>3</option></select>
     <button id="applySway">Apply to joint and children</button>
     <p id="swayStatus" role="status"></p>
+  </details>
+  <details id="pulseTools" hidden>
+    <summary>Animate sculpt layer</summary>
+    <label for="pulseLayer">Layer</label><select id="pulseLayer"></select>
+    <button id="togglePulse" aria-pressed="false" aria-describedby="pulseHint">Animate selected layer</button>
+    <label for="pulseStart">Start frame</label><input type="number" id="pulseStart" min="0" max="118" required>
+    <label for="pulseFrame">Target frame</label><input type="number" id="pulseFrame" min="1" max="119" required>
+    <label for="pulseEnd">End frame</label><input type="number" id="pulseEnd" min="2" max="120" required>
+    <label for="pulseAmount">Target strength (%)</label><input type="number" id="pulseAmount" min="0" max="100" step="any" required>
+    <label for="pulseKey">At frame <span id="pulseAt"></span> · % of effect</label>
+    <input type="number" id="pulseKey" min="0" max="100" step="any" required aria-describedby="pulseKeys">
+    <button id="setPulseKey">Set layer key</button><button id="removePulseKey">Remove layer key</button>
+    <button id="prevPulseKey" aria-describedby="pulseKeys">Previous layer key</button><button id="nextPulseKey" aria-describedby="pulseKeys">Next layer key</button>
+    <p id="pulseKeys"></p>
+    <p id="pulseHint" role="status">From saved strength to target and back. Save motion to keep.</p>
+  </details>
+  <details id="weightTools">
+    <summary>Blend with parent</summary>
+  <label for="blendRadius">Parent blend radius</label>
+  <input type="number" id="blendRadius" min="0" max="20" step="0.01" aria-describedby="blendHelp">
+  <p id="blendHelp">0 is rigid. Raise to soften the attachment near the pivot. Requires a parent.</p>
+    <p id="weightHelp">Paint a Mask before opening Animate. Dark areas follow the parent. Clear areas follow this joint. Replaces the radius on this joint only.</p>
+    <button id="editWeights" aria-describedby="editWeightsHelp">Save &amp; edit as mask</button>
+    <p id="editWeightsHelp">Return to sculpting with this joint’s influence loaded into its mask. Other masks stay intact.</p>
+    <button id="maskBlend" aria-describedby="weightHelp">Use mask as weights</button>
+    <button id="showInfluence" aria-pressed="false" aria-describedby="weightLegend">Show influence</button>
+    <p id="weightLegend">On this joint: bright follows the joint, dark follows its parent. Other joints dim.</p>
+    <button id="clearBlend">Reset to rigid</button>
+    <p role="status" id="blendInfo"></p>
   </details>
   <details id="editJoint">
     <summary>Edit selected joint</summary>
@@ -586,17 +607,22 @@
     <p id="lockJointHint">Or protect the selected parts from sculpting and paint. Keeps existing locks and masks.</p>
     <button id="lockJoint" aria-describedby="lockJointHint jointCount">Save &amp; lock parts</button>
   </details>
-  <button id="saveMotion">Save motion</button>
+  <details id="motionOutput">
+    <summary>Export and bake</summary>
   <button id="exportMotion">Export animated GLB</button>
   <button id="bakeMotion" aria-describedby="bakeHint">Bake pose</button>
   <p id="bakeHint">Bake freezes this frame and removes the rig. Undo restores it.</p>
+  </details>
+  <div id="motionActions">
   <button id="cancelMotion">Cancel</button>
+  <button id="saveMotion">Save motion</button>
+  </div>
 </dialog>
-<script src="mesh.js"></script><script src="formats.js"></script><script src="tree.js"></script><script src="rig.js"></script><script src="model.js"></script><script src="render.js"></script><script src="remesh.js"></script><script src="brushes.js"></script><script src="figurine.js"></script><script src="figure.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="animation.js"></script>
+<script src="mesh.js"></script><script src="formats.js"></script><script src="tree.js"></script><script src="rig.js"></script><script src="model.js"></script><script src="render.js"></script><script src="remesh.js"></script><script src="brushes.js"></script><script src="figurine.js"></script><script src="figure.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="workspace.js"></script><script src="animation.js"></script>
 <script>
 if(location.search==='?test') {
   const script=document.createElement('script');
-  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#ridges':'tests/ridges.js','#studio':'tests/studio.js','#dense':'tests/dense.js','#brushes':'tests/brushes.js'})[location.hash]||'test.js';
+  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#ridges':'tests/ridges.js','#studio':'tests/studio.js','#dense':'tests/dense.js','#brushes':'tests/brushes.js','#workspace':'tests/workspace.js'})[location.hash]||'test.js';
   document.body.append(script);
 }
 </script>

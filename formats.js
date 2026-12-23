@@ -730,16 +730,20 @@ function readProject({version,p,faces,mask,baseCount,depth,level,source,colors,s
 // the clay color as three numbers from 0 to 1, used where nothing is painted.
 const MODEL_FORMATS={
   clay:{title:'ClayMaker project',suffix:'.clay.obj',button:'save',whole:true,read:decode,write:writeProject,
-    about:'Everything stays editable.'},
-  obj:{title:'Wavefront OBJ',suffix:'.obj',button:'exportObj',read:importOBJ,write:model=>writeOBJ(model),
-    about:'Polygons become triangles. Object names, point colors, ZBrush polypaint and masks are kept. Drop the .mtl and pictures together with the model to keep their colors.'},
-  off:{title:'Object File Format · OFF',suffix:'.off',button:'exportOFF',read:importOFF,write:writeOFF,
-    about:'Polygons become triangles. Point colors are kept, face colors are not.'},
-  stl:{title:'STL',suffix:'.stl',button:'exportSTL',read:importSTL,write:binarySTL,
-    about:'Matching corners join into shared points, even across touching shells. STL has no units and no color.'},
-  ply:{title:'PLY 1.0',suffix:'.ply',button:'exportPLY',read:importPLY,write:(model,{base})=>binaryPLY(model,base),
-    about:'Polygons become triangles. Point colors are kept as opaque paint. Other columns are skipped.'},
+    about:'Everything stays editable.',use:'Every level, layer, mask and joint. Other programs still open it as OBJ.'},
   // Renderers must split points at texture seams, so joining is the default.
   glb:{title:'glTF 2.0',suffix:'.glb',also:['gltf'],button:'exportGLB',seams:true,read:(data,companions)=>importGLB(data,companions),write:(model,{base})=>binaryGLB(model,base),
-    about:'All objects become one sculpt with named parts, in meters. Material and texture colors become paint.'}
+    about:'All objects become one sculpt with named parts, in meters. Material and texture colors become paint.',use:'Blender, Unity, Unreal, Godot and the web. Shape and paint.'},
+  motion:{title:'Animated glTF',suffix:'-motion.glb',button:'exportClip',needs:'rig',write:(model,{base})=>animatedGLB(model,base,model.levels[0].rig),
+    use:'The same, with skeleton, shape keys and every clip.'},
+  obj:{title:'Wavefront OBJ',suffix:'.obj',button:'exportObj',read:importOBJ,write:model=>writeOBJ(model),
+    about:'Polygons become triangles. Object names, point colors, ZBrush polypaint and masks are kept. Drop the .mtl and pictures together with the model to keep their colors.',use:'Nearly every 3D program. Shape and part names.'},
+  dyed:{title:'OBJ with color',suffix:'-color.obj',button:'colorOBJ',write:(model,{base})=>writeOBJ(model,base,true),
+    use:'ZBrush, MeshLab and Blender. Paint as point colors and polypaint.'},
+  stl:{title:'STL',suffix:'.stl',button:'exportSTL',read:importSTL,write:binarySTL,
+    about:'Matching corners join into shared points, even across touching shells. STL has no units and no color.',use:'3D printing. Shape only, so check the size in your slicer.'},
+  ply:{title:'PLY 1.0',suffix:'.ply',button:'exportPLY',read:importPLY,write:(model,{base})=>binaryPLY(model,base),
+    about:'Polygons become triangles. Point colors are kept as opaque paint. Other columns are skipped.',use:'MeshLab, CloudCompare and scanners. Shape and point colors.'},
+  off:{title:'Object File Format · OFF',suffix:'.off',button:'exportOFF',read:importOFF,write:writeOFF,
+    about:'Polygons become triangles. Point colors are kept, face colors are not.',use:'Geometry research tools. Shape only.'}
 };

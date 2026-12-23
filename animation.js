@@ -41,19 +41,46 @@
     if(rig.hinges||z)hinge()[1]=z;
     updatePivotFields();refreshHinge();
   }
-  // A modal backdrop targets its dialog. Ignore panel padding, controls and
-  // skeleton dots, which have their own capture and drag behavior.
-  dialog.onpointerdown=e=>{
-    if(grab||e.target!==dialog||e.button!==0||!e.isPrimary)return;
-    const panel=dialog.getBoundingClientRect(),rect=canvas.getBoundingClientRect();
-    const inside=r=>e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom;
-    if(inside(panel)||!inside(rect))return;
-    const face={};
-    if(!hit(e.clientX-rect.left,e.clientY-rect.top,face))return;
-    e.preventDefault();pause();
-    joint.selectedIndex=partJoint(rig,face.vertex);joint.onchange();joint.focus({preventScroll:true});
-    $('pickHint').textContent='Selected · '+current()[0];
+  // The model stays in reach while the panel is open. A tap selects a joint,
+  // a drag orbits, a right or Shift drag pans, and the wheel zooms.
+  let glide=null;
+  const onStage=e=>{
+    if(e.target!==dialog)return null;
+    const panel=dialog.getBoundingClientRect(),rect=canvas.getBoundingClientRect(),inside=r=>e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom;
+    return inside(rect)&&!inside(panel)?rect:null;
   };
+  function moved(){
+    $('motionView').value='current';
+    if(preview.wide&&closeUp.getAttribute('aria-pressed')==='true'){rotation=viewMatrix(yaw,pitch);refit()}else{camera();updateOverlay()}
+  }
+  dialog.onpointerdown=e=>{
+    if(grab||glide||!e.isPrimary||!onStage(e))return;
+    e.preventDefault();glide={id:e.pointerId,x:e.clientX,y:e.clientY,pan:e.button!==0||e.shiftKey,still:true};
+    if(e.isTrusted)dialog.setPointerCapture(e.pointerId);
+  };
+  dialog.addEventListener('pointermove',e=>{
+    if(glide?.id!==e.pointerId)return;
+    const dx=e.clientX-glide.x,dy=e.clientY-glide.y;
+    if(glide.still&&Math.hypot(dx,dy)<5)return;
+    glide.still=false;glide.x=e.clientX;glide.y=e.clientY;
+    if(glide.pan){panX+=dx;panY+=dy}else{yaw+=dx*.009;pitch+=dy*.009}
+    moved();
+  });
+  dialog.addEventListener('pointerup',e=>{
+    if(glide?.id!==e.pointerId)return;
+    const tap=glide.still&&!glide.pan;glide=null;if(!tap)return;
+    const rect=canvas.getBoundingClientRect(),face={};
+    if(!hit(e.clientX-rect.left,e.clientY-rect.top,face))return;
+    pause();joint.selectedIndex=partJoint(rig,face.vertex);joint.onchange();joint.focus({preventScroll:true});
+    $('pickHint').textContent='Selected · '+current()[0];
+  });
+  dialog.addEventListener('pointercancel',e=>{if(glide?.id===e.pointerId)glide=null});
+  dialog.addEventListener('contextmenu',e=>{if(e.target===dialog)e.preventDefault()});
+  dialog.addEventListener('wheel',e=>{
+    const rect=onStage(e);if(!rect)return;
+    e.preventDefault();zoomAt(Math.exp(-e.deltaY*(e.deltaMode===1?16:1)*.001),e.clientX-rect.left-rect.width/2,e.clientY-rect.top-rect.height/2);
+    $('motionView').value='current';updateOverlay();
+  },{passive:false});
   overlay.onpointerdown=e=>{
     if(grab||e.button!==0||!e.target.hasAttribute('data-id'))return;
     e.preventDefault();e.target.focus({preventScroll:true});
@@ -184,8 +211,12 @@
     const button=document.createElement('button');labelKey(button,frame);
     button.onclick=()=>{time.value=button.textContent;time.oninput()};return button;
   }
+  // Small marks under the frame slider show where this joint has keys.
+  function markTimeline(){
+    $('keyMarks').replaceChildren(...(laneKeys()||[]).map(([frame])=>{const mark=document.createElement('i');mark.style.left=frame/1.2+'%';return mark}));
+  }
   function rebuildKeys(){
-    activeKey=null;strip.replaceChildren(...(laneKeys()||[]).map(([frame])=>keyButton(frame)));
+    activeKey=null;strip.replaceChildren(...(laneKeys()||[]).map(([frame])=>keyButton(frame)));markTimeline();
   }
   let intervalStart,intervalEnd;
   $('loopKeys').onclick=()=>setLoop(intervalStart,intervalEnd);
@@ -491,7 +522,7 @@
     toggle.setAttribute('aria-pressed','true');refreshHinge();
   };
   $('motionView').onchange=()=>{
-    const id=$('motionView').value;
+    const id=$('motionView').value;if(id==='current')return;
     [yaw,pitch]=id==='angle'?[-Math.PI/6,Math.PI/24]:views[id];
     if(preview.wide){rotation=viewMatrix(yaw,pitch);refit()}else{camera();updateOverlay()}
   };
@@ -599,6 +630,14 @@
   $('inspectJoint').onclick=()=>{
     if(!$('inspectJoint').hidden)openMotion(Number($('inspectJoint').dataset.joint));
   };
+  // Sit over the inspector, with the timeline along the bottom of the canvas.
+  function dock(){
+    const stage=canvas.getBoundingClientRect(),panel=$('inspector').getBoundingClientRect(),set=(key,v)=>dialog.style.setProperty(key,v+'px');
+    set('--top',stage.top);set('--bottom',innerHeight-stage.bottom);set('--side',innerWidth-panel.left);set('--left',stage.left);
+  }
+  addEventListener('resize',()=>{if(dialog.open)dock()});
+  let baseline='';
+  const edits=()=>JSON.stringify([rig,(mesh.levels[0].layers||[]).map(l=>l.pulse??null)]);
   function openMotion(bound=null){
     if(preview||drag||loading)return;
     leaveSolo();
@@ -627,9 +666,8 @@
     $('bindPart').value=$('partNumber').value||1;$('jointName').value=$('bindStatus').textContent='';
     listJoints(bound??Math.min(1,rig.joints.length-1));
     listClips();$('clipTools').open=$('swayTools').open=false;clipTitle.value=$('swayStatus').textContent='';
-    direction.value='forward';time.value=0;setLoop(0,119);$('motionView').value='front';dialog.showModal();dialog.scrollTop=0;frame();
-    const overlap=Math.max(0,canvas.getBoundingClientRect().right-dialog.getBoundingClientRect().left);
-    panX=-overlap/2;zoom*=1.15*Math.max(.2,1-overlap/canvas.clientWidth);camera();show();
+    direction.value='forward';time.value=0;setLoop(0,119);$('motionView').value='current';dock();dialog.showModal();dialog.scrollTop=0;glide=null;
+    camera();show();baseline=edits();
     if(inspecting)joint.focus({preventScroll:true});
   }
   function finish(mode){
@@ -638,6 +676,7 @@
     if(bake&&result.positions.some(v=>!Number.isFinite(v)||Math.abs(v)>=10000)){
       $('rigTitle').textContent='Pose exceeds coordinate limits.';return;
     }
+    const lost=!mode&&edits()!==baseline?{rig,layers:mesh.levels[0].layers,joint:joint.selectedIndex,axis:editAxis,frame:time.value,view:[yaw,pitch,zoom,panX,panY]}:null;
     grab=null;dialog.close();overlay.replaceChildren();toggle.setAttribute('aria-pressed','false');preview=null;
     if(mode){
       if(mode==='weights')maskFromJoint(result,rig,joint.selectedIndex);
@@ -660,6 +699,12 @@
       install({...result,levels});
     }else install(result);
     ({yaw,pitch,zoom,panX,panY}=saved);camera();
+    if(lost)notify('Animation changes discarded.',false,{label:'Restore them',run:()=>{
+      if(mesh!==result){notify('The sculpt has changed since then.',true);return}
+      openMotion();rig=lost.rig;if(lost.layers)storeLayers(mesh,lost.layers);
+      preview.pulses=activePulses(mesh);[yaw,pitch,zoom,panX,panY]=lost.view;listJoints(lost.joint);listClips();
+      editAxis=lost.axis;time.value=lost.frame;rebuildKeys();updateCurve();camera();show();
+    }});
     const opener=$(saved.opener);(opener.hidden?$('animate'):opener).focus();
   }
   $('lockJoint').onclick=()=>{

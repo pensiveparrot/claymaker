@@ -552,13 +552,15 @@ $('createMesh').onclick=()=>finishPreview(true);
 $('cancelMesh').onclick=()=>finishPreview(false);
 $('frame').onclick=()=>solo?$('framePart').click():frame();
 // A look is a way of seeing, not an edit: no undo step, but projects keep it.
+// The same three looks sit on the canvas and in the Animate panel.
+const lookButtons=[...$('lookSwitch').children,...$('motionLooks').children];
 function chooseLook(name,store=true){
   look=LOOKS.includes(name)?name:'Clay';
-  [...$('lookSwitch').children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===look));
+  for(const b of lookButtons)b.setAttribute('aria-pressed',b.textContent===look);
   if(store)mesh.levels[0].look=look==='Clay'?undefined:look;
   draw();
 }
-for(const button of $('lookSwitch').children)button.onclick=()=>{
+for(const button of lookButtons)button.onclick=()=>{
   try{chooseLook(button.textContent)}catch(error){chooseLook('Clay');notify(error.message,true)}
 };
 // Open a model the way its author left it: look and camera angle.
@@ -776,10 +778,6 @@ function fillPaint(erase){
 }
 $('fillPaint').onclick=()=>fillPaint(false);
 $('clearPaint').onclick=()=>fillPaint(true);
-$('colorOBJ').onclick=()=>{
-  const name=(mesh.levels[0].name||'Sculpt')+'-color.obj';
-  download(name,writeOBJ(mesh,clay,true));notify('Color OBJ · Requires vertex RGB support');
-};
 let falloff=1;
 for(const button of $('falloff').children){
   button.onclick=()=>{
@@ -1328,11 +1326,13 @@ function download(name,data){
   setTimeout(()=>URL.revokeObjectURL(link.href),30000);
 }
 let noticeTimer;
-function notify(message,error=false){
+// `action` adds one button, such as a way back from a discarded change.
+function notify(message,error=false,action=null){
   clearTimeout(noticeTimer);
-  const notice=$('notice');notice.textContent=message;notice.hidden=false;
+  const notice=$('notice'),button=$('noticeAction');$('noticeText').textContent=message;notice.hidden=false;
   notice.classList.toggle('error',error);
-  noticeTimer=setTimeout(()=>notice.hidden=true,error?6500:3000);
+  button.hidden=!action;button.textContent=action?.label??'';button.onclick=action?()=>{notice.hidden=true;action.run()}:null;
+  noticeTimer=setTimeout(()=>notice.hidden=true,action?12000:error?6500:3000);
 }
 // Every export button and the part menu come from the format table.
 function exportGeometry(data,format){
@@ -1341,6 +1341,11 @@ function exportGeometry(data,format){
   catch(error){notify('Export failed · '+error.message,true)}
 }
 for(const format of Object.values(MODEL_FORMATS)){
+  if(!format.whole){
+    const button=document.createElement('button'),name=document.createElement('strong'),use=document.createElement('span'),suffix=document.createElement('small');
+    button.id=format.button;name.textContent=format.title;use.textContent=format.use??'';suffix.textContent=format.suffix;
+    button.append(name,use,suffix);$('exportList').append(button);
+  }
   $(format.button).onclick=()=>exportGeometry(mesh,format);
   $('partFormat').add(new Option(format.whole?'Project · '+format.suffix:format.suffix.slice(1).toUpperCase(),format.suffix));
 }
