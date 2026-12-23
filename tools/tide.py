@@ -13,7 +13,7 @@ def tide(source=None):
     parts = range(201, 216)
     wash = [dict(tip, part=p, brush='Paint', rgb=[19, 104, 120], falloff='Soft') for p in parts]
     curls = [dict(tip, part=p, brush='Move', delta=[-.045, .018, 0], falloff='Firm') for p in parts]
-    return dict(kingfisher=True, strokes=wash + curls, recordLayer='Brush flex')
+    return dict(demo='Kingfisher', strokes=wash + curls, recordLayer='Brush flex')
 
 
 if __name__ == '__main__':
