@@ -1,23 +1,31 @@
 <!doctype html><meta charset="utf-8"><title>Surface pick benchmark</title><pre id="report"></pre>
-<script src="../mesh.js"></script><script>
+<script src="../mesh.js"></script><script src="../tree.js"></script><script>
 'use strict';
-const model=subdivide(sphere()),rotation=[1,0,0,0,1,0,0,0,1],projection=new Float32Array(model.p.length);
-indexView(model,rotation,projection);
-const tree=projection.clusters,queries=3000,samples=[[],[]];
+const model=subdivide(sphere()),rotation=[1,0,0,0,1,0,0,0,1],tree=plantTree(model.p,model.faces);
+const {p,faces}=model,queries=300,samples=[[],[]];
 const coords=Array.from({length:queries},(_,i)=>[Math.sin(i*.17)*1.1,Math.cos(i*.031)*1.1]);
-function time(mode){
-  projection.clusters=mode?tree:null;
-  const depths=new Float64Array(queries),hit={},start=performance.now();
+function scan(x,y){
+  let best=-Infinity;
+  for(let i=0;i<faces.length;i+=3){
+    const a=3*faces[i],b=3*faces[i+1],c=3*faces[i+2],u=p[b]-p[a],v=p[b+1]-p[a+1],s=p[c]-p[a],t=p[c+1]-p[a+1],det=u*t-v*s;
+    if(det<=0)continue;
+    const r=((x-p[a])*t-(y-p[a+1])*s)/det,q=((y-p[a+1])*u-(x-p[a])*v)/det;
+    if(r>=0&&q>=0&&r+q<=1)best=Math.max(best,(1-r-q)*p[a+2]+r*p[b+2]+q*p[c+2]);
+  }
+  return best;
+}
+function time(quick){
+  const depths=new Float64Array(queries),start=performance.now();
   for(let i=0;i<queries;i++){
     const [x,y]=coords[i];
-    depths[i]=pick(model,rotation,x,y,projection,hit)?.[2]??-Infinity;
+    depths[i]=quick?pick(model,rotation,x,y,tree)?.[2]??-Infinity:scan(x,y);
   }
   return {ms:performance.now()-start,depths};
 }
 for(let i=0;i<8;i++){
   const first=i%2,a=time(first),b=time(1-first);
-  if(!tree||!a.depths.every((z,j)=>z===b.depths[j]))throw Error('Surface depth mismatch');
+  if(!a.depths.every((z,j)=>z===b.depths[j]||Math.abs(z-b.depths[j])<1e-6))throw Error('Surface depth mismatch');
   if(i){samples[first].push(a.ms);samples[1-first].push(b.ms)}
 }
-report.textContent=`PASS · ${queries} warm picks, ${model.faces.length/3} triangles · blocks vs clusters: ${samples.map(t=>t.sort((a,b)=>a-b)[3].toFixed(2)).join(' vs ')} ms`;
+report.textContent=`PASS · ${queries} picks, ${model.faces.length/3} triangles · full scan vs tree: ${samples.map(t=>t.sort((a,b)=>a-b)[3].toFixed(2)).join(' vs ')} ms`;
 </script>

@@ -10,7 +10,7 @@ function scan({p,faces},ids){
   }
   for(let i=0;i<flags.length;i++)if(flags[i])vertices.push(i);
   for(let i=0;i<faces.length;i+=3)if(flags[faces[i]]||flags[faces[i+1]]||flags[faces[i+2]])offsets.push(i);
-  return {vertices,offsets,flags,ranges:uploadRanges(vertices,p.length)};
+  return {vertices,offsets,flags,ranges:uploadRanges(vertices,p.length/3)};
 }
 const model=subdivide(sphere()),p=model.p,group=symmetryGroup(0);
 const pulls=Array.from({length:100},(_,i)=>{

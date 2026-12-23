@@ -2,6 +2,23 @@
 // One sphere split nine times: 4,194,306 points and 8,388,608 triangles.
 const MAX_POINTS=4200000,MAX_TRIANGLES=8400000,MAX_INDICES=3*MAX_TRIANGLES,MAX_FILE_BYTES=480000000;
 const MAX_LAYER_POINTS=200000;
+// Append-only typed storage. Doubling keeps every push O(1) amortized and
+// avoids boxed numbers on meshes with millions of points.
+function growing(Type,size=1024){
+  let data=new Type(size),n=0;
+  return {
+    push(...values){
+      if(n+values.length>data.length){const next=new Type(Math.max(2*data.length,n+values.length));next.set(data);data=next}
+      for(const v of values)data[n++]=v;
+    },
+    get length(){return n},get data(){return data},clear(){n=0},done:()=>data.slice(0,n)
+  };
+}
+// Points touched during one stroke, each listed once.
+function pointLog(size){
+  const flags=new Uint8Array(size),ids=growing(Uint32Array,256);
+  return {add(v){if(!flags[v]){flags[v]=1;ids.push(v)}},has:v=>flags[v]===1,get ids(){return ids.data.subarray(0,ids.length)}};
+}
 // Rebuild runs in output vertex order without mutating the undo source.
 // Keep the whole hierarchy: even an unweighted ancestor can drive a child.
 function rigRemap(rig){
@@ -40,15 +57,17 @@ function splitFitsPoints({mask,faces},patch=null){
   if(3*count<=room)return true;
   const key=patch||faces;
   if(!edgeCounts.has(key)){
-    const edges=new Set();
+    const first=new Int32Array(mask.length).fill(-1),next=new Int32Array(3*count),far=new Uint32Array(3*count);
+    let edges=0;
     for(let f=0;f<count;f++){
       const i=patch?patch.offsets[f]:3*f;
       for(let k=0;k<3;k++){
-        const a=faces[i+k],b=faces[i+(k+1)%3];
-        edges.add(Math.min(a,b)*MAX_POINTS+Math.max(a,b));
+        const a=faces[i+k],b=faces[i+(k+1)%3],low=Math.min(a,b),high=Math.max(a,b);
+        let e=first[low];while(e>=0&&far[e]!==high)e=next[e];
+        if(e<0){far[edges]=high;next[edges]=first[low];first[low]=edges++}
       }
     }
-    edgeCounts.set(key,edges.size);
+    edgeCounts.set(key,edges);
   }
   return edgeCounts.get(key)<=room;
 }
@@ -66,16 +85,18 @@ function subdivide(model,spherical=false,splitParts=null) {
   const splits=selected?splitParts.reduce((n,id)=>n+islandPatch(model,id).offsets.length,0):faces.length/3;
   const length=faces.length+9*splits;
   if(length>MAX_INDICES)throw Error('Subdivision exceeds triangle limit');
-  const indices=new Uint32Array(length),edges=new Map(),parents=[];
-  let cursor=0;
+  // Each edge hangs off its lower corner in a linked list. Corners have about
+  // six edges, so a lookup is O(1) and the whole split is O(F), in flat memory.
+  const indices=new Uint32Array(length),room=Math.min(3*splits,MAX_POINTS-mask.length);
+  const first=new Int32Array(mask.length).fill(-1),next=new Int32Array(room),far=new Uint32Array(room),pairs=new Uint32Array(2*room);
+  let cursor=0,edges=0;
+  // Midpoints are numbered as they are first met. Saved projects replay this.
   function midpoint(a,b) {
-    const key=Math.min(a,b)*mask.length+Math.max(a,b);
-    const existing=edges.get(key);
-    if(existing!==undefined)return existing;
-    const i=mask.length+edges.size;
-    if(i>=MAX_POINTS)throw Error('Subdivision exceeds point limit');
-    edges.set(key,i);parents.push(a,b);
-    return i;
+    const low=a<b?a:b,high=a<b?b:a;
+    for(let e=first[low];e>=0;e=next[e])if(far[e]===high)return mask.length+e;
+    if(edges===room)throw Error('Subdivision exceeds point limit');
+    far[edges]=high;next[edges]=first[low];first[low]=edges;pairs[2*edges]=a;pairs[2*edges+1]=b;
+    return mask.length+edges++;
   }
   for(let i=0;i<faces.length;i+=3) {
     const a=faces[i],b=faces[i+1],c=faces[i+2];
@@ -89,7 +110,8 @@ function subdivide(model,spherical=false,splitParts=null) {
     indices[cursor++]=d;indices[cursor++]=e;indices[cursor++]=f;
   }
   // Allocate attributes once, after unique edges establish the exact size.
-  const count=mask.length+edges.size,positions=new Float32Array(count*3),weights=new Float32Array(count);
+  const parents=pairs.slice(0,2*edges);
+  const count=mask.length+edges,positions=new Float32Array(count*3),weights=new Float32Array(count);
   positions.set(p);weights.set(mask);
   for(let i=mask.length,j=0;i<count;i++){
     const a=parents[j++],b=parents[j++];
@@ -98,8 +120,8 @@ function subdivide(model,spherical=false,splitParts=null) {
     const len=spherical?Math.hypot(x,y,z):1;
     positions[3*i]=x/len;positions[3*i+1]=y/len;positions[3*i+2]=z/len;
   }
-  const next={count,faces:indices,parents:new Uint32Array(parents)};
-  if(selected)next.splitParts=splitParts;
+  const finer={count,faces:indices,parents};
+  if(selected)finer.splitParts=splitParts;
   const colors=new Uint8Array(weights.length*4);
   if(paint){
     colors.set(paint);
@@ -108,7 +130,7 @@ function subdivide(model,spherical=false,splitParts=null) {
       for(let k=0;k<4;k++) colors[4*i+k]=Math.round((paint[4*a+k]+paint[4*b+k])/2);
     }
   }
-  const cages=[...levels,next];
+  const cages=[...levels,finer];
   if(cages[0]?.layers)cages[0]={...cages[0],layers:remapLayers(cages[0].layers,mask.length,null,parents)};
   const bindings=rigRemap(cages[0]?.rig);
   if(bindings){
@@ -1083,23 +1105,24 @@ function filterMask(mesh,action,subset=null){
       for(const id of ids)passes=Math.max(passes,limits[id]*=2);
     }
   }
-  const links=smoothLinks(faces,weights.length),{offsets,neighbors}=links;
-  const scratch=links.maskScratch??=new Float32Array(weights.length);
+  const index=faceIncidence(faces,weights.length),{starts,triangles}=index;
+  const scratch=index.scratch??=new Float32Array(weights.length);
   let src=weights,dest=scratch;
   for(let pass=0;pass<passes;pass++){
     for(let i=0;i<count;i++){
       const a=subset?subset[i]:i;
       if(limits&&pass>=limits[labels[a]]){dest[a]=src[a];continue}
-      const start=offsets[a],end=offsets[a+1];
+      const start=starts[a],end=starts[a+1];
       let value=src[a];
       if(blur){
-        // Match the Float32 rounding and repeated edges of the original filter.
-        for(let j=start;j<end;j++)value=Math.fround(value+src[neighbors[j]]);
-        value=(value+src[a])/(2+end-start);
+        // Each triangle lists the point itself once. Take that share out.
+        value*=2-end+start;
+        for(let t=start;t<end;t++){const f=triangles[t];value+=src[faces[f]]+src[faces[f+1]]+src[faces[f+2]]}
+        value/=2+2*(end-start);
       }else if(action==='grow'){
-        for(let j=start;j<end&&value<1;j++)value=Math.max(value,src[neighbors[j]]);
+        for(let t=start;t<end&&value<1;t++){const f=triangles[t];value=Math.max(value,src[faces[f]],src[faces[f+1]],src[faces[f+2]])}
       }else{
-        for(let j=start;j<end&&value>0;j++)value=Math.min(value,src[neighbors[j]]);
+        for(let t=start;t<end&&value>0;t++){const f=triangles[t];value=Math.min(value,src[faces[f]],src[faces[f+1]],src[faces[f+2]])}
       }
       dest[a]=value;
     }
@@ -1141,45 +1164,6 @@ function nearestStamp(p,i,stamps,radius2){
   }
   return best;
 }
-// Positions are fixed during paint and mask strokes. Bucket the supplied points and
-// visit each overlapping bucket once, even where mirror copies coincide.
-// Finer buckets cut false hits on dense detail strokes. Keep the chosen
-// cell width for the whole stroke, even when the artist resizes mid-drag.
-function gridScale(count,radius){return count>=65536&&radius<=.125?32:8}
-function gridWorthwhile(count,radius,copies,scale=gridScale(count,radius)){
-  return (Math.ceil(radius*2*scale)+1)**3*copies<=count/4;
-}
-function strokeIndex(positions,part=null,initialRadius=0){
-  const cells=new Map(),candidates=new Uint32Array(part?part.length:positions.length/3),visited=new Set();
-  const scale=gridScale(candidates.length,initialRadius),cell=x=>Math.floor(x*scale);
-  // Three signed ten-bit coordinates fit exactly in a small integer. Keep
-  // distant cells disjoint without wrapping or truncating their coordinates.
-  const keyOf=(a,b,c)=>a>=-512&&a<512&&b>=-512&&b<512&&c>=-512&&c<512?
-    ((a+512)*1024+b+512)*1024+c+512:`${a},${b},${c}`;
-  for(let j=0;j<candidates.length;j++){
-    const i=3*(part?part[j]:j);
-    const key=keyOf(cell(positions[i]),cell(positions[i+1]),cell(positions[i+2]));
-    const bucket=cells.get(key);
-    if(bucket)bucket.push(i/3);else cells.set(key,[i/3]);
-  }
-  return (stamps,radius)=>{
-    // Avoid spending more time enumerating empty cells than scanning points.
-    if(!gridWorthwhile(candidates.length,radius,stamps.length,scale))return part;
-    visited.clear();let count=0;
-    for(const [x,y,z] of stamps){
-      // At extreme offsets incrementing a cell may stop advancing in Float64.
-      if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))+radius>=2**52/scale)return part;
-      for(let a=cell(x-radius);a<=cell(x+radius);a++)
-        for(let b=cell(y-radius);b<=cell(y+radius);b++)
-          for(let c=cell(z-radius);c<=cell(z+radius);c++){
-            const bucket=cells.get(keyOf(a,b,c));
-            if(!bucket||visited.has(bucket))continue;
-            visited.add(bucket);candidates.set(bucket,count);count+=bucket.length;
-          }
-    }
-    return candidates.subarray(0,count);
-  };
-}
 // Premultiplied RGBA lets erasing reveal the current viewport material.
 function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,group=symmetryGroup(),falloff=1,alpha=null,indexForStroke=null,stroke=null){
   const stamps=center&&group.matrices.map(m=>mapped(m,center));
@@ -1208,7 +1192,7 @@ function paintDab({positions,weights,paint},rgb,strength,center=null,radius=1,gr
       const value=Math.round(source[j+k]*(1-amount)+target*amount);
       if(value!==paint[j+k]){paint[j+k]=value;changed=true}
     }
-    if(changed)stroke?.attribute?.add(v);
+    if(changed){stroke?.attribute?.add(v);stroke?.log?.add(v)}
   }
 }
 function sourceCoordinates(p,levels){
@@ -1263,28 +1247,19 @@ function obj({p,faces,levels,paint},baseColor=null) {
   for(let i=0;i<faces.length;i+=3) lines.push(`f ${faces[i]+1} ${faces[i+1]+1} ${faces[i+2]+1}`);
   return lines.join('\n');
 }
-// Each incident face is stored in original order, including repeated corners.
-// This lets a changing brush footprint rebuild exactly the same Float32 sums
-// as normals(), without scanning all triangles or sorting dirty indices.
+// The one lookup table per topology: which triangles touch each point, in
+// file order. Shading, smoothing, islands, mask filters, open borders and
+// linked brushes all walk it. Subdividing or importing makes a new one.
 const incidenceCache=new WeakMap();
-function faceIncidence(faces,size,part=null){
-  // One entry per topology. Reuse a complete index if available, otherwise
-  // replace the last isolated part rather than keeping a V-sized table per part.
-  const previous=incidenceCache.get(faces);
-  if(previous&&(!previous.part||previous.part===part))return previous;
-  const offsets=part?.offsets,starts=new Uint32Array(size+1);
-  const triangles=new Uint32Array(offsets?3*offsets.length:faces.length);
-  for(let j=0;j<triangles.length;j+=3){
-    const i=offsets?offsets[j/3]:j;
-    starts[faces[i]]++;starts[faces[i+1]]++;starts[faces[i+2]]++;
-  }
+function faceIncidence(faces,size){
+  const known=incidenceCache.get(faces);
+  if(known)return known;
+  const starts=new Uint32Array(size+1),triangles=new Uint32Array(faces.length);
+  for(let j=0;j<faces.length;j++)starts[faces[j]]++;
   for(let i=1;i<=size;i++)starts[i]+=starts[i-1];
   // Fill backwards so the end offsets become starts, with no cursor copy.
-  for(let j=triangles.length-3;j>=0;j-=3){
-    const i=offsets?offsets[j/3]:j;
-    for(let k=i+2;k>=i;k--)triangles[--starts[faces[k]]]=i;
-  }
-  const incidence={starts,triangles,part};incidenceCache.set(faces,incidence);
+  for(let j=faces.length-3;j>=0;j-=3)for(let k=j+2;k>=j;k--)triangles[--starts[faces[k]]]=j;
+  const incidence={starts,triangles};incidenceCache.set(faces,incidence);
   return incidence;
 }
 function incidentNormal(p,faces,n,v,{starts,triangles}){
@@ -1298,77 +1273,65 @@ function incidentNormal(p,faces,n,v,{starts,triangles}){
   const len=Math.sqrt(nx*nx+ny*ny+nz*nz)||1;
   n[3*v]=nx/len;n[3*v+1]=ny/len;n[3*v+2]=nz/len;
 }
+// Upload spans per buffer. Finer blocks on dense meshes keep one brush dab
+// from resending its whole neighborhood of the vertex array.
+const uploadBlocks=size=>Math.max(32,Math.min(1024,Math.ceil(size/2048)));
 function normalEdits(model,part=null){
-  const {p,faces}=model,size=p.length/3,incidence=faceIncidence(faces,size,part);
+  const {p,faces}=model,size=p.length/3,incidence=faceIncidence(faces,size);
   const limit=(part?.vertices.length??size)/6;
-  const {starts,triangles}=incidence,marked=new Uint8Array(size),ids=[];
-  const block=Math.ceil(size/32),low=new Uint32Array(32),high=new Uint32Array(32),ranges=[];
-  function add(v){if(!marked[v]){marked[v]=1;ids.push(v)}}
+  const {starts,triangles}=incidence,marked=new Uint8Array(size),moved=pointLog(size),shaded=pointLog(size);
+  const blocks=uploadBlocks(size),block=Math.ceil(size/blocks),low=new Uint32Array(blocks),high=new Uint32Array(blocks),ranges=[];
+  const edits={add,flush,incidence,whole:false,recent:new Uint32Array(0),get moved(){return moved.ids},get shaded(){return shaded.ids}};
+  const queue=growing(Uint32Array,256);
+  function add(v){if(!marked[v]){marked[v]=1;queue.push(v)}}
   function flush(n,pending=null){
-    const changed=ids.length;
+    const changed=queue.length;
+    edits.recent=queue.data.slice(0,changed);
+    for(const v of edits.recent)moved.add(v);
     // Expand only original edits, not the neighbors appended here.
-    for(let j=0;j<changed&&ids.length<limit;j++){
-      const v=ids[j];
+    for(let j=0;j<changed&&queue.length<limit;j++){
+      const v=queue.data[j];
       for(let t=starts[v];t<starts[v+1];t++){
         const i=triangles[t];add(faces[i]);add(faces[i+1]);add(faces[i+2]);
       }
     }
-    if(ids.length>=limit){
-      for(const v of ids)marked[v]=0;
-      ids.length=0;normals(model,n,part);return part?.ranges??null;
+    const count=queue.length,ids=queue.data;
+    if(count>=limit){
+      for(let j=0;j<count;j++)marked[ids[j]]=0;
+      queue.clear();normals(model,n,part);
+      if(part)for(const v of part.vertices)shaded.add(v);else edits.whole=true;
+      return part?.ranges??null;
     }
     // Merge events waiting for the same draw, but not earlier frames.
     if(pending!==ranges){low.fill(size);high.fill(0)}
-    for(const v of ids){
-      marked[v]=0;
+    for(let j=0;j<count;j++){
+      const v=ids[j];marked[v]=0;shaded.add(v);
       const slot=Math.floor(v/block);
-      low[slot]=Math.min(low[slot],v);high[slot]=Math.max(high[slot],v+1);
+      if(v<low[slot])low[slot]=v;if(v>=high[slot])high[slot]=v+1;
       incidentNormal(p,faces,n,v,incidence);
     }
-    ids.length=0;ranges.length=0;
+    queue.clear();ranges.length=0;
     let covered=0;
-    for(let i=0;i<32;i++)if(high[i]){
+    for(let i=0;i<blocks;i++)if(high[i]){
       const length=3*(high[i]-low[i]);covered+=length;ranges.push({start:3*low[i],length});
     }
     return covered<p.length*.75?ranges:null;
   }
-  return {add,flush,incidence};
+  return edits;
 }
-// A moved vertex can change its neighbors' normals, including contributions
-// from faces outside the brush. Collect those faces once in original order.
-function normalPatch({p,faces},ids,part=null){
+// Shading changes for the points that moved and for their neighbors.
+function normalPatch({p,faces},ids){
   if(ids.length>p.length/6)return null;
-  // Small fixed footprints need only one ring. Avoid two full triangle scans
-  // and a full vertex bitmap; never expand neighbors of neighbors here.
-  const size=p.length/3;
-  if(size>=4096&&ids.length<size/24){
-    const incidence=faceIncidence(faces,size,part),{starts,triangles}=incidence;
-    const touched=new Set(ids);
-    for(const v of ids)for(let t=starts[v];t<starts[v+1];t++){
-      const i=triangles[t];touched.add(faces[i]);touched.add(faces[i+1]);touched.add(faces[i+2]);
-    }
-    const uploads=attributeEdits(size);
-    for(const v of touched)uploads.add(v);
-    const ranges=uploads.ranges();
-    if(ranges)for(const span of ranges){span.start*=3;span.length*=3}
-    return {vertices:Array.from(touched),incidence,ranges};
+  const size=p.length/3,incidence=faceIncidence(faces,size),{starts,triangles}=incidence,touched=new Set(ids);
+  for(const v of ids)for(let t=starts[v];t<starts[v+1];t++){
+    const i=triangles[t];touched.add(faces[i]);touched.add(faces[i+1]);touched.add(faces[i+2]);
   }
-  const flags=new Uint8Array(p.length/3),vertices=[],offsets=[];
-  for(const id of ids)flags[id]=2;
-  for(let i=0;i<faces.length;i+=3){
-    if(flags[faces[i]]!==2&&flags[faces[i+1]]!==2&&flags[faces[i+2]]!==2)continue;
-    for(let j=i;j<i+3;j++)if(!flags[faces[j]])flags[faces[j]]=1;
-  }
-  for(let i=0;i<flags.length;i++)if(flags[i])vertices.push(i);
-  for(let i=0;i<faces.length;i+=3){
-    if(flags[faces[i]]||flags[faces[i+1]]||flags[faces[i+2]])offsets.push(i);
-  }
-  return {vertices,offsets,flags,ranges:uploadRanges(vertices,p.length)};
+  return {vertices:Array.from(touched),incidence,ranges:uploadRanges(touched,size)};
 }
 // Paint and mask may accumulate across many pointer events before a draw.
 // Keep at most one half-open span per block, in vertex units.
 function attributeEdits(size){
-  const low=new Uint32Array(32).fill(size),high=new Uint32Array(32),block=Math.ceil(size/32);
+  const blocks=uploadBlocks(size),low=new Uint32Array(blocks).fill(size),high=new Uint32Array(blocks),block=Math.ceil(size/blocks);
   function add(v){
     if(v>=size)return; // Paint also writes hidden refinement levels.
     const slot=Math.floor(v/block);
@@ -1377,7 +1340,7 @@ function attributeEdits(size){
   }
   function ranges(){
     let count=0;const spans=[];
-    for(let i=0;i<32;i++)if(high[i]){
+    for(let i=0;i<blocks;i++)if(high[i]){
       const length=high[i]-low[i];count+=length;
       spans.push({start:low[i],length});
     }
@@ -1385,20 +1348,13 @@ function attributeEdits(size){
   }
   return {add,ranges};
 }
-function uploadRanges(vertices,positionCount){
-  // Sorted dirty vertices: collapse each of 32 blocks to one span. The
-  // affected normals include every moved vertex, so both buffers share spans.
-  const spans=[],blockSize=Math.ceil(positionCount/96);
-  let block=-1,span;
-  for(const id of vertices){
-    const next=Math.floor(id/blockSize);
-    if(next!==block){
-      block=next;span={start:3*id,length:0};spans.push(span);
-    }
-    span.length=3*(id+1)-span.start;
-  }
-  const covered=spans.reduce((sum,s)=>sum+s.length,0);
-  return covered<positionCount*.75?spans:null;
+// Spans of XYZ values covering these points, or null when a full upload wins.
+function uploadRanges(ids,size){
+  const edits=attributeEdits(size);
+  for(const v of ids)edits.add(v);
+  const ranges=edits.ranges();
+  if(ranges)for(const span of ranges){span.start*=3;span.length*=3}
+  return ranges;
 }
 function normals({p,faces},n,patch=null) {
   if(patch?.incidence){
@@ -1415,7 +1371,6 @@ function normals({p,faces},n,patch=null) {
     const x=p[b]-p[a],y=p[b+1]-p[a+1],z=p[b+2]-p[a+2];
     const u=p[c]-p[a],v=p[c+1]-p[a+1],w=p[c+2]-p[a+2];
     for(let j=i;j<i+3;j++) {
-      if(patch?.flags&&!patch.flags[faces[j]])continue;
       const k=faces[j]*3;
       n[k]+=y*w-z*v;n[k+1]+=z*u-x*w;n[k+2]+=x*v-y*u;
     }
@@ -1429,40 +1384,8 @@ function normals({p,faces},n,patch=null) {
 }
 // Column-major view rotation. Inverse is its transpose.
 function unrotate(m,x,y,z){return [0,3,6].map(i=>m[i]*x+m[i+1]*y+m[i+2]*z)}
-// Nearby triangles usually share a subdivision parent. Cull groups of 64
-// before doing exact intersections, without reordering the artist's mesh.
-const pickBlock=64*3,clusterSize=16;
 function projectPoint(p,m,view,i){
   for(let k=0;k<3;k++)view[i+k]=m[k]*p[i]+m[k+3]*p[i+1]+m[k+6]*p[i+2];
-}
-function indexView({p,faces,vertices},m,view){
-  if(vertices){for(const v of vertices)projectPoint(p,m,view,3*v)}
-  else for(let i=0;i<p.length;i+=3)projectPoint(p,m,view,i);
-  const bounds=view.bounds??=new Float32Array(4*Math.ceil(faces.length/pickBlock));
-  for(let start=0,j=0;start<faces.length;start+=pickBlock,j+=4){
-    let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
-    const end=Math.min(start+pickBlock,faces.length);
-    for(let i=start;i<end;i++){
-      const v=3*faces[i],x=view[v],y=view[v+1];
-      x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y);
-    }
-    bounds[j]=x0;bounds[j+1]=x1;bounds[j+2]=y0;bounds[j+3]=y1;
-  }
-  // One more bound per 16 consecutive blocks. Reuse the same conservative
-  // displacement padding at both levels; never reorder equal-depth hits.
-  if(bounds.length>=4*clusterSize*2){
-    const clusters=view.clusters??=new Float32Array(4*Math.ceil(bounds.length/(4*clusterSize)));
-    for(let k=0,start=0;k<clusters.length;k+=4,start+=4*clusterSize){
-      let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
-      const end=Math.min(start+4*clusterSize,bounds.length);
-      for(let j=start;j<end;j+=4){
-        xmin=Math.min(xmin,bounds[j]);xmax=Math.max(xmax,bounds[j+1]);
-        ymin=Math.min(ymin,bounds[j+2]);ymax=Math.max(ymax,bounds[j+3]);
-      }
-      clusters[k]=xmin;clusters[k+1]=xmax;clusters[k+2]=ymin;clusters[k+3]=ymax;
-    }
-  }
-  view.matrix=m;view.padding=0;
 }
 // Orthographic projection preserves triangle weights, so a posed hit can
 // also sample rest coordinates, protection and unlit material color.
@@ -1473,93 +1396,43 @@ function sampleRGB(face,paint,base){
   const remaining=255-sampleTriangle(face,paint,4,3);
   return [0,1,2].map(k=>Math.round(sampleTriangle(face,paint,4,k)+base[k]*remaining));
 }
-function pick(mesh,m,x,y,view,selection=null) {
-  const {faces}=mesh;
-  if(view.matrix!==m||view.padding>.12)indexView(mesh,m,view);
-  const bounds=view.bounds,pad=view.padding,clusters=view.clusters;
-  let depth=-Infinity;
-  for(let start=0,j=0;start<faces.length;start+=pickBlock,j+=4){
-    if(clusters&&j%(4*clusterSize)===0){
-      const k=j/clusterSize;
-      if(x<clusters[k]-pad||x>clusters[k+1]+pad||y<clusters[k+2]-pad||y>clusters[k+3]+pad){
-        start+=pickBlock*(clusterSize-1);j+=4*(clusterSize-1);continue;
-      }
-    }
-    if(x<bounds[j]-pad||x>bounds[j+1]+pad||y<bounds[j+2]-pad||y>bounds[j+3]+pad)continue;
-    const end=Math.min(start+pickBlock,faces.length);
-    for(let i=start;i<end;i+=3) {
-      const a=faces[i]*3,b=faces[i+1]*3,c=faces[i+2]*3;
-      const dx=x-view[a],dy=y-view[a+1],u=view[b]-view[a],v=view[b+1]-view[a+1],s=view[c]-view[a],t=view[c+1]-view[a+1];
-      const det=u*t-v*s;
-      if(det<=0) continue;
-      const r=(dx*t-dy*s)/det,q=(dy*u-dx*v)/det;
-      if(r>=0&&q>=0&&r+q<=1){
-        const z=(1-r-q)*view[a+2]+r*view[b+2]+q*view[c+2];
-        if(z>depth){
-          depth=z;
-          if(selection){
-            selection.vertex=faces[i];
-            if(selection.sample){selection.b=faces[i+1];selection.c=faces[i+2];selection.r=r;selection.q=q}
-          }
-        }
-      }
-    }
-  }
-  return Number.isFinite(depth)?unrotate(m,x,y,depth):null;
-}
-// Topology is immutable across history snapshots. Keep both directions and
-// repeated edges to preserve the original triangle-weighted smoothing rule.
-const smoothCache=new WeakMap();
-function smoothLinks(faces,size){
-  if(smoothCache.has(faces))return smoothCache.get(faces);
-  const offsets=new Uint32Array(size+1),neighbors=new Uint32Array(2*faces.length);
-  for(const a of faces)offsets[a+1]+=2;
-  for(let i=1;i<=size;i++)offsets[i]+=offsets[i-1];
-  const cursor=offsets.slice();
-  for(let i=0;i<faces.length;i++){
-    const a=faces[i],b=faces[i%3===2?i-2:i+1];
-    neighbors[cursor[a]++]=b;neighbors[cursor[b]++]=a;
-  }
-  const links={offsets,neighbors};
-  smoothCache.set(faces,links);return links;
-}
-// Every incident triangle contributes one entry for each adjacent edge.
-// Count locally, then reset only touched slots; no edge map or sorting.
-function borderFlags(links){
-  if(links.border)return links.border;
-  const {offsets,neighbors}=links,size=offsets.length-1;
-  const flags=new Uint8Array(size),count=new Uint32Array(size);
+// Points on an open rim, or where more than two faces share an edge. Count
+// how often each neighbor appears around a point, then reset only those slots.
+function borderFlags(faces,size){
+  const index=faceIncidence(faces,size);
+  if(index.border)return index.border;
+  const {starts,triangles}=index,flags=new Uint8Array(size),uses=new Uint16Array(size);
   for(let v=0;v<size;v++){
-    const end=offsets[v+1];
-    for(let k=offsets[v];k<end;k++)count[neighbors[k]]++;
-    for(let k=offsets[v];k<end;k++){
-      const w=neighbors[k];
-      if(!count[w])continue;
-      if(count[w]!==2)flags[v]=1;
-      count[w]=0;
+    const end=starts[v+1];
+    for(let t=starts[v];t<end;t++)for(let i=triangles[t],stop=i+3;i<stop;i++)uses[faces[i]]++;
+    uses[v]=0;
+    for(let t=starts[v];t<end;t++)for(let i=triangles[t],stop=i+3;i<stop;i++){
+      const w=faces[i];if(!uses[w])continue;
+      if(uses[w]!==2)flags[v]=1;
+      uses[w]=0;
     }
   }
-  return links.border=flags;
+  return index.border=flags;
 }
 // Topology, not distance, determines connectivity. Use the finest graph so a
 // pick on a coarse triangle also selects all of its subdivision descendants.
 function meshIslands(mesh){
-  const size=mesh.weights.length,links=smoothLinks(mesh.levels.at(-1).faces,size);
-  if(links.islands)return links.islands;
-  const {offsets,neighbors}=links,labels=new Int32Array(size).fill(-1),groups=[];
+  const size=mesh.weights.length,{faces}=mesh.levels.at(-1),index=faceIncidence(faces,size);
+  if(index.islands)return index.islands;
+  const {starts,triangles}=index,labels=new Int32Array(size).fill(-1),groups=[];
   for(let seed=0;seed<size;seed++){
-    if(labels[seed]!==-1||offsets[seed]===offsets[seed+1])continue;
+    if(labels[seed]!==-1||starts[seed]===starts[seed+1])continue;
     const id=groups.length,group=[seed];labels[seed]=id;
-    for(let i=0;i<group.length;i++){
-      const a=group[i];
-      for(let j=offsets[a];j<offsets[a+1];j++){
-        const b=neighbors[j];
+    for(let j=0;j<group.length;j++){
+      const a=group[j];
+      for(let t=starts[a];t<starts[a+1];t++)for(let i=triangles[t],stop=i+3;i<stop;i++){
+        const b=faces[i];
         if(labels[b]===-1){labels[b]=id;group.push(b)}
       }
     }
     groups.push(group);
   }
-  return links.islands={groups,labels};
+  return index.islands={groups,labels};
 }
 // Lock arrays are replaced, never mutated. Cache one ordered list per cage
 // and lock revision; painting at a coarse level still uses the finest list.
@@ -1589,7 +1462,7 @@ function islandPatch(mesh,id,level=mesh.level){
   }
   const patch=patches[id];
   if(!patch)throw Error('Select a valid connected part.');
-  if(patch.ranges===undefined)patch.ranges=uploadRanges(patch.vertices,count*3);
+  if(patch.ranges===undefined)patch.ranges=uploadRanges(patch.vertices,count);
   return patch;
 }
 function extractPart(mesh,id){
@@ -1740,8 +1613,8 @@ function connectedMove(p,center,radius,group,part,state,faces,contact=null){
 // One reusable flood per stroke. Only clear points touched on the previous dab.
 // contact is updated in place by pick. Coarse Paint uses the finest graph and
 // the hit island, since the displayed triangle need not exist at that level.
-function surfaceDabs(p,faces,part,contact=null,islands=null,stationary=false){
-  const size=p.length/3,{offsets,neighbors}=smoothLinks(faces,size);
+function surfaceDabs(p,faces,part,contact=null,islands=null,tree=null){
+  const size=p.length/3,{starts,triangles}=faceIncidence(faces,size);
   const visit=new Uint8Array(size),owner=new Int8Array(size).fill(-1),queue=[],ids=[],corners=[];
   if(part)for(const v of part)visit[v]=1;
   else visit.fill(1);
@@ -1749,10 +1622,7 @@ function surfaceDabs(p,faces,part,contact=null,islands=null,stationary=false){
     const i=v*3,x=p[i]-c[0],y=p[i+1]-c[1],z=p[i+2]-c[2];
     return x*x+y*y+z*z;
   }
-  let queries=0,rank;
-  const single=[null],count=part?part.length:size;
   function index(stamps,radius){
-    queries++;
     for(const v of ids){owner[v]=-1;visit[v]=1}
     ids.length=0;
     const r2=radius*radius;
@@ -1760,24 +1630,16 @@ function surfaceDabs(p,faces,part,contact=null,islands=null,stationary=false){
     for(let j=0;j<stamps.length;j++){
       const c=stamps[j],mark=j+2;
       if(j&&stamps.slice(0,j).some(s=>s.every((x,k)=>Math.abs(x-c[k])<1e-12)))continue;
-      // Only stationary positions can share buckets across dabs. Never pay
-      // setup on a tap or replace the primary picked triangle with proximity.
-      let candidates=part,gridded=false;
+      // Mirrored copies have no picked triangle: start at the nearest point.
+      let candidates=part;
       if(!j&&contact)candidates=islands?islands.groups[islands.labels[contact.vertex]]:corners;
-      else if(stationary&&queries>1&&count>=2048&&gridWorthwhile(count,radius,1)){
-        if(!index.grid){
-          index.grid=strokeIndex(p,part,radius);
-          if(part){rank=new Uint32Array(size);for(let k=0;k<count;k++)rank[part[k]]=k}
-        }
-        single[0]=c;candidates=index.grid(single,radius);gridded=true;
-      }
+      else if(tree)candidates=nearPoints(tree,[c],radius);
       let seed=-1,best=r2;
       for(let k=0;k<(candidates?candidates.length:size);k++){
         const v=candidates?candidates[k]:k;
         if(!visit[v])continue;
         const d=distance(v,c);
-        // Bucket traversal must break equal-distance ties in scan order.
-        if(d<best||(gridded&&d===best&&seed>=0&&(rank?rank[v]<rank[seed]:v<seed))){best=d;seed=v}
+        if(d<best||d===best&&seed>=0&&v<seed){best=d;seed=v}
       }
       if(seed<0)continue;
       queue.length=0;queue.push(seed);visit[seed]=mark;
@@ -1785,8 +1647,8 @@ function surfaceDabs(p,faces,part,contact=null,islands=null,stationary=false){
         const v=queue[head],prior=owner[v];
         if(prior<0)ids.push(v);
         if(prior<0||distance(v,c)<distance(v,stamps[prior]))owner[v]=j;
-        for(let k=offsets[v];k<offsets[v+1];k++){
-          const w=neighbors[k];
+        for(let t=starts[v];t<starts[v+1];t++)for(let i=triangles[t],stop=i+3;i<stop;i++){
+          const w=faces[i];
           if(visit[w]&&visit[w]!==mark&&distance(w,c)<r2){visit[w]=mark;queue.push(w)}
         }
       }
@@ -1800,7 +1662,7 @@ function surfaceDabs(p,faces,part,contact=null,islands=null,stationary=false){
 // slot. Compare owners after distance so overlapping mirrors never stack.
 function edgeMove(p,center,radius,group,part,state,faces,contact){
   const stamps=group.matrices.map(m=>mapped(m,center)),size=p.length/3;
-  const {offsets,neighbors}=smoothLinks(faces,size);
+  const {starts,triangles}=faceIncidence(faces,size);
   const dist=new Float64Array(size).fill(radius),owner=new Uint8Array(size);
   const heap=[],slot=new Int32Array(size).fill(part?-2:-1);
   if(part)for(const v of part)slot[v]=-1;
@@ -1843,8 +1705,8 @@ function edgeMove(p,center,radius,group,part,state,faces,contact){
       place(i,last);
     }
     const a=3*v;
-    for(let k=offsets[v];k<offsets[v+1];k++){
-      const w=neighbors[k],b=3*w;
+    for(let t=starts[v];t<starts[v+1];t++)for(let k=triangles[t],stop=k+3;k<stop;k++){
+      const w=faces[k],b=3*w;
       if(slot[w]===-2||dist[w]<dist[v])continue;
       const x=p[a]-p[b],y=p[a+1]-p[b+1],z=p[a+2]-p[b+2];
       offer(w,dist[v]+Math.sqrt(x*x+y*y+z*z),owner[v]);
@@ -1867,7 +1729,7 @@ function moveFalloff(stroke,radius,falloff){
     let d;
     if(stroke.pathLengths)d=(stroke.pathLengths[j]/radius)**2;
     else{
-      const i=(before.packed?j:ids[j])*3,c=moveStamps[owners[j]],x=c[0]-p[i],y=c[1]-p[i+1],z=c[2]-p[i+2];
+      const i=ids[j]*3,c=moveStamps[owners[j]],x=c[0]-p[i],y=c[1]-p[i+1],z=c[2]-p[i+2];
       d=(x*x+y*y+z*z)/(radius*radius);
     }
     const t=core?Math.max(0,Math.sqrt(d)-core)/(1-core):0;
@@ -1885,15 +1747,18 @@ function moveAxes(stroke,center,group,centered){
   if(!mirrors&&axis<0)return axes.fill(allow);
   const u=(axis+1)%3,v=(axis+2)%3;
   for(let j=0;j<ids.length;j++){
-    const i=3*(stroke.before.packed?j:ids[j]);let bits=allow;
+    const i=3*ids[j];let bits=allow;
     if(axis>=0&&Math.abs(p[i+u])+Math.abs(p[i+v])<1e-7)bits&=1<<axis;
     if(mirrors)for(let k=0;k<3;k++)if((mirrors&(1<<k))&&Math.abs(p[i+k])<1e-7)bits&=~(1<<k);
     axes[j]=bits;
   }
   return axes;
 }
-function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,alpha=null,projection=null,indexForStroke=null,stroke=null) {
-  let links,plane,maxChange=0;
+const stage={ids:new Uint32Array(1024),p:new Float32Array(3072)};
+// Returns the largest coordinate change, so a bounding tree can stay
+// conservative until it is updated.
+function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,alpha=null,indexForStroke=null,stroke=null) {
+  let plane,rings,farthest=0,staged=0;
   // Owners index the symmetry copies at contact, even if the next stroke's settings change.
   if(stroke?.moveGroup)group=stroke.moveGroup;
   const stamps=stroke?.moveStamps??group.matrices.map(m=>mapped(m,center));
@@ -1916,27 +1781,16 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
     const len=Math.hypot(...plane)||1;
     plane=plane.map(x=>x/len);
     if(polish){
-      if(!sum)return;
+      if(!sum)return 0;
       planeOffset=(x/sum-center[0])*plane[0]+(y/sum-center[1])*plane[1]+(z/sum-center[2])*plane[2];
     }
   }
   const relax=tool==='Relax';
-  const pinned=stroke?.pinBorder&&(tool==='Move'||tool==='Smooth'||relax)?borderFlags(smoothLinks(faces,mask.length)):null;
-  if(tool==='Smooth'||relax) {
-    links=smoothLinks(faces,mask.length);
-    links.original??=new Float32Array(p.length);
-    // Facing is an edit filter, not an adjacency boundary: a silhouette
-    // point may read a neighbor that is itself ineligible for editing.
-    const neighborhood=stroke?.frontOnly?stroke.partPatch?.vertices:subset;
-    if(indexForStroke?.owner){
-      // A bounded dab still reads the original one-ring outside its footprint.
-      for(const a of subset)for(let t=links.offsets[a];t<links.offsets[a+1];t++){
-        const j=3*links.neighbors[t];
-        links.original[j]=p[j];links.original[j+1]=p[j+1];links.original[j+2]=p[j+2];
-      }
-    }else if(neighborhood){
-      for(const a of neighborhood)for(let k=0;k<3;k++)links.original[3*a+k]=p[3*a+k];
-    }else links.original.set(p);
+  const pinned=stroke?.pinBorder&&(tool==='Move'||tool==='Smooth'||relax)?borderFlags(faces,mask.length):null;
+  // Write only after every average is taken, so point order cannot matter.
+  if(tool==='Smooth'||relax){
+    rings=faceIncidence(faces,mask.length);
+    if(stage.ids.length<total){stage.ids=new Uint32Array(total);stage.p=new Float32Array(3*total)}
   }
   const directions=(plane||delta)&&group.matrices.map(m=>mapped(m,plane||delta));
   const axis=group.axis,u=(axis+1)%3,v=(axis+2)%3;
@@ -1944,17 +1798,16 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
   const layer=tool==='Layer',owners=tool==='Move'&&stroke?.owners;
   const source=owners?stroke.before.p:layer||steady?stroke.base:p;
   const weights=owners&&!alpha?moveFalloff(stroke,radius,falloff):null;
-  if(weights&&!projection?.matrix){
+  if(weights){
     const axes=stroke.moveAxes??=moveAxes(stroke,center,group,centered);
     for(let j=0;j<total;j++){
       const a=subset[j];if(pinned?.[a])continue;
       const i=3*a,bits=axes[j],dir=directions[owners[j]],amount=strength*weights[j]*(1-mask[a]);
-      const rest=stroke.before.packed?3*j:i;
-      if(bits&1)p[i]=source[rest]+dir[0]*amount;
-      if(bits&2)p[i+1]=source[rest+1]+dir[1]*amount;
-      if(bits&4)p[i+2]=source[rest+2]+dir[2]*amount;
+      if(bits&1)p[i]=source[i]+dir[0]*amount;
+      if(bits&2)p[i+1]=source[i+1]+dir[1]*amount;
+      if(bits&4)p[i+2]=source[i+2]+dir[2]*amount;
     }
-    return;
+    return 0;
   }
   for(let point=0;point<total;point++) {
     const a=subset?subset[point]:point;
@@ -1971,7 +1824,7 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
     }
     if(tool==='Mask'){
       const old=mask[a];mask[a]=Math.max(0,Math.min(1,old+w));
-      if(mask[a]!==old)stroke?.attribute?.add(a);
+      if(mask[a]!==old){stroke?.attribute?.add(a);stroke?.log?.add(a)}
       continue;
     }
     // Layer keeps only the strongest influence per vertex, not a running sum.
@@ -1988,16 +1841,16 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
       steady[a]+=w*(stroke.flow??1)*(clay ? .075 : .095)/cap;
       amount=cap*Math.tanh(steady[a])*(1-mask[a]);
     }
-    // Accumulate XYZ in one adjacency pass, keeping the original rounding.
     let sx=0,sy=0,sz=0;
-    if(links){
-      const start=links.offsets[a],end=links.offsets[a+1],count=end-start;
+    if(rings){
+      // Every triangle around the point lists the point itself once.
+      const start=rings.starts[a],end=rings.starts[a+1],count=end-start;
       if(!count)continue;
       for(let t=start;t<end;t++){
-        const j=3*links.neighbors[t];
-        sx=Math.fround(sx+links.original[j]);sy=Math.fround(sy+links.original[j+1]);sz=Math.fround(sz+links.original[j+2]);
+        const f=rings.triangles[t],b=3*faces[f],c=3*faces[f+1],e=3*faces[f+2];
+        sx+=p[b]+p[c]+p[e];sy+=p[b+1]+p[c+1]+p[e+1];sz+=p[b+2]+p[c+2]+p[e+2];
       }
-      sx=sx/count-p[i];sy=sy/count-p[i+1];sz=sz/count-p[i+2];
+      sx=(sx-count*p[i])/(2*count)-p[i];sy=(sy-count*p[i+1])/(2*count)-p[i+1];sz=(sz-count*p[i+2])/(2*count)-p[i+2];
       if(relax){
         const normal=sx*n[i]+sy*n[i+1]+sz*n[i+2];
         sx-=normal*n[i];sy-=normal*n[i+1];sz-=normal*n[i+2];
@@ -2007,11 +1860,12 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
     if(polish&&height*strength>=0)continue;
     stroke?.edits?.add(a);
     const onAxis=axis>=0&&Math.abs(source[i+u])+Math.abs(source[i+v])<1e-7;
+    if(rings){stage.ids[staged]=a;stage.p[3*staged]=p[i];stage.p[3*staged+1]=p[i+1];stage.p[3*staged+2]=p[i+2]}
     for(let k=0;k<3;k++) {
       const mirror=group.mirrors&(1<<k);
       if((mirror&&Math.abs(source[i+k])<1e-7)||(onAxis&&k!==axis))continue;
       let shift;
-      if(links)shift=k===0?sx:k===1?sy:sz;
+      if(rings)shift=k===0?sx:k===1?sy:sz;
       else if(tool==='Move')shift=((mirror&&Math.abs(center[k])<1e-7)||(centered&&k!==axis))?0:direction[k];
       else if(tool==='Pinch')shift=(k===0?dx:k===1?dy:dz)*.25;
       else if(tool==='Crease')shift=(k===0?dx:k===1?dy:dz)*.22-n[i+k]*radius*.11*(1-d)**4;
@@ -2019,14 +1873,12 @@ function dab({p,mask,faces},n,tool,center,radius,strength,group,delta,falloff=1,
         const step=tool==='Clay'?Math.max(0,radius*.13+height*Math.sign(strength))*.55:height*.65;
         shift=direction[k]*(polish?-Math.abs(step):step);
       }else shift=n[i+k]*radius*(steady?1:layer?stroke.height:.095);
-      p[i+k]=source[i+k]+shift*amount;
+      const next=source[i+k]+shift*amount,change=Math.abs(next-p[i+k]);
+      if(change>farthest)farthest=change;
+      if(rings)stage.p[3*staged+k]=next;else p[i+k]=next;
     }
-    if(projection?.matrix){
-      const oldX=projection[i],oldY=projection[i+1];
-      projectPoint(p,projection.matrix,projection,i);
-      maxChange=Math.max(maxChange,Math.abs(oldX-projection[i]),Math.abs(oldY-projection[i+1]));
-    }
+    if(rings)staged++;
   }
-  // Conservatively expand the old bounds until a rebuild is worthwhile.
-  if(projection?.matrix)projection.padding+=maxChange;
+  for(let j=0;j<staged;j++){const i=3*stage.ids[j];p[i]=stage.p[3*j];p[i+1]=stage.p[3*j+1];p[i+2]=stage.p[3*j+2]}
+  return farthest;
 }

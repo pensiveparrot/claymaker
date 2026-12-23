@@ -33,7 +33,7 @@ async function testFigure(){
   const kneeIDs=jointVertices(study.runs,mesh.mask.length,{23:true});
   const legPiece=meshIslands(mesh).groups.find(g=>g.includes(kneeIDs[0]));
   verify(legPiece.length===1298&&legPiece.filter(v=>skin[v]>0&&skin[v]<255).length===264,'continuous thigh and calf with eleven blended rings');
-  verify(!borderFlags(smoothLinks(mesh.faces,mesh.mask.length)).some((flag,i)=>flag&&legPiece.includes(i)),'closed raised leg');
+  verify(!borderFlags(mesh.faces,mesh.mask.length).some((flag,i)=>flag&&legPiece.includes(i)),'closed raised leg');
   // Adjacent rings must advance even along the inside of the bend.
   function forwardRings(points,first,vertices,sides){
     const stride=sides*3;
@@ -218,7 +218,7 @@ async function testFigure(){
   $('islandShape').click();$('partNumber').value=87;$('partNumber').oninput();
   $('refinePart').click();$('refinePart').click();
   verify(mesh.mask.length===71700&&mesh.faces.length===142172*3,'dense Bow second face split: '+mesh.mask.length);
-  verify(!$('refinePart').disabled&&$('divide').disabled&&$('capacity').textContent.includes((MAX_POINTS-71700).toLocaleString()),'dense remaining capacity and third face split');
+  verify(!$('refinePart').disabled&&!$('divide').disabled&&$('capacity').textContent.includes((MAX_POINTS-71700).toLocaleString()),'dense remaining capacity and third face split');
   const denseText=encode(mesh),denseRest=mesh.p.slice();
   verify(encode(decode(denseText))===denseText,'dense three-level Bow exact project');
   $('refinePart').click();
@@ -344,7 +344,7 @@ async function testFigure(){
   const coarseGlance=encode(mesh);
   verify(!$('divide').disabled&&$('capacity').textContent.includes((261136).toLocaleString()),'global Glance triangle forecast');$('divide').click();
   verify(mesh.mask.length===131148&&mesh.faces.length===261136*3,'full Glance counts '+mesh.mask.length);
-  verify($('divide').disabled&&partCapacity(mesh,86)&&$('capacity').textContent.includes('Refine part'),'Glance has room for another face split');
+  verify(!$('divide').disabled&&partCapacity(mesh,86)&&$('capacity').textContent.includes((261136*4).toLocaleString()),'Glance has room for another split');
   const fineGlance=encode(mesh);
   verify(encode(decode(fineGlance))===fineGlance,'full Glance exact project');
   $('animate').click();$('timeline').value=45;$('timeline').oninput();renderModel(rotation,[1,1,0,0],true);
@@ -709,7 +709,7 @@ async function testFigure(){
     verify(free>0&&zoom>1&&$('jointCount').value===free.toLocaleString()+' active points','selected head framed and counted');
     const facePoint={...tap,clientX:rect.left+rect.width/2+panX+scale*(226-197)/246,clientY:rect.top+rect.height/2+panY-scale*(250-76)/246};
     canvas.onpointerdown(facePoint);
-    verify(drag?.tool==='Standard'&&mesh.mask[drag.partIds[0]]===0,'face hit lands inside the focused joint');
+    verify(drag?.tool==='Standard'&&mesh.mask[drag.partPatch.vertices[0]]===0,'face hit lands inside the focused joint');
     canvas.onpointerup({...facePoint,type:'pointerup'});
     verify(mesh.p.some((v,i)=>v!==rest[i])&&mesh.p.every((v,i)=>!mesh.mask[Math.floor(i/3)]||v===rest[i]),'focused brush respects joint mask');
     $('undo').click();$('undo').click();frame();verify(encode(mesh)===text,'joint selection and stroke undo');
@@ -753,7 +753,7 @@ async function testFigure(){
   verify(rig.joints.filter(j=>j[5]?.length).length>=3,'secondary animation tracks');
   const track=['Tip',-1,0,0,5,[[20,16],[60,-8]]];
   verify(jointAngle(track,5)===2.5&&jointAngle(track,40)===4&&jointAngle(track,90)===-4,'smooth key interpolation');
-  for(const keys of [[[0,1]],[[3,1],[3,2]],[[3,46]],[[120,1]],[[4,1],[2,1]]]){
+  for(const keys of [[[-1,1]],[[3,1],[3,2]],[[3,181]],[[120,1]],[[4,1],[2,1]],[[2.5,1]]]){
     const bad=structuredClone(rig);bad.joints[0][5]=keys;
     let refused=false;try{validateRig(bad,mesh.mask.length)}catch{refused=true}
     verify(refused,'invalid key rejected');
@@ -1085,17 +1085,17 @@ async function testFigure(){
   verify(retimed.joints[1][5][0].join()==='61,8','retimed angle survives project');
   verify(importGLB(animatedGLB(mesh,clay,retimed)).levels[0].rig.joints[1][5][0].join()==='61,8','retimed angle survives animated GLB');
   $('undo').click();verify(encode(mesh)===text,'undo keyed motion');
-  $('animate').click();seek(1);$('setKey').click();verify($('earlierKey').disabled,'opening seam locked');
+  $('animate').click();seek(0);$('setKey').click();verify($('earlierKey').disabled&&!$('laterKey').disabled,'opening seam locked');
   seek(119);$('setKey').click();verify($('laterKey').disabled,'closing seam locked');
-  for(let i=2;i<119;i++){seek(i);$('setKey').click()}
-  for(let i=1;i<=119;i++){
-    seek(i);verify($('keyStrip').children[i-1].getAttribute('aria-current')==='true'&&$('earlierKey').disabled&&$('laterKey').disabled,'dense keys '+i);
+  for(let i=1;i<119;i++){seek(i);$('setKey').click()}
+  for(let i=0;i<=119;i++){
+    seek(i);verify($('keyStrip').children[i].getAttribute('aria-current')==='true'&&$('earlierKey').disabled&&$('laterKey').disabled,'dense keys '+i);
   }
   const denseStrip=$('keyStrip'),lastButton=denseStrip.lastElementChild;
-  verify(denseStrip.scrollWidth<=denseStrip.clientWidth,'119 keys fit');
-  denseStrip.scrollTop=0;seek(1);seek(119);
+  verify(denseStrip.scrollWidth<=denseStrip.clientWidth,'120 keys fit');
+  denseStrip.scrollTop=0;seek(0);seek(119);
   verify(lastButton.getBoundingClientRect().bottom<=denseStrip.getBoundingClientRect().bottom+1,'scrubbing reveals final key');
-  seek(1);verify(denseStrip.scrollTop===0,'scrubbing reveals first key');
+  seek(0);verify(denseStrip.scrollTop===0,'scrubbing reveals first key');
   seek(60);$('removeKey').click();$('setKey').click();verify(denseStrip.lastElementChild===lastButton,'single edits retain other key buttons');
   $('motionClose').click();verify(encode(mesh)===text,'dense key stress leaves saved motion untouched');
   $('animate').click();$('joint').selectedIndex=8;$('joint').onchange();seek(20);

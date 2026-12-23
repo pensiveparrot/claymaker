@@ -575,11 +575,11 @@
   <p id="bakeHint">Bake freezes this frame and removes the rig. Undo restores it.</p>
   <button id="cancelMotion">Cancel</button>
 </dialog>
-<script src="mesh.js"></script><script src="rig.js"></script><script src="model.js"></script><script src="render.js"></script><script src="figurine.js"></script><script src="figure.js"></script><script src="duel.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="animation.js"></script>
+<script src="mesh.js"></script><script src="tree.js"></script><script src="rig.js"></script><script src="model.js"></script><script src="render.js"></script><script src="figurine.js"></script><script src="figure.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="animation.js"></script>
 <script>
 if(location.search==='?test') {
   const script=document.createElement('script');
-  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#duel':'tests/duel.js','#ridges':'tests/ridges.js','#studio':'tests/studio.js'})[location.hash]||'test.js';
+  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#ridges':'tests/ridges.js','#studio':'tests/studio.js'})[location.hash]||'test.js';
   document.body.append(script);
 }
 </script>

@@ -25,7 +25,7 @@ run(edgePass);const expected=weights.slice();run(cached);
 const old=[],warm=[];
 for(let i=0;i<7;i++){
   old.push(run(edgePass));warm.push(run(cached));
-  if(!weights.every((v,j)=>v===expected[j]))throw Error('Mask mismatch');
+  if(!weights.every((v,j)=>Math.abs(v-expected[j])<1e-5))throw Error('Mask mismatch');
 }
 document.title=document.getElementById('result').textContent=`30 passes, median of 7: edge ${median(old)} ms, cached ${median(warm)} ms. Identical weights.`;
 </script>

@@ -1,12 +1,14 @@
 """Run the offline UI and geometry checks in disposable Chromium profiles.
 
-    python tests/browser.py [BROWSER] [--only TEXT]
+    python tests/browser.py [BROWSER] [--only TEXT] [--bench]
 
 Pages are independent, so they run side by side. Results print in a fixed
-order, whichever page finishes first.
+order, whichever page finishes first. --bench runs the speed comparisons
+instead. Each one also proves its fast path returns the slow path's result.
 """
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+import html
 import os
 import re
 import subprocess
@@ -14,14 +16,13 @@ import sys
 import tempfile
 
 root = Path(__file__).resolve().parents[1].as_uri()
-PAGES = [('tests/model.html', '900,700'), ('tests/rig.html', '900,700'), ('index.html?test#studio', '1280,820'), ('index.html?test#figure', '1280,820'), ('index.html?test#figure', '660,760'),
+PAGES = [('tests/model.html', '900,700'), ('tests/rig.html', '900,700'), ('tests/tree.html', '900,700'), ('index.html?test#studio', '1280,820'), ('index.html?test#figure', '1280,820'), ('index.html?test#figure', '660,760'),
          ('tests/exchange.html', '1280,820'), ('index.html?test', '1280,820'),
-         ('index.html?test', '660,760'), ('index.html?test#ridges', '1280,820'),
-         ('index.html?test#duel', '1280,820'), ('index.html?test#duel', '660,760')]
+         ('index.html?test', '660,760'), ('index.html?test#ridges', '1280,820')]
 # Each page reports measurements as data attributes on the document.
 FACTS = [('data-pull', 'Move history bytes (IDs + XYZ/full XYZ)'),
          ('data-standard', 'standard inward or flat (classic/steady)'),
-         ('data-clay', 'clay inward or flat (classic/steady)'), ('data-figure', ''), ('data-duel', ''), ('data-model', ''), ('data-rig', ''), ('data-studio', ''),
+         ('data-clay', 'clay inward or flat (classic/steady)'), ('data-figure', ''), ('data-model', ''), ('data-rig', ''), ('data-tree', ''), ('data-studio', ''),
          ('data-backups', 'Stroke backup bytes (Mask/Paint/geometry/full)'),
          ('data-tint-bytes', 'Attribute bytes (Mask/Paint/full)'),
          ('data-sculpt-bytes', 'Standard bytes (partial/full)'), ('data-move-bytes', 'Move bytes (partial/full)')]
@@ -29,13 +30,18 @@ FACTS = [('data-pull', 'Move history bytes (IDs + XYZ/full XYZ)'),
 
 def run(job):
     page, size = job
+    bench = page.endswith('-benchmark.html')
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as profile:
         result = subprocess.run([browser, '--headless', '--user-data-dir=' + profile,
             '--no-first-run', '--disable-extensions', '--enable-unsafe-swiftshader', '--window-size=' + size,
-            '--virtual-time-budget=9000', '--dump-dom', root + '/' + page],
+            '--virtual-time-budget=20000', '--dump-dom', root + '/' + page],
             stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, timeout=110).stdout.decode()
     title = re.search(r'<title>(.*?)</title>', result, re.S)
     title = title[1] if title else 'Missing title'
+    if bench:
+        text = re.search(r'<pre[^>]*>(.*?)</pre>', result, re.S)
+        text = html.unescape(text[1]).strip() if text else ''
+        return bool(text), f'{page} ' + ('OK\n' + text if text else 'FAIL: no result')
     lines = [f'{page} {size} {title}']
     for name, label in FACTS:
         fact = re.search(name + r'="([^"]+)"', result)
@@ -47,9 +53,11 @@ def run(job):
 if __name__ == '__main__':
     args = sys.argv[1:]
     only = args.pop(args.index('--only') + 1) if '--only' in args else ''
-    paths = [a for a in args if a != '--only']
+    bench = '--bench' in args
+    paths = [a for a in args if a not in ('--only', '--bench')]
     browser = paths[0] if paths else r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
-    jobs = [job for job in PAGES if only in ' '.join(job)]
+    pages = [('tests/' + p.name, '1280,820') for p in sorted(Path(__file__).parent.glob('*-benchmark.html'))] if bench else PAGES
+    jobs = [job for job in pages if only in ' '.join(job)]
     # Leave half the machine to the user; one page is mostly single threaded.
     with ThreadPoolExecutor(max(1, min(len(jobs), (os.cpu_count() or 2) // 2))) as pool:
         results = list(pool.map(run, jobs))

@@ -138,8 +138,8 @@ function applyStroke(model,{part,brush,strength,radius,path,pressure,rgb,delta,c
   // Dab centers are explicit samples in the rest mesh, not screen pixels.
   const points=paint?model.positions:before.p;
   const index=stamp?()=>affected:connected&&brush!=='Move'?
-    surfaceDabs(paint?model.positions:frozen?before.p:model.p,paint?model.levels.at(-1).faces:model.faces,ids,null,null,paint||frozen||brush==='Mask'):
-    (paint||mask||frozen)&&path.length>1&&gridWorthwhile(ids.length,radius,1)?strokeIndex(points,ids,radius):()=>ids;
+    surfaceDabs(paint?model.positions:frozen?before.p:model.p,paint?model.levels.at(-1).faces:model.faces,ids):
+    (paint||mask||frozen)&&path.length>8?treeIndex(points,paint?model.levels.at(-1).faces:model.faces,ids):()=>ids;
   let first=true;
   for(const [i,center] of path.entries()){
     const force=strength*(pressure?.[i]??1);
@@ -149,7 +149,7 @@ function applyStroke(model,{part,brush,strength,radius,path,pressure,rgb,delta,c
     if(needsNormals&&(first||!frozen))normals(model,scratch.normal,patch);
     first=false;
     if(paint)paintDab(model,rgb,force,center,radius,group,curve,alpha,index,stamp?null:state);
-    else dab(model,scratch.normal,brush,center,radius,force,group,delta,curve,alpha,null,index,state);
+    else dab(model,scratch.normal,brush,center,radius,force,group,delta,curve,alpha,index,state);
   }
   if(!paint)propagate(model,before);
   const field=paint?'paint':mask?'mask':'p';
@@ -185,16 +185,14 @@ function pixelHits(model,poses,frames,matrix,size,cols){
     if(!requests.has(pose))requests.set(pose,[]);
     requests.get(pose).push(index);
   });
-  const projected=new Float32Array(model.p.length);
   for(const [{p:posed,viewport,frame},indices] of requests){
-    // Rebuild once per requested pose; reuse that pose's block index for every pixel.
-    projected.matrix=null;
-    const geometry={p:posed,faces:model.faces};
+    // One tree per requested pose serves all of its pixels.
+    const geometry={p:posed,faces:model.faces},tree=plantTree(posed,model.faces);
     for(const index of indices){
       const [x,y]=job.pixels[index],face={sample:true};
       const u=(2*(x%size+.5)/size-1-viewport[2])/viewport[0];
       const v=(1-2*(y%size+.5)/size-viewport[3])/viewport[1];
-      if(!pick(geometry,matrix,u,v,projected,face))continue;
+      if(!pick(geometry,matrix,u,v,tree,face))continue;
       const {vertex}=face;
       const at=p=>[0,1,2].map(k=>sampleTriangle(face,p,3,k));
       const joint=rig?partJoint(rig,vertex):null,hinge=rig?.hinges?.[joint];

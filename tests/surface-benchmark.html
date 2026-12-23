@@ -1,12 +1,12 @@
 <!doctype html><meta charset="utf-8"><title>Surface dabs benchmark</title>
-<pre id="result"></pre><script src="../mesh.js"></script>
+<pre id="result"></pre><script src="../mesh.js"></script><script src="../tree.js"></script>
 <script>
 'use strict';
 const mesh=subdivide(sphere()),p=mesh.p,faces=mesh.faces;
 const contact={sample:true},points=[0,1,2].map(k=>faces[k]);
 [contact.vertex,contact.b,contact.c]=points;
 const center=[0,1,2].map(k=>points.reduce((sum,v)=>sum+p[3*v+k]/3,0));
-const stamps=[center];smoothLinks(faces,p.length/3);
+const stamps=[center];faceIncidence(faces,p.length/3);
 function batch(reuse){
   const start=performance.now();let index,count=0;
   for(let i=0;i<150;i++){
@@ -23,11 +23,12 @@ for(let i=0;i<7;i++)for(const reuse of [i%2,1-i%2]){
 const [fresh,cached]=runs.map(a=>a.sort((a,b)=>a-b)[3].toFixed(2));
 document.title=document.getElementById('result').textContent=`${p.length/3} points, 150 surface queries, ${expected} visits: fresh ${fresh} ms, reuse ${cached} ms.`;
 const mirrors=Array.from({length:8},(_,i)=>[Math.cos(i*Math.PI/4),Math.sin(i*Math.PI/4),0]);
-function radial(grid){
-  const start=performance.now(),query=surfaceDabs(p,faces,null,null,null,grid);
+const tree=plantTree(p,faces);
+function radial(useTree){
+  const start=performance.now(),query=surfaceDabs(p,faces,null,null,null,useTree?tree:null);
   let visits=0,hash=0;
   for(let i=0;i<150;i++)for(const v of query(mirrors,.05+.01*(i%5))){
-    visits++;hash=Math.imul(hash^v,31)+query.owner[v];
+    visits++;hash=(hash+Math.imul(v+1,2654435761)+query.owner[v])|0;
   }
   return [performance.now()-start,visits,hash];
 }
@@ -35,6 +36,6 @@ const [,visits,hash]=radial(false),timings=[[],[]];radial(true);
 for(let i=0;i<7;i++)for(const mode of [i%2,1-i%2]){
   const [ms,n,h]=radial(mode);if(n!==visits||hash!==h)throw Error('radial mismatch');timings[mode].push(ms);
 }
-const [scan,grid]=timings.map(a=>a.sort((a,b)=>a-b)[3].toFixed(2));
-document.title=document.getElementById('result').textContent+=` Eight stationary seeds: ${visits} visits, scan ${scan} ms, lazy grid ${grid} ms including setup.`;
+const [scan,quick]=timings.map(a=>a.sort((a,b)=>a-b)[3].toFixed(2));
+document.title=document.getElementById('result').textContent+=` Eight stationary seeds: ${visits} visits, scan ${scan} ms, through the tree ${quick} ms.`;
 </script>

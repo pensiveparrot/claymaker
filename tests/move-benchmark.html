@@ -12,7 +12,7 @@ function drag(local,reuse=false){
   const ids=state.ids=moveSelection(base,center,radius,group,null,reuse?state:null),patch=local?normalPatch(mesh,ids):null;
   for(let j=0;j<100;j++){
     if(!reuse)for(const a of ids)for(let k=0;k<3;k++)mesh.p[3*a+k]=base[3*a+k];
-    dab(mesh,n,'Move',center,radius,.6,group,[j/1000,.05,-.025],1,null,null,null,state);
+    dab(mesh,n,'Move',center,radius,.6,group,[j/1000,.05,-.025],1,null,null,state);
     normals(mesh,n,patch);
   }
   return performance.now()-start;
@@ -35,7 +35,7 @@ function coreDrag(reuse){
   state.ids=moveSelection(base,center,.4,group,null,state);
   for(let i=0;i<300;i++){
     if(!reuse)state.weightCurve=null;
-    dab(mesh,n,'Move',center,.4,.6,group,[i/3000,.05,-.025],1,null,null,null,state);
+    dab(mesh,n,'Move',center,.4,.6,group,[i/3000,.05,-.025],1,null,null,state);
   }
   return [performance.now()-start,state.ids.length];
 }

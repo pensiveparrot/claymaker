@@ -75,7 +75,7 @@ function alphaSampler(pixels,angle,size,viewMatrix,group){
 }
 function beginStamp(){
   drag.imprint=currentAlpha;drag.tool=stampTarget;
-  if(stampTarget==='Relief')drag.baseNormals=n.slice();
+  if(stampTarget==='Relief'){drag.baseNormals=restOf(n);drag.edits=normalEdits(mesh,drag.partPatch)}
   previewStamp(drag.pressure,drag.x,drag.y);
 }
 function previewStamp(pressure,x,y){
@@ -94,24 +94,26 @@ function previewStamp(pressure,x,y){
   const width=field==='paint'?4:field==='mask'?1:3,src=before[field],dst=mesh[field];
   // Restore the old footprint before shrinking or changing symmetry. The
   // angle and pressure do not change the spherical candidate set.
+  const noted=drag.edits||drag.log;
   if(drag.stampIds){
-    for(const v of drag.stampIds)for(let k=v*width;k<(v+1)*width;k++)dst[k]=src[k];
+    for(const v of drag.stampIds){noted.add(v);for(let k=v*width;k<(v+1)*width;k++)dst[k]=src[k]}
   }
   if(!drag.stampIds||size>drag.stampRadius||size<drag.stampRadius/2||symmetry!==drag.footprintGroup){
     const points=tool==='Paint'?before.positions:before.p;
     // Leave room for the next few drag samples. Dabs still apply the exact
     // radius. A shrinking envelope can only contain previously eligible IDs.
     const bound=drag.stampIds?size*1.2:size;
-    const part=symmetry===drag.footprintGroup&&bound<=drag.stampRadius?drag.stampIds:drag.partIds;
+    const part=symmetry===drag.footprintGroup&&bound<=drag.stampRadius?drag.stampIds:drag.indexForStroke(symmetry.matrices.map(m=>mapped(m,center)),bound);
     drag.stampIds=moveSelection(points,center,bound,symmetry,part);
     drag.stampRadius=bound;drag.footprintGroup=symmetry;
   }
+  for(const v of drag.stampIds)noted.add(v);
   const index=()=>drag.stampIds;
   if(tool==='Paint'){
     paintDab(mesh,pigment,strength,center,size,symmetry,1,alpha,index);
   }else{
-    dab(mesh,drag.baseNormals||n,tool,center,size,strength,symmetry,null,1,alpha,null,index);
-    if(tool==='Relief'){refresh(false,drag.partPatch);return}
+    dab(mesh,drag.baseNormals||n,tool,center,size,strength,symmetry,null,1,alpha,index);
+    if(tool==='Relief'){refreshStroke();return}
   }
   dirty|=tool==='Paint'?PAINT:MASK;draw();
 }

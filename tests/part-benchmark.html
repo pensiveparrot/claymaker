@@ -1,10 +1,11 @@
 <!doctype html><meta charset="utf-8"><title>Connected part benchmark</title>
-<pre id="result"></pre><script src="../mesh.js"></script><script src="../duel.js"></script><script>
+<pre id="result"></pre><script src="../mesh.js"></script><script src="../tree.js"></script><script src="../model.js"></script><script src="../rig.js"></script><script src="../figurine.js"></script><script>
 'use strict';
 // Same selected part for both paths. Compare to a full masked scan with full normals.
-const options=new URLSearchParams(location.search),duel=options.has('duel'),original=duel?dragonDuel():woodland();
+const options=new URLSearchParams(location.search),figure=options.has('figurine'),original=figure?inkFigurine():woodland();
 const tool=options.has('polish')?'Polish':'Standard';
-const patch=islandPatch(original,duel?16:2),sym=symmetryGroup();
+const parts=meshIslands(original).groups,largest=parts.reduce((best,g,i)=>g.length>parts[best].length?i:best,0);
+const patch=islandPatch(original,figure?largest:2),sym=symmetryGroup();
 const center=original.p.slice(3*patch.vertices[0],3*patch.vertices[0]+3);
 const front=options.has('front'),view=[1,0,0,0,1,0,0,0,1];
 let eligible;
@@ -16,7 +17,7 @@ function run(local){
   if(local)eligible=ids.length;
   const subset=local||front?()=>ids:null;
   for(let i=0;i<80;i++){
-    dab(m,n,tool,center,.17,.15,sym,null,1,null,null,subset);
+    dab(m,n,tool,center,.17,.15,sym,null,1,null,subset);
     normals(m,n,local||front?patch:null);
   }
   return {ms:performance.now()-t,p:m.p,n};

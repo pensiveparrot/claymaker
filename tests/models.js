@@ -369,9 +369,9 @@ async function verifyTracks(figure,lines){
     if(!(worst<1e-5))throw Error(mode+' subframe angle error '+worst);
     lines.push(`Three.js ${mode}: 4 samples; 240 evaluations; max error ${worst} degrees`);
   }
-  const duel=dragonDuel(),reference=new Float32Array(3*duel.faces.length);
-  duel.faces.forEach((v,i)=>{for(let k=0;k<3;k++)reference[3*i+k]=duel.p[3*v+k]});
-  lines.push(`Additional generated Dragon Duel: ${duel.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${await exchange(duel,reference)}`);
+  const figure=inkFigurine(),reference=new Float32Array(3*figure.faces.length);
+  figure.faces.forEach((v,i)=>{for(let k=0;k<3;k++)reference[3*i+k]=figure.p[3*v+k]});
+  lines.push(`Additional generated Ink figurine: ${figure.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${await exchange(figure,reference)}`);
   lines.push(`Assimp OFF cross-check: max AssJSON error ${assimpError.toPrecision(6)} vs raw OFF coordinates`);
 }
 runModels().catch(e=>'FAIL '+e.stack).then(body=>fetch('/report',{method:'POST',body}));

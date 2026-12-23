@@ -8,7 +8,7 @@ function run(local){
   const start=performance.now();
   for(let j=0;j<100;j++){
     if(local){for(const id of ids)m.mask[id]=base[id]}else m.mask.set(base);
-    dab(m,null,'Mask',center,r,(j+1)/100,group,null,1,mask,null,local?subset:null);
+    dab(m,null,'Mask',center,r,(j+1)/100,group,null,1,mask,local?subset:null);
   }
   return performance.now()-start;
 }

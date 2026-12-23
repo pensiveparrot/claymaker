@@ -1,7 +1,37 @@
 'use strict';
 const $=id=>document.getElementById(id);
 let solo=null;
-let mesh,n,view,rotation,scale,panX,panY,yaw=0,pitch=0,zoom=1;
+let mesh,n,rotation,scale,panX,panY,yaw=0,pitch=0,zoom=1;
+// One bounding tree answers picks and brush lookups on the visible faces.
+const view={tree:null,stale:true,moved:null};
+function surface(){
+  const faces=solo?.faces||mesh.faces;
+  if(view.stale||view.tree?.faces!==faces){view.tree=plantTree(mesh.p,faces,view.tree);view.stale=false;view.moved=null}
+  else if(view.moved){refitTree(view.tree,mesh.p,view.moved);view.moved=null}
+  return view.tree;
+}
+// Defer the update until something asks. A Move drag reports the same points
+// on every event, so it pays once per pick, not once per event.
+function movedPoints(ids){
+  if(view.stale||!view.tree)return;
+  if(view.moved&&view.moved!==ids)refitTree(view.tree,mesh.p,view.moved);
+  view.moved=ids;
+}
+// A stroke reads the surface it started from. These resting copies survive
+// between strokes and are patched with the points that changed, so starting
+// a stroke costs nothing on a dense mesh. Any other edit marks them stale.
+const rests=new WeakMap(),channelWidth={positions:3,weights:1,paint:4};
+function restOf(live){
+  let rest=rests.get(live);
+  if(!rest){rest={copy:live.slice(),fresh:true};rests.set(live,rest)}
+  else if(!rest.fresh){rest.copy.set(live);rest.fresh=true}
+  return rest.copy;
+}
+function staleRests(){for(const live of [mesh?.positions,mesh?.weights,mesh?.paint,n]){const rest=live&&rests.get(live);if(rest)rest.fresh=false}}
+function syncRest(live,ids,width){
+  const rest=rests.get(live);if(!rest?.fresh)return;
+  for(let j=0;j<ids.length;j++)for(let k=ids[j]*width,end=k+width;k<end;k++)rest.copy[k]=live[k];
+}
 // Bits follow the vertex attribute buffer order: position, normal, mask, RGBA.
 const GEOMETRY=3,MASK=4,PAINT=8;
 // Full-channel dirtiness always overrides pending freehand spans.
@@ -82,7 +112,7 @@ function resize(){
   camera();
 }
 function refresh(keepProjection=false,patch=null){
-  if(!keepProjection)view.matrix=null;
+  if(!keepProjection){if(patch?.vertices)movedPoints(patch.vertices);else view.stale=true}
   normals(mesh,n,patch);queueGeometry(patch?.ranges??null);
 }
 function queueGeometry(ranges){
@@ -91,8 +121,24 @@ function queueGeometry(ranges){
   dirty|=GEOMETRY;draw();
 }
 function refreshStroke(){
-  if(drag.edits)queueGeometry(drag.edits.flush(n,pendingRanges));
-  else refresh(true,drag.partPatch);
+  queueGeometry(drag.edits.flush(n,pendingRanges));
+  // Widen boxes only: steady strokes still pick on the starting surface.
+  if(view.tree&&!view.stale)growTree(view.tree,mesh.p,drag.edits.recent);
+}
+// Points of one channel changed outside a brush: undo, redo or a cancel.
+function refreshPoints(channel,ids){
+  if(channel==='positions'){
+    const edits=normalEdits(mesh),count=mesh.mask.length;
+    for(let j=0;j<ids.length;j++)if(ids[j]<count)edits.add(ids[j]);
+    queueGeometry(edits.flush(n));
+    if(edits.whole){view.stale=true;const rest=rests.get(n);if(rest)rest.fresh=false}
+    else{movedPoints(edits.recent);syncRest(n,edits.shaded,3)}
+  }else{
+    const slot=channel==='paint'?3:2,changed=pendingAttributes[slot]??=attributeEdits(mesh.mask.length);
+    for(let j=0;j<ids.length;j++)changed.add(ids[j]);
+    draw();
+  }
+  syncRest(mesh[channel],ids,channelWidth[channel]);
 }
 function controls(){
   $('undo').disabled=!past.length;$('redo').disabled=!future.length;
@@ -163,9 +209,7 @@ function controls(){
   $('status').textContent=preview?'Preview  /  '+preview.kind:mode+(count>1&&!island?'  /  '+symLabel:'')+(maskVisible?'':'  /  Mask hidden');
 }
 function uploadFaces(){
-  // Face lists of different sizes cannot share projected bounds.
-  if(view?.length!==mesh.p.length)view=new Float32Array(mesh.p.length);
-  else view.matrix=view.bounds=view.clusters=null;
+  view.stale=true;
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
   gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,solo?.faces||mesh.faces,gl.STATIC_DRAW);
   $('exitSolo').hidden=!solo;
@@ -189,32 +233,34 @@ for(const [id,mode] of [['recordStroke','once'],['recordSeries','series']])$(id)
 function install(data){
   if(recording)armRecording(false);
   if(solo&&(preview||data.faces!==solo.source))solo=null;
-  mesh=data;n=new Float32Array(mesh.p.length);
+  mesh=data;n=new Float32Array(mesh.p.length);staleRests();
   pendingAttributes.length=0;dirty=MASK|PAINT;
   uploadFaces();refresh();controls();
 }
-// A brush changes only one channel. Transfer that array between history
-// stacks, retaining the level and immutable metadata (including sculpt layers).
-function brushState(model,channel){
-  return {channel,values:model[channel],levels:model.levels,level:model.level};
-}
-// Move's selection is immutable and unique. Keep a full channel only if
-// propagation/recording needs it or a packed XYZ + ID would cost as much.
-function strokeBackup(model,channel,ids){
-  if(ids&&!recording&&model.level===model.levels.length-1&&ids.length*16<model.positions.byteLength){
-    const p=new Float32Array(3*ids.length);
-    for(let j=0;j<ids.length;j++)for(let k=0;k<3;k++)p[3*j+k]=model.p[3*ids[j]+k];
-    return {packed:true,p};
+// "Before" for one stroke: the live model with one channel at rest.
+function strokeBackup(model,channel){return atLevel({...model,[channel]:restOf(model[channel])},model.level)}
+// History keeps only the points a stroke really changed, in ascending order.
+// `candidates` bounds the search; without it every point is compared.
+function strokeStep(channel,rest,candidates=null){
+  const live=mesh[channel],width=channelWidth[channel],ids=growing(Uint32Array,256),count=candidates?candidates.length:live.length/width;
+  for(let j=0;j<count;j++){
+    const v=candidates?candidates[j]:j;
+    for(let k=v*width,end=k+width;k<end;k++)if(live[k]!==rest[k]){ids.push(v);break}
   }
-  return atLevel({...model,[channel]:model[channel].slice()},model.level);
+  if(!ids.length)return null;
+  const list=ids.done();if(candidates)list.sort();
+  const values=new live.constructor(width*list.length);
+  for(let j=0;j<list.length;j++)for(let k=0;k<width;k++)values[width*j+k]=rest[width*list[j]+k];
+  return {channel,ids:list,values,levels:mesh.levels,level:mesh.level};
 }
-function swapPull(positions,ids,values){
-  for(let j=0;j<ids.length;j++)for(let k=0;k<3;k++){
-    const i=3*ids[j]+k,q=3*j+k,old=positions[i];
-    positions[i]=values[q];values[q]=old;
+function swapPoints({channel,ids,values}){
+  const live=mesh[channel],width=channelWidth[channel];
+  for(let j=0;j<ids.length;j++)for(let k=0;k<width;k++){
+    const i=width*ids[j]+k,q=width*j+k,old=live[i];live[i]=values[q];values[q]=old;
   }
 }
 function checkpoint(label,before=snapshot(mesh)){
+  if(!before.ids)staleRests();
   past.push({...before,edit:currentEdit});
   if(past.length>32) past.shift();
   future.length=0;currentEdit=label;
@@ -225,19 +271,26 @@ function jumpTo(index){
   // Transfer ownership between stacks without cloning meshes or rendering intermediate steps.
   const [from,to]=index<past.length?[past,future]:[future,past];
   const count=Math.abs(index-past.length);
+  // Brush steps exchange a few points in place and refresh only those.
+  const touched=[];let whole=false;
   for(let i=0;i<count;i++){
-    const step=from.pop(),{channel}=step;
+    const step=from.pop();
     if(step.ids){
-      swapPull(mesh.positions,step.ids,step.values);
-      to.push({...step,level:mesh.level,edit:currentEdit});
-      mesh=atLevel(mesh,step.level);
-    }else{
-      to.push({...(channel?brushState(mesh,channel):mesh),edit:currentEdit});
-      mesh=channel?atLevel({...mesh,[channel]:step.values,levels:step.levels},step.level):step;
-    }
+      swapPoints(step);
+      to.push({...step,levels:mesh.levels,level:mesh.level,edit:currentEdit});
+      if(step.level!==mesh.level)whole=true;
+      if(step.level!==mesh.level||step.levels!==mesh.levels)mesh=atLevel({...mesh,levels:step.levels},step.level);
+      touched.push(step);
+    }else{to.push({...mesh,edit:currentEdit});mesh=step;whole=true}
     currentEdit=step.edit;
   }
-  install(mesh);window.recovery?.changed();
+  if(whole)install(mesh);
+  else{
+    if(recording)armRecording(false);
+    for(const {channel,ids} of touched)refreshPoints(channel,ids);
+    controls();
+  }
+  window.recovery?.changed();
 }
 function replace(data,label){checkpoint(label);install(data);frame();showAsSaved()}
 $('undo').onclick=()=>jumpTo(past.length-1);
@@ -754,8 +807,9 @@ $('settings').oninput=e=>{
   if(e.target.matches('input[type=range]'))sliders(e.target);
 };
 function hit(x,y,selection,reference=null,viewport=canvas){
-  const model=reference?.before||mesh;
-  return pick(solo?{p:model.p,faces:solo.faces,vertices:solo.vertices}:model,rotation,(x-viewport.clientWidth/2-panX)/scale,(viewport.clientHeight/2+panY-y)/scale,reference?.frozenView||view,selection);
+  // Steady strokes aim at the surface they started on, not the raised one.
+  const p=reference?.before.p||mesh.p,faces=solo?.faces||mesh.faces;
+  return pick({p,faces},rotation,(x-viewport.clientWidth/2-panX)/scale,(viewport.clientHeight/2+panY-y)/scale,surface(),selection);
 }
 // Project secondary brush centers once per frame instead of per pen sample.
 let guideQueued=false;
@@ -836,36 +890,18 @@ function cursor(e,rect=canvas.getBoundingClientRect()){
 function showForce(e){
   $('ring').style.setProperty('--force',strokePressure(e)*Number($('power').value)/100);
 }
-// Only one drag can own this scratch buffer. For an isolated stroke every
-// lookup is constrained to partIds, so stale entries outside it are unused.
-let isolatedNormals;
-function freezeNormals(ids){
-  if(!ids||ids.length*3>=n.length*.75)return n.slice();
-  if(isolatedNormals?.length!==n.length)isolatedNormals=new Float32Array(n.length);
-  for(const v of ids){
-    const i=3*v;
-    isolatedNormals[i]=n[i];isolatedNormals[i+1]=n[i+1];isolatedNormals[i+2]=n[i+2];
-  }
-  return isolatedNormals;
-}
 function stamp(center,e,delta,pressure=strokePressure(e)){
   const power=pressure*Number($('power').value)/100;
-  if(drag.tool==='Paint'||drag.tool==='Mask'||drag.base){
-    // Paint affects all levels. Layer and Steady query the stroke-start surface.
-    const points=drag.tool==='Paint'?mesh.positions:drag.base||mesh.p;
-    const count=drag.partIds?.length??points.length/3;
-    if(!drag.indexForStroke?.owner&&drag.hasDab&&!drag.grid&&count>=4096){
-      const r=drag.fixedRadius||radius()/scale;
-      if(gridWorthwhile(count,r,symmetry.matrices.length))drag.indexForStroke=drag.grid=strokeIndex(points,drag.partIds,r);
-    }
-    drag.hasDab=true;
-  }
-  if(drag.tool==='Paint'||drag.tool==='Mask'){
-    const channel=drag.tool==='Paint'?3:2;
-    drag.attribute=pendingAttributes[channel]??=attributeEdits(mesh.mask.length);
+  if(drag.log){
+    const slot=drag.tool==='Paint'?3:2;
+    drag.attribute=pendingAttributes[slot]??=attributeEdits(mesh.mask.length);
   }
   if(drag.tool==='Paint')paintDab(mesh,pigment,power*drag.sign,center,radius()/scale,symmetry,falloff,null,drag.indexForStroke,drag);
-  else dab(mesh,drag.baseNormals||n,drag.tool,center,drag.fixedRadius||radius()/scale,power*drag.sign,symmetry,delta,falloff,null,view,drag.indexForStroke,drag);
+  else{
+    const farthest=dab(mesh,drag.baseNormals||n,drag.tool,center,drag.fixedRadius||radius()/scale,power*drag.sign,symmetry,delta,falloff,null,drag.indexForStroke,drag);
+    // The next dab may come before the boxes catch up. Search a little wider.
+    if(drag.edits&&view.tree)view.tree.slack+=farthest;
+  }
   // Geometry uploads are queued by refresh after normal reconstruction.
   if(drag.attribute)draw();
 }
@@ -908,39 +944,47 @@ canvas.onpointerdown=e=>{
   drag={id:e.pointerId,x,y,center,tool,leash:Number($('stabilize').value),sign:reversed(e,tool)?-1:1};
   if(center){
     if(tool==='Move'||tool==='Smooth'||tool==='Relax')drag.pinBorder=$('pinBorder').getAttribute('aria-pressed')==='true';
-    const target=tool==='Stamp'?stampTarget:tool,allLevels=target==='Paint';
+    // Paint reaches hidden finer levels too, so it searches the finest cage.
+    const target=tool==='Stamp'?stampTarget:tool,hidden=target==='Paint'&&mesh.level<mesh.levels.length-1;
+    const geometry=target!=='Paint'&&target!=='Mask',points=hidden?mesh.weights.length:mesh.mask.length;
+    let keep=null,members=null;
     if(partLock||solo||locks){
       const {groups,labels}=meshIslands(mesh),id=labels[selection.vertex];
       if(target!=='Mask'&&locks?.[id]){
         drag=null;notify(`Part ${id+1} is locked. Unlock it in Island.`,true);return;
       }
       if((partLock||solo)&&groups.length>1){
-        drag.partPatch=islandPatch(mesh,id);
-        drag.surface={id,labels};
-        drag.partIds=allLevels?groups[id]:drag.partPatch.vertices;
+        drag.partPatch=islandPatch(mesh,id);members=hidden?groups[id]:drag.partPatch.vertices;
+        drag.surface={id,labels};keep=v=>labels[v]===id;
       }else if(locks&&target!=='Mask'){
-        drag.partIds=unlockedVertices(mesh,allLevels);drag.surface={locks,labels};
+        drag.surface={locks,labels};keep=v=>!locks[labels[v]];
       }
     }
     drag.channel=target==='Paint'?'paint':target==='Mask'?'weights':'positions';
-    if(tool!=='Move')drag.before=strokeBackup(mesh,drag.channel);
+    drag.before=strokeBackup(mesh,drag.channel);
     drag.pressure=strokePressure(e);showForce(e);
     drag.lastX=e.clientX;drag.lastY=e.clientY;
     if(frontOnly){
       // Freeze facing once, so changing normals cannot switch sides mid-stroke.
-      let facing=n;
-      if(allLevels&&mesh.level!==mesh.levels.length-1){
+      let facing=restOf(n);const own=keep,[,,x,,,y,,,z]=rotation;
+      if(hidden){
         const fine=atLevel(mesh,mesh.levels.length-1);
-        facing=new Float32Array(fine.p.length);
-        normals(fine,facing,drag.partPatch?islandPatch(fine,drag.surface.id):null);
+        facing=new Float32Array(fine.p.length);normals(fine,facing);
       }
-      drag.frontOnly=true;drag.partIds=frontSelection(facing,rotation,drag.partIds);
+      drag.frontOnly=true;keep=v=>(!own||own(v))&&facing[3*v]*x+facing[3*v+1]*y+facing[3*v+2]*z>0;
     }
-    if(drag.partIds)drag.indexForStroke=()=>drag.partIds;
+    const tree=hidden?plantTree(mesh.positions,mesh.levels.at(-1).faces):surface();
+    // Flood fills need the eligible points spelled out. Other strokes ask.
+    const listed=()=>{
+      if(!keep)return null;
+      if(members&&!frontOnly)return members;
+      const ids=[];for(let j=0,count=members?.length??points;j<count;j++){const v=members?members[j]:j;if(keep(v))ids.push(v)}
+      return ids;
+    };
+    drag.indexForStroke=(stamps,reach)=>nearPoints(tree,stamps,reach,keep);
+    if(!geometry)drag.log=pointLog(points);
     if(tool==='Stamp'){beginStamp();return}
     if((tool==='Standard'||tool==='Clay')&&$('steady').getAttribute('aria-pressed')==='true'){
-      // Keep the initial pick index separate from the evolving viewport.
-      drag.frozenView=view;view=new Float32Array(mesh.p.length);
       drag.load=new Float32Array(mesh.mask.length);
       drag.spacing=Math.max(1,radius()*Math.min(14,Number($('spacing').value))/100);
     }
@@ -954,28 +998,22 @@ canvas.onpointerdown=e=>{
       }
       drag.edgeDistance=edgeMode;
       drag.ids=followSurface?
-        connectedMove(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds,drag,mesh.faces,[selection.vertex,selection.b,selection.c]):
-        moveSelection(mesh.p,center,drag.fixedRadius,symmetry,drag.partIds,drag);
-      drag.before=strokeBackup(mesh,drag.channel,drag.ids);
-      // Stay on part restricts selection, not the size of the shading update.
-      // For small pulls bound the update to the frozen selection's one-ring.
-      const partSize=drag.partPatch?.vertices.length;
-      const local=partSize>=4096&&drag.ids.length*8<partSize&&drag.ids.length*24<mesh.mask.length;
-      drag.patch=!partSize||local?normalPatch(mesh,drag.ids,drag.partPatch):drag.partPatch;
+        connectedMove(mesh.p,center,drag.fixedRadius,symmetry,listed(),drag,mesh.faces,[selection.vertex,selection.b,selection.c]):
+        moveSelection(mesh.p,center,drag.fixedRadius,symmetry,nearPoints(tree,symmetry.matrices.map(m=>mapped(m,center)),drag.fixedRadius,keep).slice().sort(),drag);
+      // Bound shading to the frozen selection's one-ring where that is smaller.
+      drag.patch=normalPatch(mesh,drag.ids)??drag.partPatch??null;
     }
-    if(tool==='Layer'||drag.load){drag.base=drag.before.p;drag.baseNormals=freezeNormals(drag.partIds)}
+    if(tool==='Layer'||drag.load){drag.base=drag.before.p;drag.baseNormals=restOf(n)}
     if(tool==='Layer'){
       drag.peak=new Float32Array(mesh.mask.length);drag.height=Number($('layerHeight').value)/100;
     }
     if(linked){
       drag.surface=Object.assign(selection,drag.surface);
-      const fine=allLevels&&mesh.level<mesh.levels.length-1;
-      drag.indexForStroke=surfaceDabs(allLevels?mesh.positions:drag.base||mesh.p,
-        fine?mesh.levels.at(-1).faces:mesh.faces,drag.partIds,selection,fine?meshIslands(mesh):null,allLevels||tool==='Mask'||!!drag.base);
+      drag.indexForStroke=surfaceDabs(hidden?mesh.positions:drag.base||mesh.p,
+        hidden?mesh.levels.at(-1).faces:mesh.faces,listed(),selection,hidden?meshIslands(mesh):null,tree);
     }
-    const geometry=tool!=='Move'&&tool!=='Paint'&&tool!=='Mask';
-    if(geometry&&(drag.partPatch?.vertices.length??mesh.mask.length)>=4096)drag.edits=normalEdits(mesh,drag.partPatch);
-    if(tool!=='Move'&&drag.pressure>0){stamp(center,e);if(geometry)refreshStroke()}
+    if(geometry&&tool!=='Move')drag.edits=normalEdits(mesh,drag.partPatch);
+    if(tool!=='Move'&&drag.pressure>0){stamp(center,e);if(drag.edits)refreshStroke()}
   }
 };
 canvas.onpointermove=e=>{
@@ -1055,7 +1093,6 @@ function movePointer(e,force=strokePressure(e),viewport,historical=false){
     const power=$('power').value;
     if(same&&force===drag.pressure&&power===drag.power&&falloff===drag.lastFalloff&&drag.weightCore===drag.core){drag.lastX=e.clientX;drag.lastY=e.clientY;return}
     drag.power=power;drag.lastFalloff=falloff;
-    view.matrix=null;
     const u=depth||drag.mode==='moveVertical'?0:dx*drag.gain/scale,v=drag.mode==='moveHorizontal'?0:-dy*drag.gain/scale;
     drag.pressure=force;drag.lastX=e.clientX;drag.lastY=e.clientY;
     stamp(drag.center,e,drag.normal?drag.normal.map(x=>x*v):unrotate(rotation,u,depth?0:v,depth?v:0),force);refresh(false,drag.patch);return;
@@ -1118,7 +1155,7 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
   if(e.type==='pointerup'&&(drag.center||navigate)&&moved&&Number.isFinite(e.clientX)&&Number.isFinite(e.clientY)){
     if(movePointer(e,drag.pressure))refreshStroke();
   }
-  const {before,tool,sign,imprint,ids,partIds,fixedRadius,channel}=drag;drag=null;
+  const {before,tool,sign,imprint,ids,fixedRadius,channel,edits,log,patch}=drag;drag=null;
   $('ring').style.removeProperty('--force');
   if(imprint)sliders();
   else if(fixedRadius)$('ring').style.width=$('ring').style.height=radius()*2+'px';
@@ -1128,39 +1165,42 @@ canvas.onpointerup=canvas.onpointercancel=e=>{
     if(e.pointerType==='keyboard'&&before)showForce(e);
   }
   if(!before){draw();return}
+  // Only these points can differ from the resting copy.
+  const rest=before[channel],touched=ids??edits?.moved??log.ids;
   if(e.type==='pointercancel'){
-    if(before.packed){swapPull(mesh.positions,ids,before.p);install(mesh)}
-    else install(before);
-    return;
+    const live=mesh[channel],width=channelWidth[channel];
+    for(let j=0;j<touched.length;j++)for(let k=touched[j]*width,end=k+width;k<end;k++)live[k]=rest[k];
+    if(recording==='once')armRecording(false);
+    refreshPoints(channel,touched);controls();return;
   }
-  const field=tool==='Paint'?'paint':tool==='Mask'?'mask':'p';
-  // No stroke can write outside its frozen eligibility. Compare before
-  // propagation, which can change additional levels after a real edit.
-  const eligible=ids??partIds,after=mesh[field],prior=before[field];
-  if(eligible){
-    const width=field==='paint'?4:field==='mask'?1:3;
-    if(eligible.every((v,j)=>{
-      const base=before.packed?j:v;
-      for(let k=0;k<width;k++)if(after[v*width+k]!==prior[base*width+k])return false;
-      return true;
-    }))return;
-  }else if(after.every((v,i)=>v===prior[i]))return;
-  if(tool!=='Paint'&&!before.packed)propagate(mesh,before);
+  const coarse=channel!=='paint'&&mesh.level<mesh.levels.length-1;
+  let step=strokeStep(channel,rest,touched);
+  if(step&&coarse){propagate(mesh,before);step=strokeStep(channel,rest)}
+  // Bring the resting copies up to date with what the stroke left behind.
+  function settle(){
+    if(channel==='positions'){
+      if(edits?.whole||!edits&&!patch?.vertices){const own=rests.get(n);if(own)own.fresh=false}
+      else syncRest(n,edits?edits.shaded:patch.vertices,3);
+      movedPoints(edits?edits.moved.slice():touched);
+    }
+    syncRest(mesh[channel],step?step.ids:touched,channelWidth[channel]);
+  }
+  if(!step){settle();return}
   const label=imprint?`Stamp ${imprint.name} · ${tool}`:`${tool} · Level ${mesh.level+1}`;
   let edit=`${sign<0?'− ':''}${label}`;
-  if(recording&&field==='p'){
+  if(recording&&channel==='positions'){
     const multiple=recording==='series';
     if(!multiple)armRecording(false);
     const name=seriesLayer?.name||`${multiple?'Study':imprint?'Stamp':tool} · ${(mesh.levels[0].layers?.length||0)+1}`;
     try{
-      const layer=recordLayer(mesh,before.positions,name,mesh.level===mesh.levels.length-1?eligible:null,seriesLayer);
+      const layer=recordLayer(mesh,rest,name,step.ids,seriesLayer);
       if(multiple)seriesLayer=layer;
     }
-    catch(error){install(before);notify(`Stroke cancelled: ${error.message}`,true);return}
+    catch(error){swapPoints(step);refreshPoints(channel,step.ids);controls();notify(`Stroke cancelled: ${error.message}`,true);return}
     edit=`Record · ${name}`;
     if(!multiple)notify(`Recorded ${name} at 100% · Adjust in History`);
   }
-  checkpoint(edit,before.packed?{ids:Uint32Array.from(ids),values:before.p,level:mesh.level}:brushState(before,channel));controls();
+  settle();checkpoint(edit,step);controls();
 };
 function zoomAt(factor,x=0,y=0){
   if(drag)return;

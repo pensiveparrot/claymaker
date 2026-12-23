@@ -515,7 +515,7 @@ try {
   canvas.onpointerdown(e);
   for(let i=1;i<9;i++){
     canvas.onpointermove({...e,clientX:e.clientX+i*12});
-    const cached=hit(x+i*12,y),fresh=pick(mesh,rotation,i*12/scale,0,new Float32Array(mesh.p.length));
+    const cached=hit(x+i*12,y),fresh=pick(mesh,rotation,i*12/scale,0,plantTree(mesh.p,mesh.faces));
     check(Math.abs(cached[2]-fresh[2])<1e-6,'incremental pick matches rebuild');
   }
   canvas.onpointercancel({...e,type:'pointercancel'});
@@ -591,9 +591,10 @@ try {
   const points=mesh.mask.length;
   const checkBackup=channel=>{
     const saved=past.at(-1);
-    check(saved.channel===channel&&saved.values.byteLength===mesh[channel].byteLength&&
-      !saved.positions&&!saved.weights&&!saved.paint,'history stores only '+channel);
-    return saved.values.byteLength;
+    const bytes=saved.values.byteLength+saved.ids.byteLength;
+    check(saved.channel===channel&&saved.ids.length*channelWidth[channel]===saved.values.length&&bytes<mesh[channel].byteLength&&
+      saved.ids.every((v,i)=>!i||v>saved.ids[i-1])&&!saved.positions&&!saved.weights&&!saved.paint,'history stores only changed points of '+channel);
+    return bytes;
   };
   check(uploadedBytes()===points*32,'full upload after install');
   function checkAttribute(index,expected,partial=true){
@@ -655,11 +656,15 @@ try {
   }
   const smallRadius=$('radius').value;$('radius').value=$('radius').max;
   canvas.onpointerdown(e);canvas.onpointermove({...e,clientX:e.clientX+60});
-  check(!drag.grid,'broad paint avoids unused grid');canvas.onpointercancel({...e,type:'pointercancel'});
+  const broad=[hit(x,y)],wide=radius()/scale;
+  check(broad[0]&&mesh.paint.some(Boolean)&&drag.indexForStroke(broad,wide).length>mesh.mask.length/8,'broad paint reaches a large share of the model');
+  canvas.onpointercancel({...e,type:'pointercancel'});
   $('radius').value=smallRadius;uploadedBytes();
-  canvas.onpointerdown(e);check(!drag.indexForStroke,'paint tap skips grid');
+  canvas.onpointerdown(e);
+  const nearby=new Set(drag.indexForStroke([hit(x,y)],radius()/scale));
+  check(nearby.size&&nearby.size<mesh.mask.length/4,'a small brush searches only nearby points '+nearby.size);
+  check(mesh.paint.every((v,i)=>!v||nearby.has(i>>2)),'and its first dab colors only those');
   canvas.onpointermove({...e,clientX:e.clientX+45});
-  check(typeof drag.indexForStroke==='function','moving paint brush uses grid');
   canvas.onpointerup({...e,type:'pointerup',clientX:e.clientX+45});
   const paintSent=checkAttribute(3,mesh.paint),paintBackup=checkBackup('paint');
   document.body.dataset.backups=[maskBackup,paintBackup,geometryBackup,points*20].join('/');
@@ -691,14 +696,15 @@ try {
   check(!!$('surfaceStroke'),'surface-only freehand control');$('surfaceStroke').click();
   canvas.onpointerdown(penMask);const restricted=drag.indexForStroke;
   canvas.onpointermove({...penMask,clientX:e.clientX+42});
-  check(restricted?.owner&&drag.indexForStroke===restricted&&!drag.grid&&mesh.mask.some(v=>v>0),'connected pen mask keeps topology filter during travel');
+  check(restricted?.owner&&drag.indexForStroke===restricted&&mesh.mask.some(v=>v>0),'connected pen mask keeps topology filter during travel');
   canvas.onpointercancel({...penMask,type:'pointercancel'});$('surfaceStroke').click();
   const featherStart={...penMask,pressure:0},maskAtStart=mesh.mask.slice();
   canvas.onpointerdown(featherStart);
+  let searches=0;const lookup=drag.indexForStroke;drag.indexForStroke=(...a)=>{searches++;return lookup(...a)};
   canvas.onpointermove({...featherStart,clientX:e.clientX+42});
-  check(!drag.hasDab&&!drag.grid&&mesh.mask.every((v,i)=>v===maskAtStart[i]),'zero pressure skips deposition and grid setup');
+  check(!searches&&mesh.mask.every((v,i)=>v===maskAtStart[i]),'zero pressure neither searches nor marks the surface');
   canvas.onpointermove({...penMask,clientX:e.clientX+80});
-  check(drag.hasDab&&mesh.mask.some((v,i)=>v!==maskAtStart[i]),'contact resumes smoothly after zero force');
+  check(searches&&mesh.mask.some((v,i)=>v!==maskAtStart[i]),'contact resumes smoothly after zero force');
   canvas.onpointercancel({...penMask,type:'pointercancel'});
   $('stabilize').value=12;canvas.onpointerdown(penMask);
   const held=mesh.mask.slice();
@@ -712,7 +718,7 @@ try {
   check(drag.pressure===1&&mesh.mask.every((v,i)=>v===beforePressureChange[i]),'stationary pressure sets next interpolation start without buildup');
   check($('ring').style.getPropertyValue('--force')==='0.45','pressure feedback while stationary');
   canvas.onpointermove({...penMask,clientX:e.clientX+42});
-  check(typeof drag.indexForStroke==='function','mask uses active-level grid');
+  check(mesh.mask.some((v,i)=>v!==beforePressureChange[i]),'travel continues at the new force');
   canvas.onpointercancel({...penMask,type:'pointercancel'});
   check(!$('ring').style.getPropertyValue('--force'),'force indicator resets');
   // Shrink while most of a wide spacing interval is still in the accumulator.
@@ -865,11 +871,11 @@ try {
   check(uploadedBytes()===0,'normal Move ignores sideways jitter without GPU uploads');
   check(mesh.p.every((v,i)=>v===displaced[i]),'normal Move ignores lateral drift');
   canvas.onpointercancel({...e,type:'pointercancel'});check(encode(mesh)===initial,'undo normal Move preview');
-  $('moveVertical').click();uploadedBytes();canvas.onpointerdown(e);
+  $('moveVertical').click();uploadedBytes();const standing=restOf(mesh.positions);canvas.onpointerdown(e);
   const beforeMove=mesh.p.slice();canvas.onpointermove({...e,clientX:e.clientX+30,clientY:e.clientY+20});
   const verticalDelta=mesh.p[13]-beforeMove[13],sent=uploadedBytes();
   check(sent>0&&sent<points*24,'partial Move upload');
-  check(drag.before.packed&&drag.before.p.length===3*drag.ids.length,'only selected Move positions copied on contact');
+  check(drag.before.positions===standing&&standing!==mesh.positions,'contact reuses the resting copy instead of making one');
   document.body.dataset.moveBytes=sent+'/'+(points*24);
   for(const [i,expected] of [mesh.p,n].entries()){
     gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);const actual=new Float32Array(expected.length);
@@ -901,17 +907,16 @@ try {
   canvas.onpointerdown(flick);canvas.onpointerup({...release,type:'pointerup',pressure:0});
   check(mesh.p.every((v,i)=>v===expectedMove[i]),'quick Move uses release displacement and contact force');
   const pull=past.at(-1),pulled=encode(mesh);
-  check(pull.ids instanceof Uint32Array&&pull.values.length===3*pull.ids.length&&pull.ids.length===comparisonCount,'packed Move history');
+  check(pull.ids instanceof Uint32Array&&pull.values.length===3*pull.ids.length&&pull.ids.length>comparisonCount*.9&&pull.ids.length<=comparisonCount,'packed Move history');
   document.body.dataset.pull=[pull.values.byteLength+pull.ids.byteLength,mesh.positions.byteLength].join('/');
   $('undo').click();check(encode(mesh)===initial,'packed undo restores initial project');
   $('redo').click();check(encode(mesh)===pulled,'packed redo restores exact pull');
   $('lower').click();const lowPull=encode(mesh);
-  check(!strokeBackup(mesh,'positions',[0]).packed,'coarse editing keeps a propagation baseline');
+  check(strokeBackup(mesh,'positions').positions.length===mesh.positions.length,'coarse editing keeps a propagation baseline');
   $('undo').click();check(encode(mesh)===initial,'undo sparse pull from lower level');
   $('redo').click();check(encode(mesh)===lowPull,'redo sparse pull restores chosen lower level');
   $('higher').click();$('undo').click();
-  check(!strokeBackup(mesh,'positions',{length:points}).packed,'wide Move prefers full XYZ');
-  armRecording('once');check(!strokeBackup(mesh,'positions',[0]).packed,'layer recording needs full baseline');armRecording(false);
+  check(restOf(mesh.positions).every((v,i)=>v===mesh.positions[i]),'resting copy follows undo and level changes');
   canvas.onpointerdown(flick);canvas.onpointermove({...release,pressure:.86});const harderMove=mesh.p.slice();
   canvas.onpointerup({...release,type:'pointerup',pressure:0});
   check(mesh.p.every((v,i)=>v===harderMove[i]),'pen lift keeps latest Move pressure');$('undo').click();

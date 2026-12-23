@@ -1,5 +1,5 @@
 <!doctype html><meta charset="utf-8"><title>Mirrored cheek strokes</title><pre></pre>
-<script src="../mesh.js"></script><script src="../figure.js"></script><script>
+<script src="../mesh.js"></script><script src="../tree.js"></script><script src="../figure.js"></script><script>
 const model=subdivide(inkDancer(true)),group=symmetryGroup(1),rgb=[190,42,102];
 const path=Array.from({length:120},(_,j)=>[j/600,.71,.14]);
 const log=text=>document.querySelector('pre').textContent+=text+'\n';
@@ -7,10 +7,10 @@ for(const tool of ['Paint','Mask']){
   const times=[];let expected;
   for(let run=-1;run<8;run++){
     const m=snapshot(model),state={before:model};
-    const begin=performance.now(),index=run<0?null:strokeIndex(m.positions,null,.035);
+    const begin=performance.now(),tree=run<0?null:plantTree(m.positions,m.faces),index=tree&&((stamps,reach)=>nearPoints(tree,stamps,reach));
     for(const center of path){
       if(tool==='Paint')paintDab(m,rgb,.08,center,.035,group,1,null,index,state);
-      else dab(m,null,tool,center,.035,.08,group,null,1,null,null,index,state);
+      else dab(m,null,tool,center,.035,.08,group,null,1,null,index,state);
     }
     const duration=performance.now()-begin;
     const channel=tool==='Paint'?'paint':'mask',values=m[channel];

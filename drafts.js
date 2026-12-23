@@ -7,7 +7,7 @@ else window.recovery=(()=>{
   const key='ClayMaker:'+location.pathname;
   const thumb=document.createElement('canvas');thumb.width=152;thumb.height=112;
   const ctx=thumb.getContext('2d');
-  let pending=false,revision=0,manual=false;
+  let pending=false,revision=0,manual=false,pause=0;
   function status(message,state=''){
     $('draftState').textContent=message;$('drafts').dataset.state=state;
     $('drafts').title='Local drafts · '+message;
@@ -47,8 +47,13 @@ else window.recovery=(()=>{
   }
   function changed(force=false){
     if(!force&&!toggle.checked)return;
-    pending=true;manual=manual||force;revision++;
-    status('Saving…','busy');draw();
+    manual=manual||force;revision++;status('Saving…','busy');
+    // Copying a dense mesh into storage takes real time. Wait until the
+    // artist pauses: at once up to 100,000 points, 10 s at a million.
+    clearTimeout(pause);
+    const wait=force?0:Math.min(20000,Math.max(0,mesh.mask.length/100-1000));
+    const go=()=>{if(drag||preview){pause=setTimeout(go,500);return}pending=true;draw()};
+    if(wait)pause=setTimeout(go,wait);else{pending=true;draw()}
   }
   // Called just after rendering. Never capture in-progress strokes or previews.
   function capture(){
@@ -108,7 +113,7 @@ else window.recovery=(()=>{
     }catch{unavailable()}
   }
   toggle.onchange=()=>{
-    revision++;pending=false;manual=false;status(toggle.checked?'On':'Off');
+    revision++;pending=false;manual=false;clearTimeout(pause);status(toggle.checked?'On':'Off');
     try{localStorage.setItem(key,toggle.checked?'on':'off')}catch{unavailable()}
   };
   const help=$('recoveryHelp').textContent;
@@ -116,5 +121,7 @@ else window.recovery=(()=>{
   $('closeLibrary').onclick=()=>library.close();
   $('keepDraft').onclick=()=>changed(true);
   refreshList();
+  // Leaving the page must not lose the last few seconds.
+  document.addEventListener('visibilitychange',()=>{if(document.hidden&&revision&&$('drafts').dataset.state==='busy'&&!drag&&!preview){clearTimeout(pause);pending=true;capture()}});
   return {changed,capture};
 })();

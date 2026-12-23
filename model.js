@@ -20,19 +20,6 @@ function unit3(a,fallback=[0,0,1]){
   const l=Math.hypot(...a);
   return l>1e-12?a.map(x=>x/l):fallback;
 }
-// Append-only typed storage. Doubling keeps every push O(1) amortized and
-// avoids boxed numbers on meshes with millions of points.
-function growing(Type,size=1024){
-  let data=new Type(size),n=0;
-  return {
-    push(...values){
-      if(n+values.length>data.length){const next=new Type(Math.max(2*data.length,n+values.length));next.set(data);data=next}
-      for(const v of values)data[n++]=v;
-    },
-    get length(){return n},get data(){return data},done:()=>data.slice(0,n)
-  };
-}
-
 // ---- Implicit clay -------------------------------------------------------
 // Signed distances: negative inside. Each shape also reports its bounds, so
 // field evaluation can skip shapes that cannot influence a point.
@@ -166,12 +153,13 @@ function skin(parts,{cell=.02,relax=3}={}){
 }
 // Even out the triangles along the surface, then step back onto it.
 function settle({p,faces},field,gradient,cell,passes){
-  const {offsets,neighbors}=smoothLinks(faces,p.length/3),next=new Float32Array(p.length);
+  const {starts,triangles}=faceIncidence(faces,p.length/3),next=new Float32Array(p.length);
   for(let pass=0;pass<passes;pass++){
-    for(let v=0,i=0;v<offsets.length-1;v++,i+=3){
-      let x=0,y=0,z=0;const start=offsets[v],end=offsets[v+1],n=end-start;
-      for(let j=start;j<end;j++){const k=3*neighbors[j];x+=p[k];y+=p[k+1];z+=p[k+2]}
-      x=x/n-p[i];y=y/n-p[i+1];z=z/n-p[i+2];
+    for(let v=0,i=0;v<starts.length-1;v++,i+=3){
+      let x=0,y=0,z=0;const start=starts[v],end=starts[v+1],n=end-start;
+      for(let t=start;t<end;t++)for(let j=triangles[t],stop=j+3;j<stop;j++){const k=3*faces[j];x+=p[k];y+=p[k+1];z+=p[k+2]}
+      // The sum holds the point itself n times and each neighbor twice.
+      x=(x-3*n*p[i])/(2*n);y=(y-3*n*p[i+1])/(2*n);z=(z-3*n*p[i+2])/(2*n);
       const g=gradient(p[i],p[i+1],p[i+2],cell*.25),slide=x*g[0]+y*g[1]+z*g[2];
       x=p[i]+.6*(x-slide*g[0]);y=p[i+1]+.6*(y-slide*g[1]);z=p[i+2]+.6*(z-slide*g[2]);
       const d=field(x,y,z);

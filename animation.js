@@ -117,7 +117,7 @@
     matrices=poseRig(rig,frame,preview.original.positions,mesh.positions,restNormals,n,mesh.faces,preview.pulses);
     if(preview.tracking)track();
     updateOverlay();
-    dirty|=GEOMETRY;pendingRanges=null;view.matrix=null;draw();
+    dirty|=GEOMETRY;pendingRanges=null;view.stale=true;draw();
   }
   function pause(){
     cancelAnimationFrame(request);request=null;play.textContent='Play';play.setAttribute('aria-pressed','false');
