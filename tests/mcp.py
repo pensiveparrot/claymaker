@@ -28,10 +28,10 @@ def group(work):
 
 class Client:
     """One server process and its workspace. `call` expects success unless fail=True."""
-    def __init__(self, folder):
+    def __init__(self, folder, *options):
         self.root, self.rejected, self.facts, self.slowest = Path(folder), 0, [], (0, '')
         (self.root/'pair.obj').write_text('v 0 0 0\nv 1 0 0\nv 0 1 0\nv 2 0 0\nv 3 0 0\nv 2 1 0\nf 1 2 3\nf 4 5 6\n')
-        self.process = subprocess.Popen([sys.executable, str(TOOLS/'clay_mcp.py'), '--workspace', folder], text=True,
+        self.process = subprocess.Popen([sys.executable, str(TOOLS/'clay_mcp.py'), '--workspace', folder, *options], text=True,
                                         encoding='utf8', stdin=subprocess.PIPE, stdout=subprocess.PIPE)
 
     def send(self, line):
@@ -123,6 +123,21 @@ def protocol(c):
     run = subprocess.run([sys.executable, str(TOOLS/'clay_mcp.py'), '--workspace', str(c.root), '--run', 'clay_inspect'], input='{"source":"pair.obj"}', capture_output=True, text=True)
     assert run.returncode == 0 and json.loads(run.stdout)['parts'] == 2, run.stderr
     c.fact('Four protocol versions, eight tools, three prompts, four resources, one-shot CLI.')
+
+
+@group
+def browsers(c):
+    # Whatever keeps the browser from starting is told in its own words.
+    for program, reason in ((sys.executable, 'nknown option'), (str(c.root/'nowhere'), 'nowhere')):
+        other = Client(str(c.root), '--browser', program)
+        other.call('clay_build', fail=reason, primitives=[SEED])
+        other.call('clay_build', fail='--browser', primitives=[SEED])
+        other.process.stdin.close()
+        other.process.wait(40)
+        c.rejected += other.rejected
+    sys.path.insert(0, str(TOOLS))
+    from clay_mcp import find_browser
+    assert Path(find_browser()).exists(), find_browser()
 
 
 @group

@@ -30,6 +30,15 @@ OUTPUTS = {'image': 'preview.png', 'glb': 'scene.glb', 'project': 'scene.clay.ob
 EXPORT = re.compile(r'model(-color|-motion)?(\.clay)?\.(obj|glb|stl|ply|off)')
 
 
+def find_browser():
+    """An installed browser. Chrome comes first: on Ubuntu only it may use its sandbox."""
+    names = ('google-chrome', 'google-chrome-stable', 'chromium', 'chromium-browser', 'microsoft-edge')
+    places = [r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe', r'C:\Program Files\Microsoft\Edge\Application\msedge.exe',
+              r'C:\Program Files\Google\Chrome\Application\chrome.exe',
+              *(f'/Applications/{name}.app/Contents/MacOS/{name}' for name in ('Google Chrome', 'Microsoft Edge', 'Chromium'))]
+    return next(filter(None, map(shutil.which, names)), None) or next((p for p in places if Path(p).exists()), names[0])
+
+
 class Studio:
     """One warm page of the offline app, reused by every job.
 
@@ -42,7 +51,7 @@ class Studio:
     IDLE, LIMIT = 600, 120
 
     def __init__(self, browser):
-        self.browser, self.process, self.timer = browser, None, None
+        self.browser, self.process, self.server, self.timer = browser, None, None, None
         self.lock = threading.RLock()
 
     def open(self):
@@ -57,10 +66,22 @@ class Studio:
         self.server = Loopback(('127.0.0.1', 0), page_handler(self))
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.profile = Path(tempfile.mkdtemp(prefix='clay-'))
-        self.process = subprocess.Popen(
-            [self.browser, '--headless', '--dump-dom', f'--user-data-dir={self.profile}', '--no-first-run', '--disable-extensions',
-             '--disable-background-networking', '--enable-unsafe-swiftshader',
-             f'http://127.0.0.1:{self.server.server_port}{self.key}index.html?test'], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        # What the browser complains about is the best hint when it quits.
+        try:
+            with (self.profile/'said.txt').open('wb') as said:
+                self.process = subprocess.Popen(
+                    [self.browser, '--headless', '--dump-dom', f'--user-data-dir={self.profile}', '--no-first-run', '--disable-extensions',
+                     '--disable-background-networking', '--enable-unsafe-swiftshader',
+                     f'http://127.0.0.1:{self.server.server_port}{self.key}index.html?test'], stdout=subprocess.DEVNULL, stderr=said)
+        except OSError:
+            self.close()
+            raise ValueError(f'No browser at {self.browser}. Install Chrome, Chromium or Edge, or name one with --browser') from None
+
+    def last_words(self):
+        """Why the browser quit, as far as it says. Start-up chatter is left out."""
+        lines = (self.profile/'said.txt').read_text(encoding='utf8', errors='replace').splitlines()
+        telling = [line.split('] ')[-1].strip() for line in lines if re.search(r'FATAL|sandbox|unknown|error while|cannot|not found', line, re.I)]
+        return ' It said: ' + ' / '.join(telling[-2:])[:300] if telling else ''
 
     def run(self, job, inputs):
         with self.lock:
@@ -79,8 +100,10 @@ class Studio:
                         break
                     except queue.Empty:
                         if self.process.poll() is not None:
+                            reason = self.last_words()
                             self.close()
-                            raise ValueError('The browser stopped during this job. It needs WebGL 2 and enough memory. Try a smaller model') from None
+                            raise ValueError(f'The browser stopped during this job.{reason} It needs WebGL 2 and enough memory. '
+                                             'Try a smaller model, or another browser with --browser') from None
                         if time.monotonic() > stop:
                             self.close()
                             raise ValueError(f'Stopped after {self.LIMIT} seconds. Try a smaller model or fewer steps') from None
@@ -98,15 +121,16 @@ class Studio:
     def close(self):
         """End the browser now. Its profile is disposable, so nothing is lost."""
         with self.lock:
-            if self.process is None:
+            if self.server is None:
                 return
-            # Its helpers notice and leave by themselves. On a busy computer
-            # Windows may need a while to report the end. Do not depend on it.
-            self.process.kill()
-            try:
-                self.process.wait(5)
-            except subprocess.TimeoutExpired:
-                pass
+            if self.process is not None:
+                # Its helpers notice and leave by themselves. On a busy computer
+                # Windows may need a while to report the end. Do not depend on it.
+                self.process.kill()
+                try:
+                    self.process.wait(5)
+                except subprocess.TimeoutExpired:
+                    pass
             self.closing.set()
             self.server.shutdown()
             self.server.server_close()
@@ -115,7 +139,7 @@ class Studio:
                 if not self.profile.exists():
                     break
                 time.sleep(.1)
-            self.process = None
+            self.process = self.server = None
 
 
 class Loopback(ThreadingHTTPServer):
@@ -314,7 +338,7 @@ def serve(config, lines=sys.stdin.buffer):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--workspace', required=True, type=Path, help='Folder for models and results. Nothing outside it is read or written')
-    parser.add_argument('--browser', default=os.environ.get('CLAY_BROWSER') or shutil.which('chromium') or shutil.which('google-chrome') or r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe')
+    parser.add_argument('--browser', default=os.environ.get('CLAY_BROWSER') or find_browser(), help='Browser that draws. Found by itself when it is Chrome, Chromium or Edge')
     parser.add_argument('--run', choices=TOOLS, help='Run one tool with a JSON object from stdin instead of serving MCP')
     config = parser.parse_args()
     config.workspace = config.workspace.resolve()
