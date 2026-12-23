@@ -199,7 +199,7 @@ One animated GLB each, drawn by ClayMaker on the left and **by Blender on the ri
 
 ![The snow friend in ClayMaker and in Blender](docs/proof-snow.jpg)
 
-The pictures and numbers above are copied from the run for commit `2adf4ef`. The branch always holds the newest.
+The pictures and numbers above are copied from the run for commit `2adf4ef`. The two runs since then report the same 174 of 174. The branch always holds the newest.
 
 ### 2. 625 files that other programs wrote
 
@@ -353,6 +353,29 @@ The two "character model" chapters turn the figure slowly in flat light. That is
 
 ![The Ink figurine in the Clay, Anime and Studio looks, and her face in the Anime look](docs/looks.jpg)
 
+![The Ink figurine breathes, blinks and lets her hair follow, in the Anime look](docs/figurine-anime.webp)
+
+*Her Idle clip in the Anime look, as the editor draws it.*
+
+### What the studios do, and what ClayMaker took from it
+
+The video shows the result. How it is made is documented by the studios themselves and by people who rebuilt their shaders. The Anime look was checked against those sources, rule by rule:
+
+| Rule, and where it comes from | In ClayMaker's Anime look |
+|---|---|
+| **The edge between light and shadow is crisp but not razor sharp.** A rebuild of Genshin Impact's character shader blends over a tenth of the light range and notes that the game does not use an extremely hard edge ([breakdown](https://juejin.cn/post/7206577654933569596)). Unity's Toon Shader exposes the same two controls, a step and a feather ([manual](https://docs.unity3d.com/Packages/com.unity.toonshader@0.9/manual/ShadingStepAndFeather.html)) | The edge is feathered over 0.03 of the light range on hard materials, 0.07 on cloth and 0.10 on skin |
+| **A shadow is a color of its own, never the base made darker.** The same breakdown gives skin a shadow of (0.87, 0.73, 0.69) times the base. Painters shift shadows toward blue or violet and raise their saturation | Skin shadows are (0.925, 0.715, 0.695) times the base, with a warm glow along the edge. Every other shadow shifts toward violet and gains 18% saturation |
+| **Black is not black.** Dark hair and cloth are painted as deep blue-grey, so that two tones still fit inside them | Where the lamp reaches dark clay it turns a little lighter and cooler. A cool edge light keeps black hair apart from a dark room |
+| **Lines are the back faces of a slightly larger copy of the model.** Arc System Works has used this "inverted hull" in every fighting game since Guilty Gear Xrd, because the width can then differ from place to place ([their lecture](https://docswell.com/s/ASW_Academy/5LVY67-GG-Toonline-Eng), [GDC talk](https://gdcvault.com/play/1022031/GuiltyGearXrd-s-Art-Style-The)) | The same method. One extra pass, no image filter |
+| **Line weight varies.** In that lecture a width of 0.5 is standard, 1.0 doubles it and 0 removes the line: thin for hair and small details, none on lashes | Hair gets 0.72 of the standard line, metal and lacquer 0.8, cloth 1.1. Eyes and glass get none. The line is up to 1.3 times heavier where the form turns away from the lamp, and 0.8 times lighter where it faces it |
+| **A line keeps its width on screen.** The lecture scales it with the distance to the camera: 1 to 3 mm on a face in close-up, 7 to 10 mm in a long shot | The line stays between 1.1 and 3.2 pixels, from the whole figure to a close-up of an eye |
+| **Faces must stay clean.** Studios edit the shading directions of a face, or paint its shadow as a map as in the breakdown above, because a real nose and real lips throw shadow shapes no one would draw | ClayMaker has neither trick. The face is kept clean in the model instead: a smooth front, a nose of one small bump, a mouth that is a line. The [playbook](tools/playbook.md) tells an AI to build faces this way |
+| **A drawing sits on paper.** This one is not from a studio: the reference figure is photographed before a light ground, and black hair needs one | The Anime look lights the room behind the model. Its corners stay dark, so labels keep their contrast |
+
+What can be measured is a check in `tests/studio.js`: a near-black sphere must show two tones at least 26 steps apart with the lit one cooler, a red shadow must be richer in color than its lit side, skin must turn warmer in shadow, hair must get a finer line than cloth, the line must be heavier on the side away from the lamp, and the room must be lighter behind the model.
+
+Not done: painted line widths per point, bloom, and edited face normals.
+
 **Where it stops.** The match is in the rules of the look, not in every pixel:
 
 - ClayMaker has no texture pictures. Color lives on points, so patterns are as fine as the mesh. The game paints faces and embroidery as textures.
@@ -425,6 +448,7 @@ ClayMaker comes with a local [MCP server](tools/README.md). Connect it to an AI 
 - It needs Python and a browser. No packages, no account, nothing uploaded by ClayMaker.
 - It works on files in one folder you choose, and never touches your open editor.
 - No AI is built in. Without a client, the same tools run from the command line: [try it in one minute](tools/README.md#try-it-in-one-minute).
+- Four ready prompts carry the method: `model-character`, `anime-character` (the rules above, as instructions an AI can follow), `rig-and-animate` and `review-model`.
 - The fox below was built with nothing but these tools: [28 parts, 26 joints and 3 clips from 14 kB of text](recipes/fox-spirit.recipe.json).
 
 ![The fox spirit in ClayMaker and in Blender](docs/proof-fox.jpg)

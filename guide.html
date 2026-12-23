@@ -388,10 +388,20 @@ footer{margin-top:4rem;border-top:1px solid #545963;padding-top:1rem;color:#c5ca
 <figure><img src="docs/looks.jpg" loading="lazy" alt="The same figurine in the Clay, Anime and Studio looks, and a close view of her face in the Anime look"><figcaption>One model, three looks. On the right, the Anime look close up: two tones, a warm shadow edge on skin, one highlight ring in the hair, banded gold.</figcaption></figure>
 <ul>
 <li><strong>Clay</strong>: fast and plain. Best for judging form, and the fastest on a very dense model.</li>
-<li><strong>Anime</strong>: two flat tones per surface, ink outlines in a darker shade of each part's color, hard shadows. Finishes decide the rest.</li>
+<li><strong>Anime</strong>: two flat tones per surface, ink outlines in a darker shade of each part's color, hard shadows, and a lighter room behind the model, like paper behind a drawing. Finishes decide the rest.</li>
 <li><strong>Studio</strong>: soft light, reflections and ground shadow. It refines itself while the view rests.</li>
 <li><kbd>K</kbd> steps through the three.</li>
 </ul>
+<h3>Make a model suit the Anime look</h3>
+<p>The look follows the rules of studio cel shading. A model that follows them too looks drawn, not rendered:</p>
+<ul>
+<li><strong>No pure black, no pure white.</strong> Paint black things a deep blue-grey and white things a tinted white. Dark clay turns lighter and cooler where the lamp reaches it, so hair and cloth keep their form. Pure black cannot.</li>
+<li><strong>Keep faces smooth.</strong> Every bump becomes a hard shadow shape. A small nose and a mouth that is a thin line stay clean.</li>
+<li><strong>Give each part its finish.</strong> Skin gets a soft edge and a warm shadow. Hair gets a bright ring and a finer line. Eyes with <strong>Glow</strong> stay bright in shadow and get no outline.</li>
+<li><strong>A part is also a line.</strong> The look inks around every part, heavier where a form turns away from the lamp. A collar as its own part gives a collar line.</li>
+<li><strong>Use a few colors.</strong> Three main ones and an accent. Put the strongest color in the eyes.</li>
+</ul>
+<p>The same rules, written for an AI, are the <code>anime-character</code> prompt of the <a href="#ai">MCP server</a>.</p>
 <h3>Light and material</h3>
 <p>In the <strong>Studio</strong> tab: five clay colors under <strong>Material</strong>, four light setups (<strong>Classic</strong>, <strong>Side</strong>, <strong>Overhead</strong>, <strong>Low key</strong>), and sliders for <strong>Direction</strong>, <strong>Tilt</strong>, <strong>Fill</strong> and <strong>Highlight</strong>.</p>
 <h3>Pictures</h3>
@@ -494,6 +504,7 @@ ClayMaker.plugin({
 <h3>Ask</h3>
 <ul>
 <li><em>Use the model-character prompt. Build a fox in a raincoat, in the Anime look. Show me a turntable before you add details.</em></li>
+<li><em>Use the anime-character prompt. Build a shrine maiden with a paper umbrella, about six heads tall.</em></li>
 <li><em>Rig and animate robot.glb from my workspace. It should wave with its left arm.</em></li>
 <li><em>Review job-…/scene.clay.obj like an art director and fix its three weakest points.</em></li>
 </ul>
