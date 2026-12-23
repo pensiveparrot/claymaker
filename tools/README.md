@@ -211,6 +211,18 @@ To recover the attachment for editing, copy the current `atelier.glb` to the wor
 
 Use the returned project for Mask strokes, then `changes` with `joint:22` and `blendFromMask:true` to commit the new weights. Check `joints[22].parent` is 9 and `blendFromMask` is true first. Older Atelier projects have no joint 22. The new continuous sleeve replaces two pieces; do not mix shapes or reuse old vertex indices across revisions.
 
+### Full Glance
+
+Run `clay_build` to subdivide all 290 components once:
+
+```json
+{"expressive":true,"subdivisions":1,"focusJoint":3,"frames":[0,30,45,65]}
+```
+
+[Rendered sheet](../full-glance.png). Expect 131,148 points, 261,136 triangles, 21 joints, Smile (450 offsets) and Blink (12,040). In the recorded run the project was 17,666,620 bytes, SHA-256 `aad251d05d41a3bae3cfa267fb9f0f3db5661fbe063c4003e3c31545866428a5`; the GLB was 17,470,052 bytes, SHA-256 `e5be2285a504ae34ddd9e9eefe89bbff758036c8469dad0aad2489b11ee2eee8`.
+
+`clay_build` and `clay_inspect` now report `remaining` in finest-level points, triangles and additional subdivision levels. This project has `{"points":0,"triangles":1008,"levels":2}`. Its GLB has three level slots remaining because only the active resolution was exported. Neither file can be split again: a free level slot does not supply the missing points. These counts do not estimate layer or file-size growth.
+
 ### Dense Bow
 
 Build beyond the old point ceiling with two face-only levels. Run `clay_build`:
@@ -504,7 +516,7 @@ To commit the earlier 80% strength, remove the slider and refine the mesh, use a
 {"source":"layered.clay.obj","layerEdit":{"index":0,"amount":0.8,"bake":true},"subdivisions":1}
 ```
 
-`bake` defaults to false. At zero strength, baking discards the offset. Reinspect layer indices afterward. `subdivisions` adds 1–3 linear splits starting at the finest level and makes the new finest level active. Omit it to retain the current level. Remaining layers inherit mean endpoint offsets. The four-level, 98,316-point, 196,608-triangle and 32,000-layer-entry limits still apply. Mixing happens **before** refinement, so use matching source cages. After refinement, inspect again before targeting small features.
+`bake` defaults to false. At zero strength, baking discards the offset. Reinspect layer indices afterward. `subdivisions` adds 1–3 linear splits starting at the finest level and makes the new finest level active. Omit it to retain the current level. Remaining layers inherit mean endpoint offsets. The four-level, 131,148-point, 262,144-triangle and 32,000-layer-entry limits still apply. Mixing happens **before** refinement, so use matching source cages. After refinement, inspect again before targeting small features.
 
 Regression: two splits of two disconnected triangles yield 30 points and 32 faces. A single offset expands to ten entries; baking at zero returns the plane. A separate joint-binding plus layer-creation test catches stale rig metadata that previously caused the GLB to omit the new joint.
 
@@ -601,7 +613,7 @@ With `clay_build`, choose **either** an existing `source` **or** `primitives` fo
 ```
 
 - Use 1–64 pieces. `shape` is Sphere, Box, Cylinder, Capsule or Torus. Required `size` is the **full unrotated XYZ extent**, not radius or a multiplier. Each component is 0.001–20 working units. Optional `center` defaults to the origin. Y is up; a cylinder's axis is Y and a torus faces +Z. `rotate` is XYZ degrees, applied in that order (±360 per axis). `rgb` is three bytes; omit for base material. `name` defaults to shape plus part number.
-- Array order determines part numbers. Touching pieces are not welded. `detail` defaults to 1; 2 or 3 gives finer triangles. Only the chosen resolution becomes editable. Total limits still apply: 98,316 points, 196,608 triangles, 32 MB per exported model. Start coarse, inspect the silhouette, then refine selectively.
+- Array order determines part numbers. Touching pieces are not welded. `detail` defaults to 1; 2 or 3 gives finer triangles. Only the chosen resolution becomes editable. Total limits still apply: 131,148 points, 262,144 triangles, 32 MB per exported model. Start coarse, inspect the silhouette, then refine selectively.
 - `transforms`: 1–64 sequential edits. Specify `part`, then optional XYZ `scale` multipliers (0.001–20), `rotate`, and `move` translation, in that order. Each `move` or `center` coordinate is ±20. The default pivot is the unmasked-weighted vertex center. Set `pivot` explicitly to rotate several parts about the same point. Masks attenuate the transform; locked or fully masked parts reject it. This moves rest geometry across levels, **not** existing hinge pivots. Adjust pivots separately in `changes` if needed.
 - For feedback, build, then use the output project as `source` for inspection and picking before applying strokes. Old coordinates may no longer hit a moved part. Use the project for labels, locks and masks; GLB is for exchanging geometry and motion.
 

@@ -75,9 +75,9 @@ $('strokePreset').onchange=e=>{
   $('status').textContent=`${e.target.selectedOptions[0].textContent} · ${radius()} px · Strength ${$('power').value}%`+
     (values.length===6?` · Move core ${values[4]}% · Layer height ${values[5]}%`:'');
 };
-let keyForce=10;
+let keyForce=100;
 function strokePressure(e){
-  if(e.pointerType==='keyboard')return keyForce/10;
+  if(e.pointerType==='keyboard')return keyForce/100;
   if(e.pointerType!=='pen')return 1;
   // Calibrate first so soft and firm still cover the entire usable range.
   const p=Math.min(1,Math.max(0,(e.pressure??1)/(Number($('pressureMax').value)/100)));
@@ -173,8 +173,9 @@ function canvasKey(e){
       aim[1]=Math.max(0,Math.min(canvas.clientHeight-1,aim[1]+dir[1]*step));
       canvas.onpointermove(keyPointer(e,'pointermove'));
     }
-  }else if(!preview&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&(e.key==='Home'||e.key==='End')){
-    keyForce=Math.max(1,Math.min(10,keyForce+(e.key==='Home'?-1:1)));
+  }else if(!preview&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&(e.key==='Home'||e.key==='End')){
+    const increment=e.shiftKey?1:10;
+    keyForce=Math.max(10,Math.min(100,keyForce+(e.key==='Home'?-increment:increment)));
     const contact=keyPointer(e,'pointermove');
     if(drag?.tool==='Move'||drag?.imprint)canvas.onpointermove(contact);
     else{
@@ -182,7 +183,7 @@ function canvasKey(e){
       if(drag?.center)drag.pressure=strokePressure(contact);
       showForce(contact);
     }
-    $('status').textContent=`Keyboard pressure · ${keyForce*10}%`;
+    $('status').textContent=`Keyboard pressure · ${keyForce}%`;
   }else if(!drag&&!preview&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&['PageUp','PageDown'].includes(e.key)){
     const buttons=$('brushes').children,count=buttons.length;
     const current=Array.from(buttons).findIndex(b=>b.textContent===brush);

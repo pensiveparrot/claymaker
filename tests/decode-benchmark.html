@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Project reopen benchmark</title>
+<pre id="result"></pre><script src="../mesh.js"></script><script src="../figure.js"></script><script>
+const text=encode(refinePart(refinePart(atelierBow(),86),86)),times=[];
+for(let i=0;i<8;i++){
+  const start=performance.now(),model=decode(text),elapsed=performance.now()-start;
+  if(encode(model)!==text)throw Error('Project mismatch');
+  if(i)times.push(elapsed);
+}
+document.getElementById('result').textContent=`PASS: ${new TextEncoder().encode(text).length} bytes, median of seven after one warmup: ${times.sort((a,b)=>a-b)[3].toFixed(2)} ms. Exact re-encoding.`;
+</script>

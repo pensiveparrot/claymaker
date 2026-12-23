@@ -201,11 +201,13 @@ function controls(){
   if(preview) Array.from($('startLevel').children).forEach((button,i)=>button.setAttribute('aria-pressed',i===mesh.level));
   $('lower').disabled=mesh.level===0;
   $('higher').disabled=mesh.level===mesh.levels.length-1;
-  const fine=mesh.levels.at(-1),room=MAX_POINTS-fine.count,trianglesLeft=MAX_TRIANGLES-fine.faces.length/3;
-  const reason=!$('higher').disabled?'Switch to the highest level.':mesh.levels.length>=4?'Four levels in use.':
+  const {points:room,triangles:trianglesLeft,levels}=remainingCapacity(mesh);
+  const reason=!$('higher').disabled?'Switch to the highest level.':!levels?'Four levels in use.':
+    !room?'Point limit. Export a part to work separately.':trianglesLeft<3?'Triangle limit. Export a part to work separately.':
     mesh.faces.length>trianglesLeft?'Triangle limit. Try Refine part.':!splitFitsPoints(mesh)?'Point limit. Try Refine part.':'';
   $('divide').disabled=!!reason;
-  const budget=`Room: ${room.toLocaleString()} points · ${trianglesLeft.toLocaleString()} triangles. ${reason}`;
+  const next=reason||`After split: ${(4*mesh.faces.length/3).toLocaleString()} triangles.`;
+  const budget=`Room: ${room.toLocaleString()} points · ${trianglesLeft.toLocaleString()} triangles. ${next}`;
   if($('capacity').textContent!==budget)$('capacity').textContent=budget;
   const count=symmetry.matrices.length;
   const symLabel=radial?`${count}× radial ${'XYZ'[radialAxis]}`:Array.from('XYZ').filter((_,k)=>mirrors&(1<<k)).join('')+' mirror';

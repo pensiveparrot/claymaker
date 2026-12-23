@@ -14,6 +14,7 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 VERSIONS = ('2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05')
 LIMIT = 32_000_000
+MAX_POINTS = 131_148
 
 
 def obj(properties, required=()):
@@ -30,12 +31,12 @@ change = obj(dict(blendAlong=dict(type='array', minItems=2, maxItems=2, items=po
                   blendFromMask=dict(type='boolean',description='Capture painted mask as parent weights on this joint. Use instead of blendRadius.'),
                   blendRadius=dict(type='number',minimum=0,maximum=20,description='Rest-space radius for parent blending near pivot. Zero is rigid; positive requires parent.'),
                   frameOffset=dict(**integer(-118,118),description='Shift copied keys by whole frames. Positive delays. All keys must stay in 1–119. Requires copyFrom.'),
-                  copyFrom=integer(0,127), invert=dict(type='boolean'), curve=dict(enum=['Smooth','Linear','Hold']), joint=integer(0, 127), part=integer(1, 65538), parent=integer(-1, 127),
-                  parts=dict(type='array', minItems=1, maxItems=128, items=integer(1,65538)),
+                  copyFrom=integer(0,127), invert=dict(type='boolean'), curve=dict(enum=['Smooth','Linear','Hold']), joint=integer(0, 127), part=integer(1, MAX_POINTS), parent=integer(-1, 127),
+                  parts=dict(type='array', minItems=1, maxItems=128, items=integer(1,MAX_POINTS)),
                   name=dict(type='string', minLength=1, maxLength=48), axis=dict(enum=['X','Y','Z']),
                   pivot=point,
                   keys=dict(type='array', maxItems=119, items=dict(type='array', minItems=2, maxItems=2, items=dict(type='number')))))
-stroke = obj(dict(part=integer(1,65538), delta=dict(type='array',minItems=3,maxItems=3,items=dict(type='number',minimum=-2,maximum=2)),
+stroke = obj(dict(part=integer(1,MAX_POINTS), delta=dict(type='array',minItems=3,maxItems=3,items=dict(type='number',minimum=-2,maximum=2)),
                   brush=dict(enum=['Standard','Move','Clay','Layer','Pinch','Crease','Flatten','Polish','Smooth','Relax','Paint','Mask']),
                   pinBorder=dict(type='boolean',description='Move, Smooth or Relax only: hold vertices on open or non-manifold edges.'),
                   falloff=dict(enum=['Soft','Classic','Firm'],description='Radial brush profile. Default Classic.'),
@@ -56,7 +57,7 @@ def triple(low, high):
 piece = obj(dict(shape=dict(enum=['Sphere','Box','Cylinder','Capsule','Torus']),
                  name=change['properties']['name'], detail=integer(1,3), center=triple(-20,20),
                  size=triple(.001,20), rotate=triple(-360,360), rgb=stroke['properties']['rgb']), ['shape','size'])
-transform = obj(dict(part=integer(1,65538), move=triple(-20,20), rotate=triple(-360,360),
+transform = obj(dict(part=integer(1,MAX_POINTS), move=triple(-20,20), rotate=triple(-360,360),
                      scale=triple(.001,20), pivot=change['properties']['pivot']), ['part'])
 source = dict(type='string', description='Workspace-relative model or previous project. Defaults to Ink Dancer unless primitives supplied.')
 expressive = dict(type='boolean',description='Use the 21-joint Glance demo with animated gaze and brows. Not valid with source or primitives.')
@@ -64,20 +65,20 @@ atelier = dict(type='boolean',description='Use the Atelier posed figurine with 2
 bow = dict(type='boolean',description='Use Atelier Bow with 25 joints. Outer X tilt 3, Head 4. Choose no other model.')
 kingfisher = dict(type='boolean',description='Use the 23-joint facial demo with keyed hairpins instead of expressive, source or primitives.')
 camera = dict(includeChildren=dict(type='boolean',description='With focusJoint, fit all descendant joints too. Match for picking. Allows framing unbound parent controllers.'),
-              focusPart=dict(**integer(1,65538), description='Fit one numbered component across all requested poses. Other parts remain visible. Match for pixel picking. Not with focusJoint or follow.'),
+              focusPart=dict(**integer(1,MAX_POINTS), description='Fit one numbered component across all requested poses. Other parts remain visible. Match for pixel picking. Not with focusJoint or follow.'),
               source=source, expressive=expressive, kingfisher=kingfisher, atelier=atelier, bow=bow, follow=dict(type='boolean',description='Track focusJoint through movement at fixed magnification. Match for picking.'), focusJoint=dict(**integer(0,127), description='Fit directly bound points by default. Match this setting for pixel picking.'), frame=integer(0,120), view=dict(enum=['Front','Right','Left','Back','Top','Bottom','Isometric']),
               frames=dict(type='array', minItems=2, maxItems=8, items=integer(0,120)))
 morph_keys = dict(type='array',minItems=1,maxItems=118,description='Sorted [integer frame 1–119, fraction 0–1] pairs, distinct from start, peak and end.',
                   items=dict(type='array',minItems=2,maxItems=2,items=dict(type='number')))
 pulse = obj(dict(index=integer(0,7),keys=morph_keys,start=integer(0,118),frame=integer(1,119),end=integer(2,120),amount=dict(type='number',minimum=0,maximum=1)),['index','frame','amount'])
 schemas = {
-    'clay_inspect': obj(dict(source=source, expressive=expressive, kingfisher=kingfisher, atelier=atelier, bow=bow, firstPart=integer(1,65538))),
+    'clay_inspect': obj(dict(source=source, expressive=expressive, kingfisher=kingfisher, atelier=atelier, bow=bow, firstPart=integer(1,MAX_POINTS))),
     'clay_pick': obj(dict(**camera, pixels=dict(type='array', minItems=1, maxItems=128,
                           items=dict(type='array',minItems=2,maxItems=2,items=integer(0,1535)))), ['pixels']),
     'clay_build': obj(dict(**camera, insertAxis=obj(dict(joint=integer(0,127),axis=change['properties']['axis']),['joint','axis']),
                            maskFromJoint=dict(**integer(0,127),description='Load parent influence for this source joint into its sculpt mask before transforms and strokes. Other joints unchanged.'),
                            primitives=dict(type='array',minItems=1,maxItems=64,items=piece),
-                           refinePart=dict(**integer(1,65538),description='Only subdivide this one-based unlocked component. Requires subdivisions.'),
+                           refinePart=dict(**integer(1,MAX_POINTS),description='Only subdivide this one-based unlocked component. Requires subdivisions.'),
                            subdivisions=dict(**integer(1,3),description='Add linear subdivision levels after shape mixing, before transforms. Starts from finest cage.'),
                            layerEdit=obj(dict(index=integer(0,7),name=change['properties']['name'],bake=dict(type='boolean',description='Apply amount and remove only this layer'),amount=dict(type='number',minimum=0,maximum=1)),['index','amount']),
                            shapeMix=obj(dict(source=source,layer=dict(type='string',maxLength=48,description='Store as an editable project layer with this name'),amount=dict(type='number',minimum=0,maximum=1,description='Blend toward matching indexed shape before transforms. Respects current masks and locks.')),['source','amount']),

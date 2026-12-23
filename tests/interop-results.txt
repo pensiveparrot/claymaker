@@ -118,5 +118,7 @@ local: 38 points, 68 project triangles, 68 export triangles, 2052 project bytes
 Assimp porcelain.clay.obj via GLB2: 76804 triangles, max coordinate error 3.308722450212111e-24
 Porcelain: 38,982 points, 76,804 triangles; Assimp, Babylon and Three direct project imports; exact editable return.
 Assimp dense-bow.clay.obj via GLB2: 142172 triangles, max coordinate error 3.308722450212111e-24
-Dense Bow: 71,700 points, 142,172 triangles; 10886675 bytes; Assimp, Babylon and Three direct project imports; exact editable return.
-120 independent geometry imports; 9 STL returns; 18 color PLY returns; 9 GLB returns; 16 editable round trips. PASS
+Dense Bow: 71700 points, 142172 triangles; 10886675 bytes; Assimp, Babylon and Three direct project imports; exact editable return.
+Assimp full-glance.clay.obj via GLB2: 261136 triangles, max coordinate error 3.308722450212111e-24
+Full Glance: 131148 points, 261136 triangles; 17666620 bytes; Assimp, Babylon and Three direct project imports; exact editable return.
+123 independent geometry imports; 9 STL returns; 18 color PLY returns; 9 GLB returns; 17 editable round trips. PASS

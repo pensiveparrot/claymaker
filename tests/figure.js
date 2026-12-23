@@ -218,7 +218,7 @@ async function testFigure(){
   $('islandShape').click();$('partNumber').value=87;$('partNumber').oninput();
   $('refinePart').click();$('refinePart').click();
   verify(mesh.mask.length===71700&&mesh.faces.length===142172*3,'dense Bow second face split: '+mesh.mask.length);
-  verify($('refinePart').disabled&&$('divide').disabled&&$('capacity').textContent.includes((26616).toLocaleString()),'dense remaining capacity and blocked next split');
+  verify($('refinePart').disabled&&$('divide').disabled&&$('capacity').textContent.includes((MAX_POINTS-71700).toLocaleString()),'dense remaining capacity and blocked next split');
   const denseText=encode(mesh);
   verify(encode(decode(denseText))===denseText,'dense three-level Bow exact project');
   $('animate').click();$('timeline').value=45;$('timeline').oninput();
@@ -238,6 +238,28 @@ async function testFigure(){
   verify(mesh.p.slice(33222*3).some((x,i)=>x!==wingRest[33222*3+i]),'ornament motion');
   $('cancelMotion').click();$('undo').click();verify(start===encode(mesh),'undo Kingfisher');
   $('newMesh').click();verify(!!$('expressionExample'),'facial animation example');$('expressionExample').click();
+  const coarseGlance=encode(mesh);
+  verify(!$('divide').disabled&&$('capacity').textContent.includes((261136).toLocaleString()),'global Glance triangle forecast');$('divide').click();
+  verify(mesh.mask.length===131148&&mesh.faces.length===261136*3,'full Glance counts '+mesh.mask.length);
+  verify($('divide').disabled&&!partCapacity(mesh,0)&&!$('capacity').textContent.includes('Refine part')&&$('capacity').textContent.includes('Point limit'),'no pointless refinement suggestion at zero room');
+  const fineGlance=encode(mesh);
+  verify(encode(decode(fineGlance))===fineGlance,'full Glance exact project');
+  $('animate').click();$('timeline').value=45;$('timeline').oninput();renderModel(rotation,[1,1,0,0],true);
+  const largePose=mesh.p.slice();gl.bindBuffer(gl.ARRAY_BUFFER,buffers[0]);
+  const readback=new Float32Array(largePose.length);gl.getBufferSubData(gl.ARRAY_BUFFER,0,readback);
+  verify(readback.every((v,i)=>v===largePose[i]),'full Glance animated GPU buffer');$('cancelMotion').click();
+  verify(mesh.p.some((v,i)=>i>3*100000&&largePose[i]!==v),'fine vertices above 100k actually move');
+  const largeRect=canvas.getBoundingClientRect(),largeTap={pointerId:-1,button:0,pointerType:'keyboard',preventDefault(){},
+    clientX:largeRect.left+largeRect.width/2+scale*29/246,clientY:largeRect.top+largeRect.height/2-scale*174/246};
+  const largeRest=mesh.p.slice();
+  $('brushes').children[1].click();canvas.onpointerdown(largeTap);
+  const lifted={...largeTap,clientY:largeTap.clientY-7};
+  canvas.onpointermove(lifted);canvas.onpointerup({...lifted,type:'pointerup'});
+  verify(mesh.p.some((v,i)=>i>=33222*3&&v!==largeRest[i]),'full Glance Move reaches new face points');
+  const largeNormals=new Float32Array(n.length);normals(mesh,largeNormals);
+  verify(n.every((x,i)=>x===largeNormals[i]),'full Glance Move matches full normal rebuild');
+  $('undo').click();verify(encode(mesh)===fineGlance,'undo full Glance Move');$('brushes').firstElementChild.click();
+  $('undo').click();verify(encode(mesh)===coarseGlance,'undo whole Glance split');
   const expressiveRig=mesh.levels[0].rig,faceRest=mesh.p.slice();
   verify(faceRest.every((x,i)=>x===wingRest[i]),'unchanged Glance rest points');
   verify(expressiveRig.joints.length===21&&expressiveRig.joints.slice(17).every(j=>j[1]===3&&j[5].length>=4),'four animated facial tracks');

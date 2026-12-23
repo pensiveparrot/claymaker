@@ -21,9 +21,11 @@ Use an independent implementation and original artwork, icons, presets, and samp
 
 ### Capacity and pressure calibration
 
-Limit the assembly to 98,316 points, 196,608 triangles and four levels. Accept input files up to 32,000,000 bytes. Apply the same mesh limits to project replay, OBJ, OFF, STL, PLY, GLB, duplicate, subdivision and MCP assembly. Preserve existing small projects. Report remaining room on the finest topology. Reject oversized splits before installing them. Cache distinct edge counts by immutable faces or component patch when a worst-case bound cannot certify fit. Allocate typed triangle output directly, then size attributes from the actual edge count.
+Limit the assembly to 131,148 points, 262,144 triangles and four levels. Accept input files up to 32,000,000 bytes. Apply the same mesh limits to project replay, OBJ, OFF, STL, PLY, GLB, duplicate, subdivision and MCP assembly. Preserve existing small projects. Report remaining room on the finest topology. Reject oversized splits before installing them. Cache distinct edge counts by immutable faces or component patch when a worst-case bound cannot certify fit. Allocate typed triangle output directly, then size attributes from the actual edge count.
 
-Full strength at maps a selectable 25–100% of pen force to the chosen strength. Normalize and clamp before Linear, Light touch or Firm. Constant bypasses calibration. Persist with input options and reset to 100%. Do not change keyboard, mouse or touch behavior.
+Forecast global triangle count before splitting. Do not suggest local refinement when no points or fewer than three triangles remain. Expose remaining finest-level capacity and additional level slots through MCP build and inspect. Check the point limit by globally splitting Glance and the triangle limit with eight detail-three spheres. Project decode verifies every face against reconstructed topology without retaining a duplicate face list. Preserve CRLF support and reject fractional and overflowing face indices.
+
+With canvas focus, Shift + Home/End changes keyboard pressure by one percentage point; unmodified keys change it by ten. Keep force in 10–100% and announce the new value. Full strength at maps a selectable 25–100% of pen force to the chosen strength. Normalize and clamp before Linear, Light touch or Firm. Constant bypasses calibration. Persist with input options and reset to 100%. Do not change keyboard, mouse or touch behavior.
 
 ### Border-aware smoothing and automation
 

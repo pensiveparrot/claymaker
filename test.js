@@ -401,6 +401,8 @@ try {
     keyPress('Escape');
   }
   aim=null;
+  const fineForce=key=>canvas.dispatchEvent(new KeyboardEvent('keydown',{key,shiftKey:true,bubbles:true,cancelable:true}));
+  fineForce('Home');check(strokePressure({pointerType:'keyboard'})===.99&&$('status').textContent.includes('99%'),'fine keyboard pressure');fineForce('End');
   keyPress('Home');check($('status').textContent.includes('90%'),'announce keyboard pressure');
   canvas.onpointermove({...e,pointerType:'pen'});
   check(!$('ring').style.getPropertyValue('--force'),'pen hover clears keyboard pressure without blur');
@@ -432,7 +434,7 @@ try {
   keyPress('.');check(+$('power').value===priorPower+5&&$('status').textContent.includes((priorPower+5)+'%'),'announce keyboard strength');
   keyPress(',');canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'>',shiftKey:true,bubbles:true}));
   check(+$('power').value===priorPower+1,'single percent strength');
-  check(Math.abs(parseFloat($('ring').style.getPropertyValue('--force'))-keyForce*(priorPower+1)/1000)<1e-6,'idle keyboard arc follows strength without moving');
+  check(Math.abs(parseFloat($('ring').style.getPropertyValue('--force'))-strokePressure({pointerType:'keyboard'})*(priorPower+1)/100)<1e-6,'idle keyboard arc follows strength without moving');
   canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'<',shiftKey:true,bubbles:true}));
   check(+$('power').value===priorPower,'restore strength');
   const toolsInOrder=Array.from($('brushes').children,b=>b.textContent),startTool=toolsInOrder.indexOf(brush);
@@ -763,6 +765,7 @@ try {
   keyPress('r');check(mesh.p.every((v,i)=>v===beforeDetail[i]),'full constraint cycle returns exact keyboard pull');
   canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'R',shiftKey:true,bubbles:true}));
   check(moveMode==='moveFree','reverse Move constraint order');keyPress('r');
+  fineForce('Home');check(Math.abs(mesh.p[14]-depthBase[14]-keyPush*.99)<1e-6,'1 percent Move adjustment');fineForce('End');
   keyPress('q');check(fineMove&&Math.abs(mesh.p[14]-depthBase[14]-keyPush*.25)<1e-6&&$('movePrecision').getAttribute('aria-pressed')==='true','live keyboard precision from original anchor');
   keyPress('q');check(!fineMove&&mesh.p[14]-depthBase[14]===keyPush,'precision toggles without creep');
   keyPress(',');check(Number($('power').value)===startPower-5&&Math.abs(mesh.p[14]-depthBase[14]-keyPush*(startPower-5)/startPower)<1e-6,'adjust strength during keyboard Move');

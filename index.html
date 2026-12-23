@@ -21,7 +21,7 @@
 <main>
   <nav id="brushes" aria-label="Sculpting brushes"></nav>
   <section>
-    <canvas id="viewport" tabindex="0" aria-keyshortcuts="PageUp PageDown Home End" aria-label="Sculpting viewport" aria-describedby="keyboardHelp"></canvas><canvas id="outline" hidden aria-hidden="true"></canvas><div hidden id="ring"></div><div id="echoes" aria-hidden="true"></div><div hidden id="guide"></div>
+    <canvas id="viewport" tabindex="0" aria-keyshortcuts="PageUp PageDown Home End Shift+Home Shift+End" aria-label="Sculpting viewport" aria-describedby="keyboardHelp"></canvas><canvas id="outline" hidden aria-hidden="true"></canvas><div hidden id="ring"></div><div id="echoes" aria-hidden="true"></div><div hidden id="guide"></div>
     <div class="views" aria-label="Orthographic views">
       <button id="front" title="Front · 1">Front</button><button id="side" title="Right · 3">Right</button><button id="topView" title="Top · 7">Top</button>
       <button id="moreViews" popovertarget="cameraMenu" title="More camera angles" aria-label="More camera angles">▾</button>
@@ -344,7 +344,7 @@
   <label>High contrast<input type="checkbox" id="contrastUI"></label>
   <label>Single-key shortcuts<input type="checkbox" id="hotkeys" checked></label>
   <h2>Keyboard &amp; touch</h2>
-  <p id="keyboardHelp">Focus the canvas. Page Up and Page Down cycle brushes. Home lowers keyboard pressure and End raises it by 10 percentage points. Arrows move the cursor. Enter starts or finishes a stroke. Escape cancels. Q switches Move between full and quarter speed. R and Shift + R cycle Move directions. Shift + arrows orbit. Plus and minus zoom. Over the canvas, Shift + wheel adjusts radius and Alt + wheel adjusts strength between strokes. Shift + Alt + wheel or Alt + brackets adjusts Move core or Layer height. Add Shift to the bracket shortcut for 1% steps. Alt + comma or period changes the stabilizer by 5 pixels for the next freehand stroke. Add Shift for 1 pixel.</p>
+  <p id="keyboardHelp">Focus the canvas. Page Up and Page Down cycle brushes. Home lowers keyboard pressure and End raises it by 10 percentage points. Hold Shift for one-point adjustments. Arrows move the cursor. Enter starts or finishes a stroke. Escape cancels. Q switches Move between full and quarter speed. R and Shift + R cycle Move directions. Shift + arrows orbit. Plus and minus zoom. Over the canvas, Shift + wheel adjusts radius and Alt + wheel adjusts strength between strokes. Shift + Alt + wheel or Alt + brackets adjusts Move core or Layer height. Add Shift to the bracket shortcut for 1% steps. Alt + comma or period changes the stabilizer by 5 pixels for the next freehand stroke. Add Shift for 1 pixel.</p>
   <p>Drag with two fingers to pan, pinch to zoom. Choose Orbit or Pan to navigate with one pointer. Use Draw to resume sculpting.</p>
   <form method="dialog"><button type="button" id="resetAccess">Reset settings</button><button id="doneAccess">Done</button></form>
 </dialog>

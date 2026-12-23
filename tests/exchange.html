@@ -109,21 +109,29 @@ test('GLB chunks, accessors and source bounds',()=>{
   assert(position.min.join()==='2,0,0'&&position.max.join()==='6,4,0');
   assert(!json.buffers[0].uri&&json.bufferViews.every(v=>v.byteOffset%4===0));
 });
-test('six detail-three spheres fill the capacity and reject another copy',()=>{
-  const s=sphere(),p=new Float32Array(98316*3),faces=new Uint32Array(196608*3);
-  for(let j=0;j<6;j++){
+test('project decoding accepts CRLF and rejects invalid triangle numbers before integer conversion',()=>{
+  const text=encode(tri);
+  assert(encode(decode(text.replaceAll('\n','\r\n')))===text);
+  for(const bad of ['1.9','4294967297','NaN','0','1  ']){
+    let rejected=false;try{decode(text.replace('\nf 1 ',`\nf ${bad} `))}catch{rejected=true}
+    assert(rejected);
+  }
+});
+test('eight detail-three spheres fill the triangle budget and reject another copy',()=>{
+  const s=sphere(),p=new Float32Array(131088*3),faces=new Uint32Array(262144*3);
+  for(let j=0;j<8;j++){
     p.set(s.p,j*s.p.length);
     for(let i=j*s.p.length;i<(j+1)*s.p.length;i+=3)p[i]+=j*3;
     for(let i=0;i<s.faces.length;i++)faces[j*s.faces.length+i]=s.faces[i]+j*s.mask.length;
   }
-  const m=singleLevel(p,new Float32Array(98316),faces),saved=encode(m);
+  const m=singleLevel(p,new Float32Array(131088),faces),saved=encode(m);
   assert(!partCapacity(m,0)&&encode(decode(saved))===saved);
   for(const copy of [importGLB(binaryGLB(m,[1,0,0])),importPLY(binaryPLY(m,[1,0,0])),importOBJ(obj(m)),importOFF(off(m)),importSTL(binarySTL(m))]){
-    assert(copy.mask.length===98316&&copy.faces.length===196608*3);
+    assert(copy.mask.length===131088&&copy.faces.length===262144*3);
     const world=sourceCoordinates(copy.p,copy.levels);
     assert(faces.every((v,i)=>[0,1,2].every(k=>Math.abs(p[3*v+k]-world(3*copy.faces[i]+k))<1e-5)));
   }
-  for(const extra of ['v 0 0 0','f 1 2 3']){
+  for(const extra of [('v 0 0 0\n').repeat(61),'f 1 2 3']){
     let failed=false;try{importOBJ(obj(m)+'\n'+extra)}catch(e){failed=/Maximum/.test(e.message)}assert(failed);
   }
 });
@@ -266,7 +274,9 @@ test('part edits preserve interleaved cages, fine offsets and project data',()=>
   assert(part.positions.at(-1)===original.positions.at(-1)&&Math.abs(part.p[1]-original.p[4]+2.2)<1e-6);
   assert(encode(decode(encode(copy)))===encode(copy)&&encode(removePart(copy,2))===before);
   const one=removePart(original,0);assert(encode(one)===encode(extractPart(original,1)));
-  for(const run of [()=>removePart(one,0),()=>duplicatePart(one,5,'+X'),()=>duplicatePart(one,0,'bad'),()=>duplicatePart(subdivide(sphere()),0,'+X')]){
+  const pair=duplicatePart(subdivide(sphere()),0,'+X');
+  assert(pair.mask.length===131076&&pair.faces.length===262144*3&&!partCapacity(pair,0));
+  for(const run of [()=>removePart(one,0),()=>duplicatePart(one,5,'+X'),()=>duplicatePart(one,0,'bad'),()=>duplicatePart(pair,0,'+X')]){
     let failed=false;try{run()}catch{failed=true}assert(failed);
   }
 });
@@ -611,7 +621,7 @@ test('OFF comments, source placement, quad and invalid counts',()=>{
   const text='OFF 4 1 0 # counts\r\n10 0 0\n12 0 0\n12 2 0\n10 2 0\n4 0 1 2 3';
   const m=importOFF(text);assert(m.faces.join()==='0,1,2,0,2,3'&&obj(m).startsWith('v 10 0 0'));
   assert(obj(importOFF(off(m)))===obj(m));
-  for(const bad of [text+'\n0',text.replace('2 3','2 4'),text.replace('10','NaN'),text.replace('4 1','98317 1'),text.slice(0,-2)]){
+  for(const bad of [text+'\n0',text.replace('2 3','2 4'),text.replace('10','NaN'),text.replace('4 1','131149 1'),text.slice(0,-2)]){
     let failed=false;try{importOFF(bad)}catch(e){failed=e.message.includes('OFF')}assert(failed);
   }
 });

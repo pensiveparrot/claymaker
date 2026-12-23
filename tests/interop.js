@@ -262,17 +262,21 @@ async function run(){
   verify('Three Porcelain',character,portrait.children[0].geometry.attributes.position.array);
   part.dispose();comparisons+=3;
   log('Porcelain: 38,982 points, 76,804 triangles; Assimp, Babylon and Three direct project imports; exact editable return.');
-  const bow=refinePart(refinePart(atelierBow(),86),86),dense=encode(bow);
-  check(encode(decode(dense))===dense&&bow.mask.length===71700&&bow.faces.length===426516,'dense Bow editable return');
-  await verifyPortraitAssimp(api,dense,bow,'dense-bow.clay.obj');
-  const denseScene=await new BABYLON.OBJFileLoader().importMeshAsync(null,scene,dense,''),body=denseScene.meshes[0];
-  const denseOBJ=new THREE.OBJLoader().parse(dense);
-  check(denseScene.meshes.length===1&&denseOBJ.children.length===1,'dense Bow mesh count');
-  verify('Babylon dense Bow',bow,body.getVerticesData('position'),body.getIndices(),true);
-  verify('Three dense Bow',bow,denseOBJ.children[0].geometry.attributes.position.array);
-  body.dispose();comparisons+=3;
-  log(`Dense Bow: 71,700 points, 142,172 triangles; ${new TextEncoder().encode(dense).length} bytes; Assimp, Babylon and Three direct project imports; exact editable return.`);
-  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} GLB returns; ${Object.keys(cases).length+7} editable round trips. PASS`);
+  async function verifyDense(name,mesh,points,triangles){
+    const text=encode(mesh);
+    check(encode(decode(text))===text&&mesh.mask.length===points&&mesh.faces.length===triangles*3,name+' editable return');
+    await verifyPortraitAssimp(api,text,mesh,name.toLowerCase().replace(' ','-')+'.clay.obj');
+    const loaded=await new BABYLON.OBJFileLoader().importMeshAsync(null,scene,text,''),body=loaded.meshes[0];
+    const parsed=new THREE.OBJLoader().parse(text);
+    check(loaded.meshes.length===1&&parsed.children.length===1,name+' mesh count');
+    verify('Babylon '+name,mesh,body.getVerticesData('position'),body.getIndices(),true);
+    verify('Three '+name,mesh,parsed.children[0].geometry.attributes.position.array);
+    body.dispose();comparisons+=3;
+    log(`${name}: ${points} points, ${triangles} triangles; ${new TextEncoder().encode(text).length} bytes; Assimp, Babylon and Three direct project imports; exact editable return.`);
+  }
+  await verifyDense('Dense Bow',refinePart(refinePart(atelierBow(),86),86),71700,142172);
+  await verifyDense('Full Glance',subdivide(inkDancer(true)),131148,261136);
+  log(`${comparisons} independent geometry imports; ${returns} STL returns; ${2*returns} color PLY returns; ${Object.keys(cases).length} GLB returns; ${Object.keys(cases).length+8} editable round trips. PASS`);
 }
 run().catch(e=>log('FAIL: '+e.stack)).finally(()=>fetch('/report',{
   method:'POST',body:document.getElementById('report').textContent

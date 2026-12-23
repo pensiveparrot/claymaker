@@ -1,4 +1,5 @@
-Six spheres: 98316 vertices / 196608 triangles, project and GLB reopened
+Eight spheres: 131088 vertices / 262144 triangles, project and GLB reopened
+Full Glance: 131148 points / 261136 triangles, project and GLB bytes: 17666620 17470052
 Dense Bow: 71700 vertices / 142172 triangles, project and GLB controls reopened, face Move 63 points
 Atelier face Move: 5 points, 60 copied bytes vs 23064 for the whole part
 Ink Dancer frame 86, pixel (1266,300): part 201 joint 13 RGB [138, 130, 128] -> [31, 103, 184]
