@@ -92,6 +92,15 @@ with tempfile.TemporaryDirectory() as folder:
             assert bow['joints'][3]['boundPoints']==0 and bow['joints'][4]['parent']==3 and bow['layers']==atelier['layers']
             quick,_=call('clay_build',bow=True,**bow_camera)
             assert (root/quick['files']['glb']).read_bytes()==(root/bow['files']['glb']).read_bytes()
+            turn,_=call('clay_build',bow=True,insertAxis=dict(joint=4,axis='Z'),
+                        changes=[dict(joint=4,keys=[[18,-4],[32,-7],[45,5],[65,8],[82,-3],[102,2]])],
+                        focusJoint=5,follow=True,frames=[0,18,32,45,59,65,82,102])
+            assert len(turn['joints'])==26 and turn['layers']==bow['layers']
+            assert [j['parent'] for j in turn['joints'][3:6]]==[2,3,4]
+            for field in ['glb','project']:
+                restored,_=call('clay_inspect',source=turn['files'][field])
+                assert restored['joints']==turn['joints'] and restored['layers']==turn['layers']
+            print('Three-axis turn: 26 joints and four layers reopened from project and GLB')
             quick_info,_=call('clay_inspect',bow=True)
             assert quick_info['joints']==bow['joints']
             for flag in ['expressive','kingfisher','atelier']:

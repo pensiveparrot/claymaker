@@ -238,6 +238,15 @@ async function testFigure(){
     verify(denseGPU.some((v,i)=>i>=42900*3&&v!==denseRest[i]),'refined face motion at '+frame);
   }
   $('cancelMotion').click();$('undo').click();verify(encode(mesh)===beforeDense,'undo direct Dense Bow in one step');
+  $('newMesh').click();verify(!!$('turnExample'),'Turn study in New');$('turnExample').click();
+  const turnRig=mesh.levels[0].rig,turnRest=mesh.p.slice();
+  verify(turnRig.joints.length===26&&turnRig.hinges.slice(3,6).map(h=>h[0]).join()==='0,2,1'&&turnRig.joints[5][1]===4&&turnRig.joints[4][1]===3,'nested X Z Y head controls');
+  verify(turnRest.every((v,i)=>v===denseRest[i]),'Turn keeps Bow rest positions');
+  $('animate').click();$('timeline').value=45;$('timeline').oninput();
+  const faceIDs=islandPatch(mesh,86).vertices;
+  verify(faceIDs.some(v=>Math.abs(mesh.p[v*3]-bowed[v*3])>.01),'roll offsets tilted face');
+  verify(islandPatch(mesh,4).vertices.every(v=>mesh.p[v*3]===bowed[v*3]),'turn leaves supporting boot alone');
+  $('cancelMotion').click();$('undo').click();verify(encode(mesh)===beforeDense,'undo Turn restores Bow');
   $('undo').click();verify(encode(mesh)===atelierRest,'undo preset restores Atelier');
   $('undo').click();verify(start===encode(mesh),'undo Atelier');
   $('newMesh').click();verify(!!$('kingfisherExample'),'Kingfisher example');$('kingfisherExample').click();

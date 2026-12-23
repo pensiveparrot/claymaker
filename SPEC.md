@@ -23,11 +23,15 @@ Use an independent implementation and original artwork, icons, presets, and samp
 
 Limit the assembly to 131,148 points, 262,144 triangles and four levels. Accept input files up to 32,000,000 bytes. Apply the same mesh limits to project replay, OBJ, OFF, STL, PLY, GLB, duplicate, subdivision and MCP assembly. Preserve existing small projects. Report remaining room on the finest topology. Reject oversized splits before installing them. Cache distinct edge counts by immutable faces or component patch when a worst-case bound cannot certify fit. Allocate typed triangle output directly, then size attributes from the actual edge count.
 
+Three-axis turn starts from Bow and inserts Z roll above Head 4, retaining X tilt 3 and shifting the Y head controller to 5. Preserve rest positions and independent boot motion. Test exported animation over 120 poses. All figurine presets share a full-width button style.
+
 Offer Dense Bow as one undoable example, exactly matching Bow with two successive refinements of face part 87. Verify canvas focus, motion of added points and GPU position readback. Compare Bow and Dense Bow animated GLB to independent pose calculations at all 120 frames, tolerance 1e−6 per component.
 
 Forecast global triangle count before splitting. Do not suggest local refinement when no points or fewer than three triangles remain. Expose remaining finest-level capacity and additional level slots through MCP build and inspect. Check the point limit by globally splitting Glance and the triangle limit with eight detail-three spheres. Project decode verifies every face against reconstructed topology without retaining a duplicate face list. Preserve CRLF support and reject fractional and overflowing face indices.
 
-With canvas focus, Shift + Home/End changes keyboard pressure by one percentage point; unmodified keys change it by ten. Keep force in 10–100% and announce the new value. Ignore force up to sets a pen threshold of 0–20% (default 0%). Full strength at maps a selectable 25–100% of pen force to the chosen strength. Remap the interval from threshold to ceiling to [0,1]. Normalize and clamp before Linear, Light touch or Firm. Constant bypasses calibration. Persist with input options and reset to 0% and 100% respectively. Do not change keyboard, mouse or touch behavior.
+Stationary brush grids choose 1/32-unit cells for at least 65,536 candidates at initial radius ≤0.125, otherwise 1/8 unit. Use the built scale for all queries and scan instead if cell enumeration becomes excessive. Compare Paint and Mask values against exhaustive selection.
+
+Persist canvas arrow travel from 1 to 40 CSS pixels, default 10. Keep Alt+arrows at one pixel and orbit increments independent. With canvas focus, Shift + Home/End changes keyboard pressure by one percentage point; unmodified keys change it by ten. Keep force in 10–100% and announce the new value. Ignore force up to sets a pen threshold of 0–20% (default 0%). Full strength at maps a selectable 25–100% of pen force to the chosen strength. Remap the interval from threshold to ceiling to [0,1]. Normalize and clamp before Linear, Light touch or Firm. Constant bypasses calibration. Persist with input options and reset to 0% and 100% respectively. Do not change keyboard, mouse or touch behavior.
 
 ### Border-aware smoothing and automation
 

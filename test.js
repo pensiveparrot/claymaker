@@ -415,6 +415,10 @@ try {
   }
   aim=null;
   const fineForce=key=>canvas.dispatchEvent(new KeyboardEvent('keydown',{key,shiftKey:true,bubbles:true,cancelable:true}));
+  check(!!$('keyStep'),'adjustable keyboard travel');
+  $('keyStep').value=3;applyInputOptions(false);const oldAim=[canvas.clientWidth/2,canvas.clientHeight/2];
+  keyPress('ArrowRight');check(aim[0]===oldAim[0]+3&&$('keyStep').getAttribute('aria-valuetext')==='3 pixels','configured arrow travel and units');
+  keyPress('ArrowLeft');$('keyStep').value=10;applyInputOptions(false);
   fineForce('Home');check(strokePressure({pointerType:'keyboard'})===.99&&$('status').textContent.includes('99%'),'fine keyboard pressure');fineForce('End');
   keyPress('Home');check($('status').textContent.includes('90%'),'announce keyboard pressure');
   canvas.onpointermove({...e,pointerType:'pen'});
@@ -430,7 +434,11 @@ try {
   trailKey('.');check(drag.leash===0&&$('status').textContent.includes('next stroke')&&mesh.p.every((v,i)=>v===lightKey[i]),'defer keyboard stabilization without a dab');trailKey(',');
   const duringPower=+$('power').value;keyPress('.');
   check(+$('power').value===duringPower+5&&Math.abs(+$('ring').style.getPropertyValue('--force')-.002*(duringPower+5))<1e-6&&mesh.p.every((v,i)=>v===lightKey[i]),'adjust freehand keyboard strength without extra dab');keyPress(',');
-  keyPress('ArrowRight');check(drag.pressure===.2,'keyboard stroke follows force change');keyPress('Escape');
+  const aimX=aim[0];$('keyStep').value=9;applyInputOptions(false);
+  keyPress('ArrowRight');check(drag.pressure===.2&&aim[0]===aimX+9,'keyboard stroke follows force and travel settings');
+  canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',altKey:true,bubbles:true,cancelable:true}));
+  check(aim[0]===aimX+10,'fine aim overrides configured travel during stroke');
+  keyPress('Escape');$('keyStep').value=10;applyInputOptions(false);
   keyPress('Enter');keyPress('Enter');
   check(Math.abs(parseFloat($('ring').style.getPropertyValue('--force'))-.002*duringPower)<1e-6,'keyboard pressure ring remains accurate between strokes');
   $('undo').click();canvas.focus();

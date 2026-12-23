@@ -559,6 +559,7 @@ function openExample(make){
 }
 $('atelierExample').onclick=()=>openExample(()=>inkDancer(true,false,true));
 $('bowExample').onclick=()=>openExample(atelierBow);
+$('turnExample').onclick=()=>openExample(atelierTurn);
 $('denseBowExample').onclick=()=>openExample(()=>refinePart(refinePart(atelierBow(),86),86));
 $('figureExample').onclick=()=>openExample(inkDancer);
 $('expressionExample').onclick=()=>openExample(()=>inkDancer(true));
@@ -932,8 +933,9 @@ function stamp(center,e,delta,pressure=strokePressure(e)){
     // Paint affects all levels. Layer and Steady query the stroke-start surface.
     const points=drag.tool==='Paint'?mesh.positions:drag.base||mesh.p;
     const count=drag.partIds?.length??points.length/3;
-    if(!drag.indexForStroke?.owner&&drag.hasDab&&!drag.grid&&count>=4096&&gridWorthwhile(count,drag.fixedRadius||radius()/scale,symmetry.matrices.length)){
-      drag.grid=strokeIndex(points,drag.partIds);drag.indexForStroke=drag.grid;
+    if(!drag.indexForStroke?.owner&&drag.hasDab&&!drag.grid&&count>=4096){
+      const r=drag.fixedRadius||radius()/scale;
+      if(gridWorthwhile(count,r,symmetry.matrices.length))drag.indexForStroke=drag.grid=strokeIndex(points,drag.partIds,r);
     }
     drag.hasDab=true;
   }

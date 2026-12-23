@@ -223,6 +223,16 @@ Run `clay_build` to subdivide all 290 components once:
 
 `clay_build` and `clay_inspect` now report `remaining` in finest-level points, triangles and additional subdivision levels. This project has `{"points":0,"triangles":1008,"levels":2}`. Its GLB has three level slots remaining because only the active resolution was exported. Neither file can be split again: a free level slot does not supply the missing points. These counts do not estimate layer or file-size growth.
 
+### Three-axis turn
+
+Start with Bow and insert a Z roll **above Head 4**, leaving the existing X tilt at 3. The new controller is 4; Head becomes 5 and later IDs shift by one. This `clay_build` recipe reproduces the desktop example’s motion and [portrait](../turn.png), without changing the original Bow preset:
+
+```json
+{"bow":true,"insertAxis":{"joint":4,"axis":"Z"},"changes":[{"joint":4,"keys":[[18,-4],[32,-7],[45,5],[65,8],[82,-3],[102,2]]}],"focusJoint":5,"follow":true,"frames":[0,18,32,45,59,65,82,102]}
+```
+
+Expect 26 joints, four sculpt tracks and 42,900 points. The CLI project retains Bow’s base title; the desktop preset is named Atelier · Three-axis turn. Recorded CLI SHA-256: project `e22a8ecec524625cd6fbf5f652bb2a75bf07a3f6c65f1d854372c980126553da`, animated GLB `2000e7ddcdb07fae0918ae23186d68bafca8d86b115814612c8af681bcb65440`. The [stdio test](../tests/mcp.py) checks joint and layer reports on both returns.
+
 ### Dense Bow
 
 The desktop shortcut **New → Dense Bow · refined face** builds the same three-level project in one undo step. To reproduce the [eight-frame portrait](../dense-bow.png) with `clay_build`:

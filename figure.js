@@ -7,6 +7,14 @@ function atelierBow(){
   base.rig.joints[3][5]=[[30,-8],[45,14],[65,-6],[95,3]];
   return scene;
 }
+// Complete the head's three axes: X tilt carries Z roll carries Y turn.
+function atelierTurn(){
+  const scene=atelierBow(),base=scene.levels[0];
+  base.name='Atelier · Three-axis turn';
+  insertAxis(base.rig,4,2);
+  base.rig.joints[4][5]=[[18,-4],[32,-7],[45,5],[65,8],[82,-3],[102,2]];
+  return scene;
+}
 // Ink Dancer. Curves are laid out in the reference's 400 x 500 image plane;
 // each cross-section also has a depth radius and a position along Z.
 function inkDancer(expressive=false,kingfisher=false,atelier=false){

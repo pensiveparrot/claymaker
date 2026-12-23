@@ -79,6 +79,14 @@ test('indexed masks preserve additions, erasures and symmetry',()=>{
     assert(a.mask.some(Boolean)&&a.mask.every((x,i)=>b.mask[i]===x));
   }
 });
+test('dense detail grid trims false candidates without losing boundary points',()=>{
+  const p=new Float32Array(3*65536);p.fill(.12);p.set([0,0,0,-.03125,0,0,.03125,0,0]);
+  const grid=strokeIndex(p),found=grid([[0,0,0],[0,0,0]],.035);
+  assert(found.length===3&&found.slice().sort().join()==='0,1,2');
+  assert(grid([[0,0,0]],2)===null);
+  const wide=strokeIndex(p,null,.5);
+  assert(wide([[0,0,0]],.5)?.length===65536);
+});
 test('brush grid separates signed and distant cells and falls back for unsafe coordinates',()=>{
   const p=new Float32Array(3*200);p.fill(5);
   p.set([0,0,0,-64,0,0,64,0,0,0,128,0,0,0,1]);

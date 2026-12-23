@@ -135,7 +135,7 @@ function applyStroke(model,{part,brush,strength,radius,path,pressure,rgb,delta,c
   const points=paint?model.positions:before.p;
   const index=connected&&brush!=='Move'?
     surfaceDabs(paint?model.positions:frozen?before.p:model.p,paint?model.levels.at(-1).faces:model.faces,ids,null,null,paint||frozen||brush==='Mask'):
-    (paint||mask||frozen)&&path.length>1&&gridWorthwhile(ids.length,radius,1)?strokeIndex(points,ids):()=>ids;
+    (paint||mask||frozen)&&path.length>1&&gridWorthwhile(ids.length,radius,1)?strokeIndex(points,ids,radius):()=>ids;
   let first=true;
   for(const [i,center] of path.entries()){
     const force=strength*(pressure?.[i]??1);

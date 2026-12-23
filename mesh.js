@@ -1058,12 +1058,15 @@ function nearestStamp(p,i,stamps,radius2){
 }
 // Positions are fixed during paint and mask strokes. Bucket the supplied points and
 // visit each overlapping bucket once, even where mirror copies coincide.
-function gridWorthwhile(count,radius,copies){
-  return (Math.ceil(radius*16)+1)**3*copies<=count/4;
+// Finer buckets cut false hits on dense detail strokes. Keep the chosen
+// cell width for the whole stroke, even when the artist resizes mid-drag.
+function gridScale(count,radius){return count>=65536&&radius<=.125?32:8}
+function gridWorthwhile(count,radius,copies,scale=gridScale(count,radius)){
+  return (Math.ceil(radius*2*scale)+1)**3*copies<=count/4;
 }
-function strokeIndex(positions,part=null){
+function strokeIndex(positions,part=null,initialRadius=0){
   const cells=new Map(),candidates=new Uint32Array(part?part.length:positions.length/3),visited=new Set();
-  const cell=x=>Math.floor(x*8);
+  const scale=gridScale(candidates.length,initialRadius),cell=x=>Math.floor(x*scale);
   // Three signed ten-bit coordinates fit exactly in a small integer. Keep
   // distant cells disjoint without wrapping or truncating their coordinates.
   const keyOf=(a,b,c)=>a>=-512&&a<512&&b>=-512&&b<512&&c>=-512&&c<512?
@@ -1076,11 +1079,11 @@ function strokeIndex(positions,part=null){
   }
   return (stamps,radius)=>{
     // Avoid spending more time enumerating empty cells than scanning points.
-    if(!gridWorthwhile(candidates.length,radius,stamps.length))return part;
+    if(!gridWorthwhile(candidates.length,radius,stamps.length,scale))return part;
     visited.clear();let count=0;
     for(const [x,y,z] of stamps){
       // At extreme offsets incrementing a cell may stop advancing in Float64.
-      if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))+radius>=2**49)return part;
+      if(Math.max(Math.abs(x),Math.abs(y),Math.abs(z))+radius>=2**52/scale)return part;
       for(let a=cell(x-radius);a<=cell(x+radius);a++)
         for(let b=cell(y-radius);b<=cell(y+radius);b++)
           for(let c=cell(z-radius);c<=cell(z+radius);c++){
@@ -1662,7 +1665,7 @@ function surfaceDabs(p,faces,part,contact=null,islands=null,stationary=false){
       if(!j&&contact)candidates=islands?islands.groups[islands.labels[contact.vertex]]:corners;
       else if(stationary&&queries>1&&count>=2048&&gridWorthwhile(count,radius,1)){
         if(!index.grid){
-          index.grid=strokeIndex(p,part);
+          index.grid=strokeIndex(p,part,radius);
           if(part){rank=new Uint32Array(size);for(let k=0;k<count;k++)rank[part[k]]=k}
         }
         single[0]=c;candidates=index.grid(single,radius);gridded=true;

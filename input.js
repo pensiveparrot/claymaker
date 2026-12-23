@@ -1,5 +1,5 @@
 'use strict';
-const inputOptions=['pressureMode','pressureMin','pressureMax','spacing','touchNav','leftHand','largeUI','contrastUI','hotkeys'];
+const inputOptions=['pressureMode','pressureMin','pressureMax','keyStep','spacing','touchNav','leftHand','largeUI','contrastUI','hotkeys'];
 const settingsKey='ClayMaker:input:'+location.pathname;
 function applyInputOptions(save){
   for(const id of ['leftHand','largeUI','contrastUI'])document.body.classList.toggle(id,$(id).checked);
@@ -10,6 +10,10 @@ function applyInputOptions(save){
     field.setAttribute('aria-valuetext',field.value+'% of pen force');
     field.style.setProperty('--progress',(field.value-field.min)/(field.max-field.min)*100+'%');
   }
+  const step=$('keyStep');
+  $('keyStepText').value=step.value+' px';
+  step.setAttribute('aria-valuetext',step.value+(step.value==='1'?' pixel':' pixels'));
+  step.style.setProperty('--progress',(step.value-1)/39*100+'%');
   $('spacingText').value=$('spacing').value+'% of radius';
   $('spacing').setAttribute('aria-valuetext',$('spacingText').value);
   $('spacing').style.setProperty('--progress',($('spacing').value-5)/55*100+'%');
@@ -166,7 +170,7 @@ canvas.onblur=()=>{
 };
 function canvasKey(e){
   if(drag&&drag.id!==-1)return false;
-  const step=e.altKey?1:10;
+  const step=e.altKey?1:Number($('keyStep').value);
   const dir={ArrowRight:[1,0],ArrowLeft:[-1,0],ArrowDown:[0,1],ArrowUp:[0,-1]}[e.key];
   if(dir){
     aim??=[canvas.clientWidth/2,canvas.clientHeight/2];
