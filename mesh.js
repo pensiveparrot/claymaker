@@ -884,6 +884,12 @@ function validateRig(rig,count){
   if(last!==count)fail();
   return rig;
 }
+// How each connected part answers light. Kept beside names and locks.
+const PART_FINISHES=['Matte','Skin','Hair','Cloth','Metal','Lacquer','Glow','Glass'];
+function validateFinishes(list,parts){
+  if(!Array.isArray(list)||list.length!==parts||!list.every(f=>PART_FINISHES.includes(f)))throw Error('Invalid part finishes');
+  return list;
+}
 function encode({positions,weights,paint,levels,level}) {
   const base=levels[0];
   // OBJ readers see the full sculpt. Keep project-only data in short comment
@@ -891,7 +897,7 @@ function encode({positions,weights,paint,levels,level}) {
   const metadata=JSON.stringify({version:2,level,depth:levels.length,baseCount:base.count,
     splits:levels.some(l=>l.splitParts)?levels.slice(1).map(l=>l.splitParts??null):undefined,
     colors:paint.some(Boolean)?Array.from(paint):undefined,
-    source:base.source,rig:base.rig,layers:base.layers,partNames:base.partNames,locks:base.locks,mask:Array.from(weights),faces:Array.from(base.faces)})
+    source:base.source,rig:base.rig,layers:base.layers,partNames:base.partNames,finishes:base.finishes,locks:base.locks,mask:Array.from(weights),faces:Array.from(base.faces)})
     // Keep UTF-16 surrogate pairs out of the fixed-width chunk boundaries.
     .replace(/[\ud800-\udfff]/g,c=>'\\u'+c.charCodeAt(0).toString(16));
   const lines=['# Claymaker 3',obj({p:positions,faces:levels.at(-1).faces,levels})];
@@ -931,6 +937,7 @@ function decode(text) {
       names.some(s=>typeof s!=='string'||s.length>48||/[\x00-\x1f]/.test(s)))throw Error('Invalid part names');
     data.levels[0].partNames=names;
   }
+  if(meta.finishes!==undefined)data.levels[0].finishes=validateFinishes(meta.finishes,meshIslands(data).groups.length);
   const expected=data.levels.at(-1).faces;
   if(expected.length!==faceCount*3)throw Error('OBJ topology does not match subdivision data');
   let pos=0;

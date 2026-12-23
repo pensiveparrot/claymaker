@@ -49,6 +49,17 @@ with tempfile.TemporaryDirectory() as folder:
                         dict(primitives=[dict(seed,detail=3)]*16),dict(transforms=[dict(part=999,move=[1,0,0])])]:
                 call('clay_build',fail=True,**bad)
             assert not list(root.glob('job-*'))
+            emblem=dict(part=1,brush='Stamp',pattern='Rake',radius=.35,strength=.5,path=[[0,0,.25]])
+            for invalid in [dict(angle=181),dict(pattern='Custom'),dict(pattern=None),dict(falloff='Soft'),dict(target='Paint'),dict(target='Mask',rgb=[1,2,3]),dict(path=emblem['path']*2),dict(brush='Move',delta=[0,0,1])]:
+                call('clay_build',fail=True,primitives=[seed],strokes=[dict(emblem,**invalid)])
+            block=[dict(seed,detail=3)]
+            seal,_=call('clay_build',primitives=block,strokes=[emblem],recordLayer='Seal')
+            assert seal['effects'][0]>0 and seal['layers'][0]['points']==seal['effects'][0]
+            spun,_=call('clay_build',primitives=block,strokes=[dict(emblem,angle=90)])
+            assert (root/spun['files']['image']).read_bytes()!=(root/seal['files']['image']).read_bytes()
+            tinted,_=call('clay_build',primitives=block,strokes=[dict(emblem,target='Paint',rgb=[215,150,20]),dict(emblem,target='Mask')])
+            assert min(tinted['effects'])>0
+            print('Stamp on box: relief, paint and mask effects',seal['effects']+tinted['effects'])
             spheres=[dict(shape='Sphere',size=[1,1,1],detail=3,center=[i*2,0,0]) for i in range(11)]
             ceiling,_=call('clay_build',primitives=spheres)
             assert (ceiling['vertices'],ceiling['triangles'])==(180246,360448)
@@ -127,6 +138,15 @@ with tempfile.TemporaryDirectory() as folder:
             for field in ['project','glb']:
                 readback,_=call('clay_inspect',source=sheet['files'][field])
                 assert readback['joints']==sheet['joints'] and readback['layers']==sheet['layers']
+            blossom=json.loads(subprocess.check_output([sys.executable,server.with_name('blossom.py')]))
+            portrait,_=call('clay_build',**blossom)
+            assert portrait['vertices']==74380 and portrait['triangles']==147444 and len(portrait['joints'])==28
+            assert portrait['effects']==[148,141,9] and portrait['layers'][-1]==dict(name='Petal relief',amount=1,points=148)
+            assert (root/portrait['files']['project']).read_bytes()==(server.parents[1]/'blossom.clay.obj').read_bytes()
+            for field in ['glb','project']:
+                check,_=call('clay_inspect',source=portrait['files'][field])
+                assert check['joints']==portrait['joints'] and check['layers']==portrait['layers'][:5 if field=='project' else 4]
+            print('Blossom: relief, petals and center',portrait['effects'],'copied bytes',portrait['strokeBytes'])
             print('Filigree:',sheet['vertices'],'points,',sheet['triangles'],'triangles,',sheet['parts'],'parts; 6 tiles / 4 poses, duplicate frame picks match')
             quick_info,_=call('clay_inspect',bow=True)
             assert quick_info['joints']==bow['joints']

@@ -99,8 +99,10 @@ function packBytes(data){
   for(let i=0;i<bytes.length;i+=8192)s+=String.fromCharCode(...bytes.subarray(i,i+8192));
   return btoa(s);
 }
-function applyStroke(model,{part,brush,strength,radius,path,pressure,rgb,delta,core=0,connected=false,edgeDistance=false,height=.15,pinBorder=false,falloff='Classic'},scratch){
+function applyStroke(model,{part,brush,strength,radius,path,pressure,rgb,delta,core=0,connected=false,edgeDistance=false,height=.15,pinBorder=false,falloff='Classic',pattern,target='Relief',angle=0,projection='Front'},scratch){
   const curve={Soft:2,Classic:1,Firm:.5}[falloff];
+  const stamp=brush==='Stamp';
+  if(stamp)brush=target;
   const id=part-1,paint=brush==='Paint',mask=brush==='Mask';
   if(!mask&&model.levels[0].locks?.[id])throw Error(`Part ${part} is locked`);
   const patch=islandPatch(model,id),ids=paint?meshIslands(model).groups[id]:patch.vertices;
@@ -110,7 +112,8 @@ function applyStroke(model,{part,brush,strength,radius,path,pressure,rgb,delta,c
   if(brush==='Move')state.ids=connected?
     connectedMove(model.p,path[0],radius,group,ids,state,model.faces):
     moveSelection(model.p,path[0],radius,group,ids,state);
-  const affected=state.ids??ids;
+  const alpha=stamp?alphaSampler(stampPatterns.get(pattern),angle*Math.PI/180,radius,viewMatrix(...sheetAngles[projection]),group):null;
+  const affected=stamp?moveSelection(paint?model.positions:model.p,path[0],radius,group,ids):state.ids??ids;
   const channel=paint?'paint':mask?'weights':'positions',src=model[channel];
   const old=scratch[channel]??=new src.constructor(src.length);
   const width=paint?4:mask?1:3,steady=brush==='Standard'||brush==='Clay';
@@ -120,7 +123,7 @@ function applyStroke(model,{part,brush,strength,radius,path,pressure,rgb,delta,c
   }else{old.set(src);scratch.bytes+=src.byteLength}
   const before=state.before=atLevel({...model,[channel]:old},model.level);
   const frozen=steady||brush==='Layer';
-  if(paint||frozen){
+  if((paint&&!stamp)||frozen){
     const coverage=scratch.coverage??=new Float32Array(model.weights.length);
     for(const v of ids)coverage[v]=0;
     if(paint)state.coverage=coverage;
@@ -134,7 +137,7 @@ function applyStroke(model,{part,brush,strength,radius,path,pressure,rgb,delta,c
   if(needsNormals)scratch.normal??=new Float32Array(model.p.length);
   // Dab centers are explicit samples in the rest mesh, not screen pixels.
   const points=paint?model.positions:before.p;
-  const index=connected&&brush!=='Move'?
+  const index=stamp?()=>affected:connected&&brush!=='Move'?
     surfaceDabs(paint?model.positions:frozen?before.p:model.p,paint?model.levels.at(-1).faces:model.faces,ids,null,null,paint||frozen||brush==='Mask'):
     (paint||mask||frozen)&&path.length>1&&gridWorthwhile(ids.length,radius,1)?strokeIndex(points,ids,radius):()=>ids;
   let first=true;
@@ -145,8 +148,8 @@ function applyStroke(model,{part,brush,strength,radius,path,pressure,rgb,delta,c
     // plane brushes must see deformation from the preceding center.
     if(needsNormals&&(first||!frozen))normals(model,scratch.normal,patch);
     first=false;
-    if(paint)paintDab(model,rgb,force,center,radius,group,curve,null,index,state);
-    else dab(model,scratch.normal,brush,center,radius,force,group,delta,curve,null,null,index,state);
+    if(paint)paintDab(model,rgb,force,center,radius,group,curve,alpha,index,stamp?null:state);
+    else dab(model,scratch.normal,brush,center,radius,force,group,delta,curve,alpha,null,index,state);
   }
   if(!paint)propagate(model,before);
   const field=paint?'paint':mask?'mask':'p';

@@ -37,7 +37,11 @@ change = obj(dict(blendAlong=dict(type='array', minItems=2, maxItems=2, items=po
                   pivot=point,
                   keys=dict(type='array', maxItems=119, items=dict(type='array', minItems=2, maxItems=2, items=dict(type='number')))))
 stroke = obj(dict(part=integer(1,MAX_POINTS), delta=dict(type='array',minItems=3,maxItems=3,items=dict(type='number',minimum=-2,maximum=2)),
-                  brush=dict(enum=['Standard','Move','Clay','Layer','Pinch','Crease','Flatten','Polish','Smooth','Relax','Paint','Mask']),
+                  brush=dict(enum=['Standard','Move','Clay','Layer','Pinch','Crease','Flatten','Polish','Smooth','Relax','Paint','Mask','Stamp']),
+                  pattern=dict(enum=['Bloom','Rings','Rake','Star','Studs','Shell']),
+                  target=dict(enum=['Relief','Paint','Mask']),
+                  angle=dict(type='number',minimum=-180,maximum=180,description='Clockwise degrees in the stamp projection, default 0.'),
+                  projection=dict(enum=['Front','Right','Left','Back','Top','Bottom','Isometric']),
                   pinBorder=dict(type='boolean',description='Move, Smooth or Relax only: hold vertices on open or non-manifold edges.'),
                   falloff=dict(enum=['Soft','Classic','Firm'],description='Radial brush profile. Default Classic.'),
                   edgeDistance=dict(type='boolean',description='Connected Move only: use shortest edge paths for radius and falloff.'),
@@ -196,7 +200,12 @@ def execute(config, tool, args):
             raise ValueError('Smooth and Relax need nonnegative strength')
         if 'height' in s and s['brush'] != 'Layer':
             raise ValueError('Height applies to Layer only')
-        if (s['brush'] == 'Paint') != ('rgb' in s):
+        if s['brush']=='Stamp':
+            if 'pattern' not in s or len(s['path'])!=1 or 'falloff' in s or 'connected' in s:
+                raise ValueError('Stamp requires one center and a pattern, without falloff or connected')
+        elif any(k in s for k in ('pattern','angle','projection','target')):
+            raise ValueError('Pattern, angle, projection and target apply to Stamp only')
+        if (s.get('target',s['brush']) == 'Paint') != ('rgb' in s):
             raise ValueError('Supply rgb for Paint only')
     if 'focusPart' in args and 'focusJoint' in args:
         raise ValueError('Choose focusPart or focusJoint')

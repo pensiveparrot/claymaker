@@ -1,0 +1,88 @@
+<!doctype html><meta charset="utf-8"><title>Running</title>
+<script src="../mesh.js"></script><script src="../model.js"></script>
+<script>
+'use strict';
+// Geometry kernel: every builder must return a closed, outward, finite surface.
+let checks=0;
+function check(ok,label){if(!ok)throw Error(label);checks++}
+// Each directed edge must be matched once by its reverse: closed and consistently wound.
+function closed({faces}){
+  const open=new Set();
+  for(let i=0;i<faces.length;i++){
+    const a=faces[i],b=faces[i%3===2?i-2:i+1];
+    if(open.has(a+':'+b))return false;
+    if(!open.delete(b+':'+a))open.add(a+':'+b);
+  }
+  return !open.size;
+}
+function volume({p,faces}){
+  let v=0;
+  for(let i=0;i<faces.length;i+=3){
+    const a=3*faces[i],b=3*faces[i+1],c=3*faces[i+2];
+    v+=p[a]*(p[b+1]*p[c+2]-p[b+2]*p[c+1])+p[a+1]*(p[b+2]*p[c]-p[b]*p[c+2])+p[a+2]*(p[b]*p[c+1]-p[b+1]*p[c]);
+  }
+  return v/6;
+}
+const meshParts=m=>meshIslands(singleLevel(m.p,new Float32Array(m.p.length/3),m.faces)).groups.length;
+const near=(a,b,e)=>Math.abs(a-b)<=e;
+const finite=m=>m.p.every(Number.isFinite)&&m.faces.every(i=>Number.isInteger(i)&&i>=0&&i<m.p.length/3);
+try{
+  // Implicit bodies.
+  const ball=skin([{shape:'ellipsoid',at:[0,0,0],size:[.5,.5,.5]}],{cell:.05});
+  check(finite(ball)&&closed(ball),'ball closed');
+  check(near(volume(ball),4/3*Math.PI*.125,.006),'ball volume '+volume(ball));
+  let worst=0;for(let i=0;i<ball.p.length;i+=3)worst=Math.max(worst,Math.abs(Math.hypot(ball.p[i],ball.p[i+1],ball.p[i+2])-.5));
+  check(worst<1e-4,'vertices sit on the true surface, not the grid '+worst);
+  const limb=[{shape:'cone',from:[-.5,0,0],to:[.5,0,0],r1:.2,r2:.1}];
+  const cone=skin(limb,{cell:.03});
+  check(closed(cone)&&volume(cone)>0,'round cone');
+  const pair=[{shape:'ellipsoid',at:[-.3,0,0],size:[.3,.3,.3]},{shape:'ellipsoid',at:[.3,0,0],size:[.3,.3,.3],blend:.2}];
+  const fused=skin(pair,{cell:.03});
+  check(closed(fused)&&meshParts(fused)===1,'touching shapes fuse into one part');
+  const apart=skin([pair[0],{...pair[1],at:[1,0,0],blend:.02}],{cell:.03});
+  check(meshParts(apart)===2,'distant shapes stay separate');
+  const bowl=skin([pair[0],{shape:'ellipsoid',at:[-.3,.3,0],size:[.22,.22,.22],op:'cut',blend:.02}],{cell:.02});
+  check(closed(bowl)&&volume(bowl)<volume(skin([pair[0]],{cell:.02}))-.01,'cut removes clay');
+  check(fused.field(0,0,0)<0&&fused.field(2,0,0)>0,'field is negative inside');
+  const on=fused.project([0,1,0]);check(near(fused.field(...on),0,1e-5),'project lands on surface');
+  const bent=skin([{shape:'limb',path:[[0,0,0,.12],[0,.5,.1,.09],[0,1,0,.06]]}],{cell:.02});
+  check(closed(bent)&&meshParts(bent)===1&&volume(bent)>0,'limb');
+  const fat=[...Array(40)].map((_,i)=>{const y=i/39;return -bent.field(0,y,.1*4*y*(1-y))}); // depth at the spine is the radius
+  check(fat.every((r,i)=>!i||r<=fat[i-1]+.004),'limb radius never swells between control points');
+  // Halving the cell should cost about 4x the vertices (surface), not 8x (volume).
+  const coarse=skin(pair,{cell:.04}),fine=skin(pair,{cell:.02});
+  const growth=fine.p.length/coarse.p.length;check(growth>3.4&&growth<4.6,'surface-order growth '+growth.toFixed(2));
+  for(const bad of [[],[{shape:'cube'}],[{shape:'ellipsoid',at:[0,0,0],size:[0,1,1]}],[{shape:'limb',path:[[0,0,0,1]]}]]){
+    let threw=false;try{skin(bad,{cell:.05})}catch{threw=true}check(threw,'bad body rejected');
+  }
+  // Lofts.
+  const rod=tube([[0,0,0,.1],[0,1,0,.1],[0,2,0,.1]],{sides:24,steps:20});
+  check(closed(rod)&&volume(rod)>0&&finite(rod),'tube');
+  const lockMesh=lock([[0,0,0,.02,.02],[0,.5,.1,.2,.05],[0,1,.4,.0,.0]],{sides:12,steps:16,out:()=>[0,0,1]});
+  check(closed(lockMesh)&&volume(lockMesh)>0,'hair lock');
+  const sheetMesh=cloth((u,v)=>[u-.5,v-.5,.1*Math.sin(3*u)],12,14,.02);
+  check(closed(sheetMesh)&&volume(sheetMesh)>0&&near(volume(sheetMesh),.02,.003),'cloth sheet has thickness');
+  check(sheetMesh.uv.length===sheetMesh.p.length/3*2,'sheet keeps uv for painting');
+  const cup=lathe([[0,0],[.3,0],[.3,.5],[0,.5]],[0,0,0],[0,1,0],32);
+  check(closed(cup)&&near(volume(cup),Math.PI*.09*.5,.003),'lathe cylinder volume '+volume(cup));
+  const plateMesh=plate([[0,0],[1,0],[1,1],[.5,.4],[0,1]],.1,{bevel:.02});
+  check(closed(plateMesh)&&volume(plateMesh)>0,'concave plate');
+  const box=plate([[0,0],[1,0],[1,1],[0,1]],1),soft=crisp(box);
+  check(closed(soft)&&volume(soft)>.8&&volume(soft)<1,'crisp keeps a box closed '+volume(soft));
+  // Splines pass through every control point.
+  const s=spline([[0,0],[1,2],[3,1],[4,4]],30);
+  for(const q of [[0,0],[1,2],[3,1],[4,4]])check(s.some(r=>Math.hypot(r[0]-q[0],r[1]-q[1])<1e-9),'spline through '+q);
+  // Assembly: parts, colours, finishes and parent-blended joints.
+  const kit=assembly();
+  const base=kit.joint('Base',-1,[0,0,0]),tip=kit.joint('Tip',base,[0,1,0]);
+  kit.add(rod,{name:'Rod',color:[200,40,40],finish:'Lacquer',bind:p=>[tip,1-Math.min(1,Math.max(0,p[1]))]});
+  kit.add(ball,{name:'Ball',color:p=>p[1]>0?[255,255,255]:[0,0,0],finish:'Metal',bind:base});
+  const model=kit.build('Kit');
+  check(meshIslands(model).groups.length===2,'two parts');
+  check(model.levels[0].rig.runs.at(-1)[0]===model.weights.length,'every point bound');
+  validateRig(model.levels[0].rig,model.weights.length);
+  check(model.levels[0].partNames.join()==='Rod,Ball'&&model.levels[0].finishes.join()==='Lacquer,Metal','names and finishes follow parts');
+  check(encode(decode(encode(model)))===encode(model),'assembly survives a project round trip');
+  document.documentElement.dataset.model=checks+' checks';document.title='PASS';
+}catch(e){document.title='FAIL: '+e.message+' '+(e.stack||'').split('\n')[1]}
+</script>

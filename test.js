@@ -307,6 +307,18 @@ try {
     const previewFn=previewStamp;let repeats=0;
     try{previewStamp=(...args)=>{repeats++;previewFn(...args)};canvas.onpointermove(endStamp)}finally{previewStamp=previewFn}
     check(!repeats,'unchanged Stamp avoids redundant preview');
+    check(!!$('stampAngle'),'accessible stamp rotation');
+    const footprint=drag.stampIds;
+    $('stampAngle').value=17;sliders($('stampAngle'));canvas.onpointermove(endStamp);
+    check(encode(mesh)!==imprint&&$('stampAngle').getAttribute('aria-valuetext')==='17°','stationary angle update '+target.textContent);
+    check(footprint&&footprint===drag.stampIds&&footprint.length<mesh.mask.length,'reuse bounded stamp footprint');
+    $('stampAngle').value=0;sliders($('stampAngle'));canvas.onpointermove(endStamp);
+    check(encode(mesh)===imprint,'rotation restores original stamp exactly');
+    canvas.onpointermove({...endStamp,clientX:startStamp.clientX+10,clientY:startStamp.clientY});const small=encode(mesh);
+    canvas.onpointercancel({...startStamp,type:'pointercancel'});canvas.onpointerdown(startStamp);
+    canvas.onpointermove({...endStamp,clientX:startStamp.clientX+10,clientY:startStamp.clientY});
+    check(encode(mesh)===small,'shrinking restores outer footprint '+target.textContent);
+    canvas.onpointermove(endStamp);
     const imprintWidth=$('ring').style.width;sliders();canvas.onpointermove(endStamp);
     check($('ring').style.width===imprintWidth,'cached Stamp preserves actual footprint after slider refresh');
     if(drag.tool==='Paint'){
@@ -324,6 +336,11 @@ try {
     check(encode(mesh)===previewed,'quick release matches stamp preview '+target.textContent);$('undo').click();
   }
   $('stampModes').firstElementChild.click();
+  canvas.focus();aim=[x,y];keyPress('Enter');const unturned=mesh.p.slice();keyPress('r');
+  check(+$('stampAngle').value===15&&mesh.p.some((v,i)=>v!==unturned[i]),'live Stamp rotation on keyboard');
+  canvas.dispatchEvent(new KeyboardEvent('keydown',{key:'R',shiftKey:true,bubbles:true,cancelable:true}));
+  check(+$('stampAngle').value===0&&mesh.p.every((v,i)=>v===unturned[i]),'reverse stamp rotation without buildup');
+  keyPress('Escape');check(encode(mesh)===initial,'cancel rotated Stamp');
   canvas.onpointerdown({...startStamp,altKey:true});check(hit(x,y)[2]<1,'recessed stamp');
   canvas.onpointercancel({...startStamp,type:'pointercancel'});
   check(encode(mesh)===initial,'cancel stamp');$('brushes').firstElementChild.click();

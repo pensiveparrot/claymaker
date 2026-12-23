@@ -1,79 +1,6 @@
 'use strict';
-const $=id=>document.getElementById(id), canvas=document.querySelector('canvas');
-const gl=canvas.getContext('webgl2',{antialias:true});
-if(!gl) { $('status').textContent='WebGL 2 unavailable. Enable graphics acceleration.'; throw Error('WebGL 2 required') }
-const program=gl.createProgram();
-function shader(type,source){
-  const s=gl.createShader(type);
-  gl.shaderSource(s,'#version 300 es\n'+source);gl.compileShader(s);
-  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
-  gl.attachShader(program,s);
-}
-shader(gl.VERTEX_SHADER,`
-layout(location=0) in vec3 position;
-layout(location=1) in vec3 normal;
-layout(location=2) in float mask;
-layout(location=3) in vec4 paint;
-out vec4 pigment;
-uniform mat3 rotation;
-uniform vec4 viewport;
-out vec3 N;
-out float masked;
-uniform bool showMask;
-void main(){
-  vec3 p=rotation*position;
-  gl_Position=vec4(p.xy*viewport.xy+viewport.zw,-p.z/100.0,1.0);
-  N=rotation*normal;
-  masked=showMask?mask:0.;
-  pigment=paint;
-}`);
-shader(gl.FRAGMENT_SHADER,`
-precision highp float;
-in vec3 N;
-in float masked;
-in vec4 pigment;
-uniform bool showPaint;
-uniform vec3 clay;
-uniform vec3 light;
-uniform vec2 finish;
-out vec4 color;
-void main(){
-  vec3 n=normalize(N);
-  float diffuse=max(0.,dot(n,light)*.78+.22);
-  float spec=pow(max(0.,dot(n,normalize(light+vec3(0,0,1)))),24.);
-  float rim=pow(1.-clamp(n.z,0.,1.),3.);
-  vec3 base=showPaint?pigment.rgb+clay*(1.-pigment.a):clay;
-  vec3 lit=base*(finish.x+.76*diffuse)+vec3(finish.y*spec)+vec3(.24,.28,.33)*rim;
-  color=vec4(lit*(1.-.73*masked),1.);
-}`);
-gl.linkProgram(program);
-if(!gl.getProgramParameter(program,gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(program));
-gl.useProgram(program);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);
-const uniform=name=>gl.getUniformLocation(program,name);
-const buffers=[3,3,1,4].map((size,i)=>{
-  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
-  gl.enableVertexAttribArray(i);
-  gl.vertexAttribPointer(i,size,i===3?gl.UNSIGNED_BYTE:gl.FLOAT,i===3,0,0);return b;
-});
-const triangles=gl.createBuffer(),edges=gl.createBuffer();
-let wire=false,edgeSource=null,solo=null;
-function drawWire(faces){
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,edges);
-  if(edgeSource!==faces){
-    const indices=new Uint32Array(faces.length*2);
-    for(let i=0;i<faces.length;i++){
-      indices[2*i]=faces[i];
-      indices[2*i+1]=faces[i%3===2?i-2:i+1];
-    }
-    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
-    edgeSource=faces;
-  }
-  gl.uniform1i(uniform('showPaint'),0);
-  gl.uniform3f(uniform('clay'),.1,.09,.08);
-  gl.drawElements(gl.LINES,faces.length*2,gl.UNSIGNED_INT,0);
-  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
-}
-gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
+const $=id=>document.getElementById(id);
+let solo=null;
 let mesh,n,view,rotation,scale,panX,panY,yaw=0,pitch=0,zoom=1;
 // Bits follow the vertex attribute buffer order: position, normal, mask, RGBA.
 const GEOMETRY=3,MASK=4,PAINT=8;
@@ -87,33 +14,6 @@ const regionActive=()=>brush==='Mask'&&maskShape!=='Brush'&&!preview;
 const past=[],future=[],pins=[];
 let currentEdit='Starting sphere';
 let light,finish,snapshotName=null;
-function renderModel(matrix,viewport,overlays){
-  gl.viewport(0,0,canvas.width,canvas.height);
-  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
-  if(dirty||pendingAttributes.length){
-    [mesh.p,n,preview?.highlight??mesh.mask,mesh.paint.subarray(0,mesh.mask.length*4)].forEach((data,i)=>{
-      const full=dirty&(1<<i),local=pendingAttributes[i];
-      if(!full&&!local)return;
-      const spans=i<2?pendingRanges:full?null:local.ranges();
-      gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);
-      if(spans){
-        const width=i===3?4:1;
-        for(const {start,length} of spans)gl.bufferSubData(gl.ARRAY_BUFFER,start*4,data,start*width,length*width);
-      }else gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
-    });dirty=0;pendingRanges=null;pendingAttributes.length=0;
-  }
-  gl.uniform4fv(uniform('viewport'),viewport);
-  gl.uniformMatrix3fv(uniform('rotation'),false,matrix);
-  gl.uniform1i(uniform('showMask'),overlays&&(maskVisible||!!preview?.highlight));
-  gl.uniform1i(uniform('showPaint'),1);
-  gl.uniform3fv(uniform('clay'),clay);
-  gl.uniform3fv(uniform('light'),light);
-  gl.uniform2fv(uniform('finish'),finish);
-  if(overlays&&wire){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1)}
-  const faces=solo?.faces||mesh.faces;
-  gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_INT,0);
-  if(overlays&&wire){gl.disable(gl.POLYGON_OFFSET_FILL);drawWire(faces)}
-}
 function draw(){
   if(queued) return;
   queued=true;
@@ -121,7 +21,9 @@ function draw(){
     queued=false;
     if(preview?.transform) positionAxes();
     const w=canvas.clientWidth,h=canvas.clientHeight;
-    renderModel(rotation,[2*scale/w,2*scale/h,2*panX/w,-2*panY/h],true);
+    // A saved picture waits for every Studio sample. The screen refines.
+    renderModel(rotation,[2*scale/w,2*scale/h,2*panX/w,-2*panY/h],true,snapshotName?STUDIO_SAMPLES:4);
+    if(look==='Studio'&&studioCount<STUDIO_SAMPLES)draw();
     if(!drag&&!preview)window.recovery?.capture();
     // Read the drawing buffer before WebGL discards it after compositing.
     if(snapshotName){
@@ -557,6 +459,7 @@ function openExample(make){
   $('brushes').firstElementChild.click();canvas.focus({preventScroll:true});
   notify(name+' · '+(scene.levels[0].rig?'Choose Animate to pose the figure.':'Undo to return to your sculpt.'));
 }
+$('figurineExample').onclick=()=>openExample(inkFigurine);
 $('atelierExample').onclick=()=>openExample(()=>inkDancer(true,false,true));
 $('bowExample').onclick=()=>openExample(atelierBow);
 $('turnExample').onclick=()=>openExample(atelierTurn);
@@ -805,7 +708,7 @@ $('focusMode').onclick=()=>{
   $('ring').hidden=true;
 };
 const radius=() => Number($('radius').value);
-for(const [id,name] of [['moveCore','Move core'],['layerHeight','layer height'],['radius','radius'],['power','strength'],['stabilize','stabilizer']]){
+for(const [id,name] of [['stampAngle','stamp rotation'],['moveCore','Move core'],['layerHeight','layer height'],['radius','radius'],['power','strength'],['stabilize','stabilizer']]){
   const input=$(id),row=document.createElement('div');
   row.className='fineControl';input.before(row);
   function stepButton(up){
@@ -817,7 +720,7 @@ for(const [id,name] of [['moveCore','Move core'],['layerHeight','layer height'],
   }
   row.append(stepButton(false),input,stepButton(true));
 }
-const sliderUnits={moveCore:'% of radius',layerHeight:'% of radius',power:'%',radius:' px',stabilize:' px',copies:''};
+const sliderUnits={stampAngle:'°',moveCore:'% of radius',layerHeight:'% of radius',power:'%',radius:' px',stabilize:' px',copies:''};
 function sliders(changed=null){
   for(const input of changed?[changed]:$('settings').querySelectorAll('input[type=range]')){
     const value=input.labels[0]?.querySelector('output');
@@ -831,7 +734,7 @@ function sliders(changed=null){
   if((!changed||changed.id==='radius')&&!drag?.imprint&&!drag?.fixedRadius)$('ring').style.width=$('ring').style.height=radius()*2+'px';
 }
 $('settings').oninput=e=>{
-  if(e.target.closest('.fineControl'))editStrokeField(e.target.id);
+  if(e.target.closest('.fineControl')&&e.target.id!=='stampAngle')editStrokeField(e.target.id);
   if(e.target.matches('input[type=range]'))sliders(e.target);
 };
 function hit(x,y,selection,reference=null,viewport=canvas){
@@ -1101,12 +1004,12 @@ function movePointer(e,force=strokePressure(e),viewport,historical=false){
   if(drag.tool==='Sample')return;
   if(drag.region){traceRegion(x,y);return}
   if(drag.imprint){
-    const power=$('power').value,size=radius();
-    if(x===drag.stampX&&y===drag.stampY&&force===drag.pressure&&power===drag.power&&size===drag.stampSize&&
+    const power=$('power').value,size=radius(),angle=$('stampAngle').value;
+    if(angle===drag.stampAngle&&x===drag.stampX&&y===drag.stampY&&force===drag.pressure&&power===drag.power&&size===drag.stampSize&&
        drag.stampGroup===symmetry&&drag.stampScale===scale&&drag.stampRotation===rotation&&drag.stampColor===pigment){
       $('ring').style.left=drag.x+'px';$('ring').style.top=drag.y+'px';return;
     }
-    drag.stampRotation=rotation;drag.stampColor=pigment;
+    drag.stampAngle=angle;drag.stampRotation=rotation;drag.stampColor=pigment;
     drag.stampX=x;drag.stampY=y;drag.power=power;drag.stampSize=size;drag.stampGroup=symmetry;drag.stampScale=scale;
     drag.pressure=force;drag.lastX=e.clientX;drag.lastY=e.clientY;
     previewStamp(force,x,y);return;
@@ -1251,7 +1154,7 @@ function zoomAt(factor,x=0,y=0){
 }
 function brushDetail(){return brush==='Move'?'moveCore':brush==='Layer'?'layerHeight':''}
 function announceBrushField(slider,deferred=false){
-  const name={moveCore:'Core',layerHeight:'Height',radius:'Radius',power:'Strength',stabilize:'Stabilizer'}[slider.id];
+  const name={stampAngle:'Rotation',moveCore:'Core',layerHeight:'Height',radius:'Radius',power:'Strength',stabilize:'Stabilizer'}[slider.id];
   $('status').textContent=`${brush} · ${name} ${slider.getAttribute('aria-valuetext')}${deferred?' · next stroke':''}`;
 }
 let wheelField='',wheelRemainder=0,wheelTime=0;
@@ -1429,6 +1332,15 @@ window.onkeydown=e=>{
   }
   const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',b:'layerBrush',i:'islandShape',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
+  if(key==='r'&&e.target===canvas&&brush==='Stamp'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
+    e.preventDefault();
+    if(drag&&(!drag.imprint||drag.id!==-1))return;
+    const slider=$('stampAngle'),angle=Number(slider.value)+(e.shiftKey?-15:15);
+    slider.value=angle>180?angle-360:angle< -180?angle+360:angle;
+    sliders(slider);
+    if(drag)canvas.onpointermove(keyPointer(e,'pointermove'));
+    announceBrushField(slider);return;
+  }
   if((key==='r'||key==='q'&&!e.shiftKey)&&e.target===canvas&&brush==='Move'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
     e.preventDefault();
     if(e.repeat||drag&&(drag.id!==-1||drag.tool!=='Move'))return;

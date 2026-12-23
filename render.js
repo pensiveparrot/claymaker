@@ -1,0 +1,517 @@
+'use strict';
+// Every look draws the same vertex streams from one WebGL 2 context:
+//   Clay    fast shaded sculpting surface, one pass
+//   Anime   two flat tones, tinted outlines and a hard cast shadow
+//   Studio  soft light, reflections and occlusion, refined while the view rests
+const canvas=document.querySelector('canvas');
+const gl=canvas.getContext('webgl2',{antialias:true});
+if(!gl){
+  document.getElementById('status').textContent='WebGL 2 unavailable. Enable graphics acceleration.';
+  throw Error('WebGL 2 required');
+}
+const LOOKS=['Clay','Anime','Studio'];
+let look='Clay';
+// Uniform locations are looked up once per program, not once per frame.
+function makeProgram(vertex,fragment){
+  const program=gl.createProgram();
+  for(const [type,source] of [[gl.VERTEX_SHADER,vertex],[gl.FRAGMENT_SHADER,fragment]]){
+    const s=gl.createShader(type);
+    gl.shaderSource(s,'#version 300 es\n'+source);gl.compileShader(s);
+    if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));
+    gl.attachShader(program,s);
+  }
+  gl.linkProgram(program);
+  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program));
+  const places=new Map();
+  return {program,at(name){
+    if(!places.has(name))places.set(name,gl.getUniformLocation(program,name));
+    return places.get(name);
+  }};
+}
+const vertexInputs=`
+precision highp float;precision highp int;
+layout(location=0) in vec3 position;
+layout(location=1) in vec3 normal;
+layout(location=2) in float mask;
+layout(location=3) in vec4 paint;
+layout(location=4) in uint kind;
+uniform mat3 rotation;
+uniform vec4 viewport;
+uniform bool showMask;
+`;
+const clayProgram=makeProgram(vertexInputs+`
+out vec4 pigment;
+out vec3 N;
+out float masked;
+void main(){
+  vec3 p=rotation*position;
+  gl_Position=vec4(p.xy*viewport.xy+viewport.zw,-p.z/100.0,1.0);
+  N=rotation*normal;
+  masked=showMask?mask:0.;
+  pigment=paint;
+}`,`
+precision highp float;
+in vec3 N;
+in float masked;
+in vec4 pigment;
+uniform bool showPaint;
+uniform vec3 clay;
+uniform vec3 light;
+uniform vec2 finish;
+out vec4 color;
+void main(){
+  vec3 n=normalize(N);
+  float diffuse=max(0.,dot(n,light)*.78+.22);
+  float spec=pow(max(0.,dot(n,normalize(light+vec3(0,0,1)))),24.);
+  float rim=pow(1.-clamp(n.z,0.,1.),3.);
+  vec3 base=showPaint?pigment.rgb+clay*(1.-pigment.a):clay;
+  vec3 lit=base*(finish.x+.76*diffuse)+vec3(finish.y*spec)+vec3(.24,.28,.33)*rim;
+  color=vec4(lit*(1.-.73*masked),1.);
+}`);
+// Lit looks share one vertex stage and one shadow lookup.
+const litVertex=vertexInputs+`
+out vec4 pigment;
+out vec3 N;
+out vec3 P;
+out float masked;
+flat out uint K;
+uniform vec2 jitter;
+void main(){
+  P=rotation*position;
+  gl_Position=vec4(P.xy*viewport.xy+viewport.zw+jitter,-P.z/100.0,1.0);
+  N=rotation*normal;K=kind;
+  masked=showMask?mask:0.;
+  pigment=paint;
+}`;
+const litInputs=`
+precision highp float;precision highp int;precision highp sampler2DShadow;
+in vec3 N;
+in vec3 P;
+in float masked;
+in vec4 pigment;
+flat in uint K;
+uniform vec3 clay;
+uniform vec3 light;
+uniform vec2 finish;
+uniform int layer;
+uniform sampler2DShadow shade;
+uniform mat3 lamp;
+uniform vec4 lampFit;
+out vec4 color;
+// Offset along the normal instead of biasing depth: thin hair keeps contact.
+float lightAt(sampler2DShadow map,mat3 basis,vec4 fit,vec3 p,float spread){
+  vec3 q=(basis*p-fit.xyz)*fit.w*.5+.5;
+  float texel=1./float(textureSize(map,0).x),sum=0.;
+  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)sum+=texture(map,vec3(q.xy+vec2(i,j)*texel*spread,1.-q.z));
+  return sum/9.;
+}
+`;
+const lazyPrograms={
+  // Expanded back faces. The line takes a darker shade of its own surface.
+  outline:()=>makeProgram(vertexInputs+`
+out vec4 pigment;
+flat out uint K;
+uniform vec2 stroke;
+void main(){
+  vec3 p=rotation*position,m=rotation*normal;
+  gl_Position=vec4(p.xy*viewport.xy+viewport.zw,-p.z/100.0+.00001,1.0);
+  gl_Position.xy+=normalize(m.xy+vec2(1e-5,0))*stroke*(kind==4u||kind==5u?.8:1.);
+  pigment=paint;K=kind;
+}`,`
+precision highp float;precision highp int;
+in vec4 pigment;
+flat in uint K;
+uniform vec3 clay;
+out vec4 color;
+void main(){
+  if(K>=6u)discard;
+  vec3 base=pigment.rgb+clay*(1.-pigment.a);
+  color=vec4(K==1u?base*vec3(.58,.30,.27):K==4u?base*vec3(.42,.27,.16):base*.30+vec3(.02,.012,.03),1.);
+}`),
+  anime:()=>makeProgram(litVertex,litInputs+`
+void main(){
+  int k=int(K);
+  if((layer==1)!=(k==7))discard;
+  vec3 n=normalize(N);
+  vec3 base=pigment.rgb+clay*(1.-pigment.a);
+  float facing=clamp(n.z,0.,1.),edge=1.-facing;
+  if(k==7){
+    // Clear resin: the rim gathers colour, the middle lets the scene through.
+    float rim=smoothstep(.45,1.,edge);
+    float a=mix(.50,.86,rim);
+    vec3 c=mix(base,mix(base,vec3(.88,1.,.98),.72),max(rim*.8,smoothstep(.93,.985,dot(n,normalize(light+vec3(0,0,1))))));
+    color=vec4(c*a,a);return;
+  }
+  float day=smoothstep(.30,.62,lightAt(shade,lamp,lampFit,P+n*.006,1.3));
+  float d=dot(n,light),w=max(fwidth(d),.012),h=max(0.,dot(n,normalize(light+vec3(0,0,1))));
+  vec3 c;
+  if(k==6)c=base*mix(.90,1.,day);
+  else{
+    float soft=k==1?.10:k==3?.07:.03;
+    float lit=smoothstep(-soft-w,soft+w,d-.05)*day;
+    vec3 tint=k==1?vec3(.925,.715,.695):vec3(.63,.585,.72);
+    vec3 dark=base*tint*(.94+.1*finish.x);
+    if(k==4){
+      // Painted metal: hard bands of one reflected studio, not a gradient.
+      float r=n.y*.52+n.x*sign(light.x)*.34+n.z*.40;
+      c=mix(base*vec3(.46,.38,.34),base*vec3(.80,.73,.66),smoothstep(-w,w+.05,r-.10));
+      c=mix(c,base*1.08+.03,smoothstep(-w,w+.05,r-.40));
+      c=mix(c,min(vec3(1.),base*.55+vec3(.52,.49,.42)),smoothstep(-w,w+.04,r-.76));
+      c*=mix(.76,1.,day);
+    }else{
+      c=mix(dark*mix(.86,1.,smoothstep(-.75,-.35,d)),base,lit);
+      if(k==1){
+        // Light bleeds warm across the edge of a shadow on skin.
+        float bleed=smoothstep(-.30,-.02,d-.05)*(1.-smoothstep(.0,.20,d-.05))*day;
+        c=mix(c,base*vec3(1.,.80,.74),.42*bleed);
+      }else if(k==2){
+        // One bright ring across the hair, broken up by the locks themselves.
+        float ring=1.-smoothstep(.02,.075+w,abs(n.y*.86+n.x*light.x*.35-.50));
+        c+=(base*1.1+vec3(.10,.09,.13))*ring*facing*mix(.18,1.,lit);
+        c+=vec3(.035,.03,.05)*smoothstep(.2,1.,n.y)*lit;
+      }else if(k==3)c+=(base*.5+vec3(.045,.045,.06))*smoothstep(.62,.98,h)*lit;
+      else if(k==5){
+        c+=vec3(.80,.80,.82)*smoothstep(-w,w+.02,h-.955)*day;
+        c+=(base*.45+.06)*smoothstep(.0,.06+w,n.x*-sign(light.x)-.62)*facing;
+      }
+    }
+    // Flat tops catch no rim: only rounded, organic surfaces do.
+    float rim=(k==1||k==2||k==3||k==5?1.:.0)*smoothstep(.60,.60+.12+w,edge)*smoothstep(-.15,.4,dot(n.xy,normalize(light.xy+vec2(1e-4))));
+    c+=(base*.42+.045)*rim*mix(.35,1.,day);
+  }
+  color=vec4(c*(1.-.73*masked),1.);
+}`),
+  studio:()=>makeProgram(litVertex,litInputs+`
+uniform sampler2DShadow dome;
+uniform mat3 domeLamp;
+uniform vec4 domeFit;
+uniform vec3 up;
+// A photographed studio: warm floor, grey walls and two soft boxes.
+vec3 room(vec3 r,float rough){
+  float y=dot(r,up);
+  vec3 c=mix(vec3(.17,.135,.115),vec3(.40,.375,.36),smoothstep(-.5-rough,.2+rough,y));
+  c=mix(c,vec3(.70,.70,.72),smoothstep(.15-rough*.5,1.+rough*.3,y));
+  c+=vec3(3.1,2.95,2.75)*smoothstep(.90-rough*.6,.95+rough*.08,dot(r,light))*(1.-.72*rough);
+  c+=vec3(.95,1.05,1.25)*smoothstep(.84-rough*.6,.92+rough*.1,dot(r,normalize(vec3(-sign(light.x)*.94,.12,.12))))*(1.-.72*rough);
+  return c;
+}
+void main(){
+  int k=int(K);
+  if((layer==1)!=(k==7))discard;
+  vec3 n=normalize(N),base=pow(pigment.rgb+clay*(1.-pigment.a),vec3(2.2));
+  if(k==1)base*=vec3(.97,.86,.80);
+  if(k==4)base=mix(base,vec3(dot(base,vec3(.34))),.14)*1.12;
+  float rough=k==1?.50:k==2?.36:k==3?.66:k==4?.34:k==5?.13:k==6?.22:k==7?.10:.60;
+  float metal=k==4?1.:0.,facing=clamp(n.z,0.,1.);
+  vec3 f0=mix(vec3(k==5?.055:.04),base,metal),r=reflect(vec3(0,0,-1),n);
+  vec3 fresnel=f0+(max(vec3(1.-rough),f0)-f0)*pow(1.-facing,5.);
+  // domeLamp's third row is the direction toward this sky sample.
+  vec3 sky=vec3(domeLamp[0][2],domeLamp[1][2],domeLamp[2][2]);
+  float open=lightAt(dome,domeLamp,domeFit,P+n*.008,1.5),key=lightAt(shade,lamp,lampFit,P+n*.006,1.5);
+  float d=dot(n,light);
+  vec3 wrap=k==1?vec3(.32,.13,.09):vec3(0.);
+  vec3 sun=max(vec3(0.),(d+wrap)/(1.+wrap))*mix(key,1.,k==1?.08:0.)*vec3(1.86,1.74,1.60);
+  vec3 fill=vec3(.70,.70,.74)*open*2.*max(0.,dot(n,sky))*(.55+.45*dot(sky,up));
+  fill+=vec3(.20,.165,.14)*(.6-.4*dot(n,up));
+  vec3 c=base*(1.-metal)*(sun*.82+fill*(.55+finish.x));
+  if(k==1)c+=base*vec3(.10,.03,.02)*pow(1.-facing,2.);
+  if(k==6)c=c*.55+base*.62;
+  vec3 h=normalize(light+vec3(0,0,1));float a=rough*rough,t=dot(n,h);
+  float lobe=a*a/(3.1416*pow(t*t*(a*a-1.)+1.,2.))*.25;
+  c+=min(lobe,6.)*fresnel*max(d,0.)*key*2.2*(.4+finish.y*3.);
+  c+=room(r,rough)*fresnel*mix(open,1.,.25);
+  if(k==2)c+=vec3(.055,.05,.06)*pow(clamp(1.-abs(n.y-.5)*3.,0.,1.),2.)*open;
+  float alpha=k==7?mix(.60,.95,pow(1.-facing,1.6)):1.;
+  if(k==7)c=base*(.62+.5*open)+room(r,rough)*fresnel*1.2;
+  color=vec4(c*(1.-.73*masked)*alpha,alpha);
+}`),
+  depth:()=>makeProgram(vertexInputs+`
+uniform mat3 lamp;
+uniform vec4 lampFit;
+flat out uint K;
+void main(){
+  vec3 q=(lamp*(rotation*position)-lampFit.xyz)*lampFit.w;
+  gl_Position=vec4(q.xy,-q.z,1.);K=kind;
+}`,`
+precision highp float;precision highp int;
+flat in uint K;
+void main(){if(K==7u)discard;}`),
+  // An invisible floor under the model that only receives shadow.
+  floor:()=>makeProgram(`
+precision highp float;
+uniform mat3 rotation;
+uniform vec4 viewport;
+uniform vec4 ground;
+uniform vec2 jitter;
+out vec3 P;
+out vec2 spot;
+void main(){
+  vec2 q=vec2(gl_VertexID&1,gl_VertexID>>1)*2.-1.;spot=q;
+  P=rotation*vec3(ground.x+q.x*ground.w,ground.y,ground.z-q.y*ground.w);
+  gl_Position=vec4(P.xy*viewport.xy+viewport.zw+jitter,-P.z/100.,1.);
+}`,`
+precision highp float;precision highp sampler2DShadow;
+in vec3 P;
+in vec2 spot;
+uniform sampler2DShadow shade,dome;
+uniform mat3 lamp,domeLamp;
+uniform vec4 lampFit,domeFit;
+uniform vec4 tone;
+out vec4 color;
+float lightAt(sampler2DShadow map,mat3 basis,vec4 fit){
+  vec3 q=(basis*P-fit.xyz)*fit.w*.5+.5;float s=0.;
+  if(any(lessThan(q.xy,vec2(0.)))||any(greaterThan(q.xy,vec2(1.))))return 1.;
+  float texel=1.5/float(textureSize(map,0).x);
+  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)s+=texture(map,vec3(q.xy+vec2(i,j)*texel,1.-q.z));
+  return s/9.;
+}
+void main(){
+  float dark=1.-lightAt(shade,lamp,lampFit);
+  if(tone.w>0.)dark=mix(dark,1.-lightAt(dome,domeLamp,domeFit),tone.w);
+  else dark=smoothstep(.35,.65,dark);
+  float a=dark*tone.x*(1.-smoothstep(.55,1.,length(spot)));
+  color=vec4(vec3(.055,.05,.10)*a*(tone.w>0.?.2:1.),a);
+}`),
+  // Average the samples, then develop them like film.
+  develop:()=>makeProgram(`
+void main(){gl_Position=vec4(vec2((gl_VertexID<<1)&2,gl_VertexID&2)*2.-1.,0.,1.);}`,`
+precision highp float;
+uniform sampler2D frame;
+uniform vec2 tone;
+out vec4 color;
+void main(){
+  vec4 c=texelFetch(frame,ivec2(gl_FragCoord.xy),0)*tone.x;
+  if(tone.y>0.){color=c;return;}
+  vec3 x=c.rgb/max(c.a,1e-4)*.92;
+  x=(x*(2.51*x+.03))/(x*(2.43*x+.59)+.14);
+  color=vec4(pow(clamp(x,0.,1.),vec3(1./2.2))*c.a,c.a);
+}`)
+};
+const programs={};
+const programFor=name=>programs[name]??=lazyPrograms[name]();
+gl.useProgram(clayProgram.program);gl.enable(gl.DEPTH_TEST);gl.enable(gl.CULL_FACE);
+const uniform=name=>clayProgram.at(name);
+const buffers=[3,3,1,4].map((size,i)=>{
+  const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);
+  gl.enableVertexAttribArray(i);
+  gl.vertexAttribPointer(i,size,i===3?gl.UNSIGNED_BYTE:gl.FLOAT,i===3,0,0);return b;
+});
+const triangles=gl.createBuffer(),edges=gl.createBuffer(),finishBuffer=gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER,finishBuffer);gl.vertexAttribIPointer(4,1,gl.UNSIGNED_BYTE,0,0);
+gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
+let wire=false,edgeSource=null;
+function drawWire(faces){
+  gl.useProgram(clayProgram.program);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,edges);
+  if(edgeSource!==faces){
+    const indices=new Uint32Array(faces.length*2);
+    for(let i=0;i<faces.length;i++){
+      indices[2*i]=faces[i];
+      indices[2*i+1]=faces[i%3===2?i-2:i+1];
+    }
+    gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,indices,gl.STATIC_DRAW);
+    edgeSource=faces;
+  }
+  gl.uniform1i(uniform('showPaint'),0);
+  gl.uniform3f(uniform('clay'),.1,.09,.08);
+  gl.drawElements(gl.LINES,faces.length*2,gl.UNSIGNED_INT,0);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,triangles);
+}
+// One byte per point, rebuilt only when the topology or a finish changes.
+let finishKey=[],hasGlass=false;
+function uploadFinishes(){
+  const list=mesh.levels[0].finishes,faces=mesh.levels.at(-1).faces;
+  if(finishKey[0]===list&&finishKey[1]===faces)return;
+  finishKey=[list,faces];hasGlass=!!list?.includes('Glass');
+  if(!list){gl.disableVertexAttribArray(4);gl.vertexAttribI4ui(4,0,0,0,0);return}
+  const codes=list.map(f=>PART_FINISHES.indexOf(f)),{labels}=meshIslands(mesh),data=new Uint8Array(labels.length);
+  for(let v=0;v<data.length;v++)data[v]=codes[labels[v]]??0;
+  gl.bindBuffer(gl.ARRAY_BUFFER,finishBuffer);gl.bufferData(gl.ARRAY_BUFFER,data,gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(4);
+}
+// Bounds feed the shadow camera. Scan again only after the points moved.
+let boundsKey=null,bounds=null,geometryVersion=0;
+function modelBounds(){
+  if(boundsKey===geometryVersion)return bounds;
+  const p=mesh.p,lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+  for(let i=0;i<p.length;i+=3)for(let k=0;k<3;k++){const x=p[i+k];if(x<lo[k])lo[k]=x;if(x>hi[k])hi[k]=x}
+  boundsKey=geometryVersion;
+  return bounds={lo,hi,center:lo.map((x,k)=>(x+hi[k])/2),radius:Math.max(.001,Math.hypot(...lo.map((x,k)=>hi[k]-x))/2)};
+}
+// Depth map seen from one direction in view space. Rows of the basis are the
+// lamp's right, up and toward-light axes, stored column first for GL.
+function shadowMap(size){
+  const texture=gl.createTexture(),target=gl.createFramebuffer();
+  gl.bindTexture(gl.TEXTURE_2D,texture);
+  gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,size,size);
+  for(const [name,value] of [[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL],
+    [gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,name,value);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,target);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,texture,0);
+  gl.drawBuffers([gl.NONE]);gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+  return {texture,target,size,basis:new Float32Array(9),fit:new Float32Array(4)};
+}
+const lamps3={};
+function cast(name,size,direction,matrix,faces){
+  const map=lamps3[name]??=shadowMap(size),{center:[x,y,z],radius}=modelBounds();
+  const l=Math.hypot(...direction),t=direction.map(v=>v/l);
+  const u=Math.abs(t[1])<.95?[t[2],0,-t[0]]:[1,0,0],q=u[0]*t[0]+u[1]*t[1]+u[2]*t[2];
+  for(let k=0;k<3;k++)u[k]-=q*t[k];
+  const m=Math.hypot(...u);for(let k=0;k<3;k++)u[k]/=m;
+  const v=[t[1]*u[2]-t[2]*u[1],t[2]*u[0]-t[0]*u[2],t[0]*u[1]-t[1]*u[0]];
+  map.basis.set([u[0],v[0],t[0],u[1],v[1],t[1],u[2],v[2],t[2]]);
+  const c=[0,1,2].map(k=>matrix[k]*x+matrix[k+3]*y+matrix[k+6]*z);
+  map.fit.set([u,v,t].map(a=>a[0]*c[0]+a[1]*c[1]+a[2]*c[2]));map.fit[3]=1/(radius*1.02);
+  const {program,at}=programFor('depth');
+  gl.useProgram(program);gl.bindFramebuffer(gl.FRAMEBUFFER,map.target);gl.viewport(0,0,map.size,map.size);
+  gl.clear(gl.DEPTH_BUFFER_BIT);gl.disable(gl.CULL_FACE);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,3);
+  gl.uniformMatrix3fv(at('rotation'),false,matrix);gl.uniformMatrix3fv(at('lamp'),false,map.basis);gl.uniform4fv(at('lampFit'),map.fit);
+  gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_INT,0);
+  gl.disable(gl.POLYGON_OFFSET_FILL);gl.enable(gl.CULL_FACE);
+  return map;
+}
+function bindMap({at},name,map,unit){
+  gl.activeTexture(gl.TEXTURE0+unit);gl.bindTexture(gl.TEXTURE_2D,map.texture);gl.activeTexture(gl.TEXTURE0);
+  gl.uniform1i(at(name),unit);
+  gl.uniformMatrix3fv(at(name==='dome'?'domeLamp':'lamp'),false,map.basis);
+  gl.uniform4fv(at(name==='dome'?'domeFit':'lampFit'),map.fit);
+}
+function surfaceUniforms({program,at},matrix,viewport,overlays,sun=light){
+  gl.useProgram(program);
+  gl.uniform4fv(at('viewport'),viewport);
+  gl.uniformMatrix3fv(at('rotation'),false,matrix);
+  gl.uniform1i(at('showMask'),overlays&&(maskVisible||!!preview?.highlight));
+  gl.uniform3fv(at('clay'),clay);
+  gl.uniform3fv(at('light'),sun);
+  gl.uniform2fv(at('finish'),finish);
+}
+// Translucent parts go last: back walls, then front walls, without hiding
+// each other from the depth buffer.
+function drawLit(kit,faces){
+  gl.uniform1i(kit.at('layer'),0);
+  gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_INT,0);
+  if(!hasGlass)return;
+  gl.uniform1i(kit.at('layer'),1);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+  gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_INT,0);
+  gl.depthMask(true);gl.disable(gl.BLEND);
+}
+function drawFloor(matrix,viewport,sun,dome,tone,shift=[0,0]){
+  const kit=programFor('floor'),{program,at}=kit,{lo,center,radius}=modelBounds();
+  gl.useProgram(program);
+  gl.uniformMatrix3fv(at('rotation'),false,matrix);gl.uniform4fv(at('viewport'),viewport);gl.uniform2fv(at('jitter'),shift);
+  gl.uniform4f(at('ground'),center[0],lo[1]-.001,center[2],radius*2.2);gl.uniform4fv(at('tone'),tone);
+  bindMap(kit,'shade',sun,0);bindMap(kit,'dome',dome||sun,1);
+  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.disable(gl.CULL_FACE);
+  gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+  gl.enable(gl.CULL_FACE);gl.depthMask(true);gl.disable(gl.BLEND);
+}
+// Outline width follows the model's size on screen, within readable limits.
+function drawAnime(matrix,viewport,overlays,faces){
+  const sun=cast('sun',2048,light,matrix,faces);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,canvas.width,canvas.height);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  drawFloor(matrix,viewport,sun,null,[.42,0,0,0]);
+  const line=programFor('outline'),unit=viewport[1]*canvas.height/2;
+  const width=Math.min(3.2,Math.max(.7,unit*.0028));
+  gl.useProgram(line.program);
+  gl.uniform4fv(line.at('viewport'),viewport);gl.uniformMatrix3fv(line.at('rotation'),false,matrix);
+  gl.uniform3fv(line.at('clay'),clay);gl.uniform2f(line.at('stroke'),2*width/canvas.width,2*width/canvas.height);
+  gl.cullFace(gl.FRONT);gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_INT,0);gl.cullFace(gl.BACK);
+  const kit=programFor('anime');
+  surfaceUniforms(kit,matrix,viewport,overlays);gl.uniform2f(kit.at('jitter'),0,0);bindMap(kit,'shade',sun,0);
+  drawLit(kit,faces);
+}
+// Studio averages many cheap samples. Each one moves the key light within
+// its soft box, looks at one patch of sky and shifts the pixel grid slightly.
+let film=null,studioCount=0,studioKey='';
+const STUDIO_SAMPLES=64;
+function filmFor(width,height){
+  if(film?.width===width&&film.height===height)return film;
+  if(film)for(const t of [film.frame,film.total])gl.deleteTexture(t.texture);
+  if(!gl.getExtension('EXT_color_buffer_float')&&!gl.getExtension('EXT_color_buffer_half_float'))throw Error('Studio look needs floating-point color buffers.');
+  function layer(depth){
+    const texture=gl.createTexture(),target=gl.createFramebuffer();
+    gl.bindTexture(gl.TEXTURE_2D,texture);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA16F,width,height);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,target);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,texture,0);
+    if(depth){
+      const r=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,r);
+      gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,width,height);
+      gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,r);
+    }
+    return {texture,target};
+  }
+  film={width,height,frame:layer(true),total:layer(false)};studioCount=0;return film;
+}
+function present(texture,scale,raw){
+  const {program,at}=programFor('develop');
+  gl.useProgram(program);gl.bindTexture(gl.TEXTURE_2D,texture);gl.uniform1i(at('frame'),0);gl.uniform2f(at('tone'),scale,raw?1:0);
+  gl.disable(gl.DEPTH_TEST);gl.drawArrays(gl.TRIANGLES,0,3);gl.enable(gl.DEPTH_TEST);
+}
+function drawStudio(matrix,viewport,overlays,faces,count){
+  const {frame,total,width,height}=filmFor(canvas.width,canvas.height);
+  const key=[geometryVersion,...matrix,...viewport,...light,...finish,...clay,overlays,width,height].join();
+  if(key!==studioKey){
+    studioKey=key;studioCount=0;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,total.target);gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+  const kit=programFor('studio'),end=Math.min(STUDIO_SAMPLES,studioCount+count),up=[matrix[3],matrix[4],matrix[5]];
+  for(;studioCount<end;studioCount++){
+    // Low-discrepancy sequences keep partial averages usable immediately.
+    const i=studioCount+.5,a=i*2.399963,r=Math.sqrt(i/STUDIO_SAMPLES)*.11;
+    const spin=(i*.7548777)%1*2*Math.PI,height2=1-1.12*((i*.5698403)%1),ring=Math.sqrt(Math.max(0,1-height2*height2));
+    const world=[ring*Math.cos(spin),height2,ring*Math.sin(spin)];
+    const sky=[0,1,2].map(k=>matrix[k]*world[0]+matrix[k+3]*world[1]+matrix[k+6]*world[2]);
+    const sun=cast('sun',2048,[light[0]+r*Math.cos(a),light[1]+r*Math.sin(a),light[2]],matrix,faces);
+    const dome=cast('dome',1024,sky,matrix,faces);
+    const shift=[((i*.8191725)%1-.5)*2/width,((i*.6710436)%1-.5)*2/height];
+    gl.bindFramebuffer(gl.FRAMEBUFFER,frame.target);gl.viewport(0,0,width,height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    drawFloor(matrix,viewport,sun,dome,[.62,0,0,.55],shift);
+    surfaceUniforms(kit,matrix,viewport,overlays);gl.uniform2fv(kit.at('jitter'),shift);gl.uniform3fv(kit.at('up'),up);
+    bindMap(kit,'shade',sun,0);bindMap(kit,'dome',dome,1);
+    drawLit(kit,faces);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,total.target);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
+    present(frame.texture,1,true);gl.disable(gl.BLEND);
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,width,height);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  present(total.texture,1/studioCount,false);
+}
+function uploadAttributes(){
+  if(dirty||pendingAttributes.length){
+    if(dirty&GEOMETRY)geometryVersion++;
+    [mesh.p,n,preview?.highlight??mesh.mask,mesh.paint.subarray(0,mesh.mask.length*4)].forEach((data,i)=>{
+      const full=dirty&(1<<i),local=pendingAttributes[i];
+      if(!full&&!local)return;
+      if(i>1)studioKey='';
+      const spans=i<2?pendingRanges:full?null:local.ranges();
+      gl.bindBuffer(gl.ARRAY_BUFFER,buffers[i]);
+      if(spans){
+        const width=i===3?4:1;
+        for(const {start,length} of spans)gl.bufferSubData(gl.ARRAY_BUFFER,start*4,data,start*width,length*width);
+      }else gl.bufferData(gl.ARRAY_BUFFER,data,gl.DYNAMIC_DRAW);
+    });dirty=0;pendingRanges=null;pendingAttributes.length=0;
+  }
+}
+// `samples` only affects Studio: a few per frame on screen, all for a file.
+function renderModel(matrix,viewport,overlays,samples=STUDIO_SAMPLES){
+  uploadAttributes();
+  const faces=solo?.faces||mesh.faces;
+  if(look!=='Clay'){
+    uploadFinishes();
+    if(look==='Anime')drawAnime(matrix,viewport,overlays,faces);
+    else drawStudio(matrix,viewport,overlays,faces,samples);
+    if(overlays&&wire){
+      surfaceUniforms(clayProgram,matrix,viewport,false);
+      gl.clear(gl.DEPTH_BUFFER_BIT);gl.colorMask(false,false,false,false);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1);
+      gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_INT,0);
+      gl.colorMask(true,true,true,true);gl.disable(gl.POLYGON_OFFSET_FILL);drawWire(faces);
+    }
+    return;
+  }
+  gl.viewport(0,0,canvas.width,canvas.height);
+  gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+  surfaceUniforms(clayProgram,matrix,viewport,overlays);
+  gl.uniform1i(uniform('showPaint'),1);
+  if(overlays&&wire){gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1,1)}
+  gl.drawElements(gl.TRIANGLES,faces.length,gl.UNSIGNED_INT,0);
+  if(overlays&&wire){gl.disable(gl.POLYGON_OFFSET_FILL);drawWire(faces)}
+}

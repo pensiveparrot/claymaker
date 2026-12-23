@@ -83,6 +83,7 @@
   <aside id="builder" hidden aria-label="New sculpt">
     <div>
       <h2>New sculpt</h2>
+      <button id="figurineExample" class="primary" aria-describedby="figureHint" title="170,000-point rigged character in the Anime look">Ink figurine</button>
       <button id="filigreeExample" aria-describedby="figureHint" title="Three-axis head motion with independently swinging gold tassels">Atelier · Filigree</button>
       <button id="atelierExample" aria-describedby="figureHint">Atelier · posed figurine</button>
       <button id="bowExample" aria-describedby="figureHint">Atelier · Bow animation</button>
@@ -153,6 +154,9 @@
       <div id="stampTools" hidden>
         <div id="stampModes" role="group" aria-label="Stamp target"><button aria-pressed="true">Relief</button><button>Paint</button><button>Mask</button></div>
         <div id="patterns" role="group" aria-label="Stamp patterns"></div>
+        <label for="stampAngle">Rotation <output for="stampAngle"></output></label>
+        <input type="range" id="stampAngle" aria-keyshortcuts="R Shift+R" min="-180" max="180" value="0" aria-describedby="stampAngleHelp">
+        <p id="stampAngleHelp">Set a clockwise angle for a tap. Dragging adds the direction of your pull. Set 0° to use the drag alone. R / Shift + R rotates by 15° on the canvas.</p>
         <input type="file" id="stampImage" accept="image/png,image/jpeg,image/webp" hidden>
         <button id="loadStamp">＋ Load image</button>
         <p>Drag from the center to size and rotate. Alt reverses. White applies, black skips.</p>
@@ -545,7 +549,7 @@
   <p id="bakeHint">Bake freezes this frame and removes the rig. Undo restores it.</p>
   <button id="cancelMotion">Cancel</button>
 </dialog>
-<script src="mesh.js"></script><script src="figure.js"></script><script src="duel.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="animation.js"></script>
+<script src="mesh.js"></script><script src="model.js"></script><script src="render.js"></script><script src="figurine.js"></script><script src="figure.js"></script><script src="duel.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="animation.js"></script>
 <script>
 if(location.search==='?test') {
   const script=document.createElement('script');

@@ -2,6 +2,7 @@
 // Alpha maps are local brush inputs. Projects store the baked result, not the image.
 const alphaSize=192;
 let currentAlpha;
+const stampPatterns=new Map();
 for(const button of $('stampModes').children){
   button.onclick=()=>{
     stampTarget=button.textContent;
@@ -21,6 +22,7 @@ function addPattern(name,sample){
     image.data.set([pixels[i],pixels[i],pixels[i],255],4*i);
   }
   ctx.putImageData(image,0,0);
+  stampPatterns.set(name,pixels);
   const button=document.createElement('button'),thumb=document.createElement('img');
   thumb.src=c.toDataURL();thumb.alt='';button.append(thumb,name);
   button.onclick=()=>{
@@ -80,7 +82,8 @@ function previewStamp(pressure,x,y){
   const {before,imprint,tool,center,sign}=drag;
   const dx=x-drag.x,dy=y-drag.y,length=Math.hypot(dx,dy);
   const pixels=length<4?radius():Math.min(Number($('radius').max),Math.max(8,length)),size=pixels/scale;
-  const alpha=alphaSampler(imprint.pixels,length<4?0:Math.atan2(dy,dx),size,rotation,symmetry);
+  const angle=Number($('stampAngle').value)*Math.PI/180+(length<4?0:Math.atan2(dy,dx));
+  const alpha=alphaSampler(imprint.pixels,angle,size,rotation,symmetry);
   const strength=sign*Number($('power').value)/100*pressure;
   const ring=$('ring');ring.style.left=drag.x+'px';ring.style.top=drag.y+'px';
   ring.style.width=ring.style.height=2*pixels+'px';
@@ -89,13 +92,25 @@ function previewStamp(pressure,x,y){
   // Restore just that attribute and those vertices, never unrelated islands.
   const field=tool==='Paint'?'paint':tool==='Mask'?'mask':'p';
   const width=field==='paint'?4:field==='mask'?1:3,src=before[field],dst=mesh[field];
-  if(drag.partIds){
-    for(const v of drag.partIds)for(let k=v*width;k<(v+1)*width;k++)dst[k]=src[k];
-  }else dst.set(src);
+  // Restore the old footprint before shrinking or changing symmetry. The
+  // angle and pressure do not change the spherical candidate set.
+  if(drag.stampIds){
+    for(const v of drag.stampIds)for(let k=v*width;k<(v+1)*width;k++)dst[k]=src[k];
+  }
+  if(!drag.stampIds||size>drag.stampRadius||size<drag.stampRadius/2||symmetry!==drag.footprintGroup){
+    const points=tool==='Paint'?before.positions:before.p;
+    // Leave room for the next few drag samples. Dabs still apply the exact
+    // radius. A shrinking envelope can only contain previously eligible IDs.
+    const bound=drag.stampIds?size*1.2:size;
+    const part=symmetry===drag.footprintGroup&&bound<=drag.stampRadius?drag.stampIds:drag.partIds;
+    drag.stampIds=moveSelection(points,center,bound,symmetry,part);
+    drag.stampRadius=bound;drag.footprintGroup=symmetry;
+  }
+  const index=()=>drag.stampIds;
   if(tool==='Paint'){
-    paintDab(mesh,pigment,strength,center,size,symmetry,1,alpha,drag.indexForStroke);
+    paintDab(mesh,pigment,strength,center,size,symmetry,1,alpha,index);
   }else{
-    dab(mesh,drag.baseNormals||n,tool,center,size,strength,symmetry,null,1,alpha,null,drag.indexForStroke);
+    dab(mesh,drag.baseNormals||n,tool,center,size,strength,symmetry,null,1,alpha,null,index);
     if(tool==='Relief'){refresh(false,drag.partPatch);return}
   }
   dirty|=tool==='Paint'?PAINT:MASK;draw();

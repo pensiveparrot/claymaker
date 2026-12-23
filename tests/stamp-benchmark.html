@@ -1,0 +1,25 @@
+<!doctype html><meta charset="utf-8"><title>Stamp footprint benchmark</title>
+<pre></pre><script src="../mesh.js"></script><script src="../figure.js"></script><script>
+const m=subdivide(atelierTurn()),group=symmetryGroup(),center=[.12,.713,.154],r=.035;
+const base=m.weights.slice(),ids=moveSelection(m.p,center,r,group),subset=()=>ids;
+const mask=(index,x,y,z,d)=>(1-d)**2;
+function run(local){
+  m.weights.set(base);
+  const start=performance.now();
+  for(let j=0;j<100;j++){
+    if(local){for(const id of ids)m.mask[id]=base[id]}else m.mask.set(base);
+    dab(m,null,'Mask',center,r,(j+1)/100,group,null,1,mask,null,local?subset:null);
+  }
+  return performance.now()-start;
+}
+const log=text=>document.querySelector('pre').textContent+=text+'\n';
+run(false);const expected=m.mask.slice();
+if(!expected.some(v=>v>0))throw Error('Empty test');
+for(const local of [false,true]){
+  run(local);const times=[];
+  for(let i=0;i<7;i++){
+    times.push(run(local));if(!m.mask.every((v,j)=>v===expected[j]))throw Error('Mask mismatch');
+  }
+  log(`PASS: ${local?ids.length:m.mask.length} candidates, ${times.sort((a,b)=>a-b)[3].toFixed(2)} ms per 100`);
+}
+</script>
