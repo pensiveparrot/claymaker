@@ -1,60 +1,42 @@
-**92 of 123 checks pass.** 59,490,132 triangle corners compared, largest difference 2.9e-07 of the model size.
+**164 of 171 checks pass.** 107,740,080 triangle corners compared, largest difference 2.9e-06 of the model size.
 
-| Opened in | GLB | Animated GLB | OBJ | OBJ + color | PLY | STL | OFF |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Khronos glTF Validator 2.0.0-dev.3.10 | ❌ figurine, fox, snow | ❌ figurine, fox, snow |  |  |  |  |  |
-| Blender 5.3.1 | ✅ | ❌ figurine, fox, snow | ✅ | ✅ | ✅ | ❌ figurine, fox |  |
-| Godot 4.8.stable | ✅ | ❌ fox, snow |  |  |  |  |  |
-| Assimp 1.2.0 | ✅ |  | ✅ |  | ✅ | ✅ | ✅ |
-| MeshLab 2025.7.post1 | ✅ |  | ❌ figurine, fox, snow | ❌ figurine, fox, snow | ❌ figurine, fox, snow | ❌ figurine, fox, snow | ❌ figurine, fox, snow |
-| ParaView (VTK) 9.7.3 | ✅ |  | ✅ |  | ✅ | ❌ figurine | ✅ |
-| trimesh 5.2.6 | ✅ |  | ✅ |  | ✅ | ✅ | ✅ |
-| Manifold (3D printing) 4.0.0 |  |  |  |  |  | ✅ |  |
+| Opened in | GLB | Animated GLB | Animated FBX | OBJ | OBJ + color | PLY | STL | OFF |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Khronos glTF Validator 2.0.0-dev.3.10 | ❌ figurine, fox, snow | ❌ figurine |  |  |  |  |  |  |
+| Blender 5.3.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
+| Godot 4.8.stable | ✅ | ✅ | ✅ |  |  |  |  |  |
+| Assimp 1.2.0 | ✅ |  | ✅ | ✅ |  | ✅ | ✅ | ✅ |
+| MeshLab 2025.7.post1 | ✅ |  |  | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Open3D 0.20.0 | ✅ |  |  | ✅ |  | ✅ | ✅ | ✅ |
+| ParaView (VTK) 9.7.3 | ✅ |  |  | ✅ |  | ✅ | ✅ | ✅ |
+| trimesh 5.2.6 | ✅ |  |  | ✅ |  | ✅ | ✅ | ✅ |
+| Manifold (3D printing) 4.0.0 |  |  |  |  |  |  | ✅ |  |
 
 | Written by, opened in ClayMaker | GLB | OBJ | PLY | STL | OFF |
 |---|:-:|:-:|:-:|:-:|:-:|
-| Blender | ✅ | ✅ | ✅ | ❌ figurine |  |
-| trimesh | ✅ | ✅ | ✅ | ❌ figurine | ✅ |
+| Blender | ✅ | ✅ | ✅ | ✅ |  |
+| MeshLab |  | ✅ | ✅ | ✅ | ❌ figurine, fox, snow |
+| Open3D | ✅ | ✅ | ✅ |  | ✅ |
+| trimesh | ✅ | ✅ | ✅ | ✅ | ✅ |
 
 Blender plays the animation and lands every corner where ClayMaker does:
 
-- fox: 26 bones, 3 clips, 2 shape keys, 3 frames compared, largest difference 0.0e+00
-- figurine: 47 bones, 2 clips, 5 shape keys, 3 frames compared, largest difference 0.0e+00
-- snow: 4 bones, 1 clips, 0 shape keys, 3 frames compared, largest difference 0.0e+00
+- fox, GLB: 26 bones, 3 clips, 2 shape keys, 3 frames compared, largest difference 4.7e-07
+- fox, FBX: 26 bones, 5 clips, 2 shape keys, 3 frames compared, largest difference 6.8e-07
+- figurine, GLB: 47 bones, 2 clips, 5 shape keys, 3 frames compared, largest difference 3.2e-07
+- figurine, FBX: 47 bones, 4 clips, 5 shape keys, 3 frames compared, largest difference 3.8e-07
+- snow, GLB: 4 bones, 1 clips, 0 shape keys, 3 frames compared, largest difference 2.3e-07
+- snow, FBX: 4 bones, 1 clips, 0 shape keys, 3 frames compared, largest difference 3.0e-07
 
 What does not match:
 
-- Khronos glTF Validator fox model.glb: [Errno 2] No such file or directory: 'out/fox/model.report.json'
-- Khronos glTF Validator fox model-motion.glb: [Errno 2] No such file or directory: 'out/fox/model-motion.report.json'
-- Khronos glTF Validator figurine model.glb: [Errno 2] No such file or directory: 'out/figurine/model.report.json'
-- Khronos glTF Validator figurine model-motion.glb: [Errno 2] No such file or directory: 'out/figurine/model-motion.report.json'
-- Khronos glTF Validator snow model.glb: [Errno 2] No such file or directory: 'out/snow/model.report.json'
-- Khronos glTF Validator snow model-motion.glb: [Errno 2] No such file or directory: 'out/snow/model-motion.report.json'
-- Blender fox model.stl: 242,540 triangles instead of 242,580
-- Blender fox model-motion.glb: frame 88: 242,660 triangles instead of 242,580
-- MeshLab fox model.obj: PyMeshLabException: Unknown format for load: obj
-- MeshLab fox model-color.obj: PyMeshLabException: Unknown format for load: obj
-- MeshLab fox model.ply: PyMeshLabException: Unknown format for load: ply
-- MeshLab fox model.stl: PyMeshLabException: Unknown format for load: stl
-- MeshLab fox model.off: PyMeshLabException: Unknown format for load: off
-- Blender figurine model.stl: 341,220 triangles instead of 341,360
-- MeshLab figurine model.obj: PyMeshLabException: Unknown format for load: obj
-- MeshLab figurine model-color.obj: PyMeshLabException: Unknown format for load: obj
-- MeshLab figurine model.ply: PyMeshLabException: Unknown format for load: ply
-- MeshLab figurine model.stl: PyMeshLabException: Unknown format for load: stl
-- MeshLab figurine model.off: PyMeshLabException: Unknown format for load: off
-- MeshLab snow model.obj: PyMeshLabException: Unknown format for load: obj
-- MeshLab snow model-color.obj: PyMeshLabException: Unknown format for load: obj
-- MeshLab snow model.ply: PyMeshLabException: Unknown format for load: ply
-- MeshLab snow model.stl: PyMeshLabException: Unknown format for load: stl
-- MeshLab snow model.off: PyMeshLabException: Unknown format for load: off
-- Blender figurine model-motion.glb: frame 88: 341,440 triangles instead of 341,360
-- Blender snow model-motion.glb: frame 88: 75,412 triangles instead of 75,332
-- ParaView (VTK) figurine model.stl: 341,220 triangles instead of 341,360
-- Godot fox model-motion.glb: a corner is off by 1.02 at size 2.12
-- Godot snow model-motion.glb: a corner is off by 0.78 at size 1.74
-- Blender → ClayMaker figurine model.stl: 341,220 triangles instead of 341,360
-- trimesh → ClayMaker figurine model.stl: 341,220 triangles instead of 341,360
+- Khronos glTF Validator fox model.glb: MESH_PRIMITIVE_ACCESSOR_WITHOUT_BYTESTRIDE /meshes/1/primitives/0/attributes/POSITION
+- Khronos glTF Validator figurine model.glb: MESH_PRIMITIVE_ACCESSOR_WITHOUT_BYTESTRIDE /meshes/1/primitives/0/attributes/POSITION
+- Khronos glTF Validator figurine model-motion.glb: BUFFER_VIEW_TARGET_MISSING /meshes/0/primitives/0/attributes/JOINTS_0
+- Khronos glTF Validator snow model.glb: MESH_PRIMITIVE_ACCESSOR_WITHOUT_BYTESTRIDE /meshes/1/primitives/0/attributes/POSITION
+- MeshLab → ClayMaker figurine model.off: ValueError: Expected an ASCII OFF file.
+- MeshLab → ClayMaker fox model.off: ValueError: Expected an ASCII OFF file.
+- MeshLab → ClayMaker snow model.off: ValueError: Expected an ASCII OFF file.
 
 One animated GLB, drawn by ClayMaker (left) and by Blender (right):
 

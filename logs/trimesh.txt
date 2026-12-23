@@ -1,8 +1,8 @@
-ok   trimesh fox model.glb  242,580 triangles, error 6.2e-08
-ok   trimesh fox model.obj  242,580 triangles, error 0
-ok   trimesh fox model.ply  242,580 triangles, error 6.2e-08
-ok   trimesh fox model.stl  242,580 triangles, error 6.2e-08
-ok   trimesh fox model.off  242,580 triangles, error 0
+ok   trimesh fox model.glb  242,500 triangles, error 6.2e-08
+ok   trimesh fox model.obj  242,500 triangles, error 0
+ok   trimesh fox model.ply  242,500 triangles, error 6.2e-08
+ok   trimesh fox model.stl  242,500 triangles, error 6.2e-08
+ok   trimesh fox model.off  242,500 triangles, error 0
 ok   trimesh figurine model.glb  341,360 triangles, error 5.9e-08
 ok   trimesh figurine model.obj  341,360 triangles, error 0
 ok   trimesh figurine model.ply  341,360 triangles, error 5.9e-08

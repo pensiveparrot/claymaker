@@ -1,6 +1,6 @@
-FAIL Khronos glTF Validator fox model.glb [Errno 2] No such file or directory: 'out/fox/model.report.json' 0 triangles, error 0
-FAIL Khronos glTF Validator fox model-motion.glb [Errno 2] No such file or directory: 'out/fox/model-motion.report.json' 0 triangles, error 0
-FAIL Khronos glTF Validator figurine model.glb [Errno 2] No such file or directory: 'out/figurine/model.report.json' 0 triangles, error 0
-FAIL Khronos glTF Validator figurine model-motion.glb [Errno 2] No such file or directory: 'out/figurine/model-motion.report.json' 0 triangles, error 0
-FAIL Khronos glTF Validator snow model.glb [Errno 2] No such file or directory: 'out/snow/model.report.json' 0 triangles, error 0
-FAIL Khronos glTF Validator snow model-motion.glb [Errno 2] No such file or directory: 'out/snow/model-motion.report.json' 0 triangles, error 0
+FAIL Khronos glTF Validator fox model.glb MESH_PRIMITIVE_ACCESSOR_WITHOUT_BYTESTRIDE /meshes/1/primitives/0/attributes/POSITION 242,500 triangles, error 0
+ok   Khronos glTF Validator fox model-motion.glb  242,500 triangles, error 0
+FAIL Khronos glTF Validator figurine model.glb MESH_PRIMITIVE_ACCESSOR_WITHOUT_BYTESTRIDE /meshes/1/primitives/0/attributes/POSITION 341,360 triangles, error 0
+FAIL Khronos glTF Validator figurine model-motion.glb BUFFER_VIEW_TARGET_MISSING /meshes/0/primitives/0/attributes/JOINTS_0 341,360 triangles, error 0
+FAIL Khronos glTF Validator snow model.glb MESH_PRIMITIVE_ACCESSOR_WITHOUT_BYTESTRIDE /meshes/1/primitives/0/attributes/POSITION 75,332 triangles, error 0
+ok   Khronos glTF Validator snow model-motion.glb  75,332 triangles, error 0

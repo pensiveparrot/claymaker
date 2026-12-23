@@ -1,6 +1,9 @@
-ok   Godot fox model.glb  242,580 triangles, error 6.2e-08
-FAIL Godot fox model-motion.glb a corner is off by 1.02 at size 2.12 242,580 triangles, error 1
+ok   Godot fox model.glb  242,500 triangles, error 6.2e-08
+ok   Godot fox model-motion.glb  242,500 triangles, error 2.9e-07
+ok   Godot fox model.fbx  242,500 triangles, error 6.2e-08
 ok   Godot figurine model.glb  341,360 triangles, error 5.9e-08
 ok   Godot figurine model-motion.glb  341,360 triangles, error 5.9e-08
+ok   Godot figurine model.fbx  341,360 triangles, error 5.9e-08
 ok   Godot snow model.glb  75,332 triangles, error 5.1e-08
-FAIL Godot snow model-motion.glb a corner is off by 0.78 at size 1.74 75,332 triangles, error 0.78
+ok   Godot snow model-motion.glb  75,332 triangles, error 6.5e-08
+ok   Godot snow model.fbx  75,332 triangles, error 5.1e-08

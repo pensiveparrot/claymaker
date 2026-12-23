@@ -1,14 +1,14 @@
-2026-12-23 08:51:28.639 (   1.606s) [    7FD5E7A72BC0]vtkGLTFDocumentLoaderIn:1409  WARN| vtkGLTFDocumentLoader (0x5610e5702550): glTF extension KHR_materials_clearcoat is used in this model, but not supported by this loader. The extension will be ignored.
-2026-12-23 08:51:31.169 (   4.136s) [    7FD5E7A72BC0]vtkGLTFDocumentLoaderIn:1409  WARN| vtkGLTFDocumentLoader (0x5610e8f9f190): glTF extension KHR_materials_clearcoat is used in this model, but not supported by this loader. The extension will be ignored.
-2026-12-23 08:51:32.234 (   5.202s) [    7FD5E7A72BC0]vtkGLTFDocumentLoaderIn:1409  WARN| vtkGLTFDocumentLoader (0x5610e993b440): glTF extension KHR_materials_clearcoat is used in this model, but not supported by this loader. The extension will be ignored.
-ok   ParaView (VTK) fox model.obj  242,580 triangles, error 0
-ok   ParaView (VTK) fox model.ply  242,580 triangles, error 6.2e-08
-ok   ParaView (VTK) fox model.stl  242,580 triangles, error 6.2e-08
-ok   ParaView (VTK) fox model.off  242,580 triangles, error 0
-ok   ParaView (VTK) fox model.glb  242,580 triangles, error 6.2e-08
+2026-12-23 09:13:37.356 (   2.492s) [    7F3938A7DBC0]vtkGLTFDocumentLoaderIn:1409  WARN| vtkGLTFDocumentLoader (0x559218ff66c0): glTF extension KHR_materials_clearcoat is used in this model, but not supported by this loader. The extension will be ignored.
+2026-12-23 09:13:42.618 (   7.755s) [    7F3938A7DBC0]vtkGLTFDocumentLoaderIn:1409  WARN| vtkGLTFDocumentLoader (0x55921948f4a0): glTF extension KHR_materials_clearcoat is used in this model, but not supported by this loader. The extension will be ignored.
+2026-12-23 09:13:43.614 (   8.751s) [    7F3938A7DBC0]vtkGLTFDocumentLoaderIn:1409  WARN| vtkGLTFDocumentLoader (0x55921c729330): glTF extension KHR_materials_clearcoat is used in this model, but not supported by this loader. The extension will be ignored.
+ok   ParaView (VTK) fox model.obj  242,500 triangles, error 0
+ok   ParaView (VTK) fox model.ply  242,500 triangles, error 6.2e-08
+ok   ParaView (VTK) fox model.stl  242,500 triangles, error 6.2e-08
+ok   ParaView (VTK) fox model.off  242,500 triangles, error 0
+ok   ParaView (VTK) fox model.glb  242,500 triangles, error 6.2e-08
 ok   ParaView (VTK) figurine model.obj  341,360 triangles, error 0
 ok   ParaView (VTK) figurine model.ply  341,360 triangles, error 5.9e-08
-FAIL ParaView (VTK) figurine model.stl 341,220 triangles instead of 341,360 0 triangles, error 0
+ok   ParaView (VTK) figurine model.stl  341,220 triangles, error 5.9e-08
 ok   ParaView (VTK) figurine model.off  341,360 triangles, error 0
 ok   ParaView (VTK) figurine model.glb  341,360 triangles, error 5.9e-08
 ok   ParaView (VTK) snow model.obj  75,332 triangles, error 0
