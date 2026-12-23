@@ -315,6 +315,21 @@ async function testFigure(){
   verify(mesh.p.some((v,i)=>v!==restTurn[i])&&n.every((x,i)=>x===rebuiltN[i]),'part Standard exact normals');
   canvas.onpointercancel({...fineTip,type:'pointercancel'});$('radius').value=savedRadius;sliders();
   $('undo').click();verify(encode(mesh)===turnProject,'undo Turn refinement');
+  $('newMesh').click();verify(!!$('filigreeExample'),'Filigree in New');$('filigreeExample').click();
+  const jewels=mesh.levels[0].rig,filigreeRest=mesh.p.slice();
+  verify(jewels.joints.length===28&&jewels.joints.slice(26).every(j=>j[1]===5&&j[5].length===6),'paired head ornaments');
+  verify(turnRest.every((v,i)=>v===filigreeRest[i])&&mesh.mask.length>42900&&meshIslands(mesh).groups.length>307,'original rest prefix and appended details');
+  verify(encode(decode(encode(mesh)))===encode(mesh),'Filigree editable return');
+  $('animate').click();$('timeline').value=45;$('timeline').oninput();
+  for(const id of [26,27]){
+    const ids=jointVertices(jewels.runs,mesh.mask.length,jewels.joints.map((_,i)=>i===id));
+    const neutral=structuredClone(jewels);neutral.joints[id][5]=[[45,0]];
+    const fixed=filigreeRest.slice(),zero=new Float32Array();poseRig(neutral,45,filigreeRest,fixed,zero,zero,mesh.faces,preview.pulses);
+    verify(ids.length===662&&ids.every(v=>(id===26?-1:1)*(filigreeRest[3*v]*246+197-227)>25),'only same-side chains bound '+id+': '+ids.length);
+    verify(ids.some(v=>Math.abs(fixed[v*3]-mesh.p[v*3])>.002),'ornament independent travel '+id);
+    verify(faceIDs.every(v=>fixed[3*v]===mesh.p[3*v]),'ornament does not bend face '+id);
+  }
+  $('cancelMotion').click();$('undo').click();verify(encode(mesh)===turnProject,'undo Filigree restores Turn');
   $('undo').click();verify(encode(mesh)===beforeDense,'undo Turn restores Bow');
   $('undo').click();verify(encode(mesh)===atelierRest,'undo preset restores Atelier');
   $('undo').click();verify(start===encode(mesh),'undo Atelier');

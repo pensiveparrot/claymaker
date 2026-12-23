@@ -149,7 +149,7 @@ print(hit['rgb'], check['rgb'], result['effects'])
 
 ![Comparison of a blue mark painted via a frame-86 pick](../pixel-paint.png)
 
-This example changes only pigment, so the camera still matches. Geometry, pivot or timing changes may shift the target. Reinspect the new PNG in that case. `indexedTiles` counts projected indexes built, not hit count. A query evaluates all poses for the shared camera, skips normal rotation and GLB/PNG output, and builds one spatial index per requested tile. Batch related pixels in one request. Indexing is linear in active vertices plus faces per queried tile; worst-case testing can still scan every triangle per pixel.
+This example changes only pigment, so the camera still matches. Geometry, pivot or timing changes may shift the target. Reinspect the new PNG in that case. `indexedTiles` counts distinct requested nonempty tile slots, not hits. `indexedPoses` counts distinct frame indexes built. A query evaluates each distinct frame for the shared camera, skips normal rotation and GLB/PNG output, and builds one spatial index per queried frame. Batch related pixels in one request. Indexing is linear in active vertices plus faces per queried frame; worst-case testing can still scan every triangle per pixel.
 
 ### `clay_build`
 
@@ -172,6 +172,45 @@ For example, after inspecting a robot with an unrigged, disconnected part 2:
 - `keys` **replaces** the selected joint's track. Omit to preserve it. An empty list restores the original Swing. Use strictly increasing integer frames 1–119 with angles from −45 to +45 degrees. Frames 0 and 120 are rest. A clip is four seconds at 30 fps. No more than 128 joints total.
 - `view`: `Front` (default), `Right`, `Left`, `Back`, `Top`, `Bottom` or `Isometric`. `frame` defaults to 0 and renders a single 768 × 768 image. Instead, `frames` takes 2–8 frame numbers in the requested order, inclusive range 0–120. Sheets use 384 × 384 tiles, up to four per row, left to right then down. By default one camera fit covers all requested poses; `follow:true` pans between them at constant scale. Separate jobs refit independently, so exported pixels are not a fixed-camera numerical comparison between jobs.
 - The PNG uses the active subdivision level. The GLB uses that level and the full animation if present. The project keeps editable rest geometry, levels and motion. The frame request never bakes a pose. MCP returns a JSON text content block and one PNG image block. CLI returns only the JSON report; the PNG is on disk either way.
+
+### Filigree
+
+For `clay_inspect`, `clay_build` and `clay_pick`, `filigree:true` selects the featured character. Omit other model selectors, including `source` and `primitives`. On a later job, use the returned project as `source` **instead** of `filigree:true` to retain edits. This example is exercised by [the stdio tests](../tests/mcp.py).
+
+**1. Inspect before editing.** Send to `clay_inspect`:
+
+```json
+{"filigree":true}
+```
+
+Expect 45,580 points, 89,844 triangles, 329 parts, 28 joints and four layers. The first 100 components are only one page. Use `firstPart:308` for the appended pieces. Head 5 parents Left tassel 26 and Right tassel 27. Each binds 662 points, including existing chains. `boundPoints` covers all parts, not just this page.
+
+**2. Render a reversible study.** Send to `clay_build`:
+
+```json
+{"filigree":true,"focusJoint":5,"follow":true,"frames":[0,32,45,65,45,32]}
+```
+
+The [first four tiles](../filigree.png) are row one. Frame 45 repeats in row two. `frames` retains request order; `uniquePoses` is 4. Pose buffers and GPU renders are reused within this job only. With U unique frames, F requested tiles and V active vertices, pose arrays take O(UV) rather than O(FV); output pixels still scale with tile count. This is not a persistent session. Recorded SHA-256:
+
+- Project (7,606,279 bytes): `eaec1b8f10169fbe1c2fed1bf2eb8ffc29d45fb181dfc79efee5e7f1629f41ff`
+- [Animated GLB](../filigree.glb) (8,602,300 bytes): `9e5cbf36cae00cc2d98d4568f1a017ed1faf1213a064ff4447f165b10293bfd8`
+
+**3. Check pixel-to-surface targeting.** Send to `clay_pick` on the original six-tile layout, not the cropped illustration:
+
+```json
+{"filigree":true,"focusJoint":5,"follow":true,"frames":[0,32,45,65,45,32],"pixels":[[960,192],[192,576]]}
+```
+
+Expect two identical non-null hit reports, `indexedTiles:2` and `indexedPoses:1`. Use `rest` rather than `posed` coordinates for sculpting. Re-pick if the source, pose or camera changes.
+
+**4. Direct the right tassel.** Substitute the first build’s returned project path. Send to `clay_build`:
+
+```json
+{"source":"job-REPLACE/scene.clay.obj","changes":[{"joint":27,"copyFrom":26,"frameOffset":8}],"focusJoint":27,"follow":true,"frames":[30,38,42,50]}
+```
+
+The six new key times should be 22, 38, 50, 68, 89 and 109. The test compares every other joint report and all four layers to the input. Open the new project to accept the change or retain the prior one. Neither build overwrites the source.
 
 ### Atelier
 

@@ -185,6 +185,7 @@ async function runModels(){
   const bow=atelierBow();
   await verifyFigure(bow,'Bow',null,lines);
   await verifyFigure(atelierTurn(),'Three-axis turn',null,lines);
+  await verifyFigure(atelierTurn(true),'Filigree',null,lines);
   await verifyFigure(subdivide(atelierTurn()),'Full Turn',null,lines);
   await verifyFigure(refinePart(refinePart(bow,86),86),'Dense Bow',null,lines);
   await verifyTracks(figure,lines);
@@ -207,7 +208,7 @@ async function verifyFigure(figure,name,file,lines){
   const asset=await new Promise((ok,fail)=>new THREE.GLTFLoader().parse(clipFile,'',ok,fail));
   const skinned=asset.scene.getObjectByProperty('isSkinnedMesh',true),clip=asset.animations[0];
   const [smile,blink,leftTip,rightTip]=figure.levels[0].layers||[],reference=figure.p.slice();
-  const shift=name==='Three-axis turn'||name==='Full Turn'?2:Number(name.endsWith('Bow')),atelier=shift||name==='Atelier';
+  const shift=['Three-axis turn','Full Turn','Filigree'].includes(name)?2:Number(name.endsWith('Bow')),atelier=shift||name==='Atelier';
   if(atelier&&(!leftTip||!rightTip||skinned.morphTargetDictionary['Left flutter']!==2||skinned.morphTargetDictionary['Right flutter']!==3))throw Error('Missing flutter targets');
   if(smile&&(!skinned.morphTargetInfluences||skinned.morphTargetDictionary.Smile!==0||skinned.morphTargetDictionary.Blink!==1))throw Error('Missing facial targets');
   if(!skinned||clip.duration!==4||clip.tracks.length!==rig.joints.length+Number(!!smile))throw Error('Missing rig or clip');

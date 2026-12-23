@@ -83,6 +83,7 @@
   <aside id="builder" hidden aria-label="New sculpt">
     <div>
       <h2>New sculpt</h2>
+      <button id="filigreeExample" aria-describedby="figureHint" title="Three-axis head motion with independently swinging gold tassels">Atelier · Filigree</button>
       <button id="atelierExample" aria-describedby="figureHint">Atelier · posed figurine</button>
       <button id="bowExample" aria-describedby="figureHint">Atelier · Bow animation</button>
       <button id="turnExample" aria-describedby="figureHint" title="Tilt, roll and turn the head independently">Atelier · Three-axis turn</button>
@@ -343,6 +344,9 @@
   <label for="spacing">Stroke spacing <output id="spacingText"></output></label>
   <input id="spacing" type="range" min="5" max="60" value="14" aria-describedby="steadyHelp">
   <p id="steadyHelp">Steady buildup limits Standard and Clay to 14% spacing (minimum 1 px). Lift to build higher. Turn it off for classic strokes.</p>
+  <label for="precisionGain">Precision Move travel <output id="precisionGainText" for="precisionGain"></output></label>
+  <input type="range" id="precisionGain" min="5" max="75" value="25" aria-describedby="gainHelp">
+  <p id="gainHelp">When Precision is on, 25% means a pull travels a quarter as far. Raise it for shorter hand movements. Toggle with Q on the canvas.</p>
   <label for="contactForce">Mouse &amp; touch force <output id="contactForceText" for="contactForce"></output></label>
   <input id="contactForce" type="range" min="10" max="100" value="100" aria-describedby="contactForceHelp">
   <p id="contactForceHelp">Lighten mouse, trackpad and finger strokes without changing your brush or pen settings. At 50%, use half the selected brush strength.</p>
@@ -354,7 +358,7 @@
   <h2>Keyboard &amp; touch</h2>
   <label for="keyStep">Arrow travel <output id="keyStepText" for="keyStep"></output></label>
   <input type="range" id="keyStep" min="1" max="40" step="1" value="10" aria-describedby="keyboardHelp">
-  <p id="keyboardHelp">Focus the canvas. Page Up and Page Down cycle brushes. Home lowers keyboard pressure and End raises it by 10 percentage points. Hold Shift for one-point adjustments. Arrows move the cursor by the selected distance. Alt + arrows always move one pixel. Enter starts or finishes a stroke. Escape cancels. Q switches Move between full and quarter speed. R and Shift + R cycle Move directions. Shift + arrows orbit. Plus and minus zoom. Over the canvas, Shift + wheel adjusts radius and Alt + wheel adjusts strength between strokes. Shift + Alt + wheel or Alt + brackets adjusts Move core or Layer height. Add Shift to the bracket shortcut for 1% steps. Alt + comma or period changes the stabilizer by 5 pixels for the next freehand stroke. Add Shift for 1 pixel.</p>
+  <p id="keyboardHelp">Focus the canvas. Page Up and Page Down cycle brushes. Home lowers keyboard pressure and End raises it by 10 percentage points. Hold Shift for one-point adjustments. Arrows move the cursor by the selected distance. Alt + arrows always move one pixel. Enter starts or finishes a stroke. Escape cancels. Q switches Move between full and adjustable precision travel. R and Shift + R cycle Move directions. Shift + arrows orbit. Plus and minus zoom. Over the canvas, Shift + wheel adjusts radius and Alt + wheel adjusts strength between strokes. Shift + Alt + wheel or Alt + brackets adjusts Move core or Layer height. Add Shift to the bracket shortcut for 1% steps. Alt + comma or period changes the stabilizer by 5 pixels for the next freehand stroke. Add Shift for 1 pixel.</p>
   <p>Drag with two fingers to pan, pinch to zoom. Choose Orbit or Pan to navigate with one pointer. Use Draw to resume sculpting.</p>
   <form method="dialog"><button type="button" id="resetAccess">Reset settings</button><button id="doneAccess">Done</button></form>
 </dialog>

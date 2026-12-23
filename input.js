@@ -1,5 +1,5 @@
 'use strict';
-const inputOptions=['pressureMode','pressureMin','pressureMax','contactForce','keyStep','spacing','touchNav','leftHand','largeUI','contrastUI','hotkeys'];
+const inputOptions=['pressureMode','pressureMin','pressureMax','precisionGain','contactForce','keyStep','spacing','touchNav','leftHand','largeUI','contrastUI','hotkeys'];
 const settingsKey='ClayMaker:input:'+location.pathname;
 function applyInputOptions(save){
   for(const id of ['leftHand','largeUI','contrastUI'])document.body.classList.toggle(id,$(id).checked);
@@ -10,6 +10,12 @@ function applyInputOptions(save){
     field.setAttribute('aria-valuetext',field.value+'% of pen force');
     field.style.setProperty('--progress',(field.value-field.min)/(field.max-field.min)*100+'%');
   }
+  const gain=$('precisionGain');
+  $('precisionGainText').value=gain.value+'%';
+  gain.setAttribute('aria-valuetext',gain.value+'% of normal Move travel');
+  gain.style.setProperty('--progress',(gain.value-5)/70*100+'%');
+  $('movePrecision').textContent='Precision · '+gain.value+'% travel';
+  if(save&&fineMove&&brush==='Move')controls();
   const contact=$('contactForce');
   $('contactForceText').value=contact.value+'%';
   contact.setAttribute('aria-valuetext',contact.value+'% of brush strength');

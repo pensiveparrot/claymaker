@@ -1,23 +1,23 @@
 'use strict';
 // Use the same parent insertion as the Animate workshop, not a second rig.
-function atelierBow(){
-  const scene=inkDancer(true,false,true),base=scene.levels[0];
+function atelierBow(filigree=false){
+  const scene=inkDancer(true,false,true,filigree),base=scene.levels[0];
   base.name='Atelier · Bow';
   insertAxis(base.rig,3,0);
   base.rig.joints[3][5]=[[30,-8],[45,14],[65,-6],[95,3]];
   return scene;
 }
 // Complete the head's three axes: X tilt carries Z roll carries Y turn.
-function atelierTurn(){
-  const scene=atelierBow(),base=scene.levels[0];
-  base.name='Atelier · Three-axis turn';
+function atelierTurn(filigree=false){
+  const scene=atelierBow(filigree),base=scene.levels[0];
+  base.name=filigree?'Atelier · Filigree':'Atelier · Three-axis turn';
   insertAxis(base.rig,4,2);
   base.rig.joints[4][5]=[[18,-4],[32,-7],[45,5],[65,8],[82,-3],[102,2]];
   return scene;
 }
 // Ink Dancer. Curves are laid out in the reference's 400 x 500 image plane;
 // each cross-section also has a depth radius and a position along Z.
-function inkDancer(expressive=false,kingfisher=false,atelier=false){
+function inkDancer(expressive=false,kingfisher=false,atelier=false,filigree=false){
   expressive||=kingfisher||atelier;
   const p=[],faces=[],colors=[],runs=[],joints=[];
   const X=x=>(x-197)/246,Y=y=>(250-y)/246;
@@ -63,6 +63,11 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   const curl=atelier?joint('Crown curl',head,230,21,0):head;
   const elbow=atelier?joint('Glove elbow',hand,242,143,0):hand;
   const knee=atelier?joint('Raised knee',leg,234,292,0):leg;
+  const tassels=filigree?[-1,1].map(s=>{
+    const id=joint((s<0?'Left':'Right')+' tassel',head,226+s*47,39,0);
+    joints[id].push([[14,-4],[30,8],[42,-7],[60,5],[81,-9],[101,3]].map(([t,a])=>[t+(s>0?4:0),a]));
+    return id;
+  }):[];
   const black=0x201c2c,hair=0x292333,silk=0x383044,shine=0x504458,gold=0xe6ac51,light=0xffda83,
     skin=0xffd5bd,cream=0xfff5d9,red=0xb41934,teal=0x28b7b5,jade=0x72e5da,plum=0x563962;
   let bone=stand;
@@ -346,9 +351,11 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     line(gold,23,1.5,b-s*10,21,b+s*9,50);
     line(light,24,1,b+s*5,19,b-s*9,52);
     oval(light,b+s*5,19,25,2.2,3,2,0,10);
+    if(filigree)bone=tassels[s>0?1:0];
     line(gold,18,.75,b+s*12,38,b+s*12,54,b+s*9,73);
     for(let k=0;k<3;k++)oval(k===2?jade:light,b+s*(12-k),55+9*k,19,1.5,2.8,1.5,0,8);
     line(gold,16,1.4,b+s*9,40,b+s*7,60,b+s*4,82);oval(light,b+s*4,84,16,2,7,2);
+    bone=head; // The opposite ear and eye white must not inherit the chain.
   }
   const lipStart=p.length/3;
   flowing(0xb75d6b,[[222,83,0],[225,84.3,.6],[228,83.6,.55],[229,83,0]],34,8);
@@ -604,9 +611,30 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
     band(black,244,415,2,2,12,1.8);
     band(gold,244,414,2,1.5,13,.75);
     oval(gold,237,416,12,2,2,1,0,10);
+    // Append after the original boot. Preserve the rest prefix, face order
+    // and part numbers; renew the chains' bindings, not their positions.
+    if(filigree)for(const s of [-1,1]){
+      const b=226+s*36,stud=b+s*11;
+      bone=head;
+      // Paired openwork leaves and a midnight enamel cabochon on each bun.
+      for(const side of [-1,1]){
+        const u=s*side;
+        flowing(gold,[[b,47,0],[b+u*7,44,.9],[b+u*12,36,.9],[b+u*10,26,.7],[b+u*4,19,.6],[b,17,0]],26,8);
+        flowing(light,[[b,27,0],[b+u*5,31,.65],[b+u*8,37,.8],[b+u*6,42,.7],[b+u*3,41,.45],[b+u*4,38,0]],27,8);
+      }
+      oval(gold,b,37,28,4,5,1.6,0,12);
+      oval(0x342137,b,37,29,3,4,1.7,0,12);
+      oval(cream,b-1,35,30.6,.85,1.2,.55,0,8);
+      oval(gold,stud,39,18,2.2,2.6,2,0,10);
+      bone=tassels[s>0?1:0];
+      // A fine third drop, pivoted between the two existing chains.
+      flowing(light,[[stud,39,0],[stud+s*2,47,.6],[stud+s*3,61,.42],[stud+s*4,76,.48],[stud+s*4,80,0]],18,8);
+      oval(gold,stud+s*4,78,18,1.6,2,1.6,0,8);
+      sweep(gold,[[stud+s*4,78,0],[stud+s*4,81,1.4],[stud+s*4,88,1],[stud+s*4,96,0]],18,10);
+    }
     // Front-plane fit. Scale the temples and cant the eye line two image
     // units over 22. Transform rest pivots and morph vectors consistently.
-    const headGroup=new Set([head,leftDrop,rightDrop,...gaze,...brows,curl]);
+    const headGroup=new Set([head,leftDrop,rightDrop,...gaze,...brows,curl,...tassels]);
     function tilt(a,i,vector=false){
       const x=a[i]-(vector?0:X(226)),y=a[i+1]-(vector?0:Y(69));
       a[i]=(vector?0:X(227))+x*11/12+y/12;
@@ -665,6 +693,7 @@ function inkDancer(expressive=false,kingfisher=false,atelier=false){
   const result=singleLevel(new Float32Array(p),new Float32Array(p.length/3),new Uint32Array(faces));
   const hinges=joints.map(()=>[2,0]);
   if(kingfisher)for(const id of [21,22])hinges[id]=[2,32/246];
+  for(const id of tassels)hinges[id]=[2,18/246];
   for(const id of gaze)hinges[id]=[1,29/246];
   for(const id of brows)hinges[id]=[2,34/246];
   // Keep the twin tails close to the hair ornaments as the ends swing.

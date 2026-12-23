@@ -794,6 +794,9 @@ try {
   fineForce('Home');check(Math.abs(mesh.p[14]-depthBase[14]-keyPush*.99)<1e-6,'1 percent Move adjustment');fineForce('End');
   keyPress('q');check(fineMove&&Math.abs(mesh.p[14]-depthBase[14]-keyPush*.25)<1e-6&&$('movePrecision').getAttribute('aria-pressed')==='true','live keyboard precision from original anchor');
   keyPress('q');check(!fineMove&&mesh.p[14]-depthBase[14]===keyPush,'precision toggles without creep');
+  check(!!$('precisionGain'),'adjustable Move precision');$('precisionGain').value=12;applyInputOptions(false);
+  keyPress('q');check(Math.abs(mesh.p[14]-depthBase[14]-keyPush*.12)<1e-6&&$('movePrecision').textContent.includes('12%'),'12 percent precision');
+  keyPress('q');check(mesh.p[14]-depthBase[14]===keyPush,'custom precision no drift');$('precisionGain').value=25;applyInputOptions(false);
   keyPress(',');check(Number($('power').value)===startPower-5&&Math.abs(mesh.p[14]-depthBase[14]-keyPush*(startPower-5)/startPower)<1e-6,'adjust strength during keyboard Move');
   keyPress('.');check(mesh.p[14]-depthBase[14]===keyPush,'restore keyboard Move strength');keyPress('Home');
   check(Math.abs(mesh.p[14]-depthBase[14]-keyPush*.9)<1e-6,'keyboard pressure adjusts anchored Move without extra travel');

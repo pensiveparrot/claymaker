@@ -120,8 +120,8 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             '--user-data-dir=' + str(Path(folder) / 'profile'), '--no-first-run', '--disable-extensions',
             origin + '/index.html'], stderr=subprocess.DEVNULL)
         try:
-            # The downloaded corpus also poses four complete rigs 120 times.
-            if not done.wait(180 if models else 80):
+            # The downloaded corpus now also poses nine complete rigs 120 times.
+            if not done.wait(360 if models else 80):
                 sys.exit('Timed out waiting for the browser report')
             print(server.report)
             if not server.report.endswith('PASS'):

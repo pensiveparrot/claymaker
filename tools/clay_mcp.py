@@ -62,17 +62,18 @@ transform = obj(dict(part=integer(1,MAX_POINTS), move=triple(-20,20), rotate=tri
 source = dict(type='string', description='Workspace-relative model or previous project. Defaults to Ink Dancer unless primitives supplied.')
 expressive = dict(type='boolean',description='Use the 21-joint Glance demo with animated gaze and brows. Not valid with source or primitives.')
 atelier = dict(type='boolean',description='Use the Atelier posed figurine with 24 joints instead of any other model.')
+filigree = dict(type='boolean',description='Use Atelier Filigree with Head 5 and tassels 26/27. Choose no other model.')
 bow = dict(type='boolean',description='Use Atelier Bow with 25 joints. Outer X tilt 3, Head 4. Choose no other model.')
 kingfisher = dict(type='boolean',description='Use the 23-joint facial demo with keyed hairpins instead of expressive, source or primitives.')
 camera = dict(includeChildren=dict(type='boolean',description='With focusJoint, fit all descendant joints too. Match for picking. Allows framing unbound parent controllers.'),
               focusPart=dict(**integer(1,MAX_POINTS), description='Fit one numbered component across all requested poses. Other parts remain visible. Match for pixel picking. Not with focusJoint or follow.'),
-              source=source, expressive=expressive, kingfisher=kingfisher, atelier=atelier, bow=bow, follow=dict(type='boolean',description='Track focusJoint through movement at fixed magnification. Match for picking.'), focusJoint=dict(**integer(0,127), description='Fit directly bound points by default. Match this setting for pixel picking.'), frame=integer(0,120), view=dict(enum=['Front','Right','Left','Back','Top','Bottom','Isometric']),
+              source=source, expressive=expressive, kingfisher=kingfisher, atelier=atelier, bow=bow, filigree=filigree, follow=dict(type='boolean',description='Track focusJoint through movement at fixed magnification. Match for picking.'), focusJoint=dict(**integer(0,127), description='Fit directly bound points by default. Match this setting for pixel picking.'), frame=integer(0,120), view=dict(enum=['Front','Right','Left','Back','Top','Bottom','Isometric']),
               frames=dict(type='array', minItems=2, maxItems=8, items=integer(0,120)))
 morph_keys = dict(type='array',minItems=1,maxItems=118,description='Sorted [integer frame 1–119, fraction 0–1] pairs, distinct from start, peak and end.',
                   items=dict(type='array',minItems=2,maxItems=2,items=dict(type='number')))
 pulse = obj(dict(index=integer(0,7),keys=morph_keys,start=integer(0,118),frame=integer(1,119),end=integer(2,120),amount=dict(type='number',minimum=0,maximum=1)),['index','frame','amount'])
 schemas = {
-    'clay_inspect': obj(dict(source=source, expressive=expressive, kingfisher=kingfisher, atelier=atelier, bow=bow, firstPart=integer(1,MAX_POINTS))),
+    'clay_inspect': obj(dict(source=source, expressive=expressive, kingfisher=kingfisher, atelier=atelier, bow=bow, filigree=filigree, firstPart=integer(1,MAX_POINTS))),
     'clay_pick': obj(dict(**camera, pixels=dict(type='array', minItems=1, maxItems=128,
                           items=dict(type='array',minItems=2,maxItems=2,items=integer(0,1535)))), ['pixels']),
     'clay_build': obj(dict(**camera, insertAxis=obj(dict(joint=integer(0,127),axis=change['properties']['axis']),['joint','axis']),
@@ -160,6 +161,8 @@ def execute(config, tool, args):
     if tool not in schemas:
         raise ValueError('Unknown tool')
     validate(args, schemas[tool])
+    if args.get('filigree') and (any(args.get(k) for k in ('bow','atelier','expressive','kingfisher')) or 'source' in args or 'primitives' in args):
+        raise ValueError('Choose Filigree without another model')
     if args.get('bow') and (args.get('atelier') or args.get('expressive') or args.get('kingfisher') or 'source' in args or 'primitives' in args):
         raise ValueError('Choose Bow without another model')
     if args.get('atelier') and (args.get('expressive') or args.get('kingfisher') or 'source' in args or 'primitives' in args):

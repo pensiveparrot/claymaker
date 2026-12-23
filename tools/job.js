@@ -46,6 +46,7 @@ function transformPartJob(model,{part,move=[0,0,0],rotate=[0,0,0],scale=[1,1,1],
 }
 function loadModel(input=job){
   if(input.primitives)return assemble(input.primitives);
+  if(input.filigree)return atelierTurn(true);
   if(input.bow)return atelierBow();
   if(!input.source)return inkDancer(input.expressive,input.kingfisher,input.atelier);
   const name=input.source.toLowerCase(),reader=meshReaders[name.split('.').pop()];
@@ -170,20 +171,22 @@ function describePart(model,points){
 }
 function pixelHits(model,poses,frames,matrix,size,cols){
   const rig=model.levels[0].rig,labels=meshIslands(model).labels;
-  const tiles=new Map(),hits=Array(job.pixels.length).fill(null);
+  const tiles=new Set(),requests=new Map(),hits=Array(job.pixels.length).fill(null);
   job.pixels.forEach(([x,y],index)=>{
     const col=Math.floor(x/size),row=Math.floor(y/size);
     if(col>=cols||row>=Math.ceil(frames.length/cols))throw Error('Pixel outside preview');
     const tile=row*cols+col;
     if(tile>=frames.length)return;
-    if(!tiles.has(tile))tiles.set(tile,[]);
-    tiles.get(tile).push(index);
+    tiles.add(tile);
+    const pose=poses[tile];
+    if(!requests.has(pose))requests.set(pose,[]);
+    requests.get(pose).push(index);
   });
   const projected=new Float32Array(model.p.length);
-  for(const [tile,indices] of tiles){
+  for(const [{p:posed,viewport,frame},indices] of requests){
     // Rebuild once per requested pose; reuse that pose's block index for every pixel.
     projected.matrix=null;
-    const {p:posed,viewport}=poses[tile],geometry={p:posed,faces:model.faces};
+    const geometry={p:posed,faces:model.faces};
     for(const index of indices){
       const [x,y]=job.pixels[index],face={sample:true};
       const u=(2*(x%size+.5)/size-1-viewport[2])/viewport[0];
@@ -199,12 +202,12 @@ function pixelHits(model,poses,frames,matrix,size,cols){
         const w=v=>1-hingeWeight(model.p,3*v,rig.joints[joint],hinge,rig.parentWeights);
         parentWeight=(1-face.r-face.q)*w(vertex)+face.r*w(face.b)+face.q*w(face.c);
       }
-      hits[index]={frame:frames[tile],part:labels[vertex]+1,joint,parentWeight,
+      hits[index]={frame,part:labels[vertex]+1,joint,parentWeight,
         rest:at(model.p),posed:at(posed),locked:!!model.levels[0].locks?.[labels[vertex]],
         rgb:sampleRGB(face,model.paint,clay),mask:sampleTriangle(face,model.mask,1)};
     }
   }
-  return {hits,indexedTiles:tiles.size};
+  return {hits,indexedTiles:tiles.size,indexedPoses:requests.size};
 }
 function runJob(){
   let model=loadModel();
@@ -310,17 +313,20 @@ function renderJob(model,rig,report){
   const sphere=job.follow?trackingSphere(model.p,focus):null;
   const normalsIn=job.build?n:new Float32Array();
   const pulses=activePulses(model,model.mask.length);
+  const cache=new Map();
   const poses=frames.map(frame=>{
-    const p=model.p.slice(),norm=normalsIn.slice();
+    if(cache.has(frame))return cache.get(frame);
+    const p=model.p.slice(),norm=normalsIn.slice(),pose={p,norm,frame};
+    cache.set(frame,pose);
     const world=active&&poseRig(active,frame,model.p,p,normalsIn,norm,model.faces,pulses);
     if(sphere){
       const [x,y]=trackedCenter(sphere,world[job.focusJoint],matrix),fit=1.8/sphere.span;
-      return {p,norm,viewport:new Float32Array([fit,fit,-fit*x,-fit*y])};
+      pose.viewport=new Float32Array([fit,fit,-fit*x,-fit*y]);return pose;
     }
     const {span,x,y}=sheetBounds(p,matrix,focus);
     left=Math.min(left,x-span/2);right=Math.max(right,x+span/2);
     bottom=Math.min(bottom,y-span/2);top=Math.max(top,y+span/2);
-    return {p,norm};
+    return pose;
   });
   if(!sphere){
     const fit=1.8/Math.max(.000001,right-left,top-bottom);
@@ -331,11 +337,15 @@ function renderJob(model,rig,report){
   const image=document.createElement('canvas'),ctx=image.getContext('2d');
   image.width=size*cols;image.height=size*Math.ceil(frames.length/cols);
   canvas.width=canvas.height=size;
-  poses.forEach(({p,norm,viewport},i)=>{
+  report.uniquePoses=cache.size;
+  poses.forEach((pose,i)=>{
+    const {p,norm,viewport}=pose,x=i%cols*size,y=Math.floor(i/cols)*size;
+    if(pose.tile){ctx.drawImage(image,...pose.tile,size,size,x,y,size,size);return}
+    pose.tile=[x,y];
     mesh.p.set(p);n.set(norm);dirty|=GEOMETRY;pendingRanges=null;
     renderModel(matrix,viewport,false);
     if(gl.isContextLost()||gl.getError()!==gl.NO_ERROR)throw Error('WebGL render failed');
-    ctx.drawImage(canvas,i%cols*size,Math.floor(i/cols)*size);
+    ctx.drawImage(canvas,x,y);
   });
   report.frames=frames;
   report.image=image.toDataURL('image/png').split(',')[1];

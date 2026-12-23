@@ -45,7 +45,7 @@ Automation accepts the editor’s Soft, Classic (default) and Firm profiles. Cre
 
 Ordinary freehand strokes process up to 128 scheduled dabs per segment, Steady up to 256. Beyond that budget sample evenly distributed integer step indices ending at the last due dab. Retain fractional travel even on overflow. With 2 px spacing and constant pressure the mask after a 201 px move must equal three successive 67 px moves.
 
-On finest-level Move outside layer recording, freeze the selection first. When 16S < 12V for S selected out of V points, copy just the selected XYZ triples in selection order. Store Uint32 vertex IDs at commit. Swap the triples in place for undo and redo; restore the requested active level even when jumping from a coarser view. No propagation is needed. Use full backups for wide, recorded and coarse pulls. Q with canvas focus toggles full and quarter travel between strokes or during a keyboard Move, recomputing from the original anchor. Ignore repeats and honor disabled shortcuts.
+On finest-level Move outside layer recording, freeze the selection first. When 16S < 12V for S selected out of V points, copy just the selected XYZ triples in selection order. Store Uint32 vertex IDs at commit. Swap the triples in place for undo and redo; restore the requested active level even when jumping from a coarser view. No propagation is needed. Use full backups for wide, recorded and coarse pulls. Precision Move travel persists in Input & accessibility from 5–75%, default 25%. Q with canvas focus toggles full and selected precision travel between strokes or during a keyboard Move, recomputing from the original anchor. Ignore repeats and honor disabled shortcuts.
 
 Otherwise brush contact copies one full finest-level channel (weights, paint or positions), selected by effective target including Stamp. Keep other channels read-only. Coarse propagation skips unchanged arrays. On commit store that channel, immutable levels, active level and history label. Reverse a stroke by exchanging its channel and metadata, not by reconstructing deltas. Mixed history must support full snapshots, jumps, redo, cancellation and recording layers.
 
@@ -66,6 +66,10 @@ For fixed normal patches on V ≥ 4,096 with S < V/24, reuse freehand incidence.
 Previous and Next layer key pause playback and visit the selected active track’s interior anchors and extra keys, never 0 or 120. Resolve strictly earlier and later neighbors via one binary search plus constant-time anchor comparisons. Do not mutate timing. Disable missing directions and return focus to the timeline if the activated button becomes disabled. Announce layer, frame and effect fraction on manual jumps only.
 
 ### Atelier figurine
+
+Feature Atelier · Filigree in New and via exclusive MCP selector filigree:true. Derive it from Three-axis turn with the original 42,900 rest points in order, 22 appended components, and two six-key Z controllers under Head 5. Left and Right tassels 26/27 bind 662 same-side points apiece; delay the right by four frames. Never bind the opposite ear or eye white. Reopen projects and motion GLBs and compare the latter to the bundled example.
+
+For repeated frame numbers in a single automation request, retain tile order but share posed geometry and first rendered pixels. Report uniquePoses on builds, indexedTiles and indexedPoses on picks. Keep distinct frame numbers separate even if their poses coincide. No cross-job caching.
 
 New → Atelier · Bow animation and the exclusive MCP selector `bow:true` build the original Atelier, insert a neutral X parent at Head (3), then key it at (30,−8°), (45,14°), (65,−6°), (95,3°). Original joints 3 and above shift by one. Keep the original Atelier unchanged. Require identical GLB bytes to the manual Animate workflow and the MCP insertion recipe, exact frame-45 preview and undo back to the original.
 

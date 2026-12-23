@@ -250,7 +250,7 @@ function controls(){
   if(brush==='Polish')mode=reversed({},brush)?'Polish · Fill valleys':'Polish · Trim peaks';
   if(regionActive())mode=`${maskShape} · ${subtractMask?'Subtract':'Add'}`;
   if(island)mode='Island · '+$('partAction').selectedOptions[0].textContent;
-  if(brush==='Move')mode=(edgeMode?'Edge Move · ':followSurface?'Connected Move · ':'Move · ')+$(moveMode).textContent+(fineMove?' · ¼ speed':'')+(+$('moveCore').value?` · ${$('moveCore').value}% core`:'');
+  if(brush==='Move')mode=(edgeMode?'Edge Move · ':followSurface?'Connected Move · ':'Move · ')+$(moveMode).textContent+(fineMove?' · '+$('precisionGain').value+'% travel':'')+(+$('moveCore').value?` · ${$('moveCore').value}% core`:'');
   if(solo)mode+=' · Solo '+(solo.id+1);
   else if(!regionActive()&&partLock)mode+=' · One part';
   if(!$('pinBorder').hidden&&$('pinBorder').getAttribute('aria-pressed')==='true')mode+=' · Pinned borders';
@@ -560,6 +560,7 @@ function openExample(make){
 $('atelierExample').onclick=()=>openExample(()=>inkDancer(true,false,true));
 $('bowExample').onclick=()=>openExample(atelierBow);
 $('turnExample').onclick=()=>openExample(atelierTurn);
+$('filigreeExample').onclick=()=>openExample(()=>atelierTurn(true));
 $('denseBowExample').onclick=()=>openExample(()=>refinePart(refinePart(atelierBow(),86),86));
 $('figureExample').onclick=()=>openExample(inkDancer);
 $('expressionExample').onclick=()=>openExample(()=>inkDancer(true));
@@ -660,14 +661,15 @@ $('connectedMove').onclick=()=>{
   if(!followSurface){edgeMode=false;$('edgeDistance').setAttribute('aria-pressed',false)}
   controls();notify(followSurface?'Move follows connected points inside the brush.':'Move reaches all eligible points in range.');
 };
+function moveGain(){return fineMove?Number($('precisionGain').value)/100:1}
 function toggleMovePrecision(){
   fineMove=!fineMove;
   $('movePrecision').setAttribute('aria-pressed',fineMove);
   if(drag?.id===-1&&drag.tool==='Move'){
-    drag.gain=fineMove ? .25 : 1;drag.power=null;
+    drag.gain=moveGain();drag.power=null;
     canvas.onpointermove(keyPointer({},'pointermove'));
   }
-  controls();notify(fineMove?'Move precision · quarter speed':'Move precision off · full speed');
+  controls();notify(fineMove?'Move precision · '+$('precisionGain').value+'% travel':'Move precision off · full speed');
 }
 $('movePrecision').onclick=toggleMovePrecision;
 function selectMoveMode(button){
@@ -1025,7 +1027,7 @@ canvas.onpointerdown=e=>{
     }
     if(tool==='Move'||tool==='Layer'||drag.load)drag.fixedRadius=radius()/scale;
     if(tool==='Move'){
-      drag.mode=moveMode;drag.gain=fineMove ? .25 : 1;drag.core=Number($('moveCore').value)/100;
+      drag.mode=moveMode;drag.gain=moveGain();drag.core=Number($('moveCore').value)/100;
       if(normalMove){
         const axis=[0,1,2].map(k=>sampleTriangle(selection,n,3,k)),length=Math.hypot(...axis);
         drag.contactNormal=length>1e-8?axis.map(x=>x/length):unrotate(rotation,0,0,1);
