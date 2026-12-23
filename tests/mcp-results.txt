@@ -13,6 +13,8 @@ model: PASS
     Fox spirit: 28 parts, 26 joints, 3 clips and 121,300 points from 14 kB of JSON.
 animate: PASS
     One-piece figure: 17 joints fitted, skinned and walking in one call. Then a corrected wrist, an added joint and four clips by name.
+guide: PASS
+    Tool guide: 10 examples run as written, covering all 8 tools.
 export: PASS
     Nine files from one project, all read back with the same triangles.
 assembly: PASS
@@ -32,4 +34,4 @@ sheet: PASS
 dancer: PASS
     Ink Dancer frame 86, pixel (1266,300): part 201 joint 13 RGB [138, 130, 128] -> [31, 103, 184]
     Bristles: 751 changed points, 4648 before-image bytes vs 9966600 for full snapshots
-PASS: 15 scenarios over stdio, 155 bad requests refused with a reason
+PASS: 16 scenarios over stdio, 155 bad requests refused with a reason

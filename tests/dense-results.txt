@@ -1,0 +1,29 @@
+The same real mouse strokes with a 64 pixel brush on one sphere, before and now.
+
+Before: the engine of commit f0fb0a8, built for 180,246 points.
+262,146 points, 524,288 triangles: split once to this size 120 ms, pick after turning 67.9 ms, undo 31 ms, history of 5 strokes 12.7 MB.
+  Standard: first touch 133 ms, then 48 ms; a pointer move 0.8 ms, 95% within 4 ms; frames 7.0 ms apart, 95% within 7 ms
+  Move: first touch 54 ms, then 27 ms; a pointer move 0.9 ms, 95% within 2 ms; frames 6.9 ms apart, 95% within 7 ms
+  Smooth: first touch 110 ms, then 8 ms; a pointer move 0.3 ms, 95% within 13 ms; frames 6.9 ms apart, 95% within 7 ms
+1,048,578 points, 2,097,152 triangles: split once to this size 709 ms, pick after turning 231.3 ms, undo 110 ms, history of 5 strokes 50.8 MB.
+  Standard: first touch 174 ms, then 134 ms; a pointer move 0.5 ms, 95% within 9 ms; frames 6.9 ms apart, 95% within 7 ms
+  Move: first touch 105 ms, then 112 ms; a pointer move 2.7 ms, 95% within 5 ms; frames 6.9 ms apart, 95% within 7 ms
+  Smooth: first touch 435 ms, then 32 ms; a pointer move 0.6 ms, 95% within 52 ms; frames 7.0 ms apart, 95% within 42 ms
+4,194,306 points, 8,388,608 triangles: split once to this size 4589 ms, pick after turning 971.3 ms, undo 386 ms, history of 5 strokes 203.0 MB.
+  Standard: first touch 745 ms, then 356 ms; a pointer move 0.6 ms, 95% within 33 ms; frames 7.1 ms apart, 95% within 35 ms
+  Move: first touch 294 ms, then 258 ms; a pointer move 15.1 ms, 95% within 19 ms; frames 20.8 ms apart, 95% within 48 ms
+  Smooth: first touch 1012 ms, then 154 ms; a pointer move 0.5 ms, 95% within 194 ms; frames 7.1 ms apart, 95% within 132 ms
+
+Now:
+262,146 points, 524,288 triangles: split once to this size 47 ms, pick after turning 0.1 ms, undo 8 ms, history of 5 strokes 0.8 MB. Free processors before and after: 0 and 0.
+  Standard: first touch 29 ms, then 16 ms; a pointer move 0.6 ms, 95% within 11 ms; frames 7.0 ms apart, 95% within 7 ms, 10,491 points changed
+  Move: first touch 12 ms, then 10 ms; a pointer move 1.0 ms, 95% within 6 ms; frames 7.0 ms apart, 95% within 7 ms, 3,220 points changed
+  Smooth: first touch 18 ms, then 4 ms; a pointer move 1.0 ms, 95% within 21 ms; frames 7.0 ms apart, 95% within 14 ms, 10,085 points changed
+1,048,578 points, 2,097,152 triangles: split once to this size 227 ms, pick after turning 0.3 ms, undo 59 ms, history of 5 strokes 3.0 MB. Free processors before and after: 0 and 0.
+  Standard: first touch 69 ms, then 72 ms; a pointer move 0.6 ms, 95% within 35 ms; frames 7.0 ms apart, 95% within 14 ms, 41,974 points changed
+  Move: first touch 18 ms, then 34 ms; a pointer move 3.3 ms, 95% within 10 ms; frames 7.0 ms apart, 95% within 8 ms, 12,860 points changed
+  Smooth: first touch 128 ms, then 34 ms; a pointer move 3.5 ms, 95% within 173 ms; frames 7.0 ms apart, 95% within 97 ms, 39,474 points changed
+4,194,306 points, 8,388,608 triangles: split once to this size 818 ms, pick after turning 0.1 ms, undo 91 ms, history of 5 strokes 11.9 MB. Free processors before and after: 0 and 1.
+  Standard: first touch 229 ms, then 99 ms; a pointer move 1.1 ms, 95% within 85 ms; frames 7.0 ms apart, 95% within 76 ms, 167,910 points changed
+  Move: first touch 86 ms, then 54 ms; a pointer move 21.7 ms, 95% within 30 ms; frames 7.1 ms apart, 95% within 28 ms, 51,438 points changed
+  Smooth: first touch 366 ms, then 235 ms; a pointer move 0.6 ms, 95% within 337 ms; frames 7.0 ms apart, 95% within 201 ms, 153,202 points changed

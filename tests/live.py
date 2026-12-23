@@ -3,6 +3,8 @@
     python tests/live.py [--save FOLDER]     pictures and tests/live-results.txt
 
 Uses the graphics card, like a visitor would. Needs Playwright and Edge.
+The first line of the report says how busy the computer was: frame rates
+measured beside other heavy programs come out lower.
 """
 from pathlib import Path
 import json
@@ -11,8 +13,13 @@ import time
 
 from playwright.sync_api import sync_playwright
 
+sys.path.insert(0, str(Path(__file__).parent))
+from browser import free_processors
+
 ROOT = Path(__file__).resolve().parents[1]
+sys.stdout.reconfigure(encoding='utf8')  # The report has arrows and dots. A pipe on Windows would refuse them.
 folder = Path(sys.argv[sys.argv.index('--save') + 1]) if '--save' in sys.argv else None
+free = [free_processors()]
 with sync_playwright() as play:
     browser = play.chromium.launch(channel='msedge', headless=True, args=['--use-angle=d3d11', '--ignore-gpu-blocklist', '--js-flags=--max-old-space-size=8192'])
     page = browser.new_page(viewport=dict(width=1440, height=960))
@@ -34,9 +41,10 @@ with sync_playwright() as play:
     if folder:
         page.screenshot(path=folder/'report.png')
     browser.close()
+free.append(free_processors())
 if not report:
     sys.exit('No report. The last act was: ' + last)
-lines = [f"{report['points']:,} points, {report['triangles']:,} triangles. {report['card']}, {report['threads']} threads."]
+lines = [f"{report['points']:,} points, {report['triangles']:,} triangles. {report['card']}, {report['threads']} threads. Free processors before and after: {free[0]:.0f} and {free[1]:.0f}."]
 lines += [f'{name}: {value} ({note})' for name, value, note in report['rows']] + [('ok   ' if ok else 'FAIL ') + name for name, ok in report['checks']] + [verdict]
 print('\n'.join(lines))
 if folder:
