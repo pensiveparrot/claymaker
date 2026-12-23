@@ -1,0 +1,1 @@
+clay_model: The browser stopped during this job. It needs WebGL 2 and enough memory. Try a smaller model
