@@ -63,6 +63,15 @@
     $('importDialog').close('cancel');
     // Alone, the scene says which file it needs. Two unrelated models are still refused.
     openFiles([new File([usdStage],'stage.usda')]);await until(()=>!$('notice').hidden&&$('noticeText').textContent.includes('geo.usda'));
+    // The notice offers to fetch them. What is picked then joins the scene that was opened.
+    check(!$('noticeAction').hidden&&$('noticeAction').textContent==='Add its files','a scene that lacks files offers to add them: '+$('noticeAction').textContent);
+    $('noticeAction').click();$('file').onchange({target:{files:[new File([usdGeo],'geo.usda')],value:''}});await until(()=>$('importDialog').open);
+    check($('importName').textContent==='stage.usd'&&$('triangleCount').value==='1'&&$('importNotes').hidden,'the files picked for a scene complete it: '+[$('importName').textContent,$('triangleCount').value]);
+    $('importDialog').close('cancel');
+    // A picker closed without a choice forgets the scene: the next file opens on its own.
+    openFiles([new File([usdStage],'stage.usda')]);await until(()=>!loading&&!$('notice').hidden&&!$('noticeAction').hidden&&$('noticeText').textContent.includes('geo.usda'));
+    $('noticeAction').click();$('file').oncancel();$('file').onchange({target:{files:[new File(['v 5 0 0\nv 6 0 0\nv 5 1 0\nf 1 2 3'],'Chip.obj')],value:''}});await until(()=>$('importDialog').open);
+    check($('importName').textContent==='Chip.obj','a picker closed without a choice forgets the scene: '+$('importName').textContent);$('importDialog').close('cancel');
     openFiles([new File([usdGeo],'geo.usda'),new File(['v 5 0 0\nv 6 0 0\nv 5 1 0\nf 1 2 3'],'Chip.obj')]);check($('noticeText').textContent.startsWith('Drop one model at a time')&&$('noticeText').textContent.includes('USD'),'two models are refused, and the hint knows USD: '+$('noticeText').textContent);
     openFiles([new File(['x'],'notes.txt')]);check($('noticeText').textContent.includes('USD'),'the list of what opens names USD: '+$('noticeText').textContent);
     // Animate docks beside the model, keeps the view, and orbits freely.

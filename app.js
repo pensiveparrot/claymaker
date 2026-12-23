@@ -1455,7 +1455,7 @@ function addSculpt(data){
     leaveSolo();checkpoint('Add · '+name);past.at(-1).seen=seenNow();install(scene);frame();notify(`Added · ${name}. Both keep their parts${scene.levels[0].rig?', joints and clips':''}.`);
   }catch(error){notify(error.message,true)}
 }
-$('file').oncancel=()=>{adding=false};
+$('file').oncancel=()=>{adding=false;awaited=null};
 const extension=name=>name.split('.').pop().toLowerCase();
 const formatFor=name=>Object.keys(MODEL_FORMATS).find(key=>key!=='clay'&&MODEL_FORMATS[key].read&&(key===extension(name)||MODEL_FORMATS[key].also?.includes(extension(name))));
 const isProject=name=>/\.clay(\.obj)?$/i.test(name);
@@ -1467,6 +1467,8 @@ function openOwn(name,bytes){
   if(!isProject(name)&&!start.startsWith('# Claymaker')&&(!start.startsWith('{')||extension(name)==='gltf'))return null;
   try{return decode(bytes)}catch{throw Error('Invalid Claymaker project. Check the original file.')}
 }
+// A scene that waits for the files it builds on, while the file picker is open.
+let awaited=null;
 // `others` are files dropped along with it: materials, pictures and .bin data.
 async function openModel(file,others=[]){
   if(!file||loading||drag||preview||document.querySelector('dialog[open]'))return;
@@ -1492,7 +1494,10 @@ async function openModel(file,others=[]){
       replace(data,'Open · '+name);notify(`${recipe?'Built from the recipe':'Opened'} · ${name}`,false,both);
     }
     else reviewImport(data,format);
-  }catch(error){notify(error.message,true)}
+  }catch(error){
+    // A scene that lacks files offers to fetch them. What is picked then joins what was opened.
+    notify(error.message,true,error.missing?.length?{label:'Add its files',run(){awaited={file,others};$('file').click()}}:null);
+  }
   finally{loading=false}
 }
 const OPENABLE='Choose a project, recipe, FBX, GLB, glTF, USD, OBJ, OFF, STL or PLY file.';
@@ -1512,8 +1517,11 @@ function openFiles(files){
   if(models.length!==1){notify(models.length?'Drop one model at a time. Its .mtl, .bin and pictures may come along, and the files a USD scene builds on.':OPENABLE,true);return}
   openModel(models[0],list.filter(f=>f!==models[0]));
 }
-$('openFile').onclick=()=>$('file').click();
-$('file').onchange=e=>{const files=[...e.target.files];e.target.value='';openFiles(files)};
+$('openFile').onclick=()=>{awaited=null;$('file').click()};
+$('file').onchange=e=>{
+  const files=[...e.target.files],scene=awaited;e.target.value='';awaited=null;
+  if(scene)openModel(scene.file,[...scene.others,...files]);else openFiles(files);
+};
 // Copy a recipe out of an AI chat, or files out of a folder, and paste.
 addEventListener('paste',e=>{
   if(e.target.matches?.('input,textarea')||document.querySelector('dialog[open]')||drag||loading)return;

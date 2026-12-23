@@ -8,7 +8,7 @@
 
 - **Dense:** 4.2 million points, 8.4 million triangles. A brush dab costs the same 1 to 2 ms on 65 thousand points and on 4 million. [Measured](#speed-and-how-the-cost-grows).
 - **Complete:** 14 brushes, masks, parts, paint, sculpt layers, remesh, reduce, skeleton fitting, skinning, clips, three looks.
-- **Open:** FBX, glTF, USD, OBJ, PLY, STL and OFF, in and out. [248 of 248 checks pass in ten other programs](#proof-that-the-files-open-elsewhere), in public, on every push.
+- **Open:** FBX, glTF, USD, OBJ, PLY, STL and OFF, in and out. [249 of 249 checks pass in ten other programs](#proof-that-the-files-open-elsewhere), in public, on every push.
 - **For every hand:** mouse, pen, touch, keyboard alone, gamepad. An accessibility audit of 37 screens finds 0 problems.
 - **For AI models too:** [eight MCP tools](#build-with-an-ai-model) model, rig, animate and export characters.
 - **Small:** 29 plain script files, 0.8 MB together, no dependencies, no build step.
@@ -156,7 +156,7 @@ Three layers of proof, from strongest to broadest. Each one compares **every cor
 
 A [GitHub workflow](.github/workflows/interop.yml) installs the real programs, opens ClayMaker's files in each, and sends their own exports back into ClayMaker. Results, logs and pictures are committed to the branch [`interop-proof`](https://github.com/pensiveparrot/claymaker/tree/interop-proof), where anyone can read them. Nobody can edit a result by hand without it showing in the history.
 
-**The last run: 248 of 248 checks pass.** 139,236,561 triangle corners compared, largest difference 2.9e-06 of the model size.
+**The last run: 249 of 249 checks pass.** 139,278,681 triangle corners compared, largest difference 2.9e-06 of the model size.
 
 | Opened in | GLB | Animated GLB | FBX | USD | OBJ | OBJ + color | PLY | STL | OFF |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -182,6 +182,7 @@ And the way back, files **those programs wrote**, opened in ClayMaker:
 | Blender | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
 | OpenUSD |  |  | ✅ | ✅ | ✅ |  |  |  |  |
 | OpenUSD, placed |  |  | ✅ | ✅ |  |  |  |  |  |
+| OpenUSD, six solids |  |  | ✅ | ✅ |  |  |  |  |  |
 | MeshLab |  |  |  |  |  | ✅ | ✅ | ✅ | ✅ |
 | Open3D | ✅ |  |  |  |  | ✅ | ✅ |  | ✅ |
 | trimesh | ✅ |  |  |  |  | ✅ | ✅ | ✅ | ✅ |
@@ -189,6 +190,8 @@ And the way back, files **those programs wrote**, opened in ClayMaker:
 USD comes in three forms: text (`.usda`), packed in binary (`.usdc`, and most `.usd`), and as a package of files (`.usdz`). Blender writes binary unless told otherwise, so that is the form most USD files have. ClayMaker opens all three.
 
 **Placed** is the hard version of the same scene: Z up, centimetres, the model inside a moved and turned group, with a pivot, a quaternion and an uneven scale of its own. ClayMaker has to undo all of it and land every corner where OpenUSD's own arithmetic puts it.
+
+**Six solids** are USD's shapes without points: a sphere is a radius, a cylinder a height, a radius and an axis. OpenUSD writes a sphere, a cube, a cylinder, a cone, a capsule and a sphere with no size given, and works out the room each one takes. ClayMaker's mesh must fill exactly that room and hold the volume of the true solid to within 1%. The rooms agree to 2.8e-09. The volumes fall between 0 and 0.7% short, which is what flat faces leave out of a round shape.
 
 **USD files from elsewhere.** 29 files and scenes from the [usd-wg asset library](https://github.com/usd-wg/assets), the reference collection of the USD working group, in 43 checks. OpenUSD says where each corner stands. ClayMaker must agree, or refuse the file and say why.
 
@@ -253,7 +256,7 @@ One animated GLB each, drawn by ClayMaker on the left and **by Blender on the ri
 
 ![The snow friend in ClayMaker and in Blender](docs/proof-snow.jpg)
 
-The pictures above are copied from the run for commit `0591f7f`, the numbers from the run for `874b131`. The branch always holds the newest.
+The pictures above are copied from the run for commit `0591f7f`, the numbers from the run for `8bc2db8`. The branch always holds the newest.
 
 ### 2. 625 files that other programs wrote
 
@@ -304,7 +307,7 @@ Every one of these passed ClayMaker's own tests. Only another program showed the
 
 - **ZBrush, Maya, 3ds Max, Cinema 4D, Unity and Unreal were not run.** They cost money or have no command line a public test can use. What is proven: files they wrote open here (see the table above), and the FBX and glTF files ClayMaker writes are read by Blender, Godot, Assimp and Three.js.
 - Skeletons and animation **from other programs** are not imported. Their files open as shape, paint and named parts at rest. Fit a skeleton in ClayMaker.
-- There is no GoZ. Draco-compressed glTF is refused. A USD scene whose files are missing names them, so they can be dropped along.
+- There is no GoZ. Draco-compressed glTF is refused. A USD scene whose files are missing names them and offers **Add its files**, so nothing has to be opened twice.
 
 ### Repeat it yourself
 

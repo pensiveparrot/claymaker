@@ -329,6 +329,9 @@ def Xform "group1"
     const whole=importUSD(enc(asset),{'geo.usda':enc(geo)});
     check(world(whole)==='0,2,0,1,2,0,0,3,0,0,0,5,1,0,5,0,1,5'&&whole.levels[0].partNames.join()==='M,N'&&!whole.notes,'a scene follows its references into companion files: '+[world(whole),whole.levels[0].partNames,whole.notes]);
     refused(()=>importUSD(enc(asset)),'It builds on geo.usda: open that file together with it','a scene without its companions names them');
+    // The refusal carries the names, so the app can offer to fetch those files.
+    let lacking=null;try{importUSD(enc(asset))}catch(error){lacking=error.missing}
+    check(lacking?.join()==='geo.usda','a refusal for missing files lists them: '+lacking);
     const half=importUSD(enc(asset+`def Mesh "Own"\n{\n ${corner}\n}\n`));
     check(half.faces.length===3&&/builds on 1 other file that was not given: geo\.usda\. Open it together with it/.test(half.notes.join()),'what is there opens, the missing file is named: '+half.notes);
     // Pipelines hang prims on classes that nobody has written yet. That is no mistake and earns no note.

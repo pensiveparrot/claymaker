@@ -332,7 +332,8 @@ function importUSD(data,companions={}){
   const kinds=[...new Set(shapes)].join(', ');
   if(!meshes){
     const why=others.length?`It builds on ${named}: open ${others.length===1?'that file':'those files'} together with it.`:adjusts?'It only adjusts a scene kept in another file.':'';
-    throw Error((why?'This USD file holds no mesh of its own. '+why:'No USD mesh found.'+(shapes.length?` The scene holds ${shapes.length} ${shapes.length===1?'shape of another kind':'shapes of other kinds'} (${kinds}), which ClayMaker does not read.`:''))+left);
+    // The names of the files go along, so the app can offer to fetch them.
+    throw Object.assign(Error((why?'This USD file holds no mesh of its own. '+why:'No USD mesh found.'+(shapes.length?` The scene holds ${shapes.length} ${shapes.length===1?'shape of another kind':'shapes of other kinds'} (${kinds}), which ClayMaker does not read.`:''))+left),{missing:others});
   }
   const model=mesh.finish();
   namePieces(model,names,firsts);
