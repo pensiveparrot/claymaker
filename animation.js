@@ -1,176 +1,5 @@
 'use strict';
-// Parent-first rigid transforms. Each row stores three rotation terms and
-// one translation. A local hinge mixes only two columns of its parent.
-// Cache by immutable binding runs. Radius and pivot edits need no new patch
-// unless the set of softened joints changes.
-const blendPatches=new WeakMap();
-function blendPatch(rig,faces,p,layers=null){
-  const selected=rig.hinges?.map(h=>Number(!!h[2]))||[],key=selected.join('');
-  const old=blendPatches.get(rig.runs);
-  if(old?.faces===faces&&old.key===key&&old.layers===layers)return old.patch;
-  const ids=jointVertices(rig.runs,p.length/3,selected);
-  if(layers)for(const {delta} of layers)for(let i=0;i<delta.length&&delta[i]*3<p.length;i+=4)ids.push(delta[i]);
-  const patch=normalPatch({faces,p},ids);
-  blendPatches.set(rig.runs,{faces,key,layers,patch});return patch;
-}
-function poseRig(rig,frame,rest,out,restNormals,normalsOut,faces,layers=null){
-  if(layers){
-    out.set(rest);
-    for(const {delta,amount,pulse:[peak,target,start,end,keys]} of layers){
-      const scale=(target-amount)*pulseWeight(peak,frame,start,end,keys);
-      if(!scale)continue;
-      for(let i=0;i<delta.length&&delta[i]*3<out.length;i+=4){
-        const j=delta[i]*3;
-        for(let k=0;k<3;k++)out[j+k]+=scale*delta[i+k+1];
-      }
-    }
-    // Add all offsets before skinning. Keep weights bound to rest.
-    return skinPose(rig,frame,out,out,restNormals,normalsOut,faces,rest,layers);
-  }
-  return skinPose(rig,frame,rest,out,restNormals,normalsOut,faces,rest);
-}
-function skinPose(rig,frame,rest,out,restNormals,normalsOut,faces,bind,layers){
-  const world=[],identity=[1,0,0,0,0,1,0,0,0,0,1,0];
-  let moving=false;
-  for(const joint of rig.joints){
-    const [,parent,x,y]=joint,angle=jointAngle(joint,frame)*Math.PI/180;
-    const base=world[parent]||identity;
-    if(!angle){world.push(base);continue}
-    moving=true;
-    const [axis,z]=rig.hinges?.[world.length]||[2,0],pivot=[x,y,z];
-    const u=(axis+1)%3,v=(axis+2)%3,c=Math.cos(angle),s=Math.sin(angle),m=base.slice();
-    for(let row=0;row<12;row+=4){
-      const a=row+u,b=row+v;
-      m[a]=base[a]*c+base[b]*s;m[b]=base[b]*c-base[a]*s;
-      m[row+3]+=(base[a]-m[a])*pivot[u]+(base[b]-m[b])*pivot[v];
-    }
-    world.push(m);
-  }
-  if(!moving&&!layers){out.set(rest);normalsOut.set(restNormals);return world}
-  let i=0,soft=false;
-  for(const [end,id] of rig.runs){
-    const hinge=rig.hinges?.[id],joint=rig.joints[id];
-    if(hinge?.[2]){
-      soft=true;
-      const parent=world[joint[1]],child=world[id];
-      for(;i<end*3;i+=3){
-        const w=hingeWeight(bind,i,joint,hinge,rig.parentWeights),x=rest[i],y=rest[i+1],z=rest[i+2];
-        for(let row=0;row<3;row++){
-          const r=row*4;
-          const a=parent[r]*x+parent[r+1]*y+parent[r+2]*z+parent[r+3];
-          const b=child[r]*x+child[r+1]*y+child[r+2]*z+child[r+3];
-          out[i+row]=a+(b-a)*w;
-        }
-      }
-      continue;
-    }
-    const [a,b,c,tx,d,e,f,ty,g,h,k,tz]=world[id];
-    for(;i<end*3;i+=3){
-      const x=rest[i],y=rest[i+1],z=rest[i+2];
-      out[i]=a*x+b*y+c*z+tx;out[i+1]=d*x+e*y+f*z+ty;out[i+2]=g*x+h*y+k*z+tz;
-      if(i<restNormals.length){
-        const u=restNormals[i],v=restNormals[i+1],w=restNormals[i+2];
-        normalsOut[i]=a*u+b*v+c*w;normalsOut[i+1]=d*u+e*v+f*w;normalsOut[i+2]=g*u+h*v+k*w;
-      }
-    }
-  }
-  if((soft||layers)&&restNormals.length){
-    const p=out.subarray(0,restNormals.length);
-    normals({p,faces},normalsOut,blendPatch(rig,faces,p,layers));
-  }
-  return world;
-}
-// Resolve a batch of rigid groups in one pass over all subdivision levels.
-// Later assignments win; earlier joints remain available as parents.
-function bindingBatch(model,rig){
-  const {labels,groups}=meshIslands(model),pending=new Map();
-  function add(ids,parent,name){
-    if(!ids.length||new Set(ids).size!==ids.length||ids.some(id=>!groups[id])||!rig.joints[parent]||rig.joints.length>=128)return false;
-    let x=0,y=0,z=0,count=0;
-    for(const id of ids){
-      pending.set(id,rig.joints.length);
-      for(const v of groups[id]){x+=model.positions[3*v];y+=model.positions[3*v+1];z+=model.positions[3*v+2];count++}
-    }
-    rig.hinges??=rig.joints.map(()=>[2,0]);
-    rig.hinges.push([2,z/count]);
-    rig.joints.push([name||`Part ${ids[0]+1}`,parent,x/count,y/count,0]);
-    return true;
-  }
-  function commit(){
-    if(!pending.size)return;
-    const runs=[];let v=0;
-    for(const [end,bone] of rig.runs)for(;v<end;v++){
-      const joint=pending.get(labels[v])??bone;
-      if(runs.at(-1)?.[1]===joint)runs.at(-1)[0]=v+1;
-      else runs.push([v+1,joint]);
-    }
-    rig.runs=runs;pending.clear();
-  }
-  return {add,commit};
-}
-// Parent-first joint order makes the entire branch a single forward pass.
-function jointBranch(joints,id,children){
-  const selected=new Uint8Array(joints.length);selected[id]=1;
-  if(children)for(let i=id+1;i<joints.length;i++)if(selected[joints[i][1]])selected[i]=1;
-  return selected;
-}
-// Skip unrelated binding runs without scanning their vertices. Active cages
-// are a prefix of the rest mesh; a run can straddle that boundary.
-function jointVertices(runs,count,selected){
-  const vertices=[];let start=0;
-  for(const [end,id] of runs){
-    if(selected[id])for(let v=start;v<Math.min(end,count);v++)vertices.push(v);
-    if(end>=count)break;
-    start=end;
-  }
-  return vertices;
-}
-// A sphere around the rest bounds follows a rigid joint through every
-// rotation without zoom pumping or a second scan of the posed vertices.
-function trackingSphere(p,ids){
-  const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
-  for(const v of ids)for(let k=0;k<3;k++){
-    const x=p[3*v+k];lo[k]=Math.min(lo[k],x);hi[k]=Math.max(hi[k],x);
-  }
-  const center=lo.map((x,k)=>(x+hi[k])/2);
-  let radius2=0;
-  for(const v of ids){
-    const i=3*v;
-    radius2=Math.max(radius2,(p[i]-center[0])**2+(p[i+1]-center[1])**2+(p[i+2]-center[2])**2);
-  }
-  return {center,span:Math.max(.00001,2*Math.sqrt(radius2))};
-}
-function trackedCenter({center:[x,y,z]},m,r){
-  const a=m[0]*x+m[1]*y+m[2]*z+m[3],b=m[4]*x+m[5]*y+m[6]*z+m[7],c=m[8]*x+m[9]*y+m[10]*z+m[11];
-  return [r[0]*a+r[3]*b+r[6]*c,r[1]*a+r[4]*b+r[7]*c];
-}
-// Parent-first IDs keep existing bindings stable and rule out cycles in O(1).
-function reviseJoint(rig,id,{name,parent}){
-  const j=rig.joints[id];
-  if(!j)throw Error('Choose an existing joint.');
-  if(parent!==undefined&&(!Number.isInteger(parent)||parent< -1||parent>=id))throw Error('Choose an earlier joint or no parent.');
-  if(name!==undefined&&(!name.trim()||name.length>48||/[\x00-\x1f]/.test(name)))throw Error('Enter a joint name of 1–48 characters.');
-  if(parent===-1&&rig.hinges?.[id][2])setBlend(rig,id,0);
-  if(parent!==undefined)j[1]=parent;
-  if(name!==undefined)j[0]=name.trim();
-}
-function transferTrack(rig,to,from,invert=false,offset=0){
-  const target=rig.joints[to],source=rig.joints[from];
-  if(!target||!source||to===from)throw Error('Select two different joints.');
-  if(!Number.isInteger(offset))throw Error('Enter a whole number of frames.');
-  const keys=source[5],sign=invert?-1:1;
-  if(offset&&!keys?.length)throw Error('Add keys to the source before shifting motion.');
-  if(offset&&(keys[0][0]+offset<1||keys.at(-1)[0]+offset>119))
-    throw Error(`Keep keys in frames 1–119. Use an offset from ${1-keys[0][0]} to ${119-keys.at(-1)[0]}.`);
-  target.length=5;target[4]=sign*source[4];
-  if(keys)target.push(keys.map(([frame,angle])=>[frame+offset,sign*angle]));
-  if(source[6])target.push(source[6]);
-}
-function bindIsland(model,rig,id,parent,name){
-  const batch=bindingBatch(model,rig);
-  if(!batch.add(Array.isArray(id)?id:[id],parent,name))return false;
-  batch.commit();return true;
-}
+// The Animate workspace: timeline, skeleton handles, clips and export.
 (()=>{
   const dialog=$('motion'),time=$('timeline'),joint=$('joint'),swing=$('swing'),play=$('playMotion');
   let rig,restNormals,request=null;
@@ -322,6 +151,30 @@ function bindIsland(model,rig,id,parent,name){
   $('prevFrame').onclick=()=>{time.stepDown();time.oninput()};
   $('nextFrame').onclick=()=>{time.stepUp();time.oninput()};
   const current=()=>rig.joints[joint.selectedIndex];
+  // The key strip, slider and curve always edit one lane: the selected joint
+  // on the selected axis. A lane with no motion reads as a still zero.
+  let editAxis=2,wide=false;
+  const mainAxis=()=>rig.hinges?.[joint.selectedIndex]?.[0]??2;
+  const lane=(create=false)=>axisTrack(rig,joint.selectedIndex,editAxis,create);
+  const laneKeys=()=>{const l=lane();return l?.track[l.at+1]||null};
+  const turning=()=>{
+    const f=Number(time.value);
+    return jointAngle(current(),f)||rig.turns?.[joint.selectedIndex]?.some(t=>trackAngle(t,f,1));
+  };
+  function markAxes(){
+    for(const tab of $('axisTabs').children){
+      const axis=Number(tab.dataset.axis),l=axisTrack(rig,joint.selectedIndex,axis),moving=!!l&&!isStill(l.track,l.at);
+      tab.dataset.keyed=moving;tab.setAttribute('aria-pressed',axis===editAxis);
+      tab.setAttribute('aria-label',tab.textContent+(moving?' · has motion':' · still'));
+    }
+  }
+  for(const tab of $('axisTabs').children)tab.onclick=()=>{
+    pause();editAxis=Number(tab.dataset.axis);
+    // A joint that never moved simply adopts the axis you pick first.
+    if(editAxis!==mainAxis()&&isStill(current(),4)&&!rig.turns?.[joint.selectedIndex]){hinge()[0]=editAxis;updatePivotFields()}
+    rebuildKeys();updateCurve();keyControls(Number(time.value));
+  };
+  $('wideRange').onclick=()=>{wide=!wide;keyControls(Number(time.value))};
   const strip=$('keyStrip');
   let activeKey=null;
   function labelKey(button,frame){
@@ -332,18 +185,19 @@ function bindIsland(model,rig,id,parent,name){
     button.onclick=()=>{time.value=button.textContent;time.oninput()};return button;
   }
   function rebuildKeys(){
-    activeKey=null;strip.replaceChildren(...(current()[5]||[]).map(([frame])=>keyButton(frame)));
+    activeKey=null;strip.replaceChildren(...(laneKeys()||[]).map(([frame])=>keyButton(frame)));
   }
   let intervalStart,intervalEnd;
   $('loopKeys').onclick=()=>setLoop(intervalStart,intervalEnd);
   function updateCurve(){
-    const j=current(),mode=j[6]||'Smooth',selector=$('keyCurve');
-    selector.disabled=!j[5];selector.value=mode;
-    $('curveHelp').textContent=!j[5]?'Add a key to choose timing.':mode==='Hold'?'Stay at each pose until the next key.':mode==='Linear'?'Rotate at constant speed between keys.':'Ease in and out of each key.';
+    const l=lane(),keyed=!!laneKeys(),mode=l?.track[l.at+2]||'Smooth',selector=$('keyCurve');
+    markAxes();
+    selector.disabled=!keyed;selector.value=mode;
+    $('curveHelp').textContent=!keyed?'Add a key to choose timing.':mode==='Hold'?'Stay at each pose until the next key.':mode==='Linear'?'Rotate at constant speed between keys.':mode==='Flow'?'Pass through each key without stopping. Best for hair, cloth and loops.':'Ease in and out of each key.';
   }
-  $('keyCurve').onchange=()=>{pause();setKeyCurve(current(),$('keyCurve').value);updateCurve();show()};
+  $('keyCurve').onchange=()=>{pause();setKeyCurve(lane().track,$('keyCurve').value,lane().at);updateCurve();show()};
   function keyControls(frame){
-    const j=current(),keys=j[5]||[],i=keyIndex(keys,frame),at=keys[i]?.[0]===frame;
+    const l=lane(),keys=laneKeys()||[],i=keyIndex(keys,frame),at=keys[i]?.[0]===frame;
     // Reuse the timeline's lower bound. At a key, preview the outgoing interval.
     const nextIndex=i+Number(at);
     intervalStart=keys[nextIndex-1]?.[0]??0;
@@ -352,9 +206,9 @@ function bindIsland(model,rig,id,parent,name){
     $('prevKey').disabled=i===0;
     $('nextKey').disabled=nextIndex>=keys.length;
     $('retime').hidden=!keys.length;
-    $('earlierKey').disabled=!at||frame-1<=(keys[i-1]?.[0]??0);
+    $('earlierKey').disabled=!at||frame-1<=(keys[i-1]?.[0]??-1);
     $('laterKey').disabled=!at||frame+1>=(keys[i+1]?.[0]??120);
-    $('setKey').disabled=!!at||frame===0||frame===120;
+    $('setKey').disabled=!!at||frame===120;
     $('removeKey').hidden=!keys.length;
     const next=at?strip.children[i]:null;
     if(activeKey!==next){
@@ -370,36 +224,38 @@ function bindIsland(model,rig,id,parent,name){
     $('removeKey').disabled=!at;
     $('angleLabel').textContent=!keys.length?'Swing':at?'Key angle':'Between keys';
     swing.disabled=!!keys.length&&!at;
-    const angle=at?keys[i][1]:keys.length?Number(jointAngle(j,frame).toFixed(3)):j[4];
+    const angle=at?keys[i][1]:keys.length?Number(trackAngle(l.track,frame,l.at).toFixed(3)):l?.track[l.at]??0;
     exact.disabled=swing.disabled;
     exact.value=angle;exact.setAttribute('aria-label',keys.length?'Exact degrees · key angle':'Exact degrees · swing');
-    swing.value=angle;swing.style.setProperty('--progress',(angle+45)/.9+'%');$('swingValue').value=angle+'°';
+    if(Math.abs(angle)>45)wide=true;
+    const reach=wide?180:45;swing.min=-reach;swing.max=reach;$('wideRange').setAttribute('aria-pressed',wide);
+    swing.value=angle;swing.style.setProperty('--progress',50+50*angle/reach+'%');$('swingValue').value=angle+'°';
     swing.setAttribute('aria-valuetext',angle+' degrees');
   }
   for(const forward of [true,false])$(forward?'nextKey':'prevKey').onclick=()=>{
-    const frame=Number(time.value),keys=current()[5];
+    const frame=Number(time.value),keys=laneKeys();
     const i=keyIndex(keys,frame);
     time.value=keys[forward?i+Number(keys[i]?.[0]===frame):i-1][0];time.oninput();
   };
   for(const step of [-1,1])$(step<0?'earlierKey':'laterKey').onclick=()=>{
     const button=$(step<0?'earlierKey':'laterKey'),focused=document.activeElement===button;
-    pause();const frame=Number(time.value),keys=current()[5],i=keyIndex(keys,frame);
+    pause();const frame=Number(time.value),keys=laneKeys(),i=keyIndex(keys,frame);
     // A single empty frame never changes the ordering or the angle.
     keys[i][0]=frame+step;labelKey(strip.children[i],frame+step);
     time.value=frame+step;show();
     if(focused&&button.disabled)strip.children[i].focus();
   };
   $('setKey').onclick=()=>{
-    pause();const j=current(),frame=Number(time.value),angle=jointAngle(j,frame);
-    const keys=j[5]??=[],i=keyIndex(keys,frame);
-    if(!keys.length)updateCurve();
+    pause();const {track,at}=lane(true),frame=Number(time.value),angle=trackAngle(track,frame,at);
+    const first=!track[at+1],keys=track[at+1]??=[],i=keyIndex(keys,frame);
+    if(first)updateCurve();
     keys.splice(i,0,[frame,Math.round(angle*2)/2]);
     strip.insertBefore(keyButton(frame),strip.children[i]??null);show();swing.focus();
   };
   $('removeKey').onclick=()=>{
-    pause();const j=current(),i=keyIndex(j[5],Number(time.value));
-    j[5].splice(i,1);strip.children[i].remove();
-    if(!j[5].length){j.length=5;updateCurve()}
+    pause();const {track,at}=lane(),keys=track[at+1],i=keyIndex(keys,Number(time.value));
+    keys.splice(i,1);strip.children[i].remove();
+    if(!keys.length){track.length=at+1;updateCurve()}
     show();$('setKey').focus();
   };
   function updatePivotFields(){
@@ -541,22 +397,22 @@ function bindIsland(model,rig,id,parent,name){
   $('parentJoint').onclick=()=>{
     joint.selectedIndex=current()[1];joint.onchange();joint.focus();
   };
-  joint.onchange=()=>{updateJoint();keyControls(Number(time.value));if(preview.wide)refit();else updateOverlay()};
+  joint.onchange=()=>{editAxis=mainAxis();wide=false;updateJoint();keyControls(Number(time.value));if(preview.wide)refit();else updateOverlay()};
   const exact=$('exactAngle');
   exact.onfocus=pause;
   exact.onchange=()=>{
-    if(!exact.value||!exact.validity.valid){keyControls(Number(time.value));$('pickHint').textContent='Enter an angle from −45° to 45°.';return}
+    if(!exact.value||!exact.validity.valid){keyControls(Number(time.value));$('pickHint').textContent='Enter an angle from −180° to 180°.';return}
     changeAngle(exact.valueAsNumber);
   };
   exact.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();exact.blur()}};
   swing.oninput=()=>changeAngle(Number(swing.value));
   function changeAngle(value){
-    const j=current(),frame=Number(time.value);
-    if(j[5]){
-      pause();j[5][keyIndex(j[5],frame)][1]=value;
+    const {track,at}=lane(true),frame=Number(time.value),keys=track[at+1];
+    if(keys){
+      pause();keys[keyIndex(keys,frame)][1]=value;
     }else{
       if(request===null&&frame%60===0)time.value=30;
-      j[4]=value;
+      track[at]=value;markAxes();
     }
     show();
   };
@@ -570,7 +426,7 @@ function bindIsland(model,rig,id,parent,name){
     }
     $('rigTitle').textContent=(mesh.levels[0].name||'Sculpt')+' · '+rig.joints.length+' joint'+(rig.joints.length===1?'':'s');
     joint.replaceChildren(...rig.joints.map(([name])=>new Option(name)));
-    joint.selectedIndex=index;updateJoint();
+    joint.selectedIndex=index;editAxis=mainAxis();updateJoint();
   }
   $('addJoint').onclick=()=>{
     pause();const part=$('bindPart'),status=$('bindStatus');
@@ -595,7 +451,7 @@ function bindIsland(model,rig,id,parent,name){
   function refreshHinge(){
     if(showingWeights())previewScope();
     // Zero local rotation inherits the parent matrix regardless of pivot or axis.
-    if(jointAngle(current(),Number(time.value))===0)updateOverlay();else show();
+    if(!turning())updateOverlay();else show();
   }
   function blendFields(){
     const mode=rig.hinges?.[joint.selectedIndex][2],painted=mode==='mask';
@@ -621,7 +477,10 @@ function bindIsland(model,rig,id,parent,name){
     $('pickHint').textContent=field.valueAsNumber?'Blending with parent near the pivot.':'Rigid joint restored.';
   };
   $('hingeAxis').onchange=()=>{
-    pause();hinge()[0]=Number($('hingeAxis').value);refreshHinge();
+    // Trade places if the other axis already has keys of its own.
+    pause();const next=Number($('hingeAxis').value),taken=rig.turns?.[joint.selectedIndex]?.find(t=>t[0]===next);
+    if(taken){taken[0]=mainAxis();rig.turns[joint.selectedIndex].sort((a,b)=>a[0]-b[0])}
+    hinge()[0]=editAxis=next;rebuildKeys();updateCurve();keyControls(Number(time.value));refreshHinge();
     if($('editJoint').open)axisFields();
   };
   for(const [axis,id] of ['pivotX','pivotY','pivotZ'].entries())$(id).onchange=()=>{
@@ -704,6 +563,38 @@ function bindIsland(model,rig,id,parent,name){
     if(!preview.pulses?.includes(mesh.levels[0].layers[+layerMenu.value]))preview.pulses=activePulses(mesh);
     pulseFields();show();
   };
+  // ---- Clips ----
+  const clipSelect=$('clipSelect'),clipTitle=$('clipTitle'),clipStatus=$('clipStatus');
+  function listClips(message=''){
+    // Alphabetical, because switching trades places inside the project.
+    const names=[rig.clip||'Sway',...(rig.clips||[]).map(c=>c.name)].sort((a,b)=>a.localeCompare(b));
+    clipSelect.replaceChildren(...names.map(name=>new Option(name,name)));clipSelect.value=rig.clip||'Sway';
+    $('clipDelete').disabled=names.length<2;clipStatus.textContent=message;
+  }
+  function editClips(work){
+    pause();
+    let message;
+    try{message=work(mesh.levels[0].layers)}catch(error){clipStatus.textContent=error.message;clipTitle.focus();return}
+    preview.pulses=activePulses(mesh);if(layerMenu.length)pulseFields();
+    time.value=firstFrame;returning=false;listClips(message);rebuildKeys();updateCurve();show();
+  }
+  clipSelect.onchange=()=>editClips(layers=>{
+    switchClip(rig,layers,rig.clips.findIndex(c=>c.name===clipSelect.value));return `Editing ${rig.clip}.`;
+  });
+  $('clipNew').onclick=()=>editClips(layers=>{addClip(rig,layers,clipTitle.value);return `${rig.clip} starts from the rest pose.`});
+  $('clipCopy').onclick=()=>editClips(layers=>{const from=rig.clip||'Sway';addClip(rig,layers,clipTitle.value,true);return `Copied ${from} to ${rig.clip}.`});
+  $('clipRename').onclick=()=>editClips(()=>{const from=rig.clip||'Sway';rig.clip=clipName(rig,clipTitle.value);return `${from} is now ${rig.clip}.`});
+  $('clipDelete').onclick=()=>editClips(layers=>{const from=rig.clip||'Sway';removeClip(rig,layers);return `Deleted ${from}. Cancel restores it.`});
+  $('applySway').onclick=()=>{
+    pause();const fields=['swayDegrees','swayLag','swayGrowth'].map($);
+    if(!fields.every(f=>f.reportValidity()))return;
+    const [degrees,lag,growth]=fields.map(f=>f.valueAsNumber);
+    let count;
+    try{count=swayChain(rig,joint.selectedIndex,{axis:editAxis,degrees,lag,growth:growth/100,cycles:Number($('swayCycles').value)})}
+    catch(error){$('swayStatus').textContent=error.message;return}
+    rebuildKeys();updateCurve();show();
+    $('swayStatus').textContent=`${count} joint${count===1?'':'s'} swaying on ${'XYZ'[editAxis]}. Press Play, then Save motion to keep it.`;
+  };
   $('animate').onclick=()=>openMotion();
   $('inspectJoint').onclick=()=>{
     if(!$('inspectJoint').hidden)openMotion(Number($('inspectJoint').dataset.joint));
@@ -735,13 +626,14 @@ function bindIsland(model,rig,id,parent,name){
     $('alsoBind').value='';$('alsoBind').removeAttribute('aria-invalid');
     $('bindPart').value=$('partNumber').value||1;$('jointName').value=$('bindStatus').textContent='';
     listJoints(bound??Math.min(1,rig.joints.length-1));
+    listClips();$('clipTools').open=$('swayTools').open=false;clipTitle.value=$('swayStatus').textContent='';
     direction.value='forward';time.value=0;setLoop(0,119);$('motionView').value='front';dialog.showModal();dialog.scrollTop=0;frame();
     const overlap=Math.max(0,canvas.getBoundingClientRect().right-dialog.getBoundingClientRect().left);
     panX=-overlap/2;zoom*=1.15*Math.max(.2,1-overlap/canvas.clientWidth);camera();show();
     if(inspecting)joint.focus({preventScroll:true});
   }
   function finish(mode){
-    pause();const saved=preview,bake=mode==='bake',focus=mode==='focus'||mode==='weights';
+    pause();tidyTurns(rig);const saved=preview,bake=mode==='bake',focus=mode==='focus'||mode==='weights';
     const result=bake?mesh:focus?snapshot(saved.original):saved.original;
     if(bake&&result.positions.some(v=>!Number.isFinite(v)||Math.abs(v)>=10000)){
       $('rigTitle').textContent='Pose exceeds coordinate limits.';return;

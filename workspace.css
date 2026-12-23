@@ -432,3 +432,14 @@ kbd{padding:1px 4px;border:1px solid #464952;border-radius:4px;color:#d9dbe0}
 @media(pointer:coarse){button,select{min-height:38px}input[type=range]{height:30px}}
 @media(max-width:940px){footer span:nth-child(2){display:none}main{grid-template-columns:74px minmax(0,1fr) 200px}aside>div{padding:12px}header{padding:8px;flex-wrap:wrap;gap:3px}button{padding:7px}}
 @media(max-width:720px){main{grid-template-columns:minmax(0,1fr) 155px;grid-template-rows:1fr auto}#brushes{grid-row:2;grid-column:1/-1;flex-direction:row;padding:4px}#brushes button{min-width:65px}aside>div{padding:8px}aside button{padding:7px 2px;font-size:12px}.history{margin:0 auto;padding:0;border:none}footer span:last-child,#stats,#frame,#wire{display:none}.viewportTools{top:6px;right:6px}.viewportTools button{padding:5px}.views{max-width:calc(100% - 70px);flex-wrap:wrap}b{font-size:15px;margin-right:6px}.views{top:6px;left:6px}.views button{padding:4px}#save{padding:7px}}
+/* Display controls sit together: how the model is drawn, then its wireframe. */
+#display{position:absolute;right:16px;bottom:16px;display:flex;gap:8px;align-items:center}
+#display #wire{position:static}
+#lookSwitch{display:flex;padding:3px;border-radius:8px;background:#191b20e6;border:1px solid var(--line)}
+#lookSwitch button{background:none;padding:6px 11px;font-size:12px}
+#axisTabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin:10px 0 4px}
+#axisTabs button{position:relative;padding:8px 2px;font-size:12px}
+#axisTabs button[data-keyed=true]::after{content:'';position:absolute;top:4px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+#wideRange{font-size:11px;padding:5px 8px;justify-self:start}
+button.primary{background:var(--accent);color:#231810;font-weight:600}
+button.primary:enabled:hover{background:#ffbb98}

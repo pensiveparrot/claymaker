@@ -43,7 +43,7 @@
       <button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button>
       <button id="quick" title="Brush menu · Space">Brushes <kbd>Space</kbd></button>
     </div>
-    <div id="modelInfo"><strong id="modelName"></strong><span id="stats"></span></div><button id="wire" title="Toggle wireframe · W" aria-pressed="false">Wireframe</button>
+    <div id="modelInfo"><strong id="modelName"></strong><span id="stats"></span></div><div id="display"><div id="lookSwitch" role="group" aria-label="Viewport look" title="Change how the model is drawn · K"><button aria-pressed="true">Clay</button><button aria-pressed="false">Anime</button><button aria-pressed="false">Studio</button></div><button id="wire" title="Toggle wireframe · W" aria-pressed="false">Wireframe</button></div>
   </section>
   <aside id="transformPanel" hidden aria-label="Transform mesh">
     <div>
@@ -216,6 +216,9 @@
             <label for="partName">Selected part name</label>
             <input id="partName" maxlength="48" placeholder="Automatic">
             <button id="renamePart">Rename</button>
+            <label for="partFinish">Finish</label>
+            <select id="partFinish" aria-describedby="finishHelp"></select>
+            <p id="finishHelp">How this part answers light in the Anime and Studio looks, and in exported GLB materials.</p>
             <button id="framePart">Frame selected</button>
             <button id="inspectJoint" hidden>Inspect joint</button>
           </details>
@@ -427,6 +430,15 @@
     <button id="motionClose" aria-label="Cancel animation changes" title="Cancel · Escape">×</button>
   </div>
   <p id="rigTitle"></p>
+  <label for="clipSelect">Clip</label><select id="clipSelect" aria-describedby="clipStatus"></select>
+  <details id="clipTools">
+    <summary>Manage clips</summary>
+    <label for="clipTitle">Clip name</label><input id="clipTitle" maxlength="48" placeholder="e.g. Walk" autocomplete="off">
+    <div class="transport"><button id="clipNew" title="Start from the rest pose">New</button><button id="clipCopy" title="Copy this clip under the new name">Duplicate</button></div>
+    <div class="transport"><button id="clipRename">Rename</button><button id="clipDelete">Delete</button></div>
+    <p>Every clip shares one skeleton. GLB export writes each clip as its own animation.</p>
+    <p id="clipStatus" role="status"></p>
+  </details>
   <details id="pulseTools" hidden>
     <summary>Animate sculpt layer</summary>
     <label for="pulseLayer">Layer</label><select id="pulseLayer"></select>
@@ -483,21 +495,22 @@
     <button id="clearBlend">Reset to rigid</button>
     <p role="status" id="blendInfo"></p>
   </details>
-  <label for="hingeAxis">Rotation axis</label>
-  <select id="hingeAxis"><option value="0">X · Tilt</option><option value="1">Y · Turn</option><option value="2">Z · Roll</option></select>
+  <div id="axisTabs" role="group" aria-label="Rotation axis to pose" aria-describedby="axisTabsHelp"><button data-axis="0">X · Tilt</button><button data-axis="1">Y · Turn</button><button data-axis="2">Z · Roll</button></div>
+  <p id="axisTabsHelp">Each joint can turn on all three axes. A dot marks an axis that already moves.</p>
   <div class="transport"><button id="prevKey" aria-label="Previous keyframe">‹ ◆</button><button id="setKey">Key here</button><button id="nextKey" aria-label="Next keyframe">◆ ›</button></div>
   <div id="keyStrip" role="group" aria-label="Jump to a keyframe"></div>
   <label for="swing"><span id="angleLabel">Swing</span> <output id="swingValue"></output></label>
   <input id="swing" type="range" min="-45" max="45" step="0.5">
+  <button id="wideRange" aria-pressed="false" title="Let the slider reach half a turn either way">Slider range ±180°</button>
   <label for="exactAngle">Exact degrees</label>
-  <input id="exactAngle" type="number" min="-45" max="45" step="any" aria-describedby="angleLabel">
+  <input id="exactAngle" type="number" min="-180" max="180" step="any" aria-describedby="angleLabel">
   <div id="retime" role="group" aria-label="Move selected keyframe" hidden>
     <button id="earlierKey" aria-label="Move key one frame earlier">−1 Earlier</button>
     <button id="laterKey" aria-label="Move key one frame later">Later +1</button>
   </div>
   <button id="removeKey">Remove key</button>
   <label for="keyCurve">Between keys</label>
-  <select id="keyCurve" aria-describedby="curveHelp"><option>Smooth</option><option>Linear</option><option>Hold</option></select>
+  <select id="keyCurve" aria-describedby="curveHelp"><option>Smooth</option><option>Flow</option><option>Linear</option><option>Hold</option></select>
   <p id="curveHelp">Add a key to choose timing.</p>
   <details id="transferMotion">
     <summary>Copy motion</summary>
@@ -509,12 +522,25 @@
     <button id="copyMotion">Copy to selected joint</button>
     <p role="status" id="copyResult"></p>
   </details>
+  <details id="swayTools">
+    <summary>Sway a chain</summary>
+    <p>For hair, tails and cloth. This joint leads on the chosen axis. Each child repeats it later and wider, in a seamless loop.</p>
+    <label for="swayDegrees">Lead angle (degrees)</label><input id="swayDegrees" type="number" min="-90" max="90" step="any" value="8" required>
+    <label for="swayLag">Delay per joint (frames)</label><input id="swayLag" type="number" min="0" max="40" value="6" required>
+    <label for="swayGrowth">Growth per joint (%)</label><input id="swayGrowth" type="number" min="20" max="300" value="120" required>
+    <label for="swayCycles">Swings per loop</label><select id="swayCycles"><option>1</option><option>2</option><option>3</option></select>
+    <button id="applySway">Apply to joint and children</button>
+    <p id="swayStatus" role="status"></p>
+  </details>
   <details id="editJoint">
     <summary>Edit selected joint</summary>
     <label for="editName">Joint name</label><input id="editName" maxlength="48" required>
     <label for="editParent">Parent</label><select id="editParent" aria-describedby="parentHelp"></select>
     <p id="parentHelp">Choose an earlier joint to inherit its motion, or no parent. Keys and rest pivot stay unchanged.</p>
     <button id="applyJoint">Update joint</button>
+    <label for="hingeAxis">Main axis</label>
+    <select id="hingeAxis" aria-describedby="mainAxisHelp"><option value="0">X · Tilt</option><option value="1">Y · Turn</option><option value="2">Z · Roll</option></select>
+    <p id="mainAxisHelp">Moves this joint’s main keys to another axis. To add a second axis, use the X, Y and Z buttons above.</p>
     <label for="extraAxis">Additional rotation</label>
     <select id="extraAxis"><option value="0">X · Tilt</option><option value="1">Y · Turn</option><option value="2">Z · Roll</option></select>
     <button id="insertAxis" aria-describedby="axisHelp">Add parent axis</button>
@@ -549,11 +575,11 @@
   <p id="bakeHint">Bake freezes this frame and removes the rig. Undo restores it.</p>
   <button id="cancelMotion">Cancel</button>
 </dialog>
-<script src="mesh.js"></script><script src="model.js"></script><script src="render.js"></script><script src="figurine.js"></script><script src="figure.js"></script><script src="duel.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="animation.js"></script>
+<script src="mesh.js"></script><script src="rig.js"></script><script src="model.js"></script><script src="render.js"></script><script src="figurine.js"></script><script src="figure.js"></script><script src="duel.js"></script><script src="glb.js"></script><script src="glb-import.js"></script><script src="app.js"></script><script src="pose.js"></script><script src="transform.js"></script><script src="drafts.js"></script><script src="regions.js"></script><script src="stamps.js"></script><script src="sheets.js"></script><script src="input.js"></script><script src="animation.js"></script>
 <script>
 if(location.search==='?test') {
   const script=document.createElement('script');
-  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#duel':'tests/duel.js','#ridges':'tests/ridges.js'})[location.hash]||'test.js';
+  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#duel':'tests/duel.js','#ridges':'tests/ridges.js','#studio':'tests/studio.js'})[location.hash]||'test.js';
   document.body.append(script);
 }
 </script>

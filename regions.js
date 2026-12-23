@@ -108,6 +108,16 @@ function updatePartControls(){
   $('partCount').value='of '+groups.length.toLocaleString();
   showPartSize();
 }
+for(const finish of PART_FINISHES)$('partFinish').add(new Option(finish));
+$('partFinish').onchange=()=>{
+  const id=partNumber.valueAsNumber-1,{groups}=meshIslands(mesh);
+  if(drag||preview||!groups[id])return;
+  const levels=mesh.levels.slice(),base=levels[0],finishes=base.finishes?.slice()||Array(groups.length).fill('Matte');
+  finishes[id]=$('partFinish').value;checkpoint(`Finish part ${id+1} · ${finishes[id]}`);
+  levels[0]={...base,finishes:finishes.some(f=>f!=='Matte')?finishes:undefined};
+  mesh.levels=levels;controls();draw();
+  notify(look==='Clay'?'Finish saved. Choose Anime or Studio to see it.':`Part ${id+1} · ${finishes[id]}`);
+};
 // Binding runs use exclusive vertex ends. Match the catalog's first vertex.
 function partJoint(rig,vertex){
   let lo=0,hi=rig.runs.length;
@@ -141,6 +151,7 @@ function showPartSize(){
     inspect.dataset.joint=bone;inspect.textContent='Inspect · '+rig.joints[bone][0];
   }
   partName.value=mesh.levels[0].partNames?.[id]||'';
+  $('partFinish').value=mesh.levels[0].finishes?.[id]||'Matte';$('partFinish').disabled=!group;
   partName.disabled=$('renamePart').disabled=$('framePart').disabled=!group;
   $('partSize').value=group?group.length.toLocaleString()+' points · all levels':'Choose a valid part';
   const fits=!!group&&partCapacity(mesh,id);

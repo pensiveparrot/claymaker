@@ -410,7 +410,7 @@ async function testFigure(){
   $('exactAngle').value='7.125';$('exactAngle').onchange();
   verify($('swingValue').value==='7.125°'&&mesh.p.some((v,i)=>v!==glancePose[i]),'precise angle not rounded to slider step');
   const changedEye=mesh.p.slice();verify(changedEye.every((v,i)=>v===glancePose[i]||partJoint(expressiveRig,Math.floor(i/3))===17),'gaze edit isolated');
-  $('exactAngle').value='46';$('exactAngle').onchange();verify(mesh.p.every((v,i)=>v===changedEye[i]),'reject invalid angle');
+  $('exactAngle').value='181';$('exactAngle').onchange();verify(mesh.p.every((v,i)=>v===changedEye[i]),'reject invalid angle');
   $('timeline').value=31;$('timeline').oninput();verify($('exactAngle').disabled,'numeric editing only on keys');
   $('saveMotion').click();const editedFace=decode(encode(mesh));
   verify(jointAngle(editedFace.levels[0].rig.joints[17],30)===7.125&&editedFace.p.every((v,i)=>v===faceRest[i]),'facial project and rest');

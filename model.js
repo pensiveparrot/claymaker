@@ -77,7 +77,7 @@ clayShapes.limb=({path,steps=20})=>{
     const a=rows[i],cone=clayShapes.cone({from:a.slice(0,3),to:b.slice(0,3),r1:a[3],r2:b[3]});
     const c=mix3(a,b,.5);return {d:cone.d,lo:cone.lo,hi:cone.hi,c,r:Math.hypot(...sub3(a,b))/2+Math.max(a[3],b[3])};
   });
-  return {lo:[0,1,2].map(k=>Math.min(...bones.map(b=>b.lo[k]))),hi:[0,1,2].map(k=>Math.max(...bones.map(b=>b.hi[k]))),d(x,y,z){
+  return {bones,lo:[0,1,2].map(k=>Math.min(...bones.map(b=>b.lo[k]))),hi:[0,1,2].map(k=>Math.max(...bones.map(b=>b.hi[k]))),d(x,y,z){
     let best=1e9;
     for(let i=0;i<bones.length;i++){
       // A bone cannot beat the best distance from outside its bounding ball.
@@ -127,14 +127,28 @@ function skin(parts,{cell=.02,relax=3}={}){
   const size=lo.map((x,k)=>Math.ceil((hi[k]-x)/cell)+1),[nx,ny,nz]=size;
   if(nx*ny*nz>4e7)throw Error('This body needs a larger cell size.');
   const f=new Float32Array(nx*ny*nz).fill(1e3);
-  for(const {d,lo:a,hi:b,k,cut} of shapes){
-    const pad=k+2*cell,at=a.map((x,i)=>Math.max(0,Math.floor((x-pad-lo[i])/cell)));
-    const end=b.map((x,i)=>Math.min(size[i]-1,Math.ceil((x+pad-lo[i])/cell)));
+  const window3=(a,b,pad)=>[a.map((x,i)=>Math.max(0,Math.floor((x-pad-lo[i])/cell))),b.map((x,i)=>Math.min(size[i]-1,Math.ceil((x+pad-lo[i])/cell)))];
+  let whole=null;
+  for(const {d,lo:a,hi:b,k,cut,bones} of shapes){
+    const pad=k+2*cell,[at,end]=window3(a,b,pad);
+    // A limb samples each bone in its own small box, then blends once.
+    // Visiting every bone at every node would cost bones x volume.
+    if(bones){
+      whole??=new Float32Array(f.length);
+      for(let z=at[2];z<=end[2];z++)for(let y=at[1];y<=end[1];y++){const i=(z*ny+y)*nx;whole.fill(1e3,i+at[0],i+end[0]+1)}
+      for(const bone of bones){
+        const [p,q]=window3(bone.lo,bone.hi,pad),near=bone.d;
+        for(let z=p[2];z<=q[2];z++)for(let y=p[1];y<=q[1];y++){
+          let i=(z*ny+y)*nx+p[0];
+          for(let x=p[0];x<=q[0];x++,i++){const v=near(lo[0]+x*cell,lo[1]+y*cell,lo[2]+z*cell);if(v<whole[i])whole[i]=v}
+        }
+      }
+    }
     for(let z=at[2];z<=end[2];z++)for(let y=at[1];y<=end[1];y++){
       let i=(z*ny+y)*nx+at[0];
       for(let x=at[0];x<=end[0];x++,i++){
-        const v=d(lo[0]+x*cell,lo[1]+y*cell,lo[2]+z*cell);
-        f[i]=cut?-softMin(-f[i],v,k):softMin(f[i],v,k);
+        const v=bones?whole[i]:d(lo[0]+x*cell,lo[1]+y*cell,lo[2]+z*cell);
+        if(v<1e3)f[i]=cut?-softMin(-f[i],v,k):softMin(f[i],v,k);
       }
     }
   }
@@ -439,7 +453,7 @@ function crisp({p,faces},amount=.12){
 
 // ---- Assembly -------------------------------------------------------------
 function assembly(){
-  const parts=[],joints=[],hinges=[];
+  const parts=[],joints=[],hinges=[],morphs=[];
   function joint(name,parent,[x,y,z],{axis=2,swing=0,keys=null,curve=null}={}){
     const row=[name,parent,x,y,swing];
     if(keys)row.push(keys);
@@ -450,11 +464,14 @@ function assembly(){
     if(!PART_FINISHES.includes(finish))throw Error('Unknown finish '+finish+'.');
     parts.push({geometry,name,color,finish,bind});return parts.length-1;
   }
+  // A named shape change. `move(i, point)` returns an offset for one vertex
+  // of a part, or nothing. Several parts may contribute to the same morph.
+  function morph(name,index,move){morphs.push({name,index,move})}
   function build(title){
     let points=0,corners=0;
     for(const {geometry} of parts){points+=geometry.p.length/3;corners+=geometry.faces.length}
     const p=new Float32Array(3*points),faces=new Uint32Array(corners),colors=new Uint8Array(4*points).fill(255);
-    const weights=new Uint8Array(points),runs=[],starts=[];
+    const weights=new Uint8Array(points),runs=[],starts=[],orders=[];
     let v=0,f=0,soft=false;
     for(const {geometry,color,bind} of parts){
       const {p:q,faces:t,uv}=geometry,count=q.length/3,start=v,owner=new Uint8Array(count),share=new Uint8Array(count);
@@ -469,6 +486,7 @@ function assembly(){
       for(let i=0;i<count;i++)slot[owner[i]+1]++;
       for(let j=0;j<joints.length;j++){if(slot[j+1])pushRun(v+=slot[j+1],j);slot[j+1]+=slot[j]}
       for(let i=0;i<count;i++)order[i]=start+slot[owner[i]]++;
+      orders.push(order);
       for(let i=0;i<count;i++){
         const o=order[i];
         for(let k=0;k<3;k++)p[3*o+k]=q[3*i+k];
@@ -489,7 +507,15 @@ function assembly(){
     let row=0;const owners=meshIslands(model).groups.map(([seed])=>{while(starts[row+1]<=seed)row++;return parts[row]});
     base.partNames=owners.map(o=>o.name.slice(0,48));
     base.finishes=owners.map(o=>o.finish);
+    if(morphs.length){
+      const layers=new Map();
+      for(const {name,index,move} of morphs){
+        const {p:q}=parts[index].geometry,rows=layers.get(name)||[];layers.set(name,rows);
+        for(let i=0;i<q.length/3;i++){const d=move(i,[q[3*i],q[3*i+1],q[3*i+2]]);if(d&&(d[0]||d[1]||d[2]))rows.push([orders[index][i],...d])}
+      }
+      base.layers=[...layers].filter(([,rows])=>rows.length).map(([name,rows])=>({name,amount:0,delta:rows.sort((a,b)=>a[0]-b[0]).flat()}));
+    }
     return model;
   }
-  return {joint,add:part,build,joints,hinges,parts};
+  return {joint,add:part,morph,build,joints,hinges,parts};
 }

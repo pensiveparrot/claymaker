@@ -62,10 +62,7 @@ else window.recovery=(()=>{
       const w=canvas.width*ratio,h=canvas.height*ratio;
       ctx.clearRect(0,0,thumb.width,thumb.height);
       if(w&&h)ctx.drawImage(canvas,(thumb.width-w)/2,(thumb.height-h)/2,w,h);
-      // IndexedDB clones typed arrays on put. No OBJ serialization in the stroke path.
-      const record={id:ids.get(base),name:base.name||'Sculpt',time:Date.now(),image:thumb.toDataURL(),
-        positions:mesh.positions,weights:mesh.weights,paint:mesh.paint,level:mesh.level,
-        depth:mesh.levels.length,baseCount:base.count,faces:base.faces,source:base.source};
+      const record={...draftRecord(mesh,ids.get(base)),image:thumb.toDataURL()};
       transact('put',record).then(()=>{
         if(token===revision)status(toggle.checked?'Saved':'Off',toggle.checked?'saved':'');
         if(library.open)refreshList();
@@ -75,16 +72,7 @@ else window.recovery=(()=>{
   }
   function resume(record){
     try{
-      // Rebuild subdivision links using the same validation as file import.
-      const data=readProject({version:2,p:Array.from(record.positions),mask:Array.from(record.weights),
-        colors:Array.from(record.paint),faces:Array.from(record.faces),baseCount:record.baseCount,
-        depth:record.depth,level:record.level});
-      const base=data.levels[0];base.name=record.name;
-      if(record.source){
-        const {center,scale}=record.source;
-        if(!Array.isArray(center)||center.length!==3||!center.every(Number.isFinite)||!Number.isFinite(scale)||scale<=0)throw Error();
-        base.source={center,scale};
-      }
+      const data=restoreDraft(record),base=data.levels[0];
       ids.set(base,record.id);
       library.close();replace(data,'Recover · '+record.name);
       notify('Restored · '+record.name);

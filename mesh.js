@@ -1,6 +1,7 @@
 'use strict';
-// A fully split Glance sets the point budget, eight spheres the triangle budget.
-const MAX_POINTS=180246,MAX_TRIANGLES=360448,MAX_INDICES=3*MAX_TRIANGLES,MAX_FILE_BYTES=32000000;
+// One sphere split nine times: 4,194,306 points and 8,388,608 triangles.
+const MAX_POINTS=4200000,MAX_TRIANGLES=8400000,MAX_INDICES=3*MAX_TRIANGLES,MAX_FILE_BYTES=480000000;
+const MAX_LAYER_POINTS=200000;
 // Rebuild runs in output vertex order without mutating the undo source.
 // Keep the whole hierarchy: even an unweighted ancestor can drive a child.
 function rigRemap(rig){
@@ -321,7 +322,7 @@ function setPulse(layers,index,frame,amount,start=0,end=120,keys){
   const layer=layers?.[index],pulse=keys?[frame,amount,start,end,keys]:start===0&&end===120?[frame,amount]:[frame,amount,start,end];
   if(!layer||layer.restoreAmount!==undefined)throw Error('Choose a visible layer.');
   if(!validPulse(pulse))throw Error('Start must be before the target and end after it. Use distinct ordered keys outside the anchor frames and 0–100% strength.');
-  if(!layer.pulse&&layers.filter(l=>l.pulse).length>=4)throw Error('Disable another track first. Four animated layers maximum.');
+  if(!layer.pulse&&layers.filter(l=>l.pulse).length>=8)throw Error('Disable another track first. Eight animated layers maximum.');
   layer.pulse=pulse;
 }
 function activePulses(model,count=model.weights.length){
@@ -335,11 +336,11 @@ function validateLayers(layers,count){
   for(const layer of layers){
     if(!layer||typeof layer.name!=='string'||!layer.name.trim()||layer.name.length>48||/[\x00-\x1f]/.test(layer.name))bad();
     const {amount,delta,restoreAmount,pulse}=layer;
-    if(pulse!==undefined&&(++pulses>4||!validPulse(pulse)))bad();
+    if(pulse!==undefined&&(++pulses>8||!validPulse(pulse)))bad();
     if(restoreAmount!==undefined&&(amount!==0||!Number.isFinite(restoreAmount)||restoreAmount<0||restoreAmount>1))bad();
     if(!Number.isFinite(amount)||amount<0||amount>1||!Array.isArray(delta)||!delta.length||delta.length%4)bad();
     entries+=delta.length/4;
-    if(entries>32000)throw Error('Layers exceed 32,000 point edits. Flatten or mix a smaller area.');
+    if(entries>MAX_LAYER_POINTS)throw Error(`Layers exceed ${MAX_LAYER_POINTS.toLocaleString()} point edits. Flatten or mix a smaller area.`);
     let prev=-1;
     for(let i=0;i<delta.length;i+=4){
       const v=delta[i];if(!Number.isInteger(v)||v<=prev||v>=count)bad();prev=v;
@@ -373,7 +374,7 @@ function remapLayers(layers,count,order,parents=null){
     }
     for(let i=0;i<src.length;i+=4)lookup[src[i]]=0;
     entries+=delta.length/4;
-    if(entries>32000)throw Error('Topology would exceed 32,000 layer entries. Bake a layer first.');
+    if(entries>MAX_LAYER_POINTS)throw Error(`Topology would exceed ${MAX_LAYER_POINTS.toLocaleString()} layer entries. Bake a layer first.`);
     if(delta.length)result.push({...layer,delta});
   }
   return result.length?result:undefined;
@@ -756,19 +757,42 @@ function keyIndex(keys,frame){
   while(lo<hi){const mid=(lo+hi)>>1;if(keys[mid][0]<frame)lo=mid+1;else hi=mid}
   return lo;
 }
-function jointAngle(joint,frame){
-  const keys=joint[5];
-  if(!keys)return frame%60?joint[4]*Math.sin(frame*Math.PI/60):0;
+// A track is [swing, keys?, curve?] starting at `at`. Frames 0 and 120 are one
+// pose: rest, unless the first key sits on frame 0 and closes the loop.
+function trackAngle(track,frame,at=0){
+  const keys=track[at+1];
+  if(!keys)return frame%60?track[at]*Math.sin(frame*Math.PI/60):0;
+  const seam=keys[0][0]===0?keys[0][1]:0;
+  if(seam&&!frame)return seam;
   const lo=keyIndex(keys,frame);
-  const [a,x]=keys[lo-1]||[0,0],[b,y]=keys[lo]||[120,0],t=(frame-a)/(b-a);
-  if(joint[6]==='Hold')return frame===b?y:x;
-  if(joint[6]==='Linear')return x+(y-x)*t;
+  if(track[at+2]==='Flow')return flowAngle(keys,lo,frame);
+  const [a,x]=keys[lo-1]||[0,seam],[b,y]=keys[lo]||[120,seam],t=b>a?(frame-a)/(b-a):1;
+  if(track[at+2]==='Hold')return frame===b?y:x;
+  if(track[at+2]==='Linear')return x+(y-x)*t;
   return x+(y-x)*t*t*(3-2*t);
 }
+// Pass through every key without stopping at it. A closed loop also keeps
+// its speed across the seam; an open one eases out of and back into rest.
+function flowAngle(keys,i,frame){
+  const n=keys.length,closed=keys[0][0]===0;
+  const at=k=>{
+    if(!closed)return k<0?[0,0]:k>=n?[120,0]:keys[k];
+    const turn=Math.floor(k/n),[f,a]=keys[k-turn*n];return [f+120*turn,a];
+  };
+  const [x1,y1]=at(i-1),[x2,y2]=at(i),h=x2-x1;
+  if(h<=0)return y2;
+  const slope=k=>{
+    if(!closed&&(k<0||k>=n))return 0;
+    const [a,b]=at(k-1),[c,d]=at(k+1);return (d-b)/(c-a);
+  };
+  const t=(frame-x1)/h,s=1-t;
+  return s*s*(1+2*t)*y1+t*t*(3-2*t)*y2+t*s*h*(s*slope(i-1)-t*slope(i));
+}
+const jointAngle=(joint,frame)=>trackAngle(joint,frame,4);
 // Smooth is implicit so old tracks keep the exact same serialized form.
-function setKeyCurve(joint,mode){
-  if(!joint[5]||!['Smooth','Linear','Hold'].includes(mode))throw Error('Choose a curve on a keyed joint.');
-  if(mode==='Smooth')joint.length=6;else joint[6]=mode;
+function setKeyCurve(track,mode,at=4){
+  if(!track[at+1]||!['Smooth','Flow','Linear','Hold'].includes(mode))throw Error('Choose a curve on a keyed joint.');
+  if(mode==='Smooth')track.length=at+2;else track[at+2]=mode;
 }
 // Fine levels append vertices. Preview and GLB share the same binding prefix.
 function activeRuns(runs,count){
@@ -844,11 +868,35 @@ function insertAxis(rig,id,axis){
   const title=['Tilt','Turn','Roll'][axis]+' · '+name.slice(0,41).replace(/[\uD800-\uDBFF]$/,'');
   const runs=rig.runs.map(([end,j])=>[end,j>=id?j+1:j]);
   for(const joint of rig.joints)if(joint[1]>=id)joint[1]++;
+  // Stored motion follows the original joint to its new number.
+  rig.turns?.splice(id,0,null);
+  for(const clip of rig.clips||[])for(const row of clip.motion)if(row[0]>=id)row[0]++;
   inner[1]=id;
   rig.joints.splice(id,0,[title,parent,x,y,0]);
   hinges.splice(id,0,[axis,hinges[id][1]]);
   rig.hinges=hinges;rig.runs=runs;
 }
+// One hinge track: [swing, keys?, curve?]. Half a turn either way is the
+// most one rotation can express without choosing a direction for the player.
+function validTrack(track){
+  const [swing,keys,curve]=track;
+  if(track.length<1||track.length>3||!Number.isFinite(swing)||Math.abs(swing)>180)return false;
+  if(track.length===3&&!['Flow','Linear','Hold'].includes(curve))return false;
+  if(track.length===1)return true;
+  if(!Array.isArray(keys)||!keys.length||keys.length>120)return false;
+  let last=-1;
+  for(const key of keys){
+    if(!Array.isArray(key)||key.length!==2||!Number.isInteger(key[0])||key[0]<=last||key[0]>=120||!Number.isFinite(key[1])||Math.abs(key[1])>180)return false;
+    last=key[0];
+  }
+  return true;
+}
+// Up to two more axes on the same pivot, listed from the outside in.
+function validTurns(list,axis){
+  return list===null||Array.isArray(list)&&list.length>0&&list.length<3&&new Set([axis,...list.map(t=>t?.[0])]).size===list.length+1&&
+    list.every(t=>Array.isArray(t)&&[0,1,2].includes(t[0])&&validTrack(t.slice(1)));
+}
+const clipLabel=value=>typeof value==='string'&&!!value.trim()&&value.length<=48&&!/[\x00-\x1f]/.test(value);
 function validateRig(rig,count){
   const fail=()=>{throw Error('Invalid animation rig')};
   if(!rig||!Array.isArray(rig.joints)||!Array.isArray(rig.runs)||!rig.joints.length||rig.joints.length>128||rig.runs.length>count)fail();
@@ -856,26 +904,32 @@ function validateRig(rig,count){
     if(!Array.isArray(rig.hinges)||rig.hinges.length!==rig.joints.length)fail();
     for(const h of rig.hinges)if(!Array.isArray(h)||!(h.length===2||h.length===3&&(h[2]==='mask'||Number.isFinite(h[2])&&h[2]>0&&h[2]<=20))||![0,1,2].includes(h[0])||!Number.isFinite(h[1])||Math.abs(h[1])>10000)fail();
   }
-  const bytes=rig.parentWeights;
+  const bytes=rig.parentWeights,axis=i=>rig.hinges?.[i][0]??2;
   if(rig.hinges?.some(h=>h[2]==='mask')){
     if(!Array.isArray(bytes)||bytes.length!==count||!bytes.every(w=>Number.isInteger(w)&&w>=0&&w<=255))fail();
   }else if(bytes!==undefined)fail();
   rig.joints.forEach((joint,i)=>{
-    if(rig.hinges?.[i][2]&&joint?.[1]===-1)fail();
-    if(!Array.isArray(joint)||![5,6,7].includes(joint.length))fail();
-    if(joint.length===7&&!['Linear','Hold'].includes(joint[6]))fail();
-    if(joint.length>=6){
-      const keys=joint[5];let last=0;
-      if(!Array.isArray(keys)||!keys.length||keys.length>119)fail();
-      for(const key of keys){
-        if(!Array.isArray(key)||key.length!==2||!Number.isInteger(key[0])||key[0]<=last||key[0]>=120||!Number.isFinite(key[1])||Math.abs(key[1])>45)fail();
-        last=key[0];
-      }
-    }
-    const [name,parent,x,y,degrees]=joint;
+    if(!Array.isArray(joint)||joint.length<5||joint.length>7||rig.hinges?.[i][2]&&joint[1]===-1)fail();
+    const [name,parent,x,y]=joint;
     if(typeof name!=='string'||name.length>48||!Number.isInteger(parent)||parent< -1||parent>=i||
-      ![x,y,degrees].every(Number.isFinite)||Math.max(Math.abs(x),Math.abs(y))>10000||Math.abs(degrees)>45)fail();
+      ![x,y].every(Number.isFinite)||Math.max(Math.abs(x),Math.abs(y))>10000||!validTrack(joint.slice(4)))fail();
   });
+  if(rig.turns!==undefined&&(!Array.isArray(rig.turns)||rig.turns.length!==rig.joints.length||!rig.turns.every((list,i)=>validTurns(list,axis(i)))))fail();
+  if(rig.clip!==undefined&&!clipLabel(rig.clip))fail();
+  if(rig.clips!==undefined){
+    if(!Array.isArray(rig.clips)||!rig.clips.length||rig.clips.length>15)fail();
+    const names=new Set([rig.clip]);
+    for(const clip of rig.clips){
+      if(!clip||!clipLabel(clip.name)||names.has(clip.name)||!Array.isArray(clip.motion)||!Array.isArray(clip.pulses))fail();
+      names.add(clip.name);
+      let last=-1;
+      for(const row of clip.motion){
+        if(!Array.isArray(row)||row.length!==3||!Number.isInteger(row[0])||row[0]<=last||row[0]>=rig.joints.length||!Array.isArray(row[1])||!validTrack(row[1])||!validTurns(row[2],axis(row[0])))fail();
+        last=row[0];
+      }
+      if(clip.pulses.length>8||!clip.pulses.every((p,i)=>Array.isArray(p)&&p.length===2&&Number.isInteger(p[0])&&p[0]>=0&&p[0]<8&&(!i||p[0]>clip.pulses[i-1][0])&&validPulse(p[1])))fail();
+    }
+  }
   let last=0;
   for(const row of rig.runs){
     if(!Array.isArray(row)||row.length!==2||!row.every(Number.isInteger)||row[0]<=last||row[1]<0||row[1]>=rig.joints.length)fail();
@@ -897,12 +951,49 @@ function encode({positions,weights,paint,levels,level}) {
   const metadata=JSON.stringify({version:2,level,depth:levels.length,baseCount:base.count,
     splits:levels.some(l=>l.splitParts)?levels.slice(1).map(l=>l.splitParts??null):undefined,
     colors:paint.some(Boolean)?Array.from(paint):undefined,
-    source:base.source,rig:base.rig,layers:base.layers,partNames:base.partNames,finishes:base.finishes,locks:base.locks,mask:Array.from(weights),faces:Array.from(base.faces)})
+    source:base.source,rig:base.rig,layers:base.layers,partNames:base.partNames,finishes:base.finishes,locks:base.locks,look:base.look,view:base.view,mask:Array.from(weights),faces:Array.from(base.faces)})
     // Keep UTF-16 surrogate pairs out of the fixed-width chunk boundaries.
     .replace(/[\ud800-\udfff]/g,c=>'\\u'+c.charCodeAt(0).toString(16));
   const lines=['# Claymaker 3',obj({p:positions,faces:levels.at(-1).faces,levels})];
   for(let i=0;i<metadata.length;i+=96) lines.push('# clay '+metadata.slice(i,i+96));
   return lines.join('\n')+'\n';
+}
+// Everything a project keeps besides geometry. Projects and recovered drafts
+// share this reader, so neither can quietly lose a rig, a layer or a name.
+const PROJECT_FIELDS=['layers','rig','locks','partNames','finishes','look','view'];
+function attachMetadata(data,meta){
+  const base=data.levels[0],parts=()=>meshIslands(data).groups.length;
+  if(meta.layers!==undefined)base.layers=validateLayers(meta.layers,data.weights.length);
+  if(meta.rig!==undefined)base.rig=validateRig(meta.rig,data.weights.length);
+  if(meta.locks!==undefined){
+    if(!Array.isArray(meta.locks)||meta.locks.length!==parts()||meta.locks.some(v=>typeof v!=='boolean'))throw Error('Invalid part locks');
+    if(meta.locks.some(Boolean))base.locks=meta.locks;
+  }
+  if(meta.partNames!==undefined){
+    if(!Array.isArray(meta.partNames)||meta.partNames.length!==parts()||
+      meta.partNames.some(s=>typeof s!=='string'||s.length>48||/[\x00-\x1f]/.test(s)))throw Error('Invalid part names');
+    base.partNames=meta.partNames;
+  }
+  if(meta.finishes!==undefined)base.finishes=validateFinishes(meta.finishes,parts());
+  if(['Anime','Studio'].includes(meta.look))base.look=meta.look;
+  if(Array.isArray(meta.view)&&meta.view.length===2&&meta.view.every(Number.isFinite))base.view=meta.view;
+  return data;
+}
+// IndexedDB clones typed arrays, so a draft skips all text conversion.
+function draftRecord({positions,weights,paint,levels,level},id){
+  const base=levels[0],record={id,name:base.name||'Sculpt',time:Date.now(),positions,weights,paint,level,
+    depth:levels.length,baseCount:base.count,faces:base.faces,source:base.source,
+    splits:levels.some(l=>l.splitParts)?levels.slice(1).map(l=>l.splitParts??null):undefined};
+  for(const key of PROJECT_FIELDS)if(base[key]!==undefined)record[key]=base[key];
+  return record;
+}
+function restoreDraft(record){
+  // Rebuild subdivision links using the same validation as file import.
+  const data=readProject({version:2,p:Array.from(record.positions),mask:Array.from(record.weights),
+    colors:Array.from(record.paint),faces:Array.from(record.faces),baseCount:record.baseCount,
+    depth:record.depth,level:record.level,splits:record.splits,source:record.source},true);
+  data.levels[0].name=record.name;
+  return attachMetadata(data,record);
 }
 function decode(text) {
   text=text.trim();
@@ -924,20 +1015,7 @@ function decode(text) {
   }
   const meta=JSON.parse(chunks.join(''));
   const data=readProject({...meta,p});
-  if(meta.layers!==undefined)data.levels[0].layers=validateLayers(meta.layers,data.weights.length);
-  if(meta.rig!==undefined)data.levels[0].rig=validateRig(meta.rig,data.weights.length);
-  if(meta.locks!==undefined){
-    if(!Array.isArray(meta.locks)||meta.locks.length!==meshIslands(data).groups.length||
-      meta.locks.some(v=>typeof v!=='boolean'))throw Error('Invalid part locks');
-    if(meta.locks.some(Boolean))data.levels[0].locks=meta.locks;
-  }
-  if(meta.partNames!==undefined){
-    const names=meta.partNames;
-    if(!Array.isArray(names)||names.length!==meshIslands(data).groups.length||
-      names.some(s=>typeof s!=='string'||s.length>48||/[\x00-\x1f]/.test(s)))throw Error('Invalid part names');
-    data.levels[0].partNames=names;
-  }
-  if(meta.finishes!==undefined)data.levels[0].finishes=validateFinishes(meta.finishes,meshIslands(data).groups.length);
+  attachMetadata(data,meta);
   const expected=data.levels.at(-1).faces;
   if(expected.length!==faceCount*3)throw Error('OBJ topology does not match subdivision data');
   let pos=0;
@@ -1534,6 +1612,8 @@ function extractPart(mesh,id){
       if(bindings)level.rig=bindings.rig;
       if(original.locks?.[id])level.locks=[true];
       if(original.partNames?.[id])level.partNames=[original.partNames[id]];
+      if(original.finishes)level.finishes=[original.finishes[id]];
+      if(original.look)level.look=original.look;
       level.source=original.source;
       level.name=(original.name||'Sculpt')+'-part-'+(id+1);
     }else{
@@ -1611,10 +1691,12 @@ function rebuildParts(mesh,id,axis=-1,shift=0){
       return next;
     }
     const partNames=level.partNames?.slice();
+    const finishes=level.finishes?.slice();
     if(copy)partNames?.push(partNames[id]);else partNames?.splice(id,1);
+    if(copy)finishes?.push(finishes[id]);else finishes?.splice(id,1);
     const locks=level.locks?.slice();
     if(copy)locks?.push(locks[id]);else locks?.splice(id,1);
-    return {...level,partNames,locks:locks?.some(Boolean)?locks:undefined,rig:bindings?.rig,faces,count};
+    return {...level,partNames,finishes,locks:locks?.some(Boolean)?locks:undefined,rig:bindings?.rig,faces,count};
   });
   if(order)levels[0].layers=remapLayers(mesh.levels[0].layers,mesh.weights.length,order);
   return atLevel({positions,weights,paint,levels},mesh.level);

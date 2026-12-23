@@ -570,12 +570,12 @@ test('ordered recording merge drops cancelling entries without mutating prior st
   const last=p.slice();p.set(base);assert(!recordLayer(m,last,'Study',null,merged)&&!m.levels[0].layers);
 });
 test('layer expansion limit is atomic and selective bake keeps other layers',()=>{
-  const m=sphere(),wide=snapshot(m),tiny=snapshot(m);
+  const m=subdivide(sphere()),wide=snapshot(m),tiny=snapshot(m);
   for(let i=0;i<wide.p.length;i+=3)wide.p[i]+=.1;
   keepLayer(m,shapeMixer(m,wide),'Wide',0);tiny.p[2]+=.125;
   keepLayer(m,shapeMixer(m,tiny),'Tip',1);
   const before=encode(m);let blocked=false;
-  try{subdivide(m)}catch(e){blocked=e.message.includes('32,000')}
+  try{subdivide(m)}catch(e){blocked=e.message.includes(MAX_LAYER_POINTS.toLocaleString())}
   assert(blocked&&encode(m)===before);bakeLayer(m,0);
   assert(m.levels[0].layers.length===1&&subdivide(m).levels[0].layers[0].name==='Tip');
 });

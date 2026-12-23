@@ -87,7 +87,7 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             data = b'const wasmBinary=Uint8Array.from(atob("' + base64.b64encode(data) + b'"),c=>c.charCodeAt(0));'
         path.write_bytes(data)
         scripts.append(path.name)
-    for path in [ROOT / 'mesh.js', ROOT / 'duel.js', ROOT / 'figure.js', ROOT / 'pose.js', ROOT / 'glb.js', ROOT / 'glb-import.js', ROOT / ('tests/models.js' if models else 'tests/interop.js')]:
+    for path in [ROOT / 'mesh.js', ROOT / 'duel.js', ROOT / 'figure.js', ROOT / 'pose.js', ROOT / 'rig.js', ROOT / 'model.js', ROOT / 'figurine.js', ROOT / 'glb.js', ROOT / 'glb-import.js', ROOT / ('tests/models.js' if models else 'tests/interop.js')]:
         (temp / path.name).write_bytes(path.read_bytes())
         scripts.append(path.name)
     page.write_text('<!doctype html><meta charset=utf-8><pre id="report"></pre>' + ''.join(

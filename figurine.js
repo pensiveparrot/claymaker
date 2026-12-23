@@ -72,7 +72,7 @@ function inkFigurine({detail=1}={}){
   });
   const face=stitch(faceRings);
   const unpose=(()=>{const e=[[1,0,0],[0,1,0],[0,0,1]].map(v=>pose(v));return q=>{const d=sub3(q,eyeLine);return e.map(v=>dot3(v,d)/px)}})();
-  kit.add(face,{name:'Face',finish:'Skin',bind:head,color:q=>{
+  const facePart=kit.add(face,{name:'Face',finish:'Skin',bind:head,color:q=>{
     const [x,y,z]=unpose(q),s=Math.abs(x);
     if(z<4)return tone.skin;
     let c=blend(tone.skin,tone.blush,.52*bump(s,y,15.4,-8.2,5.8,3.4));
@@ -83,11 +83,14 @@ function inkFigurine({detail=1}={}){
   // ---- Eyes ----
   // Printed layers that follow the face, like the figurine: white, iris,
   // lashes. A folded lid hides under the lash line until a blink unrolls it.
-  const eyeX=12.1,blink=[],smile=[],gaze=[];
+  const eyeX=12.1;
+  const onFace=(x,y,lift)=>H(x,y,faceZ(x,y)+lift);
+  // Move printed points across the face, staying on its surface.
+  const slide=(name,part,lift,target)=>kit.morph(name,part,(i,q)=>{const [x,y]=unpose(q),t=target(i,x,y);return t&&sub3(onFace(t[0],t[1],t[2]??lift),q)});
   const patch=(at,nu,nv,lift)=>{
     const p=[],faces=[],uv=[];
     for(let j=0;j<=nv;j++)for(let i=0;i<=nu;i++){
-      const [x,y]=at(i/nu,j/nv);p.push(...H(x,y,faceZ(x,y)+lift));uv.push(i/nu,j/nv);
+      const [x,y]=at(i/nu,j/nv);p.push(...onFace(x,y,lift));uv.push(i/nu,j/nv);
     }
     for(let j=0;j<nv;j++)for(let i=0;i<nu;i++){
       const a=j*(nu+1)+i,b=a+1,c=b+nu+1,d=a+nu+1;faces.push(a,b,c,a,c,d);
@@ -115,14 +118,14 @@ function inkFigurine({detail=1}={}){
       return [X(t),Math.max(lower(t)+.15,Math.min(upper(t)-.1,y))];
     };
     const disc=(()=>{
-      const p=[],faces=[],info=[],nu=80,nv=30,at=iris(0);
-      const put=(u,v)=>{const [x,y]=at(u,v),a=2*Math.PI*u*s;p.push(...H(x,y,faceZ(x,y)+.42));info.push([v*Math.cos(a)*s,v*Math.sin(a),v])};
+      const p=[],faces=[],info=[],spots=[],nu=80,nv=30,at=iris(0);
+      const put=(u,v)=>{const [x,y]=at(u,v),a=2*Math.PI*u*s;p.push(...H(x,y,faceZ(x,y)+.42));info.push([v*Math.cos(a)*s,v*Math.sin(a),v]);spots.push([u,v])};
       put(0,0);for(let j=1;j<=nv;j++)for(let i=0;i<nu;i++)put(i/nu,j/nv);
       for(let i=0;i<nu;i++)faces.push(0,1+i,1+(i+1)%nu);
       for(let j=1;j<nv;j++)for(let i=0;i<nu;i++){const a=1+(j-1)*nu+i,b=1+(j-1)*nu+(i+1)%nu;faces.push(a,a+nu,b+nu,a,b+nu,b)}
-      return {p:Float32Array.from(p),faces:Uint32Array.from(faces),info};
+      return {p:Float32Array.from(p),faces:Uint32Array.from(faces),info,spots};
     })();
-    kit.add(disc,{name:name+' iris',finish:'Glow',bind:head,color:(q,i)=>{
+    const irisPart=kit.add(disc,{name:name+' iris',finish:'Glow',bind:head,color:(q,i)=>{
       const [x,y,r]=disc.info[i];
       // Dark crown, violet middle, bright lower crescent.
       let c=blend([58,30,96],[128,84,190],ease(.55,-.35,y));
@@ -135,20 +138,36 @@ function inkFigurine({detail=1}={}){
       c=blend(c,[255,255,255],Math.max(lit(-.34,.46,.25,.27,1),lit(.40,-.44,.14,.16,.95),lit(.18,.62,.09,.10,.8)));
       return c;
     }});
+    // Glance aside: recompute the clipped iris, then slide every point there.
+    const aside=iris(s*-1.5);slide('Glance',irisPart,.42,i=>aside(...disc.spots[i]));
+    // Closed line, a gentle downward arc just above the lower lid.
+    const shut=t=>-2.5-1.5*(1-Math.min(1,t*t))+(t>0?.9*t*t:0);
+    const lidPart=kit.add(patch((u,v)=>{const [t]=across(u);return [X(t),upper(t)+.15+.03*(1-v)]},40,14,.72),{name:name+' lid',finish:'Skin',bind:head,color:(q,i,[u,v])=>blend(tone.skin,[240,186,170],.55*ease(.25,1,v))});
+    slide('Blink',lidPart,.72,i=>{const v=1-Math.floor(i/41)/14,[t]=across(i%41/40),y=mix(upper(t)+.5,shut(t)-.1,v);return [X(t),y,.95]});
     // Upper lashes: a tapered stroke with a flick, then thin lower lashes.
     const crest=(u,v)=>{
       const [t0]=across(u),t=mix(-1,1.17,(t0+1)/2),hold=.9;
       const y=t<hold?upper(t):upper(hold)-(t-hold)*3.2,taper=(1-ease(.72,1.17,t)*.97)*(1-ease(-.7,-1,t)*.92);
       return [X(t),y-.55+mix(.9,2.05,ease(-1,.5,t))*taper*(v-.10)];
     };
-    kit.add(patch(crest,40,6,.85),{name:name+' lashes',finish:'Glow',bind:head,color:(q,i,[u,v])=>blend([34,22,34],[92,50,62],.55*ease(.35,0,v))});
+    const lashPart=kit.add(patch(crest,40,6,.95),{name:name+' lashes',finish:'Glow',bind:head,color:(q,i,[u,v])=>blend([34,22,34],[92,50,62],.55*ease(.35,0,v))});
+    slide('Blink',lashPart,.95,(i,x,y)=>{const u=i%41/40,v=Math.floor(i/41)/6,[t0]=across(u),t=mix(-1,1.17,(t0+1)/2),taper=(1-ease(.72,1.17,t)*.97)*(1-ease(-.7,-1,t)*.92);return [x,shut(Math.min(1,t))-(t>1?(t-1)*3:0)+1.5*taper*(v-.5),1.15]});
     kit.add(patch((u,v)=>{const [t0]=across(u),t=mix(-.35,.95,(t0+1)/2);return [X(t),lower(t)-.25+(v-.5)*.62*(1-Math.abs(t0)**4)]},24,2,.6),{name:name+' lower lash',finish:'Glow',bind:head,color:[122,72,78]});
     // Crease above the eye and a short, soft brow.
-    kit.add(patch((u,v)=>{const [t0]=across(u),t=t0*.86;return [X(t),upper(t)+1.95-.25*t+(v-.5)*.5*(1-t0*t0)]},24,2,.5),{name:name+' crease',finish:'Glow',bind:head,color:[196,122,112]});
-    kit.add(patch((u,v)=>{const [t0]=across(u);return [s*(10.4+3.5*t0),10.6+.35*t0-.9*t0*t0+(v-.5)*2.7*Math.sqrt(Math.max(.0004,1-t0*t0))*(1-.36*t0)]},22,8,1.1),{name:(s<0?'Right':'Left')+' brow',finish:'Glow',bind:head,color:(q,i,[u,v])=>blend([134,78,74],[84,52,58],v)});
+    const creasePart=kit.add(patch((u,v)=>{const [t0]=across(u),t=t0*.86;return [X(t),upper(t)+1.95-.25*t+(v-.5)*.5*(1-t0*t0)]},24,2,.5),{name:name+' crease',finish:'Glow',bind:head,color:[196,122,112]});
+    slide('Blink',creasePart,.5,(i,x,y)=>[x,y-1.5]);
+    const browPart=kit.add(patch((u,v)=>{const [t0]=across(u);return [s*(10.4+3.5*t0),10.6+.35*t0-.9*t0*t0+(v-.5)*2.7*Math.sqrt(Math.max(.0004,1-t0*t0))*(1-.36*t0)]},22,8,1.1),{name:(s<0?'Right':'Left')+' brow',finish:'Glow',bind:head,color:(q,i,[u,v])=>blend([134,78,74],[84,52,58],v)});
+    slide('Brows up',browPart,1.1,(i,x,y)=>[x,y+1.5+.06*Math.abs(x)]);
   }
   // Mouth: one tapered line with a warm lower lip painted on the face.
-  kit.add(patch((u,v)=>{const t=2*u-1;return [3.0*t+.1,-18.6+.62*t*t+(v-.5)*.62*(1-t**4)]},24,2,.5),{name:'Mouth',finish:'Glow',bind:head,color:(q,i,[u])=>blend([176,72,78],[140,58,70],Math.abs(2*u-1))});
+  const mouthPart=kit.add(patch((u,v)=>{const t=2*u-1;return [3.0*t+.1,-18.6+.62*t*t+(v-.5)*.62*(1-t**4)]},24,2,.5),{name:'Mouth',finish:'Glow',bind:head,color:(q,i,[u])=>blend([176,72,78],[140,58,70],Math.abs(2*u-1))});
+
+  slide('Smile',mouthPart,.5,(i,x,y)=>{const t=(x-.1)/3;return [x*1.22,y+1.5*t*t-.35]});
+  kit.morph('Smile',facePart,(i,q)=>{
+    const [x,y,z]=unpose(q);if(z<6)return null;
+    const w=bump(Math.abs(x),y,12.5,-10.5,5.2,4.2);if(w<.02)return null;
+    return pose([Math.sign(x)*.35*w*px,.95*w*px,.55*w*px]);
+  });
 
   // ---- Ears ----
   for(const s of [-1,1]){
@@ -302,14 +321,20 @@ function inkFigurine({detail=1}={}){
   ],{cell:S(1.35/detail)});
   // Gold cloud scrolls on the flank, as on the figurine's left side.
   const spiral=(cx,cy,r,turns,from,dir=1,n=26)=>Array.from({length:n},(_,i)=>{const t=i/(n-1),a=from+dir*turns*2*Math.PI*t,q=r*(1-t*.9);return [cx+q*Math.cos(a),cy+q*Math.sin(a)]});
-  const inkOf=(lines,width)=>(x,y)=>{ // coverage of the nearest tapered stroke
+  const inkOf=(lines,width)=>{ // coverage of the nearest tapered stroke
+   const boxes=lines.map(l=>[0,1].flatMap(k=>[Math.min(...l.map(q=>q[k]))-2*width,Math.max(...l.map(q=>q[k]))+2*width]));
+   return (x,y)=>{
     let best=0;
-    for(const line of lines)for(let i=1;i<line.length;i++){
+    for(const [k,line] of lines.entries()){
+     const b=boxes[k];if(x<b[0]||x>b[1]||y<b[2]||y>b[3])continue;
+     for(let i=1;i<line.length;i++){
       const [ax,ay]=line[i-1],[bx,by]=line[i],dx=bx-ax,dy=by-ay,t=clamp01(((x-ax)*dx+(y-ay)*dy)/(dx*dx+dy*dy||1));
       const w=width*(1-.62*Math.abs(2*(i-1+t)/(line.length-1)-1)**3),d=Math.hypot(x-ax-t*dx,y-ay-t*dy);
       if(d<w*1.6)best=Math.max(best,1-ease(w*.55,w*1.25,d));
+     }
     }
     return best;
+   };
   };
   const flank=inkOf([spiral(233,152,5.5,1.5,2.2),spiral(229,166,5.0,1.4,.4,-1),spiral(234,180,5.6,1.5,2.6),[[238,140],[236,148],[230,155],[226,164],[230,174],[236,182],[234,192]],spiral(224,186,3.6,1.2,1,-1),spiral(239,167,3.0,1.2,4)],.72);
   const photo=q=>[q[0]/px+197,250-(q[1]-q[2]*tanT)/px*cosT];
@@ -536,14 +561,15 @@ function inkFigurine({detail=1}={}){
   for(const h of [-12,10])kit.add(plate([[-5,-1.3],[5,-1.3],[5,1.3],[-5,1.3]].map(q=>q.map(S)),S(6.6),{bevel:S(.5),at:add3(caseAt,caseUp,S(h)),right:unit3(cross3(caseUp,caseOut)),up:caseUp}),{name:'Scroll case band',finish:'Metal',bind:thigh,color:tone.gold});
 
   // ---- Stand and ink ----
-  const top=P(238,450.8,24)[1],base=P(229,0,0)[0];
-  kit.add(lathe([[0,-22],[60,-22],[119,-22],[122.6,-21.4],[124.8,-19.4],[125.6,-16.6],[125.6,-11],[125.6,-4.2],[124.8,-1.6],[122.8,-.3],[120,0],[112,0],[60,0],[0,0]].map(([a,b])=>[a*px,b*px]),[base,top,0],[0,1,0],128),{name:'Stand',finish:'Matte',bind:stand,color:q=>blend(tone.violet,[92,76,142],ease(top-S(1),top-S(6),q[1]))});
+  const top=P(238,450.8,24)[1],middleX=P(229,0,0)[0];
+  kit.add(lathe([[0,-22],[60,-22],[119,-22],[122.6,-21.4],[124.8,-19.4],[125.6,-16.6],[125.6,-11],[125.6,-4.2],[124.8,-1.6],[122.8,-.3],[120,0],[112,0],[60,0],[0,0]].map(([a,b])=>[a*px,b*px]),[middleX,top,0],[0,1,0],128),{name:'Stand',finish:'Matte',bind:stand,color:q=>blend(tone.violet,[92,76,142],ease(top-S(1),top-S(6),q[1]))});
   // Brush strokes frozen in clear resin, thick at the turn, dry at the tips.
   const inkTrail=(name,rows,joint)=>{
     const path=rows.map(([x,y,z,w,h])=>[...P(x,y,z),S(w),S(h)]);
-    kit.add(lock(path,{sides:Math.round(14*detail),steps:Math.round(60*detail),edge:.15,out:()=>[0,.25,1]}),{name,finish:'Glass',bind:joint,color:q=>{
+    const part=kit.add(lock(path,{sides:Math.round(14*detail),steps:Math.round(60*detail),edge:.15,out:()=>[0,.25,1]}),{name,finish:'Glass',bind:joint,color:q=>{
       const x=q[0]/px+197,n=.5+.5*Math.sin(x*.21+q[1]*60);return blend(tone.teal,[150,226,214],.55*n);
     }});
+    const origin=path[0].slice(0,3);kit.morph('Ink withdrawn',part,(i,q)=>sub3(origin,q).map(v=>v*.995));
   };
   const wind=kit.joint('Ink high',stand,P(196,112,-20),{axis:1}),mid=kit.joint('Ink middle',stand,P(280,272,-30),{axis:1}),low=kit.joint('Ink low',stand,P(262,372,-34),{axis:1});
   inkTrail('Ink stroke',[[78,100,-14,0,0],[104,101,-18,1.4,.7],[140,105,-24,3.0,1.1],[176,104,-28,4.6,1.3],[204,110,-32,5.4,1.4],[190,121,-34,5.6,1.4],[156,122,-32,4.4,1.2],[128,125,-28,2.2,.9],[112,130,-24,0,0]],wind);
@@ -552,5 +578,55 @@ function inkFigurine({detail=1}={}){
   inkTrail('Ink stroke',[[386,374,-14,0,0],[356,371,-20,1.6,.8],[322,366,-26,2.8,1.0],[280,362,-32,3.8,1.2],[250,362,-36,3.6,1.1],[230,358,-36,0,0]],low);
   inkTrail('Ink stroke',[[232,366,-34,0,0],[246,378,-36,4.4,1.3],[276,382,-32,5.6,1.5],[312,380,-26,5.8,1.5],[332,388,-22,5.6,1.5],[326,400,-20,4.8,1.3],[300,401,-22,3.4,1.1],[270,397,-26,1.8,.8],[252,396,-28,0,0]],low);
 
-  return kit.build('Ink figurine');
+  // ---- Performances ----
+  const model=kit.build('Ink figurine'),base=model.levels[0],rig=base.rig,layers=base.layers;
+  base.look='Anime';base.view=[0,FIGURE_TILT];
+  const id=name=>{const i=rig.joints.findIndex(j=>j[0]===name);if(i<0)throw Error('No joint '+name);return i};
+  const axes={x:0,y:1,z:2},layer=name=>layers.findIndex(l=>l.name===name);
+  const act=(name,moves)=>{for(const [axis,keys] of Object.entries(moves)){const {track,at}=axisTrack(rig,id(name),axes[axis],true);setTrack(track,at,keys,'Flow')}};
+  // A looping sway: amount in degrees, phase as a share of the clip.
+  const wave=(amount,phase=0,cycles=1)=>Array.from({length:8*cycles},(_,k)=>{const f=Math.round(15*k/cycles);return [f,Math.round(100*amount*Math.sin(2*Math.PI*(cycles*f/120-phase)))/100]});
+  // Replay a leader's keys later and at another strength, around the loop.
+  const echo=(keys,lag,gain)=>Array.from({length:15},(_,k)=>[8*k,Math.round(100*gain*trackAngle([0,keys,'Flow'],(8*k-lag+120)%120))/100]);
+  const tail=side=>Array.from({length:7},(_,i)=>`${side} tail ${i+1}`);
+
+  rig.clip='Idle';
+  act('Body',{z:wave(.8),x:wave(.5,.25)});act('Hips',{y:wave(1.6,.1),z:wave(-.9,.05)});
+  act('Chest',{x:wave(1.3,.18,2),y:wave(-2.2,.14),z:wave(-.9,.1)});act('Neck',{z:wave(1.0,.2),y:wave(1.6,.2)});
+  act('Head',{z:wave(2.4,.26),y:wave(3.6,.3),x:wave(1.4,.4)});
+  act('Left shoulder',{x:wave(1.8,.3),z:wave(1.4,.2)});act('Left elbow',{y:wave(3.2,.35),z:wave(1.6,.4)});act('Left wrist',{z:wave(5.5,.45),x:wave(4,.5)});
+  act('Right shoulder',{z:wave(1.5,.12),x:wave(1.2,.2)});act('Right elbow',{x:wave(1.8,.25)});act('Brush',{z:wave(1.4,.22)});act('Bristles',{z:wave(4.2,.38),x:wave(2.5,.45)});
+  act('Raised thigh',{x:wave(1.8,.1)});act('Raised shin',{x:wave(3.4,.2)});act('Raised foot',{x:wave(4.5,.3)});
+  for(const [side,sign] of [['Right',1],['Left',-1]])tail(side).forEach((name,i)=>act(name,{z:wave(sign*(1.5+.62*i),.22+.075*i),x:wave(.8+.3*i,.4+.07*i)}));
+  for(const [side,at] of [['Right',.3],['Left',.36]])act(side+' tassel',{z:wave(6.5,at),x:wave(4,at+.1)});
+  act('Side lock',{z:wave(2.6,.34),x:wave(2,.4)});act('Crown curl',{z:wave(6,.36,2)});act('Waist tassel',{z:wave(7,.24),x:wave(4,.3)});
+  act('Front panel 1',{x:wave(2.2,.24)});act('Front panel 2',{x:wave(3.6,.32)});act('Back panel 1',{x:wave(-1.8,.26)});act('Back panel 2',{x:wave(-3,.34)});
+  act('Left panel 1',{z:wave(2,.22)});act('Left panel 2',{z:wave(3.2,.3)});act('Right panel 1',{z:wave(1.6,.24)});act('Right panel 2',{z:wave(2.6,.32)});
+  act('Ink high',{y:wave(5,.1),z:wave(1.4,.3)});act('Ink middle',{y:wave(-6,.35),z:wave(1.8,.5)});act('Ink low',{y:wave(5,.6),z:wave(-1.4,.7)});
+  setPulse(layers,layer('Blink'),54,1,50,60,[[98,0],[101,1],[106,0]]);
+  setPulse(layers,layer('Smile'),84,1,62,114);
+  setPulse(layers,layer('Glance'),30,1,20,46);
+
+  // Flourish: wind up, sweep the great brush overhead, flick, and settle.
+  addClip(rig,layers,'Flourish');
+  const sweep1=[[0,0],[10,2.5],[24,-34],[36,-92],[48,-104],[62,-98],[78,-48],[94,-2],[106,1]],twist=[[0,0],[12,10],[26,-9],[40,-17],[60,-14],[80,4],[96,3]];
+  act('Body',{z:[[0,0],[12,1.4],[36,-2.4],[60,-1.8],[88,1.2]]});act('Hips',{y:echo(twist,-3,.55),z:[[0,0],[14,-2],[40,3],[84,-1.4]]});
+  act('Chest',{y:twist,z:[[0,0],[12,3],[38,-7],[62,-5],[90,2]],x:[[0,0],[14,4],[40,-5],[70,1.5]]});act('Neck',{y:echo(twist,4,-.35)});
+  act('Head',{y:[[0,0],[12,5],[34,-15],[56,-11],[86,3]],z:[[0,0],[14,-3],[40,6],[70,3],[96,-2]],x:[[0,0],[40,-7],[80,2]]});
+  act('Right shoulder',{z:sweep1,x:[[0,0],[12,-8],[36,14],[60,10],[90,-3]]});act('Right elbow',{z:[[0,0],[12,1],[30,-14],[46,-6],[64,-10],[92,0]]});
+  act('Right wrist',{z:[[0,0],[12,1],[30,-12],[44,14],[54,-6],[70,3],[94,-2]]});act('Brush',{z:[[0,0],[12,1],[30,-16],[46,8],[66,-4],[92,0]]});
+  act('Bristles',{z:echo(sweep1,5,-.22),x:[[0,0],[28,10],[44,-12],[56,7],[72,-4]]});
+  act('Left shoulder',{x:[[0,0],[14,-6],[40,10],[72,4]],z:[[0,0],[14,4],[40,-9],[78,2]]});act('Left elbow',{y:[[0,0],[16,10],[42,-26],[70,-12],[98,2]]});act('Left wrist',{z:[[0,0],[20,-10],[44,18],[74,6]]});
+  act('Raised thigh',{x:[[0,0],[14,4],[40,-9],[70,-4],[96,2]]});act('Raised shin',{x:[[0,0],[18,-8],[44,12],[76,-4]]});act('Raised foot',{x:[[0,0],[22,8],[48,-10],[80,4]]});
+  const pull=[[0,0],[10,-5],[26,12],[42,15],[58,-6],[72,-11],[88,5],[104,-2]];
+  for(const [side,sign] of [['Right',1],['Left',.85]])tail(side).forEach((name,i)=>act(name,{z:echo(pull,4+4*i,sign*(.42+.10*i)),x:echo(pull,8+4*i,-.22-.05*i)}));
+  for(const side of ['Right','Left'])act(side+' tassel',{z:echo(pull,8,1.5),x:echo(pull,12,-.9)});
+  act('Side lock',{z:echo(pull,6,.55),x:echo(pull,10,-.4)});act('Crown curl',{z:echo(pull,6,1.3)});act('Waist tassel',{z:echo(pull,7,1.6)});
+  for(const [name,gain,lag] of [['Front panel 1',-.55,5],['Front panel 2',-.8,9],['Back panel 1',.5,6],['Back panel 2',.75,10]])act(name,{x:echo(pull,lag,gain),z:echo(pull,lag,.3)});
+  for(const [name,gain,lag] of [['Left panel 1',.7,5],['Left panel 2',.9,9],['Right panel 1',.35,5],['Right panel 2',.5,9]])act(name,{z:echo(pull,lag,gain)});
+  act('Ink high',{y:[[0,0],[40,-16],[80,6]],z:[[0,0],[40,5],[80,-2]]});act('Ink middle',{y:[[0,0],[46,20],[86,-6]]});act('Ink low',{y:[[0,0],[50,-18],[90,6]]});
+  setPulse(layers,layer('Ink withdrawn'),9,1,2,52);setPulse(layers,layer('Blink'),16,1,11,23);
+  setPulse(layers,layer('Brows up'),38,1,24,70);setPulse(layers,layer('Smile'),66,1,40,108);
+  switchClip(rig,layers,0);
+  return model;
 }

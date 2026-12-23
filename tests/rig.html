@@ -1,0 +1,108 @@
+<!doctype html><meta charset="utf-8"><title>Running</title>
+<script src="../mesh.js"></script><script src="../model.js"></script><script src="../glb.js"></script><script src="../glb-import.js"></script><script src="../rig.js"></script>
+<script>
+'use strict';
+// Rig maths without the editor: 3-axis joints, seams, clips and chains.
+let checks=0;
+function check(ok,label){if(!ok)throw Error(label);checks++}
+const near=(a,b,e=1e-5)=>Math.abs(a-b)<=e;
+function refuses(work,label){let threw=false;try{work()}catch{threw=true}check(threw,label)}
+function kit(){
+  const k=assembly(),a=k.joint('Root',-1,[0,0,0]),b=k.joint('Arm',a,[.1,.5,.05]),c=k.joint('Hand',b,[.1,1,.1]);
+  k.add(skin([{shape:'limb',path:[[0,0,0,.1],[.1,.5,.05,.08],[.1,1,.1,.05]]}],{cell:.04}),{name:'Limb',bind:p=>p[1]<.4?a:p[1]<.9?[b,ease(.4,.6,p[1])]:[c,ease(.9,1,p[1])]});
+  return k.build('Limb');
+}
+function posed(model,rig,frame){
+  const p=model.p.slice(),n=new Float32Array(p.length),out=n.slice();normals(model,n);
+  const world=poseRig(rig,frame,model.p,p,n,out,model.faces,activePulses(model));return {p,world};
+}
+// Evaluate one exported animation the way a glTF player does.
+function readGLB(bytes){
+  const d=new DataView(bytes),end=20+d.getUint32(12,true),doc=JSON.parse(new TextDecoder().decode(new Uint8Array(bytes,20,end-20)));
+  const array=id=>{const a=doc.accessors[id],v=doc.bufferViews[a.bufferView],n={SCALAR:1,VEC3:3,VEC4:4,MAT4:16}[a.type]*a.count,at=end+8+(v.byteOffset||0)+(a.byteOffset||0);
+    return a.componentType===5126?new Float32Array(bytes.slice(at,at+4*n)):a.componentType===5121?new Uint8Array(bytes.slice(at,at+n)):new Uint32Array(bytes.slice(at,at+4*n))};
+  return {doc,array};
+}
+function playGLB({doc,array},animation,seconds,count){
+  const mat=(t,q)=>{const [x,y,z,w]=q;return [1-2*(y*y+z*z),2*(x*y-z*w),2*(x*z+y*w),t[0],2*(x*y+z*w),1-2*(x*x+z*z),2*(y*z-x*w),t[1],2*(x*z-y*w),2*(y*z+x*w),1-2*(x*x+y*y),t[2]]};
+  const mul=(a,b)=>{const o=[];for(let r=0;r<3;r++)for(let c=0;c<4;c++)o.push(a[4*r]*b[c]+a[4*r+1]*b[4+c]+a[4*r+2]*b[8+c]+(c===3?a[4*r+3]:0));return o};
+  const spin={},anim=doc.animations[animation];
+  for(const {sampler,target} of anim.channels)if(target.path==='rotation'){
+    const s=anim.samplers[sampler],t=array(s.input),v=array(s.output);let i=0;while(i<t.length-2&&t[i+1]<=seconds)i++;
+    const u=s.interpolation==='STEP'?0:Math.min(1,(seconds-t[i])/(t[i+1]-t[i])),a=[...v.slice(4*i,4*i+4)];let b=[...v.slice(4*i+4,4*i+8)];
+    let dot=a.reduce((x,y,k)=>x+y*b[k],0);if(dot<0){b=b.map(x=>-x);dot=-dot}
+    const h=Math.acos(Math.min(1,dot)),q=h<1e-4?a.map((x,k)=>x+(b[k]-x)*u):a.map((x,k)=>(Math.sin((1-u)*h)*x+Math.sin(u*h)*b[k])/Math.sin(h));
+    spin[target.node]=q.map(x=>x/Math.hypot(...q));
+  }
+  const skin0=doc.skins[0],world={},walk=(id,parent)=>{const n=doc.nodes[id],m=mul(parent,mat(n.translation||[0,0,0],spin[id]||[0,0,0,1]));world[id]=m;for(const c of n.children||[])walk(c,m)};
+  walk(1,[1,0,0,0,0,1,0,0,0,0,1,0]);
+  const prim=doc.meshes[0].primitives[0].attributes,P=array(prim.POSITION),J=array(prim.JOINTS_0),W=array(prim.WEIGHTS_0),B=array(skin0.inverseBindMatrices),out=new Float32Array(3*count);
+  for(let v=0;v<count;v++)for(let k=0;k<4;k++){
+    const w=W[4*v+k];if(!w)continue;const j=J[4*v+k],m=world[skin0.joints[j]],b=B.subarray(16*j,16*j+16),q=[0,1,2].map(r=>P[3*v+r]+b[12+r]);
+    for(let r=0;r<3;r++)out[3*v+r]+=w*(m[4*r]*q[0]+m[4*r+1]*q[1]+m[4*r+2]*q[2]+m[4*r+3]);
+  }
+  return out;
+}
+const furthest=(a,b)=>a.reduce((m,x,i)=>Math.max(m,Math.abs(x-b[i])),0);
+try{
+  // One 3-axis joint equals the same turns on stacked parent joints.
+  const model=kit(),rig=model.levels[0].rig;
+  const ball=structuredClone(rig);ball.joints[1][5]=[[30,40]];ball.turns=[null,[[0,0,[[30,-25]]],[1,0,[[30,70]]]],null];
+  validateRig(ball,model.weights.length);
+  const stack=structuredClone(rig);stack.joints[1][5]=[[30,40]];
+  insertAxis(stack,1,1);stack.joints[1][5]=[[30,70]];insertAxis(stack,1,0);stack.joints[1][5]=[[30,-25]];
+  for(const f of [0,11,30,77])for(const [i,j] of [[1,3],[2,4]]){
+    const a=posed(model,ball,f).world[i],b=posed(model,stack,f).world[j];
+    check(a.every((x,k)=>near(x,b[k],1e-9)),`ball joint matches stacked axes at ${f}`);
+  }
+  // Full turns, but nothing beyond half a revolution per key.
+  const wide=structuredClone(rig);wide.joints[1][5]=[[40,170]];validateRig(wide,model.weights.length);check(near(jointAngle(wide.joints[1],40),170),'170 degrees');
+  wide.joints[1][5]=[[40,181]];refuses(()=>validateRig(wide,model.weights.length),'over 180 refused');
+  for(const turns of [[null],[[[2,0]],null,null],[null,[[2,0]],null],[null,[[0,0],[0,0]],null],[null,[[3,0]],null],[null,[[0,NaN]],null]]){
+    refuses(()=>validateRig({...structuredClone(rig),turns},model.weights.length),'bad turns '+JSON.stringify(turns));
+  }
+  // A key on frame 0 also closes the loop on frame 120.
+  const loop=structuredClone(rig);loop.joints[1][5]=[[0,12],[60,-12]];validateRig(loop,model.weights.length);
+  check(jointAngle(loop.joints[1],0)===12&&jointAngle(loop.joints[1],120)===12,'seam holds its pose');
+  check(near(jointAngle(loop.joints[1],30),0)&&near(jointAngle(loop.joints[1],90),0),'smooth on both sides of the seam');
+  for(const mode of ['Linear','Hold']){const j=structuredClone(loop.joints[1]);j.push(mode);check(jointAngle(j,0)===12&&jointAngle(j,120)===12&&(mode==='Hold'?jointAngle(j,119)===-12:near(jointAngle(j,90),0)),mode+' seam')}
+  // Flow keeps moving through its keys; Smooth stops at each one.
+  const ring=[0,15,30,45,60,75,90,105].map(f=>[f,20*Math.sin(f*Math.PI/60)]);let drift=0,seam=0;
+  for(let f=0;f<=120;f+=.5)drift=Math.max(drift,Math.abs(trackAngle([0,ring,'Flow'],f)-20*Math.sin(f*Math.PI/60)));
+  check(drift<.35,'eight Flow keys trace a sine '+drift);
+  seam=trackAngle([0,ring,'Flow'],.01)-trackAngle([0,ring,'Flow'],119.99);check(near(seam,20*Math.PI/60*.02,.003),'Flow keeps its speed across the seam '+seam);
+  const open=[[30,10],[60,-10]];check(trackAngle([0,open,'Flow'],0)===0&&trackAngle([0,open,'Flow'],120)===0&&trackAngle([0,open,'Flow'],30)===10,'open Flow rests at both ends');
+  // Clips swap whole performances without touching the skeleton.
+  const layered=kit(),base=layered.levels[0];base.rig.joints[1][5]=[[30,20]];
+  base.layers=[{name:'Bulge',amount:0,delta:[5,.02,0,0],pulse:[60,1]},{name:'Dent',amount:0,delta:[9,0,.02,0]}];
+  const act=base.rig,first=JSON.stringify([act.joints,base.layers]);
+  addClip(act,base.layers,'Wave');check(act.clip==='Wave'&&act.clips.length===1&&!act.joints[1][5]&&!base.layers[0].pulse,'a new clip starts still');
+  act.joints[1][5]=[[20,-60]];act.turns=[null,[[0,0,[[20,30]]]],null];setPulse(base.layers,1,40,1);
+  validateRig(act,layered.weights.length);
+  switchClip(act,base.layers,0);check(JSON.stringify([act.joints,base.layers])===first&&act.clips[0].name==='Wave','switching restores the first clip exactly');
+  switchClip(act,base.layers,0);check(near(jointAngle(act.joints[1],20),-60)&&act.turns[1][0][2][0][1]===30&&base.layers[1].pulse[0]===40,'and the second');
+  addClip(act,base.layers,'Copy',true);check(near(jointAngle(act.joints[1],20),-60)&&act.clips.length===2,'duplicate keeps motion');
+  removeClip(act,base.layers);check(act.clips.length===1&&act.clip!=='Copy','remove falls back to another clip');
+  refuses(()=>addClip(act,base.layers,act.clips[0].name),'duplicate name');refuses(()=>addClip(act,base.layers,' '),'blank name');
+  const back=decode(encode(layered));check(encode(back)===encode(layered)&&back.levels[0].rig.clips[0].name===act.clips[0].name,'clips live in the project');
+  // Every clip exports as its own glTF animation, and plays back identically.
+  const bytes=animatedGLB(layered,[.8,.5,.4],act),file=readGLB(bytes);
+  check(file.doc.animations.length===2&&file.doc.animations.map(a=>a.name).sort().join()===[act.clip,act.clips[0].name].sort().join(),'one glTF animation per clip');
+  for(const [i,name] of file.doc.animations.map(a=>a.name).entries()){
+    if(act.clip!==name)switchClip(act,base.layers,act.clips.findIndex(c=>c.name===name));
+    const still=layered.levels[0].layers;layered.levels[0].layers=undefined; // compare the skeleton alone
+    for(const f of [0,20,33,90,120])check(furthest(playGLB(file,i,f/30,layered.weights.length),posed(layered,act,f).p)<2e-5,`${name} frame ${f} matches in glTF`);
+    layered.levels[0].layers=still;
+  }
+  const again=importGLB(animatedGLB(layered,[.8,.5,.4],act));
+  check(again.levels[0].rig.clips.length===1&&again.levels[0].rig.clip===act.clip,'clips return from GLB');
+  // Follow-through: each link repeats its parent later and wider.
+  const chain=structuredClone(rig);swayChain(chain,1,{axis:2,degrees:10,lag:9,growth:1.5});
+  validateRig(chain,model.weights.length);
+  const peak=id=>{let best=0,at=0;for(let f=0;f<120;f++){const a=Math.abs(jointAngle(chain.joints[id],f));if(a>best+1e-6){best=a;at=f}}return [best,at]};
+  const [a1]=peak(1),[a2]=peak(2);check(near(a1,10,.6)&&near(a2,15,.9),'growth along the chain '+a1+' '+a2);
+  for(const id of [1,2])check(near(jointAngle(chain.joints[id],0),jointAngle(chain.joints[id],120),1e-9),'chain loops');
+  let gap=0;for(let f=0;f<120;f++)gap=Math.max(gap,Math.abs(jointAngle(chain.joints[2],(f+9)%120)-1.5*jointAngle(chain.joints[1],f)));check(gap<1.2,'children repeat the parent after the lag '+gap);
+  document.documentElement.dataset.rig=checks+' checks';document.title='PASS';
+}catch(e){document.title='FAIL: '+e.message+' '+(e.stack||'').split('\n').slice(1,3).join(' ')}
+</script>

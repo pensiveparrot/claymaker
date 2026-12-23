@@ -63,7 +63,8 @@ function animatedGLB(model,color,rig){
 }
 // One primary joint with optional parent influence. Bind matrices use the same coordinate space
 // as POSITION. The mesh node is separate from the joint tree.
-function riggedClip(doc,geometry,model,{joints,runs,hinges,parentWeights},local=false){
+function riggedClip(doc,geometry,model,rig,local=false){
+  const {joints,runs,hinges,parentWeights}=rig;
   let size=geometry.byteLength;
   const chunks=[new Uint8Array(geometry)],count=model.p.length/3;
   function store(array){
@@ -105,11 +106,14 @@ function riggedClip(doc,geometry,model,{joints,runs,hinges,parentWeights},local=
   const source=model.levels[0].source,space=local?null:source;
   const scale=space?.scale??1,origin=space?.center??[0,0,0];
   // Preserve authoring controls alongside the standard sampled glTF clip.
-  doc.extras={clayMotion:{version:1,source,rig:{joints,runs:active,hinges,parentWeights:parentWeights?.length>count?parentWeights.slice(0,count):parentWeights}}};
+  doc.extras={clayMotion:{version:1,source,rig:{joints,runs:active,hinges,turns:rig.turns,clip:rig.clip,clips:rig.clips,parentWeights:parentWeights?.length>count?parentWeights.slice(0,count):parentWeights}}};
   const bind=new Float32Array(joints.length*16);
   const timeInput=times=>append(times,'SCALAR',1,{min:[0],max:[4]});
-  const dense=joints.some(j=>!j[6])?timeInput(Float32Array.from({length:121},(_,i)=>i/30)):null;
-  const clip={name:'Sway',samplers:[],channels:[]};
+  // Allocate the shared 120-frame clock first whenever a smooth track exists.
+  // Reimport compares bytes, so this order is part of the file format.
+  const clock=()=>timeInput(Float32Array.from({length:121},(_,i)=>i/30));
+  let denseTimes=joints.some(j=>!j[6]||j[6]==='Flow')?clock():null;
+  const dense=()=>denseTimes??=clock();
   doc.nodes[0].skin=0;doc.nodes.push({name:'Armature'});doc.scenes[0].nodes.push(1);
   if(local){
     doc.extras.clayMotion.local=true;
@@ -124,26 +128,56 @@ function riggedClip(doc,geometry,model,{joints,runs,hinges,parentWeights},local=
     const node=doc.nodes.push({name,translation})-1;
     (doc.nodes[parent+2].children??=[]).push(node);
     bind.set([1,0,0,0,0,1,0,0,0,0,1,0,-px,-py,hinges?-pz:0,1],i*16);
-    // Linear and held hinges map directly to glTF samplers. Avoid evaluating
-    // intermediate frames, but keep both rest seams to preserve clip length.
-    const curve=joints[i][6],keys=curve?[[0,0],...joints[i][5],[120,0]]:null;
-    const input=keys?timeInput(Float32Array.from(keys,k=>k[0]/30)):dense;
-    const count=keys?.length??121,q=new Float32Array(count*4);
-    for(let f=0;f<count;f++){
-      const half=(keys?keys[f][1]:jointAngle(joints[i],f))*Math.PI/360;
-      q[4*f+axis]=Math.sin(half);q[4*f+3]=Math.cos(half);
-    }
-    clip.samplers.push({input,output:append(q,'VEC4',4),interpolation:curve==='Hold'?'STEP':'LINEAR'});
-    clip.channels.push({sampler:i,target:{node,path:'rotation'}});
   });
-  const layers=activePulses(model,count);
+  // Sample one performance. Joint nodes start at 2, after mesh and armature.
+  function record(rig){
+    const clip={name:rig.clip||'Sway',samplers:[],channels:[]};
+    rig.joints.forEach((joint,i)=>{
+      const axis=rig.hinges?.[i]?.[0]??2,extras=rig.turns?.[i],curve=joint[6];
+      // Linear and held hinges map directly to glTF samplers, unless a step
+      // is so wide that a player could rotate the short way round.
+      let keys=curve&&curve!=='Flow'&&!extras?[...(joint[5][0][0]===0?[]:[[0,0]]),...joint[5],[120,jointAngle(joint,120)]]:null;
+      if(keys&&curve==='Linear'&&keys.some(([,a],k)=>k&&Math.abs(a-keys[k-1][1])>150))keys=null;
+      const input=keys?timeInput(Float32Array.from(keys,k=>k[0]/30)):dense();
+      const count=keys?.length??121,q=new Float32Array(count*4);
+      for(let f=0;f<count;f++){
+        const half=(keys?keys[f][1]:jointAngle(joint,f))*Math.PI/360;
+        let r=[0,0,0,Math.cos(half)];r[axis]=Math.sin(half);
+        for(let k=(extras?.length??0)-1;k>=0;k--){
+          const h=trackAngle(extras[k],f,1)*Math.PI/360,s=Math.sin(h),c=Math.cos(h),t=[0,0,0];t[extras[k][0]]=s;
+          const [x,y,z,w]=r;
+          r=[c*x+t[0]*w+t[1]*z-t[2]*y,c*y-t[0]*z+t[1]*w+t[2]*x,c*z+t[0]*y-t[1]*x+t[2]*w,c*w-t[0]*x-t[1]*y-t[2]*z];
+        }
+        // Neighboring samples stay on the same side, so players interpolate
+        // the short arc that ClayMaker drew.
+        const flip=f&&extras&&r[0]*q[4*f-4]+r[1]*q[4*f-3]+r[2]*q[4*f-2]+r[3]*q[4*f-1]<0?-1:1;
+        for(let k=0;k<4;k++)q[4*f+k]=flip*r[k];
+      }
+      clip.samplers.push({input,output:append(q,'VEC4',4),interpolation:keys&&curve==='Hold'?'STEP':'LINEAR'});
+      clip.channels.push({sampler:i,target:{node:i+2,path:'rotation'}});
+    });
+    return clip;
+  }
+  const clip=record(rig),others=(rig.clips||[]).map(stored=>{
+    const copy={...rig,joints:rig.joints.map(j=>j.slice(0,4).concat(0))};applyClip(copy,null,stored);
+    return record(copy);
+  });
+  // Targets cover every layer used by any clip, in layer order.
+  const all=model.levels[0].layers,used=new Set();
+  if(all)for(const l of activePulses(model,count)||[])used.add(all.indexOf(l));
+  for(const {pulses} of rig.clips||[])for(const [i] of pulses)if(all?.[i]&&all[i].restoreAmount===undefined&&all[i].delta[0]<count)used.add(i);
+  const order=[...used].sort((a,b)=>a-b),layers=order.length?order.map(i=>all[i]):null;
+  const peakOf=k=>layers[k].pulse??rig.clips.find(c=>c.pulses.some(p=>p[0]===order[k])).pulses.find(p=>p[0]===order[k])[1];
   if(layers){
     const mesh=doc.meshes[0],targets=[],controls=[],times=new Set([0,120]);
     const base=new Float32Array(count*3);normals(model,base);
-    for(const {name,amount,pulse,delta} of layers){
-    const [peak,target,start=0,finish=120,keys]=pulse;
-    times.add(start).add(peak).add(finish);
-    if(keys)for(const [frame] of keys)times.add(frame);
+    for(const [k,{name,amount,pulse,delta}] of layers.entries()){
+    const target=peakOf(k)[1];
+    if(pulse){
+      const [peak,,start=0,finish=120,keys]=pulse;
+      times.add(start).add(peak).add(finish);
+      if(keys)for(const [frame] of keys)times.add(frame);
+    }
     const offset=new Float32Array(count*3),end=model.p.slice();
     let length=0;
     while(length<delta.length&&delta[length]<count){
@@ -169,13 +203,29 @@ function riggedClip(doc,geometry,model,{joints,runs,hinges,parentWeights},local=
     if(controls.length===1)doc.extras.clayMotion.layer=controls[0];
     else doc.extras.clayMotion.layers=controls;
     // A single glTF weights channel samples all targets at each distinct corner.
-    const frames=[...times].sort((a,b)=>a-b),values=[];
-    for(const frame of frames)for(const {pulse:[peak,,start,end,keys]} of layers)values.push(pulseWeight(peak,frame,start,end,keys));
-    const input=timeInput(Float32Array.from(frames,f=>f/30));
-    clip.channels.push({sampler:clip.samplers.length,target:{node:0,path:'weights'}});
-    clip.samplers.push({input,output:append(new Float32Array(values),'SCALAR',1),interpolation:'LINEAR'});
+    function weigh(clip,times,pulseOf){
+      const frames=[...times].sort((a,b)=>a-b),values=[];
+      for(const frame of frames)for(let k=0;k<layers.length;k++){
+        const pulse=pulseOf(k);if(!pulse){values.push(0);continue}
+        const [peak,target,start,end,keys]=pulse,full=peakOf(k)[1]-layers[k].amount;
+        // Clips may push one layer to different strengths. Scale to its target.
+        const share=pulse===peakOf(k)||!full?1:(target-layers[k].amount)/full;
+        values.push(share*pulseWeight(peak,frame,start,end,keys));
+      }
+      const input=timeInput(Float32Array.from(frames,f=>f/30));
+      clip.channels.push({sampler:clip.samplers.length,target:{node:0,path:'weights'}});
+      clip.samplers.push({input,output:append(new Float32Array(values),'SCALAR',1),interpolation:'LINEAR'});
+    }
+    weigh(clip,times,k=>layers[k].pulse);
+    others.forEach((other,i)=>{
+      const pulses=new Map(rig.clips[i].pulses),marks=new Set([0,120]);
+      for(const [peak,,start=0,end=120,keys] of pulses.values()){marks.add(start).add(peak).add(end);for(const [f] of keys||[])marks.add(f)}
+      weigh(other,marks,k=>pulses.get(order[k]));
+    });
+    // Stored clips refer to exported targets by their new positions.
+    if(rig.clips&&order.some((i,k)=>i!==k))doc.extras.clayMotion.rig.clips=rig.clips.map(c=>({...c,pulses:c.pulses.filter(p=>used.has(p[0])).map(([i,p])=>[order.indexOf(i),p])}));
   }
-  doc.animations=[clip];doc.skins=[{skeleton:1,joints:joints.map((_,i)=>i+2),inverseBindMatrices:append(bind,'MAT4',16)}];
+  doc.animations=[clip,...others];doc.skins=[{skeleton:1,joints:joints.map((_,i)=>i+2),inverseBindMatrices:append(bind,'MAT4',16)}];
   const bytes=new Uint8Array(size);let offset=0;
   for(const chunk of chunks){bytes.set(chunk,offset);offset+=chunk.length}
   doc.buffers[0].byteLength=size;

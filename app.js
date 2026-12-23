@@ -239,7 +239,7 @@ function jumpTo(index){
   }
   install(mesh);window.recovery?.changed();
 }
-function replace(data,label){checkpoint(label);install(data);frame()}
+function replace(data,label){checkpoint(label);install(data);frame();showAsSaved()}
 $('undo').onclick=()=>jumpTo(past.length-1);
 $('redo').onclick=()=>jumpTo(past.length+1);
 $('scrub').oninput=e=>jumpTo(Number(e.target.value));
@@ -454,7 +454,7 @@ function openExample(make){
   if(!preview||preview.transform||drag)return;
   const scene=make(),name=scene.levels[0].name;
   checkpoint('Example · '+name,preview.original);
-  preview=null;builderVisible(false);install(scene);frame();
+  preview=null;builderVisible(false);install(scene);frame();showAsSaved();
   if(scene.levels[0].rig){setPartLock(true);$('noSym').click()}
   $('brushes').firstElementChild.click();canvas.focus({preventScroll:true});
   notify(name+' · '+(scene.levels[0].rig?'Choose Animate to pose the figure.':'Undo to return to your sculpt.'));
@@ -471,6 +471,22 @@ $('kingfisherExample').onclick=()=>openExample(()=>inkDancer(true,true));
 $('createMesh').onclick=()=>finishPreview(true);
 $('cancelMesh').onclick=()=>finishPreview(false);
 $('frame').onclick=()=>solo?$('framePart').click():frame();
+// A look is a way of seeing, not an edit: no undo step, but projects keep it.
+function chooseLook(name,store=true){
+  look=LOOKS.includes(name)?name:'Clay';
+  [...$('lookSwitch').children].forEach(b=>b.setAttribute('aria-pressed',b.textContent===look));
+  if(store)mesh.levels[0].look=look==='Clay'?undefined:look;
+  draw();
+}
+for(const button of $('lookSwitch').children)button.onclick=()=>{
+  try{chooseLook(button.textContent)}catch(error){chooseLook('Clay');notify(error.message,true)}
+};
+// Open a model the way its author left it: look and camera angle.
+function showAsSaved(){
+  const {view:angles}=mesh.levels[0];
+  chooseLook(mesh.levels[0].look,false);
+  if(angles){[yaw,pitch]=angles;camera()}
+}
 $('wire').onclick=()=>{wire=!wire;$('wire').setAttribute('aria-pressed',wire);draw()};
 const palette={Terracotta:[.85,.49,.35],Porcelain:[.8,.8,.79],Slate:[.42,.55,.66],Bronze:[.65,.49,.33],Graphite:[.35,.38,.43]};
 let clay=palette.Terracotta;
@@ -1330,7 +1346,8 @@ window.onkeydown=e=>{
   if(key===' '&&!e.ctrlKey&&!e.metaKey&&!e.target.matches('select,button:focus-visible')){
     e.preventDefault();if(!e.repeat) showQuick(pointer);return;
   }
-  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',b:'layerBrush',i:'islandShape',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
+  const action=(e.ctrlKey||e.metaKey)?({z:e.shiftKey?'redo':'undo',y:'redo',i:'invertMask',s:'save',o:'openFile',d:'divide'})[key]:({a:'stampBrush',b:'layerBrush',i:'islandShape',m:'maskBrush',v:'maskVisibility',p:'paintBrush',x:'sym',y:'symY',z:'symZ',t:'transform',f:'frame',h:'focusMode',j:$('inspector').classList.contains('review')?'sculptMode':'historyMode',l:$('inspector').classList.contains('studio')?'sculptMode':'studioMode',w:'wire',k:'nextLook',1:'front',3:'side',5:'isoView',7:'topView',d:e.shiftKey?'lower':'higher'})[key];
+  if(action==='nextLook'){e.preventDefault();if(!e.repeat)$('lookSwitch').children[(LOOKS.indexOf(look)+1)%3].click();return}
   if(action){e.preventDefault();if(!drag&&!e.repeat) $(action).click()}
   if(key==='r'&&e.target===canvas&&brush==='Stamp'&&!e.ctrlKey&&!e.metaKey&&!e.altKey){
     e.preventDefault();
