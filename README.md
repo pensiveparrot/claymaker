@@ -1,4 +1,4 @@
-**178 of 180 checks pass.** 109,259,907 triangle corners compared, largest difference 2.9e-06 of the model size.
+**205 of 205 checks pass.** 124,712,055 triangle corners compared, largest difference 2.9e-06 of the model size.
 
 | Opened in | GLB | Animated GLB | FBX | USD | OBJ | OBJ + color | PLY | STL | OFF |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -15,13 +15,13 @@
 
 | Written by, opened in ClayMaker | GLB | FBX | USD | OBJ | PLY | STL | OFF |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Blender | ✅ | ✅ | ❌ figurine | ✅ | ✅ | ✅ |  |
+| Blender | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
 | MeshLab |  |  |  | ✅ | ✅ | ✅ | ✅ |
 | Open3D | ✅ |  |  | ✅ | ✅ |  | ✅ |
 | OpenUSD placed |  |  | ✅ |  |  |  |  |
 | OpenUSD |  |  | ✅ |  |  |  |  |
 | trimesh | ✅ |  |  | ✅ | ✅ | ✅ | ✅ |
-| usd-wg samples |  |  | ❌ geo.usda |  |  |  |  |
+| usd-wg samples |  |  | ✅ |  |  |  |  |
 
 USD files that other programs wrote, from the [usd-wg asset library](https://github.com/usd-wg/assets). OpenUSD 0.26.11 says where each corner stands. ClayMaker must agree, or refuse the file with the right reason:
 
@@ -40,16 +40,25 @@ USD files that other programs wrote, from the [usd-wg asset library](https://git
 - ✅ `pointsTypes.usda`: 96 triangles, largest difference 1.0e-08
 - ✅ `Rook_geom.usd`: refused: This is a binary USD file (.usdc). Save it as text (.usda), for example with Blender or usdcat, and open that.
 - ✅ `AlphaBlendSortTest.usda`: refused: This USD file holds no mesh of its own. It points to other files, or only adjusts them.
-- ❌ `geo.usda`: corners off by 0.212 at size 1.63, area 10.1385 for 4.6188, 76 triangles for 28
+- ✅ `geo.usda`: 28 triangles, largest difference 2.0e-08
 
 Blender plays the animation and lands every corner where ClayMaker does:
 
 - fox, GLB: 26 bones, 3 actions, 2 shape keys, 3 frames compared, largest difference 4.7e-07
 - fox, FBX: 26 bones, 5 actions, 2 shape keys, 3 frames compared, largest difference 6.8e-07
+- figurine, GLB: 47 bones, 2 actions, 5 shape keys, 3 frames compared, largest difference 3.2e-07
+- figurine, FBX: 47 bones, 4 actions, 5 shape keys, 3 frames compared, largest difference 3.8e-07
+- snow, GLB: 4 bones, 1 actions, 0 shape keys, 3 frames compared, largest difference 2.3e-07
+- snow, FBX: 4 bones, 1 actions, 0 shape keys, 3 frames compared, largest difference 3.0e-07
 
 Blender counts actions. From an FBX it makes one for the bones and one for the shape keys of each clip.
 
-What does not match:
+Also seen in this run:
 
-- usd-wg samples → ClayMaker geo.usda model.usda: corners off by 0.212 at size 1.63, area 10.1385 for 4.6188, 76 triangles for 28
-- Blender → ClayMaker figurine model.usda: ValueError: No USD mesh found.
+- Blender 5.3.1 could not write the figurine as USD with its usual settings: its writer stops ("00:00.018  color_management | Using config from OCIO: "/opt/hostedtoolcache/Python/3.13.18/x64/lib/python3.13/site-packages/bpy/5.3/datafiles/colormanagement/config.ocio""). It could with export_materials switched off.
+
+One animated GLB, drawn by ClayMaker (left) and by Blender (right):
+
+![fox](fox.jpg)
+![figurine](figurine.jpg)
+![snow](snow.jpg)
