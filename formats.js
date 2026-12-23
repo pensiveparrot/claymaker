@@ -401,9 +401,11 @@ function writeGeometry(out,{positions,p,faces,levels,paint,weights,mask},{rgb=nu
     }
     out.text('\n');
   }
+  // Blender and engines list objects. ZBrush, the reader of polypaint, turns
+  // groups into polygroups. Files with both lines confuse some loaders.
   let current=-1;
   for(let i=0;i<faces.length;i+=3){
-    if(groups){const part=groups.labels[faces[i]];if(part!==current){current=part;out.text('g '+groups.names[part]+'\n')}}
+    if(groups){const part=groups.labels[faces[i]];if(part!==current){current=part;out.text(`${polypaint?'g':'o'} ${groups.names[part]}\n`)}}
     out.text('f ');out.whole(faces[i]+1);out.text(' ');out.whole(faces[i+1]+1);out.text(' ');out.whole(faces[i+2]+1);out.text('\n');
   }
 }

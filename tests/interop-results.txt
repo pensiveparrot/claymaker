@@ -18,109 +18,109 @@ Part 5: 128 triangles in expected placement, 3 levels, editable round trip passe
 Quad: 4-point sculpt layer at 50%; reopened layer returns to original plane at 0%.
 Assimp islands.clay.obj: 1 part, 8 triangles, max coordinate error 0
 islands via Three STLExporter: 8 welded vertices, max coordinate error 0
-Assimp islands.obj: 1 part, 8 triangles, max coordinate error 0
-Assimp islands.glb: 1 part, 8 triangles, max coordinate error 0
-islands GLB: 8 RGB triples and unit normals verified
-islands via Three GLTFExporter: 8 RGB triples, max coordinate error 0
+Assimp islands.obj: 2 parts, 8 triangles, max coordinate error 0
+Assimp islands.glb: 2 parts, 8 triangles, max coordinate error 0
+islands GLB: 2 objects, 24 corner colors and unit normals verified
+islands via Three GLTFExporter: 8 points, max coordinate error 0
 islands PLY: 8 RGB triples verified
 islands via Three PLYExporter LE: 8 RGB triples, max coordinate error 0
 islands via Three PLYExporter BE: 8 RGB triples, max coordinate error 0
 islands color OBJ: 24 corner RGB triples verified
-islands: 8 points, 8 project triangles, 8 export triangles, 401 project bytes
+islands: 8 points, 8 project triangles, 8 export triangles, 377 project bytes
 Assimp quad.clay.obj: 1 part, 2 triangles, max coordinate error 0
 quad via Three STLExporter: 4 welded vertices, max coordinate error 0
 Assimp quad.obj: 1 part, 2 triangles, max coordinate error 0
 Assimp quad.glb: 1 part, 2 triangles, max coordinate error 0
-quad GLB: 4 RGB triples and unit normals verified
-quad via Three GLTFExporter: 4 RGB triples, max coordinate error 0
+quad GLB: 1 object, 6 corner colors and unit normals verified
+quad via Three GLTFExporter: 4 points, max coordinate error 0
 quad PLY: 4 RGB triples verified
 quad via Three PLYExporter LE: 4 RGB triples, max coordinate error 0
 quad via Three PLYExporter BE: 4 RGB triples, max coordinate error 0
 quad color OBJ: 6 corner RGB triples verified
-quad: 4 points, 2 project triangles, 2 export triangles, 328 project bytes
+quad: 4 points, 2 project triangles, 2 export triangles, 299 project bytes
 Assimp sphere.clay.obj: 1 part, 32768 triangles, max coordinate error 4.996337890084135e-7
 sphere via Three STLExporter: 16386 welded vertices, max coordinate error 0
 Assimp sphere.obj: 1 part, 32768 triangles, max coordinate error 4.996337890084135e-7
 Assimp sphere.glb: 1 part, 32768 triangles, max coordinate error 4.996337890084135e-7
-sphere GLB: 16386 RGB triples and unit normals verified
-sphere via Three GLTFExporter: 16386 RGB triples, max coordinate error 0
+sphere GLB: 1 object, 98304 corner colors and unit normals verified
+sphere via Three GLTFExporter: 16386 points, max coordinate error 0
 sphere PLY: 16386 RGB triples verified
 sphere via Three PLYExporter LE: 16386 RGB triples, max coordinate error 0
 sphere via Three PLYExporter BE: 16386 RGB triples, max coordinate error 0
 sphere color OBJ: 98304 corner RGB triples verified
-sphere: 16386 points, 32768 project triangles, 32768 export triangles, 1641966 project bytes
+sphere: 16386 points, 32768 project triangles, 32768 export triangles, 1197546 project bytes
 Assimp box.clay.obj: 1 part, 27648 triangles, max coordinate error 5.7220459037665705e-8
 box via Three STLExporter: 13826 welded vertices, max coordinate error 2.9802322387695312e-8
 Assimp box.obj: 1 part, 27648 triangles, max coordinate error 5.7220459037665705e-8
 Assimp box.glb: 1 part, 27648 triangles, max coordinate error 5.7220459037665705e-8
-box GLB: 13826 RGB triples and unit normals verified
-box via Three GLTFExporter: 13826 RGB triples, max coordinate error 1.668929883180681e-8
+box GLB: 1 object, 82944 corner colors and unit normals verified
+box via Three GLTFExporter: 13826 points, max coordinate error 1.668929883180681e-8
 box PLY: 13826 RGB triples verified
 box via Three PLYExporter LE: 13826 RGB triples, max coordinate error 2.9802322387695312e-8
 box via Three PLYExporter BE: 13826 RGB triples, max coordinate error 2.9802322387695312e-8
 box color OBJ: 82944 corner RGB triples verified
-box: 13826 points, 27648 project triangles, 27648 export triangles, 1381827 project bytes
+box: 13826 points, 27648 project triangles, 27648 export triangles, 833513 project bytes
 Assimp torus.clay.obj: 1 part, 16384 triangles, max coordinate error 4.998550415247216e-7
 torus via Three STLExporter: 8192 welded vertices, max coordinate error 0
 Assimp torus.obj: 1 part, 16384 triangles, max coordinate error 4.998550415247216e-7
 Assimp torus.glb: 1 part, 16384 triangles, max coordinate error 4.998550415247216e-7
-torus GLB: 8192 RGB triples and unit normals verified
-torus via Three GLTFExporter: 8192 RGB triples, max coordinate error 0
+torus GLB: 1 object, 49152 corner colors and unit normals verified
+torus via Three GLTFExporter: 8192 points, max coordinate error 0
 torus PLY: 8192 RGB triples verified
 torus via Three PLYExporter LE: 8192 RGB triples, max coordinate error 0
 torus via Three PLYExporter BE: 8192 RGB triples, max coordinate error 0
 torus color OBJ: 49152 corner RGB triples verified
-torus: 8192 points, 16384 project triangles, 16384 export triangles, 799332 project bytes
+torus: 8192 points, 16384 project triangles, 16384 export triangles, 577028 project bytes
 Assimp cylinder.clay.obj: 1 part, 32768 triangles, max coordinate error 4.996013641400676e-7
 cylinder via Three STLExporter: 16386 welded vertices, max coordinate error 2.9802322387695312e-8
 Assimp cylinder.obj: 1 part, 32768 triangles, max coordinate error 4.996013641400676e-7
 Assimp cylinder.glb: 1 part, 32768 triangles, max coordinate error 4.996013641400676e-7
-cylinder GLB: 16386 RGB triples and unit normals verified
-cylinder via Three GLTFExporter: 16386 RGB triples, max coordinate error 2.6800051955433446e-8
+cylinder GLB: 1 object, 98304 corner colors and unit normals verified
+cylinder via Three GLTFExporter: 16386 points, max coordinate error 2.6800051955433446e-8
 cylinder PLY: 16386 RGB triples verified
 cylinder via Three PLYExporter LE: 16386 RGB triples, max coordinate error 2.9802322387695312e-8
 cylinder via Three PLYExporter BE: 16386 RGB triples, max coordinate error 2.9802322387695312e-8
 cylinder color OBJ: 98304 corner RGB triples verified
-cylinder: 16386 points, 32768 project triangles, 32768 export triangles, 1644444 project bytes
+cylinder: 16386 points, 32768 project triangles, 32768 export triangles, 1172226 project bytes
 Assimp capsule.clay.obj: 1 part, 32768 triangles, max coordinate error 4.998826980684434e-7
 capsule via Three STLExporter: 16386 welded vertices, max coordinate error 0
 Assimp capsule.obj: 1 part, 32768 triangles, max coordinate error 4.998826980684434e-7
 Assimp capsule.glb: 1 part, 32768 triangles, max coordinate error 4.998826980684434e-7
-capsule GLB: 16386 RGB triples and unit normals verified
-capsule via Three GLTFExporter: 16386 RGB triples, max coordinate error 0
+capsule GLB: 1 object, 98304 corner colors and unit normals verified
+capsule via Three GLTFExporter: 16386 points, max coordinate error 0
 capsule PLY: 16386 RGB triples verified
 capsule via Three PLYExporter LE: 16386 RGB triples, max coordinate error 0
 capsule via Three PLYExporter BE: 16386 RGB triples, max coordinate error 0
 capsule color OBJ: 98304 corner RGB triples verified
-capsule: 16386 points, 32768 project triangles, 32768 export triangles, 1655254 project bytes
+capsule: 16386 points, 32768 project triangles, 32768 export triangles, 1206846 project bytes
 Assimp detailed.clay.obj: 2 parts, 131072 triangles, max coordinate error 4.999771118230356e-7
 detailed via Three STLExporter: 65538 welded vertices, max coordinate error 5.960464477539063e-8
 Assimp detailed.obj: 1 part, 2048 triangles, max coordinate error 4.996337890084135e-7
 Assimp detailed.glb: 1 part, 2048 triangles, max coordinate error 4.996337890084135e-7
-detailed GLB: 1026 RGB triples and unit normals verified
-detailed via Three GLTFExporter: 1026 RGB triples, max coordinate error 2.9802322387695312e-8
+detailed GLB: 1 object, 6144 corner colors and unit normals verified
+detailed via Three GLTFExporter: 1026 points, max coordinate error 2.9802322387695312e-8
 detailed PLY: 1026 RGB triples verified
 detailed via Three PLYExporter LE: 1026 RGB triples, max coordinate error 5.960464477539063e-8
 detailed via Three PLYExporter BE: 1026 RGB triples, max coordinate error 5.960464477539063e-8
 detailed color OBJ: 6144 corner RGB triples verified
-detailed: 65538 points, 131072 project triangles, 2048 export triangles, 7285101 project bytes
+detailed: 65538 points, 131072 project triangles, 2048 export triangles, 5658947 project bytes
 Assimp local.clay.obj: 1 part, 68 triangles, max coordinate error 0
 local via Three STLExporter: 38 welded vertices, max coordinate error 0
-Assimp local.obj: 1 part, 68 triangles, max coordinate error 0
-Assimp local.glb: 1 part, 68 triangles, max coordinate error 0
-local GLB: 38 RGB triples and unit normals verified
-local via Three GLTFExporter: 38 RGB triples, max coordinate error 0
+Assimp local.obj: 2 parts, 68 triangles, max coordinate error 0
+Assimp local.glb: 2 parts, 68 triangles, max coordinate error 0
+local GLB: 2 objects, 204 corner colors and unit normals verified
+local via Three GLTFExporter: 38 points, max coordinate error 0
 local PLY: 38 RGB triples verified
 local via Three PLYExporter LE: 38 RGB triples, max coordinate error 0
 local via Three PLYExporter BE: 38 RGB triples, max coordinate error 0
 local color OBJ: 204 corner RGB triples verified
-local: 38 points, 68 project triangles, 68 export triangles, 2052 project bytes
+local: 38 points, 68 project triangles, 68 export triangles, 2291 project bytes
 Assimp porcelain.clay.obj via GLB2: 76804 triangles, max coordinate error 3.308722450212111e-24
 Porcelain: 38,982 points, 76,804 triangles; Assimp, Babylon and Three direct project imports; exact editable return.
 Assimp dense-bow.clay.obj via GLB2: 142172 triangles, max coordinate error 3.308722450212111e-24
-Dense Bow: 71700 points, 142172 triangles; 10886675 bytes; Assimp, Babylon and Three direct project imports; exact editable return.
+Dense Bow: 71700 points, 142172 triangles; 7987631 bytes; Assimp, Babylon and Three direct project imports; exact editable return.
 Assimp full-glance.clay.obj via GLB2: 261136 triangles, max coordinate error 3.308722450212111e-24
-Full Glance: 131148 points, 261136 triangles; 17666620 bytes; Assimp, Babylon and Three direct project imports; exact editable return.
+Full Glance: 131148 points, 261136 triangles; 12581492 bytes; Assimp, Babylon and Three direct project imports; exact editable return.
 Assimp full-turn.clay.obj via GLB2: 338288 triangles, max coordinate error 3.308722450212111e-24
-Full Turn: 169758 points, 338288 triangles; 24449334 bytes; Assimp, Babylon and Three direct project imports; exact editable return.
+Full Turn: 169758 points, 338288 triangles; 17830731 bytes; Assimp, Babylon and Three direct project imports; exact editable return.
 126 independent geometry imports; 9 STL returns; 18 color PLY returns; 9 GLB returns; 18 editable round trips. PASS

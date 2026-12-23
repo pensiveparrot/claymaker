@@ -134,7 +134,7 @@ function gltfAccessor({doc,buffers},id,kind,types,components){
 function importGLB(data,companions={}){
   const file=openGLTF(data,companions),{doc}=file,motion=doc.extras?.clayMotion;
   const target={points:growing(Float64Array,3072),faces:growing(Uint32Array,3072),colors:growing(Uint8Array,4096),owners:growing(Uint32Array,1024),lo:[Infinity,Infinity,Infinity],hi:[-Infinity,-Infinity,-Infinity],
-    remap:new Map(),textures:[],skipped:0,flat:0};
+    remap:new Map(),textures:[],finishes:[],skipped:0,flat:0};
   if(motion?.version===1&&file.binary)return importClayMotion(file,motion,target);
   requireGLB(!motion,'animation no longer matches ClayMaker controls. Open the original project.');
   const {list,placed}=glbNodes(doc),names=[],notes=[];
@@ -156,6 +156,12 @@ function importGLB(data,companions={}){
     const {groups}=meshIslands(model);
     model.levels[0].partNames=groups.map(g=>names[model.owners[g[0]]]);
   }
+  if(target.finishes.some(([,f])=>f!=='Matte')){
+    // Runs were noted in point order. A part takes the finish of its first point.
+    const {groups}=meshIslands(model);let run=0;
+    model.levels[0].finishes=groups.map(g=>{while(run+1<target.finishes.length&&target.finishes[run+1][0]<=g[0])run++;return target.finishes[run][1]});
+    if(model.levels[0].finishes.every(f=>f==='Matte'))delete model.levels[0].finishes;
+  }
   if(target.textures.length)model.textures=target.textures;
   if(doc.animations?.length||doc.skins?.length||doc.meshes.some(m=>m.primitives?.some(p=>p.targets?.length)))notes.push('Bones, shape keys and animation from other programs are not editable here. The rest pose was imported.');
   if(target.skipped)notes.push(`${target.skipped} line or point ${target.skipped===1?'set was':'sets were'} skipped.`);
@@ -166,14 +172,22 @@ function importGLB(data,companions={}){
 // Rebuild the whole clip from the stored controls and the file's own geometry.
 // Any difference means someone edited the file, so refuse to guess.
 function importClayMotion(file,motion,target){
-  const {doc,buffers,bytes}=file,primitive=doc.meshes?.[0]?.primitives?.[0],layers=motion.layers??(motion.layer?[motion.layer]:null);
+  const {doc,buffers,bytes}=file,[primitive,...runs]=doc.meshes?.[0]?.primitives??[],layers=motion.layers??(motion.layer?[motion.layer]:null);
   appendGLBPrimitive(file,primitive,glbTransform({}),1,target,{keepOrder:true});
+  // Each finish is a further run of triangles over the same points.
+  for(const run of runs){
+    requireGLB(run?.attributes?.POSITION===primitive.attributes.POSITION,'invalid material run.');
+    const ids=gltfAccessor(file,run.indices,'indices',['SCALAR'],[5125]);
+    requireGLB(target.faces.length+ids.count<=MAX_INDICES,'combined triangles exceed mesh limits.');
+    for(let i=0;i<ids.count;i++){const v=ids.read(i);requireGLB(v<target.points.length/3,'invalid triangle indices.');target.faces.push(v)}
+  }
   const local=motion.local===true;
   requireGLB(!local||motion.source,'missing animation placement.');
   const {points,faces,colors,lo,hi}=target,count=points.length/3;
   const model=readProject({version:1,p:points.done(),faces:faces.done(),colors:colors.length?colors.done():undefined,mask:new Float32Array(count),source:motion.source},local);
   if(layers)model.levels[0].layers=validateLayers(layers,count);
-  const rig=validateRig(motion.rig,count),layout=glbLayout(model,lo,hi);
+  attachMetadata(model,{partNames:motion.partNames,finishes:motion.finishes,look:motion.look,view:motion.view});
+  const rig=validateRig(motion.rig,count),layout=glbLayout(model,lo,hi,groupFinishes(model)?.runs);
   const expected=new Uint8Array(riggedClip(layout,buffers[0].slice(0,layout.buffers[0].byteLength).buffer,model,rig,local));
   requireGLB(expected.length===bytes.length&&expected.every((v,i)=>v===bytes[i]),'animation no longer matches ClayMaker controls. Open the original project.');
   model.levels[0].rig=rig;model.instances=1;model.notes=[];return model;
@@ -191,6 +205,16 @@ function restSkin(file,id,placed){
 }
 // Each primitive has its own point numbering. Keep seams as they are and list
 // only the points its triangles use, unless exact order must be kept.
+// What a material does to light, in ClayMaker's words. Values that a file
+// leaves out mean "metal" in glTF, which is rarely what its author saw.
+function gltfFinish(material){
+  if(PART_FINISHES.includes(material?.name))return material.name;
+  const {metallicFactor:metal=0,roughnessFactor:rough=1,baseColorFactor:base,metallicRoughnessTexture:map}=material?.pbrMetallicRoughness??{},more=material?.extensions??{};
+  if(more.KHR_materials_unlit)return 'Glow';
+  if(material?.alphaMode==='BLEND'&&(base?.[3]??1)<.9||more.KHR_materials_transmission?.transmissionFactor>.3)return 'Glass';
+  if(!map&&metal>.6&&rough<.75)return 'Metal';
+  return more.KHR_materials_clearcoat?.clearcoatFactor>.3||!map&&rough<.2?'Lacquer':'Matte';
+}
 function appendGLBPrimitive(file,prim,m,det,target,{keepOrder=false,skin=null,owner=0}={}){
   const {points,faces,lo,hi,colors,owners,remap}=target,mode=prim?.mode??4,{doc}=file;
   requireGLB(prim?.attributes&&isId(mode)&&mode<7,'invalid primitive.');
@@ -226,7 +250,9 @@ function appendGLBPrimitive(file,prim,m,det,target,{keepOrder=false,skin=null,ow
   }
   requireGLB(first+size<=MAX_POINTS,'combined vertices exceed mesh limits.');
   for(let j=start,list=faces.data;j<faces.length;j++)list[j]+=first;
-  const material=doc.materials?.[prim.material],pbr=material?.pbrMetallicRoughness,factor=pbr?.baseColorFactor??[1,1,1,1];
+  const material=doc.materials?.[prim.material],pbr=material?.pbrMetallicRoughness;
+  target.finishes.push([first,gltfFinish(material)]);
+  const factor=pbr?.baseColorFactor??[1,1,1,1];
   const slot=pbr?.baseColorTexture,joints=skin&&open('JOINTS_0','joint',['VEC4'],[5121,5123]),shares=skin&&open('WEIGHTS_0','weight',['VEC4'],[5126,5121,5123]);
   requireGLB(!skin||joints&&shares,'a skinned mesh has no bone weights.');
   const own=keepOrder?null:!rgb&&!slot&&Array.isArray(pbr?.baseColorFactor)?factor.slice(0,3).map(c=>toSRGB(Math.max(0,Math.min(1,c)))):null;

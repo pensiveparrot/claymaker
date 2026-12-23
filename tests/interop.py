@@ -1,17 +1,28 @@
-"""Run isolated, version-pinned third-party importer checks. No app dependencies."""
+"""Run isolated, version-pinned third-party importer checks. No app dependencies.
+
+python tests/interop.py [BROWSER]            eight exporters and importers, both ways
+python tests/interop.py [BROWSER] --models   461 models that other programs wrote
+
+Downloads are checked against their SHA-256 and kept in the temporary folder,
+so a second run needs no network.
+"""
 import base64
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
 import json
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Event, Thread
+import re
 import subprocess
 import sys
 import tempfile
+import time
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.stdout.reconfigure(encoding='utf8')  # Part names may be in any script.
 EDGE = r'C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe'
 SCRIPTS = {
     'assimpjs@0.0.10/dist/assimpjs.js': 'b9a7702a2156c2b060fb2ba1cf67a25bd2105b7f63774ff9e66ad91ce3e98ff1',
@@ -28,6 +39,55 @@ SCRIPTS = {
     'babylonjs-loaders@6.49.0/babylonjs.loaders.min.js': '4365319782f7bc89036c501c23551698b87360e0d789b7199309ec21d0dcdfc2',
 }
 
+CACHE = Path(tempfile.gettempdir()) / 'claymaker-fixtures'
+CACHE.mkdir(exist_ok=True)
+# What a program calls itself inside the files it writes.
+AUTHORS = {'Blender': 'blender', 'MeshLab': 'vcglib|meshlab', '3ds Max': '3ds ?max|max2obj|guruware', 'Maya': 'maya',
+    'Rhino': 'rhino', 'SolidWorks': 'solidworks|sw_?stl', 'Autodesk Fusion or Inventor': 'fusion ?360|autodesk|inventor',
+    'FreeCAD': 'freecad', 'OpenSCAD': 'openscad', 'Open Cascade': 'open ?cascade|stlapi_writer', 'Onshape': 'onshape', 'Creo': 'creo|pro/e',
+    'CATIA': 'catia', 'SketchUp': 'sketchup', 'Cinema 4D': 'cinema ?4d', 'ZBrush': 'zbrush', 'trimesh': 'trimesh',
+    'Assimp': 'assimp|open asset import', 'VTK': r'\bvtk\b|visualization toolkit', 'LightWave': 'lightwave', 'Wings 3D': 'wings ?3d',
+    'Khronos and Cesium converters': 'collada2gltf|obj2gltf|khronos', 'FBX2glTF': 'fbx2gltf', 'Substance': 'substance', 'Siemens NX': 'unigraphics'}
+
+
+def author(name, data):
+    """Name the program from the text its exporter leaves: a glTF generator, an STL header or a comment."""
+    head = data[:4096]
+    if name.endswith('.glb'):
+        head = json.dumps(json.loads(data[20:20 + int.from_bytes(data[12:16], 'little')]).get('asset', {})).encode()
+    elif name.endswith('.ply'):
+        head = data[:data.find(b'end_header')]
+    elif name.endswith('.stl') and not (data[:5] == b'solid' and b'facet' in data[:1024]):
+        head = data[:80]
+    elif not name.endswith('.stl'):
+        head = b'\n'.join(line for line in head.splitlines() if line.startswith(b'#'))
+    else:
+        head = data.splitlines()[0]
+    words = head.decode('latin1').lower()
+    return next((program for program, pattern in AUTHORS.items() if re.search(pattern, words)), None)
+
+
+def corpus(reports, files, written):
+    """Put the pages' lines back in download order and add up what they counted."""
+    broken = [text for text in reports.values() if not text.startswith('{')]
+    if broken:
+        return '\n'.join(broken)
+    parts = [json.loads(reports[page]) for page in ('?0/2', '?1/2')]
+    lines = [line for _, line in sorted((entry for part in parts for entry in part['lines']), key=lambda entry: entry[0])]
+    total = lambda key: sum(part[key] for part in parts)
+    programs = Counter(program for program in written.values() if program)
+    lines.append(f"Downloaded models with new keyed root: {total('passed')} GLB returns; {total('points')} Three.js posed "
+                 f"vertices; max normalized error {max(part['rootError'] for part in parts):.3g}")
+    lines.append(f"Assimp OFF cross-check: max AssJSON error {max(part['offError'] for part in parts):.3g} vs raw OFF coordinates")
+    lines += json.loads(reports['?rigs'])['lines']
+    lines.append('Programs that signed their files: ' + ', '.join(f'{name} {count}' for name, count in programs.most_common())
+                 + f'; {len(files) - programs.total()} unsigned')
+    whole = total('passed') + total('rejected') == len(files) and total('rejected') == 2
+    lines.append(f"{total('passed')} models; {5 * total('passed')} geometry comparisons; {total('rejected')} expected rejections. "
+                 + ('PASS' if whole else 'FAIL'))
+    return '\n'.join(lines)
+
+
 with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
     temp = Path(folder) / 'fixtures'
     temp.mkdir()
@@ -38,6 +98,9 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
         sys.argv.remove('--models')
 
     def download(url, digest):
+        kept = CACHE / digest
+        if kept.exists() and hashlib.sha256(kept.read_bytes()).hexdigest() == digest:
+            return kept.read_bytes()
         # Use Python TLS for pinned CDN scripts: Windows curl can fail on
         # offline revocation lookups. Both paths still require the SHA-256.
         if url.startswith('https://cdn.jsdelivr.net/'):
@@ -53,6 +116,9 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
                     data = response.read()
         if hashlib.sha256(data).hexdigest() != digest:
             sys.exit('Unexpected content: ' + url)
+        partial = kept.with_name(digest + '.' + str(id(data)))
+        partial.write_bytes(data)
+        partial.replace(kept)
         return data
 
     if not models:
@@ -60,12 +126,15 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
     if models:
         for clip in ('ink-dancer.glb','glance.glb','kingfisher.glb','atelier.glb'):
             (temp / clip).write_bytes((ROOT / clip).read_bytes())
+        written = {}
+
         def fixture(record):
             digest, path = record.split()
             # Namespace fixtures by content so e.g. two different bunny.ply
             # downloads never overwrite one another in the temporary server.
             name = digest[:12] + '/' + Path(path).name
             data = download('https://raw.githubusercontent.com/' + path, digest)
+            written[name] = author(name.lower(), data)
             (temp / name).parent.mkdir(exist_ok=True)
             (temp / name).write_bytes(data)
             return name
@@ -90,11 +159,14 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
     for path in [ROOT / 'mesh.js', ROOT / 'formats.js', ROOT / 'tree.js', ROOT / 'figure.js', ROOT / 'pose.js', ROOT / 'rig.js', ROOT / 'model.js', ROOT / 'figurine.js', ROOT / 'glb.js', ROOT / 'glb-import.js', ROOT / ('tests/models.js' if models else 'tests/interop.js')]:
         (temp / path.name).write_bytes(path.read_bytes())
         scripts.append(path.name)
-    page.write_text('<!doctype html><meta charset=utf-8><pre id="report"></pre>' + ''.join(
+    # A script that does not even load must fail at once, not time out.
+    failure = "onerror=(text,file,line)=>{fetch('/report'+location.search,{method:'POST',body:`FAIL ${text} ${file}:${line}`})}"
+    page.write_text(f'<!doctype html><meta charset=utf-8><pre id="report"></pre><script>{failure}</script>' + ''.join(
         f'<script src="{name}"></script>' for name in scripts))
     # --dump-dom can return while GLTFExporter is still writing its Blob.
     # Serve only the disposable fixtures, never the project or browser profile.
-    done = Event()
+    # The corpus runs in independent pages: every other model, and the rigs.
+    done, pages, reports = Event(), ['?0/2', '?1/2', '?rigs'] if models else [''], {}
 
     class Handler(SimpleHTTPRequestHandler):
         def __init__(self, *args):
@@ -104,30 +176,34 @@ with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as folder:
             pass
 
         def do_POST(self):
-            size = int(self.headers.get('Content-Length', 0))
-            if self.path != '/report' or self.headers.get('Origin') != origin or not 0 < size <= 100000:
+            size, page = int(self.headers.get('Content-Length', 0)), self.path.removeprefix('/report')
+            if page not in pages or self.headers.get('Origin') != origin or not 0 < size <= 200000:
                 self.send_error(400)
                 return
-            self.server.report = self.rfile.read(size).decode().strip()
+            reports[page] = self.rfile.read(size).decode().strip()
+            print(f'Page {len(reports)} of {len(pages)} finished after {time.monotonic() - began:.0f} s', file=sys.stderr, flush=True)
             self.send_response(204)
             self.end_headers()
-            done.set()
+            if len(reports) == len(pages) or reports[page].startswith('FAIL'):
+                done.set()
 
     with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
-        origin = 'http://127.0.0.1:' + str(server.server_port)
+        origin, began = 'http://127.0.0.1:' + str(server.server_port), time.monotonic()
         Thread(target=server.serve_forever, daemon=True).start()
-        browser = subprocess.Popen([sys.argv[1] if len(sys.argv)>1 else EDGE, '--headless',
-            '--user-data-dir=' + str(Path(folder) / 'profile'), '--no-first-run', '--disable-extensions',
-            origin + '/index.html'], stderr=subprocess.DEVNULL)
+        browsers = [subprocess.Popen([sys.argv[1] if len(sys.argv)>1 else EDGE, '--headless',
+            '--user-data-dir=' + str(Path(folder) / f'profile{i}'), '--no-first-run', '--disable-extensions',
+            origin + '/index.html' + page], stderr=subprocess.DEVNULL) for i, page in enumerate(pages)]
         try:
-            # The downloaded corpus now also poses nine complete rigs 120 times.
-            if not done.wait(360 if models else 80):
-                sys.exit('Timed out waiting for the browser report')
-            print(server.report)
-            if not server.report.endswith('PASS'):
+            # The rigs page poses nine complete rigs 120 times.
+            if not done.wait(180 if models else 80):
+                sys.exit('Timed out waiting for the browser report ' + ', '.join(set(pages) - set(reports)))
+            report = reports[''] if not models else corpus(reports, files, written)
+            print(report)
+            if not report.endswith('PASS'):
                 sys.exit(1)
         finally:
             server.shutdown()
-            if browser.poll() is None:
-                browser.terminate()
-            browser.wait(timeout=10)
+            for browser in browsers:
+                if browser.poll() is None:
+                    browser.terminate()
+                browser.wait(timeout=10)

@@ -107,6 +107,18 @@ try{
   const zero=kit(),zr=zero.levels[0].rig;zr.joints[1][5]=[[20,-0],[40,12]];zr.joints[2][5]=[[30,-0]];zr.turns=[null,null,[[0,-0,[[0,-0],[60,8]],'Flow']]];
   zero.levels[0].layers=[{name:'Puff',amount:0,delta:[0,-0,.01,-0,3,.02,-0,-0],pulse:[30,1]}];
   const home=importGLB(new Uint8Array(animatedGLB(zero,[1,1,1],zr)));check(home.levels[0].rig.joints[1][5][1][1]===12&&home.levels[0].layers[0].name==='Puff','negative zeros survive a round trip');
+  // A rigged model keeps one mesh. Each finish becomes a run of its triangles.
+  const k2=assembly(),ground=k2.joint('Base',-1,[0,0,0]),swing2=k2.joint('Swing',ground,[0,1,0]);
+  const block=(x,y)=>lathe([[0,0],[.2,0],[.2,.3],[0,.3]],[x,y,0],[0,1,0],12);
+  k2.add(block(0,0),{name:'Foot',finish:'Metal',bind:ground});k2.add(block(0,1),{name:'Lamp',finish:'Glow',bind:swing2});k2.add(block(1,0),{name:'Peg',finish:'Matte',bind:ground});k2.add(block(1,1),{name:'Ring',finish:'Metal',bind:swing2});
+  const lampModel=k2.build('Lamp stand'),lr=lampModel.levels[0].rig;lr.joints[1][5]=[[30,20]];lampModel.levels[0].look='Studio';lampModel.levels[0].view=[.3,.1];
+  lampModel.levels[0].layers=[{name:'Swell',amount:0,delta:[1,.1,0,0],pulse:[60,1]}];
+  const lampFile=animatedGLB(lampModel,[1,1,1],lr),lampDoc=readGLB(lampFile).doc;
+  check(lampDoc.meshes.length===1&&lampDoc.meshes[0].primitives.length===3&&lampDoc.materials.map(m=>m.name).join()==='Matte,Metal,Glow','three materials on one skinned mesh');
+  check(lampDoc.meshes[0].primitives.every(q=>q.attributes.JOINTS_0!==undefined&&q.targets.length===1),'every run bends and morphs');
+  const lampBack=importGLB(new Uint8Array(lampFile)),lb=lampBack.levels[0];
+  check(lb.partNames.join()==='Foot,Lamp,Peg,Ring'&&lb.finishes.join()==='Metal,Glow,Matte,Metal'&&lb.look==='Studio'&&lb.view[0]===.3&&lb.rig.joints[1][5][0][1]===20,'names, finishes, look and motion return');
+  check(new Uint8Array(animatedGLB(lampBack,[1,1,1],lb.rig)).every((x,i)=>x===new Uint8Array(lampFile)[i]),'writing it again gives the same file');
   // Joints come and go without disturbing the others.
   const more=structuredClone(rig);more.joints[1][5]=[[30,40]];more.turns=[null,[[0,0,[[30,-25]]]],null];addClip(more,null,'Other');more.joints[2][5]=[[20,15]];
   const fresh=addJoint(more,1,[.3,.6,0],'Thumb');validateRig(more,model.weights.length);

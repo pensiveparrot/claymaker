@@ -118,6 +118,17 @@ try{
   refused(()=>importGLB(gltf(d=>{d.extensionsRequired=['KHR_draco_mesh_compression']},[[square,'VEC3']]).glb()),'Draco','compressed files say what to change');
   refused(()=>importGLB(new TextEncoder().encode(JSON.stringify({asset:{version:'2.0'},buffers:[{uri:'x.bin',byteLength:4}],scenes:[{nodes:[0]}],nodes:[{mesh:0}],meshes:[{primitives:[{attributes:{POSITION:0}}]}]}))),'x.bin','missing companion file is named');
   const partner=importGLB(new TextEncoder().encode(JSON.stringify({...basic.doc,buffers:[{uri:'x%20y.bin',byteLength:basic.bin.length}]})),{'x y.bin':basic.bin});check(world(partner)===world(flat),'a .bin dropped alongside is used');
+  // Materials of other programs become finishes, where the file is explicit.
+  const looks=list=>{const g=gltf(d=>{d.materials=list;d.nodes=list.map((_,i)=>({mesh:i,name:'P'+i,translation:[3*i,0,0]}));d.scenes[0].nodes=list.map((_,i)=>i);d.meshes=list.map((_,i)=>({primitives:[{attributes:{POSITION:0},indices:1,material:i}]}))},[[square,'VEC3'],[two,'SCALAR']]);return importGLB(g.glb()).levels[0].finishes?.join()};
+  check(looks([{pbrMetallicRoughness:{metallicFactor:1,roughnessFactor:.3}},{pbrMetallicRoughness:{metallicFactor:0,roughnessFactor:.9}},{alphaMode:'BLEND',pbrMetallicRoughness:{baseColorFactor:[1,1,1,.3],metallicFactor:0}},{extensions:{KHR_materials_unlit:{}}},{pbrMetallicRoughness:{metallicFactor:0,roughnessFactor:.1}}])==='Metal,Matte,Glass,Glow,Lacquer','finishes read from materials');
+  check(looks([{},{pbrMetallicRoughness:{}},{pbrMetallicRoughness:{metallicFactor:1,metallicRoughnessTexture:{index:0}}}])===undefined,'silent defaults stay matte');
+  // Named parts leave as named objects with real materials, and come back.
+  const scene=importOBJ('o Blade\nv 0 0 0\nv 1 0 0\nv 0 1 0\nv 0 0 1\nf 1 3 2\nf 1 2 4\nf 1 4 3\nf 2 3 4\no Grip\nv 5 0 0\nv 6 0 0\nv 5 1 0\nv 5 0 1\nf 5 7 6\nf 5 6 8\nf 5 8 7\nf 6 7 8\no Gem\nv 9 0 0\nv 10 0 0\nv 9 1 0\nf 9 10 11');
+  scene.levels[0].finishes=['Metal','Matte','Glow'];scene.paint.fill(255);const parts=openGLTF(binaryGLB(scene,[.5,.5,.5])).doc;
+  check(parts.nodes.filter(n=>n.mesh!==undefined).map(n=>n.name).join()==='Blade,Grip,Gem'&&parts.materials.map(m=>m.name).sort().join()==='Glow,Matte,Metal','objects and materials by name');
+  const by=n=>parts.materials.find(m=>m.name===n);check(by('Metal').pbrMetallicRoughness.metallicFactor===1&&by('Glow').extensions.KHR_materials_unlit&&parts.extensionsUsed.join()==='KHR_materials_unlit','with settings other programs understand');
+  check(parts.meshes.map(m=>parts.accessors[m.primitives[0].attributes.POSITION].count).join()==='4,4,3','each object holds only its own points');
+  const homeward=importGLB(binaryGLB(scene,[.5,.5,.5]));check(homeward.levels[0].partNames.join()==='Blade,Grip,Gem'&&homeward.levels[0].finishes.join()==='Metal,Matte,Glow'&&world(homeward)===world(scene),'and return unchanged');
   // OBJ colors from a material file dropped alongside.
   const dyed=importOBJ('mtllib box.mtl\nv 0 0 0\nv 1 0 0\nv 0 1 0\nv 1 1 0\nusemtl red\nf 1 2 3\nusemtl blue\nf 2 4 3',{'box.mtl':new TextEncoder().encode('newmtl red\nKd 1 0 0\n\nnewmtl blue\r\nKd 0 0 0.5\r\n')});
   check([...dyed.paint.slice(0,4)].join()==='255,0,0,255'&&[...dyed.paint.slice(12,16)].join()==='0,0,128,255','material file colors');

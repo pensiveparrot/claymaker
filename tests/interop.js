@@ -10,10 +10,33 @@ function verify(label,mesh,positions,indices,reverse=false){
     for(let k=0;k<3;k++){
       const x=p[3*faces[i]+k],expected=source?x*source.scale+source.center[k]:x;
       const actual=positions[3*vertex+k];
-      // Babylon can retain the full OBJ decimal, while Three stores Float32.
-      check(Number.isFinite(actual)&&(actual===expected||actual===Math.fround(expected)),`${label} corner ${i} axis ${k}: ${actual} vs ${expected}`);
+      // Files hold the shortest decimal that means one exact Float32. Babylon
+      // keeps that decimal, Three rounds it. Both must name the same number.
+      check(Number.isFinite(actual)&&(actual===expected||Math.fround(actual)===Math.fround(expected)),`${label} corner ${i} axis ${k}: ${actual} vs ${expected}`);
     }
   }
+}
+// Named parts leave as named objects, in the order of the parts. Put their
+// corners back into one stream, with every node transform applied.
+function streamOf(root){
+  root.updateMatrixWorld(true);
+  const names=[],positions=[],colors=[],normals=[],point=new THREE.Vector3();
+  root.traverse(node=>{
+    if(!node.isMesh)return;
+    names.push(node.name);const {position,color,normal}=node.geometry.attributes,{index}=node.geometry;
+    for(let i=0;i<(index?.count??position.count);i++){
+      const v=index?index.getX(i):i;point.fromBufferAttribute(position,v).applyMatrix4(node.matrixWorld);positions.push(point.x,point.y,point.z);
+      if(color)colors.push(color.getX(v),color.getY(v),color.getZ(v));
+      if(normal)normals.push(Math.hypot(normal.getX(v),normal.getY(v),normal.getZ(v)));
+    }
+  });
+  return {names,positions,colors,normals};
+}
+// The same triangles, one part after the other.
+function partOrder(mesh){
+  const {labels}=meshIslands(mesh),named=mesh.levels[0].partNames,order=[...Array(mesh.faces.length/3).keys()];
+  if(named)order.sort((a,b)=>labels[mesh.faces[3*a]]-labels[mesh.faces[3*b]]||a-b);
+  return {...mesh,faces:Uint32Array.from(order.flatMap(f=>[mesh.faces[3*f],mesh.faces[3*f+1],mesh.faces[3*f+2]])),names:named??['']};
 }
 async function verifyPortraitAssimp(api,text,mesh,name='porcelain.clay.obj'){
   // AssJSON prints six significant digits, too coarse for the portrait.
@@ -159,15 +182,17 @@ async function run(){
     check(encode(decode(project))===project,name+' editable round trip');
     for(const [kind,text,expected] of [['project',project,fine],['plain',obj(mesh),mesh]]){
       verifyAssimp(api,name+(kind==='project'?'.clay.obj':'.obj'),text,expected);comparisons++;
-      const model=new THREE.OBJLoader().parse(text);
-      check(model.children.length===1,'Three mesh count');
-      verify('Three '+kind,expected,model.children[0].geometry.attributes.position.array);
+      const model=new THREE.OBJLoader().parse(text),parts=kind==='plain'?partOrder(expected):{...expected,names:['']},stream=streamOf(model);
+      // OBJ names are plain ASCII words, which every reader agrees on.
+      if(parts.names.length>1)parts.names=text.match(/^o .*$/gm).map(l=>l.slice(2).trim());
+      check(stream.names.length===parts.names.length&&(parts.names.length===1||stream.names.join()===parts.names.join()),`Three objects ${stream.names} for ${parts.names}`);
+      verify('Three '+kind,parts,stream.positions);
       if(kind==='project'){
         const bytes=new THREE.STLExporter().parse(model,{binary:true});
         const back=importSTL(bytes.buffer);
         check(back.mask.length===fine.mask.length,name+' welded vertex count');
         const restored=new THREE.STLLoader().parse(binarySTL(back));
-        const actual=restored.attributes.position.array,reference=model.children[0].geometry.attributes.position.array;
+        const actual=restored.attributes.position.array,reference=stream.positions;
         check(actual.length===reference.length,'return triangle count');
         let error=0;
         for(let i=0;i<actual.length;i++)error=Math.max(error,Math.abs(actual[i]-reference[i]));
@@ -176,11 +201,11 @@ async function run(){
         returns++;
       }
       const loaded=await new BABYLON.OBJFileLoader().importMeshAsync(null,scene,text,'');
-      check(loaded.meshes.length===1,'Babylon mesh count');
-      const part=loaded.meshes[0];
+      check(loaded.meshes.length===parts.names.length&&(parts.names.length===1||loaded.meshes.map(m=>m.name).join()===parts.names.join()),'Babylon objects '+loaded.meshes.map(m=>m.name));
       // In a right-handed scene Babylon stores each OBJ triangle as A,C,B.
-      verify('Babylon '+kind,expected,part.getVerticesData('position'),part.getIndices(),true);
-      part.dispose();comparisons+=2;
+      const corners=loaded.meshes.flatMap(m=>{const q=m.getVerticesData('position');return [...m.getIndices()].flatMap(v=>[q[3*v],q[3*v+1],q[3*v+2]])});
+      verify('Babylon '+kind,parts,corners,null,true);
+      for(const m of loaded.meshes)m.dispose();comparisons+=2;
     }
     // Use fixed known answers rather than reimplementing the compositing formula.
     const base=[.2,.4,.6],colored=snapshot(mesh);
@@ -190,32 +215,29 @@ async function run(){
     const glb=binaryGLB(colored,base);
     verifyAssimp(api,name+'.glb',glb,mesh);
     const gltf=await new Promise((resolve,reject)=>new THREE.GLTFLoader().parse(glb,'',resolve,reject));
-    const geometry=gltf.scene.children[0].geometry;
-    verify('Three GLB',mesh,geometry.attributes.position.array,geometry.index.array);
-    const {color,normal}=geometry.attributes;
-    check(color.count===mesh.mask.length&&normal.count===color.count,'GLB attribute counts');
-    for(let i=0;i<color.count;i++){
-      check(Math.abs(Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i))-1)<1e-5,'GLB unit normals');
-      for(let k=0;k<3;k++){
-        const linear=color.array[3*i+k];
-        const srgb=linear<=.0031308?12.92*linear:1.055*linear**(1/2.4)-.055;
-        check(Math.round(srgb*255)===expectedRGB[i%3][k],`${name} GLB color ${i}`);
-      }
-    }
-    log(`${name} GLB: ${color.count} RGB triples and unit normals verified`);comparisons+=2;
+    const whole=partOrder(mesh),glbStream=streamOf(gltf.scene);
+    check(glbStream.names.length===whole.names.length&&(whole.names.length===1||glbStream.names.join()===whole.names.map(THREE.PropertyBinding.sanitizeNodeName).join()),'GLB objects '+glbStream.names);
+    verify('Three GLB',whole,glbStream.positions);
+    check(glbStream.normals.length===mesh.faces.length&&glbStream.normals.every(l=>Math.abs(l-1)<1e-5),'GLB unit normals');
+    glbStream.colors.forEach((linear,i)=>{
+      const srgb=linear<=.0031308?12.92*linear:1.055*linear**(1/2.4)-.055;
+      check(Math.round(srgb*255)===expectedRGB[whole.faces[Math.floor(i/3)]%3][i%3],`${name} GLB color ${i}`);
+    });
+    log(`${name} GLB: ${glbStream.names.length} object${glbStream.names.length===1?'':'s'}, ${glbStream.colors.length/3} corner colors and unit normals verified`);comparisons+=2;
     const externalGLB=await new Promise(resolve=>new THREE.GLTFExporter().parse(gltf.scene,resolve,{binary:true}));
-    const returned=importGLB(externalGLB);
-    check(returned.faces.length===mesh.faces.length&&returned.faces.every((id,i)=>id===mesh.faces[i]),'GLB return topology');
-    check(returned.p.length===mesh.p.length,'GLB return point count');
-    const coords=sourceCoordinates(returned.p,returned.levels);
+    const returned=importGLB(externalGLB),coords=sourceCoordinates(returned.p,returned.levels);
+    check(returned.faces.length===mesh.faces.length&&returned.p.length===mesh.p.length,'GLB return size');
     let glbError=0;
-    for(let i=0;i<returned.p.length;i++){
-      const vertex=Math.floor(i/3);
-      glbError=Math.max(glbError,Math.abs(coords(i)-geometry.attributes.position.array[i]));
-      check(returned.paint[4*vertex+i%3]===expectedRGB[vertex%3][i%3]&&returned.paint[4*vertex+3]===255,'GLB returned RGB');
-    }
+    returned.faces.forEach((v,i)=>{
+      const from=whole.faces[i];
+      for(let k=0;k<3;k++){
+        glbError=Math.max(glbError,Math.abs(coords(3*v+k)-glbStream.positions[3*i+k]));
+        check(returned.paint[4*v+k]===expectedRGB[from%3][k]&&returned.paint[4*v+3]===255,'GLB returned RGB');
+      }
+    });
     check(glbError<=1e-6,'GLB return coordinates');
-    log(`${name} via Three GLTFExporter: ${returned.mask.length} RGB triples, max coordinate error ${glbError}`);
+    if(mesh.levels[0].partNames)check(returned.levels[0].partNames.length===whole.names.length,'GLB returned part names');
+    log(`${name} via Three GLTFExporter: ${returned.mask.length} points, max coordinate error ${glbError}`);
     const ply=new THREE.PLYLoader().parse(binaryPLY(colored,base));
     verify('Three PLY',mesh,ply.attributes.position.array,ply.index.array);
     const colors=ply.attributes.color;
@@ -238,22 +260,20 @@ async function run(){
       check(maxError<=1e-6,'PLY return coordinates');
       log(`${name} via Three PLYExporter ${littleEndian?'LE':'BE'}: ${colors.count} RGB triples, max coordinate error ${maxError}`);
     }
-    const rgbObj=new THREE.OBJLoader().parse(obj(colored,base)).children[0].geometry;
-    verify('Three color OBJ',mesh,rgbObj.attributes.position.array);
-    const rgb=rgbObj.attributes.color;
-    check(rgb.count===mesh.faces.length,'color OBJ corner count');
-    for(let i=0;i<rgb.count;i++)for(let k=0;k<3;k++){
-      check(Math.round(rgb.array[3*i+k]*255)===expectedRGB[mesh.faces[i]%3][k],`${name} color OBJ corner ${i}`);
-    }
-    log(`${name} color OBJ: ${rgb.count} corner RGB triples verified`);comparisons++;
+    const rgb=streamOf(new THREE.OBJLoader().parse(obj(colored,base)));
+    verify('Three color OBJ',whole,rgb.positions);
+    check(rgb.colors.length===3*mesh.faces.length,'color OBJ corner count');
+    rgb.colors.forEach((c,i)=>check(Math.round(c*255)===expectedRGB[whole.faces[Math.floor(i/3)]%3][i%3],`${name} color OBJ corner ${i}`));
+    log(`${name} color OBJ: ${rgb.colors.length/3} corner RGB triples verified`);comparisons++;
     const stl=new THREE.STLLoader().parse(binarySTL(mesh));
     verify('Three STL',mesh,stl.attributes.position.array);comparisons++;
     log(`${name}: ${fine.p.length/3} points, ${fine.faces.length/3} project triangles, ${mesh.faces.length/3} export triangles, ${project.length} project bytes`);
   }
   // The bundled artist project is an additional direct OBJ test, not a
   // welded STL fixture (separate character parts can share coordinates).
-  const file=await (await fetch('porcelain.clay.obj')).text(),character=decode(file);
-  check(encode(character)===file&&character.levels.length===2&&character.mask.length===38982&&character.faces.length===76804*3,'Porcelain project return');
+  // It was saved by an older version. Opening and saving updates the format.
+  const character=decode(await (await fetch('porcelain.clay.obj')).text()),file=encode(character);
+  check(encode(decode(file))===file&&character.levels.length===2&&character.mask.length===38982&&character.faces.length===76804*3,'Porcelain project return');
   await verifyPortraitAssimp(api,file,character);
   const loaded=await new BABYLON.OBJFileLoader().importMeshAsync(null,scene,file,''),part=loaded.meshes[0];
   const portrait=new THREE.OBJLoader().parse(file);

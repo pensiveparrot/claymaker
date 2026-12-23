@@ -13,7 +13,8 @@ function offCorners(text){
     if(magic!=='OFF'||!Number.isInteger(count)||count<1||start+4*count>values.length)throw Error('Unexpected OFF layout');
     const scene=JSON.parse(new TextDecoder().decode(result.GetFile(0).GetContent()));
     const triangles=count+(values.length-start-4*count);
-    const corners=new Float64Array(triangles*9);let cursor=0,row=start,second=false;
+    const corners=new Float64Array(triangles*9);let cursor=0,row=start,second=false,extent=0;
+    for(let i=3;i<start;i++)extent=Math.max(extent,Math.abs(values[i]));
     for(const {vertices,faces} of scene.meshes)for(const face of faces){
       const size=values[row];
       if((size!==3&&size!==4)||(face.length!==3&&face.length!==size))throw Error('Unexpected OFF polygon');
@@ -22,7 +23,8 @@ function offCorners(text){
         const corner=second&&j?j+1:j;
         const x=values[3+3*values[row+1+corner]+k],actual=vertices[3*face[j]+k];
         // Half a unit in the sixth significant digit, plus float conversion.
-        const limit=.5*10**(Math.floor(Math.log10(Math.abs(x)))-5)+Math.abs(x)*2e-7;
+        // Next to nothing, Assimp's JSON keeps fewer digits still.
+        const limit=Math.max(.5*10**(Math.floor(Math.log10(Math.abs(x)))-5)+Math.abs(x)*2e-7,1e-9*extent);
         const error=Math.abs(x-actual);
         if(!(error<=limit))throw Error(`Assimp OFF corner ${cursor}: ${actual} vs ${x}`);
         assimpError=Math.max(assimpError,error);corners[cursor++]=x;
@@ -98,37 +100,48 @@ function compare(expected,actual){
   if(!(error<=scale*1e-6))throw Error(`maximum error ${error} at scale ${scale}`);
   return error.toPrecision(5);
 }
+// A GLB with named parts holds one object per part, each in the file's order.
+function byPart(model,reference){
+  if(!model.levels[0].partNames||model.levels[0].partNames.length>512)return reference;
+  const {labels,groups}=meshIslands(model),lists=groups.map(()=>[]),result=new Float64Array(reference.length);let at=0;
+  for(let i=0;i<model.faces.length;i+=3)lists[labels[model.faces[i]]].push(3*i);
+  for(const list of lists)for(const from of list)for(let k=0;k<9;k++)result[at++]=reference[from+k];
+  return result;
+}
 async function exchange(model,reference){
   const project=encode(model),restored=decode(project);
   if(encode(restored)!==project)throw Error('project changed after reopening');
   const errors=[];
   for(const [format,data] of [['obj',project],['glb',binaryGLB(restored,[.5,.5,.5])],['ply',binaryPLY(restored,[.5,.5,.5])],['stl',binarySTL(restored)],['off',off(restored)]]){
-    errors.push(compare(reference,await corners(format,data)));
+    try{errors.push(compare(format==='glb'?byPart(model,reference):reference,await corners(format,data)))}catch(e){e.message=`${format}: ${e.message}`;throw e}
   }
   return errors.join(' / ');
 }
 async function runModels(){
   assimp=await assimpjs({wasmBinary});
+  if(location.search==='?rigs')return JSON.stringify({lines:await rigLines()});
+  // Each page takes every other model, so the pages finish together.
+  const [part,parts]=location.search.slice(1).split('/').map(Number);
   const files=await (await fetch('files.json')).json(),lines=[];
-  let passed=0,rejected=0,animatedPoints=0,maxRootError=0;
-  for(const path of files){
-    const name=path.split('/').at(-1);
+  let passed=0,rejected=0,points=0,rootError=0;
+  for(let index=part;index<files.length;index+=parts){
+    const path=files[index],name=path.split('/').at(-1),note=line=>lines.push([index,line]);
     try{
       const bytes=await (await fetch(path)).arrayBuffer(),ext=name.split('.').pop().toLowerCase();
       const input=ext==='obj'||ext==='off'?new TextDecoder().decode(bytes):bytes;
       if(name==='box_longline.obj'){
         try{importOBJ(input)}catch(e){
-          if(!e.message.includes('polygon on line 24'))throw e;
-          lines.push(`${name}: expected rejection: ${e.message}`);rejected++;continue;
+          if(!e.message.includes('polygon on line 24 first'))throw e;
+          note(`${name}: expected rejection: ${e.message}`);rejected++;continue;
         }
         throw Error('accepted repeatedly wound polygon');
       }
-      if(name==='CesiumMilkTruck.glb'||path==='18422ef5d82f/suzanne.glb'){
+      if(path==='18422ef5d82f/suzanne.glb'){
         try{importGLB(bytes)}catch(e){
-          if(!e.message.includes('static glTF'))throw e;
-          lines.push(`${name}: expected rejection: ${e.message}`);rejected++;continue;
+          if(!e.message.includes('uses Draco compression'))throw e;
+          note(`${name}: expected rejection: ${e.message}`);rejected++;continue;
         }
-        throw Error('accepted unsupported animated or Draco-compressed scene');
+        throw Error('accepted a Draco-compressed scene');
       }
       const model=({obj:importOBJ,off:importOFF,ply:importPLY,stl:importSTL,glb:importGLB})[ext](input);
       if(ext==='glb'&&new Set(model.faces).size!==model.weights.length)throw Error(`${model.weights.length-new Set(model.faces).size} unreferenced GLB vertices`);
@@ -147,13 +160,13 @@ async function runModels(){
         }
         const [total,skipped]=cleanup;
         if(reference.length!==total*9||(reference.length-valid.length)/9!==skipped||model.skippedFaces!==skipped)throw Error('unexpected STL cleanup');
-        lines.push(`${path}: ${skipped} of ${total} triangles have repeated corners; compare remaining triangles only.`);
+        note(`${path}: ${skipped} of ${total} triangles have repeated corners; compare remaining triangles only.`);
         reference=valid;
       }
       const errors=await exchange(model,reference);
       // Exercise source-space inverse binds and an off-center keyed pivot on
       // every accepted download. This is new motion, not the source's rig.
-      const axis=passed%3,pivot=[.25,-.125,.375];
+      const axis=index%3,pivot=[.25,-.125,.375];
       const root={joints:[['Probe',-1,pivot[0],pivot[1],0,[[30,20],[90,-20]]]],runs:[[model.mask.length,0]],hinges:[[axis,pivot[2]]]};
       const data=animatedGLB(model,[.5,.5,.5],root),returned=importGLB(data);
       if(JSON.stringify(returned.levels[0].rig)!==JSON.stringify(root)||returned.mask.length!==model.mask.length)throw Error('root rig changed');
@@ -169,13 +182,15 @@ async function runModels(){
         for(let k=0;k<3;k++)error=Math.max(error,Math.abs((point.getComponent(k)-source.center[k])/source.scale-expected.getComponent(k)));
       }
       if(!(error<1e-5))throw Error('keyed root mismatch '+error);
-      maxRootError=Math.max(maxRootError,error);animatedPoints+=model.mask.length;
-      lines.push(`${path}: ${'XYZ'[axis]} hinge; ${bytes.byteLength} bytes; ${model.weights.length} vertices; ${model.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${errors}`);
+      rootError=Math.max(rootError,error);points+=model.mask.length;
+      note(`${path}: ${'XYZ'[axis]} hinge; ${bytes.byteLength} bytes; ${model.weights.length} vertices; ${model.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${errors}`);
       passed++;
-    }catch(e){lines.push(`${name}: FAIL ${e.message}`)}
+    }catch(e){note(`${path}: FAIL ${e.message}`)}
   }
-  lines.push(`Downloaded models with new keyed root: ${passed} GLB returns; ${animatedPoints} Three.js posed vertices; max normalized error ${maxRootError}`);
-  const figure=inkDancer(),corners3=new Float32Array(3*figure.faces.length);
+  return JSON.stringify({lines,passed,rejected,points,rootError,offError:assimpError});
+}
+async function rigLines(){
+  const lines=[],figure=inkDancer(),corners3=new Float32Array(3*figure.faces.length);
   figure.faces.forEach((v,i)=>{for(let k=0;k<3;k++)corners3[3*i+k]=figure.p[3*v+k]});
   lines.push(`Additional generated Ink Dancer: ${figure.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${await exchange(figure,corners3)}`);
   await verifyFigure(figure,'Ink Dancer','ink-dancer.glb',lines);
@@ -189,8 +204,7 @@ async function runModels(){
   await verifyFigure(subdivide(atelierTurn()),'Full Turn',null,lines);
   await verifyFigure(refinePart(refinePart(bow,86),86),'Dense Bow',null,lines);
   await verifyTracks(figure,lines);
-  lines.push(`${passed} models; ${5*passed} geometry comparisons; ${rejected} expected rejections. ${passed===files.length-3&&rejected===3?'PASS':'FAIL'}`);
-  return lines.join('\n');
+  return lines;
 }
 async function verifyFigure(figure,name,file,lines){
   const actual=new THREE.Vector3();
@@ -369,9 +383,8 @@ async function verifyTracks(figure,lines){
     if(!(worst<1e-5))throw Error(mode+' subframe angle error '+worst);
     lines.push(`Three.js ${mode}: 4 samples; 240 evaluations; max error ${worst} degrees`);
   }
-  const figure=inkFigurine(),reference=new Float32Array(3*figure.faces.length);
-  figure.faces.forEach((v,i)=>{for(let k=0;k<3;k++)reference[3*i+k]=figure.p[3*v+k]});
-  lines.push(`Additional generated Ink figurine: ${figure.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${await exchange(figure,reference)}`);
-  lines.push(`Assimp OFF cross-check: max AssJSON error ${assimpError.toPrecision(6)} vs raw OFF coordinates`);
+  const ink=inkFigurine(),reference=new Float32Array(3*ink.faces.length);
+  ink.faces.forEach((v,i)=>{for(let k=0;k<3;k++)reference[3*i+k]=ink.p[3*v+k]});
+  lines.push(`Additional generated Ink figurine: ${ink.faces.length/3} triangles; max errors project/GLB/PLY/STL/OFF: ${await exchange(ink,reference)}`);
 }
-runModels().catch(e=>'FAIL '+e.stack).then(body=>fetch('/report',{method:'POST',body}));
+runModels().catch(e=>'FAIL '+e.stack).then(body=>fetch('/report'+location.search,{method:'POST',body}));
