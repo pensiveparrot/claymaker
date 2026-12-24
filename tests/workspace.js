@@ -90,6 +90,15 @@
     // A model that lacks nothing shows no such offer.
     openFiles([new File(['v 5 0 0\nv 6 0 0\nv 5 1 0\nf 1 2 3'],'Chip.obj')]);await until(()=>$('importDialog').open&&$('importName').textContent==='Chip.obj');
     check(!seen($('addFiles')),'a model that lacks nothing offers nothing to add');$('importDialog').close('cancel');
+    // A dialog says that it closed a moment after it did. What opens in that moment must not be swept away with it.
+    {const chip=name=>{const data=importOBJ(new TextEncoder().encode('v 5 0 0\nv 6 0 0\nv 5 1 0\nf 1 2 3'));data.levels[0].name=name;return data},late=dialog=>dialog.dispatchEvent(new Event('close'));
+      reviewImport(chip('First'));$('importDialog').close('cancel');reviewImport(chip('Second'));late($('importDialog'));
+      const steps=past.length;$('confirmImport').click();
+      check(!$('importDialog').open&&past.length===steps+1&&mesh.levels[0].name==='Second'&&mesh.faces.length===3,'a model reviewed right after another was put aside is still imported: '+mesh.levels[0].name);$('undo').click();
+      $('openSheet').click();$('closeSheet').click();$('openSheet').click();late($('sheetDialog'));const paper=$('sheetDialog').querySelector('canvas');
+      check($('sheetDialog').open&&paper.width>1&&paper.height>1,'a model sheet opened again at once is not blank: '+paper.width);$('closeSheet').click();
+      // The word of each closing still arrives in its own time. Let it, before the next check opens a dialog.
+      await new Promise(done=>setTimeout(done,0))}
     // Animate docks beside the model, keeps the view, and orbits freely.
     $('newMesh').click();$('figurineExample').click();yaw=.5;pitch=.1;camera();
     $('animate').click();const dialog=$('motion'),dock=dialog.getBoundingClientRect(),bar=$('timelineBar').getBoundingClientRect(),stage=canvas.getBoundingClientRect();

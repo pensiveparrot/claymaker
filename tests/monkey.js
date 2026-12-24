@@ -19,17 +19,40 @@
   const pick=list=>list[Math.floor(dice()*list.length)],chance=odds=>dice()<odds;
   // A frame passes after every action, as it does for a person. The page keeps
   // its own row of frames so that they come when the dice say, on any computer.
-  // The clock is the dice's too: playback and every stroke read this one.
-  const frames=[];let ticket=0,clock=1000,wide=0,tall=0;
+  // The clock is the dice's too: playback, every stroke and every timer of the
+  // app read this one. A notice goes away when the dice's time is up, not the computer's.
+  const frames=[],timers=[],later=window.setTimeout.bind(window);let ticket=0,clock=1000,wide=0,tall=0;
   window.requestAnimationFrame=work=>{frames.push([++ticket,work]);return ticket};
   window.cancelAnimationFrame=id=>{const at=frames.findIndex(frame=>frame[0]===id);if(at>=0)frames.splice(at,1)};
+  window.setTimeout=(work,delay=0)=>{timers.push({id:++ticket,due:clock+delay,work});return ticket};
+  window.clearTimeout=id=>{const at=timers.findIndex(timer=>timer.id===id);if(at>=0)timers.splice(at,1)};
   performance.now=()=>clock;
   const pause=async()=>{
     // The browser tells the app of a new canvas size in its own time. Here it is told at once.
     if(canvas.clientWidth!==wide||canvas.clientHeight!==tall){wide=canvas.clientWidth;tall=canvas.clientHeight;resize()}
     for(const [,work] of frames.splice(0))work(clock);
-    await new Promise(done=>setTimeout(done,0));
+    // Timers whose time has come, the earliest first. One may set or clear another.
+    for(let round=0;round<60;round++){
+      const due=timers.filter(timer=>timer.due<=clock).sort((a,b)=>a.due-b.due||a.id-b.id);
+      if(!due.length)break;
+      for(const timer of due){const at=timers.indexOf(timer);if(at>=0){timers.splice(at,1);timer.work()}}
+    }
+    await new Promise(done=>later(done,0));
+    // A dialog that closed and a section that opened or shut say so a moment
+    // later, in the browser's own time. The next action waits for that word,
+    // so that every run hears it at the same point.
+    for(const [el,watch] of told){
+      if(el.open!==watch.open&&(el.tagName==='DETAILS'||!el.open))watch.owed=watch.mark+1;
+      watch.open=el.open;
+    }
+    for(let wait=0;wait<400&&[...told.values()].some(watch=>watch.heard<watch.owed);wait++)await new Promise(done=>later(done,1));
+    for(const watch of told.values())watch.mark=watch.heard;
   };
+  const told=new Map;
+  for(const el of document.querySelectorAll('dialog,details')){
+    const watch={open:el.open,heard:0,owed:0,mark:0};told.set(el,watch);
+    el.addEventListener(el.tagName==='DIALOG'?'close':'toggle',()=>watch.heard++);
+  }
   // Nothing leaves the page: files a person would be handed are counted instead,
   // pickers stay shut, and a question is answered by the dice.
   download=(name,data)=>{saved.push(name);if(!(data?.size??data?.byteLength??data?.length))faults.push('an empty file was handed out: '+name)};

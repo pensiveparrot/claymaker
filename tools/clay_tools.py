@@ -167,7 +167,7 @@ TOOLS = {
         title='Write files for other programs', read=False,
         schema=obj(dict(
             **model, formats=dict(type='array', minItems=1, maxItems=len(FORMATS), items=dict(enum=FORMATS), description='clay: editable project. glb: shape and paint. motion: glb with skeleton, clips and shape keys. fbx: the same for Maya, 3ds Max, Unity and Unreal. '
-                                  'usd: a text scene (.usda) with shape, paint, named parts and a material per finish, for Blender, Houdini, Maya, Unreal and Omniverse. '
+                                  'usd: a text scene (.usda) with shape, paint, named parts and a material per finish, and with joints the skeleton, shape keys and every clip, for Blender, Houdini, Maya, Unreal and Omniverse. '
                                   'obj: shape and part names. dyed: OBJ with point colors for ZBrush, MeshLab and Blender. stl: 3D printing. ply: scanners and MeshLab. off: geometry tools.'),
             frame=integer(1, 119, 'Bake the pose of this frame into the files.')), ['formats']),
         about='Converts a model to one or more formats in a new job folder. Units and position of an imported model are restored.'),

@@ -19,6 +19,8 @@ from shared import FRAMES, OUT, SUBJECTS, attempt, match, note, ours, part_names
 ROOT = Path(__file__).resolve().parents[2]
 
 STILL = ['glb', 'obj', 'ply', 'stl', 'off']
+# The USD scene once more, this time played: its skeleton must move its points.
+MOVING = 'model.usda in motion'
 
 
 def back(program, subject):
@@ -236,6 +238,7 @@ def with_blenderusd():
 
         check.py blenderusd write SUBJECT TARGET OPTIONS    the GLB again, written as USD
         check.py blenderusd read SUBJECT STORE              ClayMaker's USD, as corners in a file
+        check.py blenderusd move SUBJECT STORE              the same, played: corners at three frames
     """
     import bpy
     mode, subject, target = sys.argv[2:5]
@@ -243,6 +246,19 @@ def with_blenderusd():
     if mode == 'write':
         bpy.ops.import_scene.gltf(filepath=str((OUT/subject/'model.glb').resolve()))
         bpy.ops.wm.usd_export(filepath=target, **json.loads(sys.argv[5]))
+    elif mode == 'move':
+        bpy.ops.wm.usd_import(filepath=str((OUT/subject/'model.usda').resolve()))
+        scene = bpy.context.scene
+        rate = scene.render.fps/scene.render.fps_base
+        kept = dict(bones=sum(len(o.data.bones) for o in scene.objects if o.type == 'ARMATURE'), actions=len(bpy.data.actions), rate=rate,
+                    keys=sum(len(o.data.shape_keys.key_blocks) - 1 for o in scene.objects if o.type == 'MESH' and o.data.shape_keys))
+        for frame in FRAMES:
+            # A time code of the file is a frame here. Should Blender have stretched the
+            # clip to a rate of its own, the other reading is kept beside it.
+            for reading, time in (('plain', frame), ('stretched', frame/30*rate)):
+                scene.frame_set(int(time), subframe=time - int(time))
+                kept[f'{reading}-{frame}'] = blender_corners(bpy, evaluated=True)[0]
+        np.savez(target, **kept)
     else:
         bpy.ops.wm.usd_import(filepath=str((OUT/subject/'model.usda').resolve()))
         found, colors, names = blender_corners(bpy)
@@ -305,6 +321,27 @@ def with_blender():
             colors = kept['colors'] if 'colors' in kept else None
             return dict(match(base, kept['triangles'], paint if colors is not None else None, to_srgb(colors) if colors is not None else None), **named([str(name) for name in kept['names']], subject))
         attempt('Blender', version, subject, 'model.usda', reads_usd)
+
+        def plays_usd():
+            store = (OUT/subject/'blender-usd-moving.npz').resolve()
+            code, said = alone('move', subject, str(store))
+            if code or not store.exists():
+                raise RuntimeError(f'Blender stopped while it played the file (exit {code}): {said}')
+            kept = np.load(store)
+            size = float(np.ptp(base.reshape(-1, 3), axis=0).max())
+            worst = dict(ok=True, triangles=0, error=0)
+            for frame in FRAMES:
+                wanted = ours(subject, f'frame-{frame}.obj')[0]
+                now = min((match(wanted, kept[f'{reading}-{frame}']) for reading in ('plain', 'stretched')), key=lambda f: f.get('error', 9))
+                worst.update(triangles=now.get('triangles', 0), error=max(worst['error'], now.get('error', 0)))
+                # Blender skins in 32 bits, as with the other animated files.
+                if now.get('error', 9) > 2e-3*size:
+                    worst.update(ok=False, why=f"frame {frame}: {now.get('why', '')}")
+            worst.update(bones=int(kept['bones']), clips=int(kept['actions']), frames=len(FRAMES), keys=int(kept['keys']))
+            if worst['bones'] != len(facts['joints']):
+                worst.update(ok=False, why=f"{worst['bones']} bones instead of {len(facts['joints'])}")
+            return worst
+        attempt('Blender', version, subject, MOVING, plays_usd)
         # The way back as USD. Where Blender's writer stops, it gets a plainer task before the file is given up.
         target, failed = (back('Blender', subject)/'model.usda').resolve(), ''
         for options in ({}, dict(export_materials=False), dict(export_materials=False, export_normals=False, export_uvmaps=False)):
@@ -370,7 +407,7 @@ def with_usd():
     # Releases are named by year and month: (0, 26, 11) is OpenUSD 26.11.
     version = '.'.join(str(n) for n in Usd.GetVersion()[1:])
 
-    def read(stage):
+    def read(stage, time=Usd.TimeCode.Default()):
         cache, triangles, colors, names, bound, meshes = UsdGeom.XformCache(), [], [], [], 0, []
         for prim in stage.Traverse():
             if not prim.IsA(UsdGeom.Mesh):
@@ -380,7 +417,7 @@ def with_usd():
                 raise ValueError('a face is not a triangle')
             faces = np.array(mesh.GetFaceVertexIndicesAttr().Get()).reshape(-1, 3)
             matrix = np.array(cache.GetLocalToWorldTransform(prim))
-            local = np.array(mesh.GetPointsAttr().Get(), float)
+            local = np.array(mesh.GetPointsAttr().Get(time), float)
             triangles.append((local @ matrix[:3, :3] + matrix[3, :3])[faces])
             color = UsdGeom.PrimvarsAPI(prim).GetPrimvar('displayColor')
             tint = np.array(color.Get(), float) if color and color.GetInterpolation() == UsdGeom.Tokens.vertex else None
@@ -447,6 +484,33 @@ def with_usd():
                 facts.update(ok=False, why='OpenUSD: ' + '; '.join(str(p) for p in problems)[:260])
             return dict(facts, **named(names, subject), materials=bound, rules=rules)
         attempt('OpenUSD', version, subject, 'model.usda', work)
+
+        def moves():
+            from pxr import UsdSkel
+            facts = json.loads((OUT/subject/'facts.json').read_text(encoding='utf8'))
+            stage = Usd.Stage.Open(str(OUT/subject/'model.usda'))
+            # The library itself moves the points: blend shapes first, then the joints.
+            # What it works out is kept beside the file, not in it.
+            stage.SetEditTarget(stage.GetSessionLayer())
+            root = UsdSkel.Root(stage.GetDefaultPrim())
+            if not root:
+                raise RuntimeError('the scene has no skeleton root')
+            worst = dict(ok=True, triangles=0, error=0)
+            for frame in FRAMES:
+                # One frame at a time: a later run of the library takes back what an earlier one wrote.
+                if not UsdSkel.BakeSkinning(root, Gf.Interval(frame, frame)):
+                    raise RuntimeError(f'the library could not move the points at frame {frame}')
+                now = match(ours(subject, f'frame-{frame}.obj')[0], read(stage, Usd.TimeCode(frame))[0])
+                worst.update(triangles=now.get('triangles', 0), error=max(worst['error'], now.get('error', 0)), relative=max(worst.get('relative', 0), now.get('relative', 0)))
+                if not now['ok']:
+                    worst.update(ok=False, why=f"frame {frame}: {now.get('why', '')}")
+            prims = list(stage.Traverse())
+            bones = sum(len(UsdSkel.Skeleton(p).GetJointsAttr().Get()) for p in prims if p.IsA(UsdSkel.Skeleton))
+            worst.update(bones=bones, clips=sum(p.IsA(UsdSkel.Animation) for p in prims), keys=sum(p.IsA(UsdSkel.BlendShape) for p in prims), frames=len(FRAMES))
+            if bones != len(facts['joints']) or worst['clips'] != 1 + len(facts['clips']):
+                worst.update(ok=False, why=f"{bones} joints and {worst['clips']} animations instead of {len(facts['joints'])} and {1 + len(facts['clips'])}")
+            return worst
+        attempt('OpenUSD', version, subject, MOVING, moves)
     samples(Usd, UsdGeom, version)
 
 

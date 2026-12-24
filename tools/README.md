@@ -311,7 +311,7 @@ Writes files for other programs into a new job folder.
 | `glb` | `model.glb` | Blender, Unity, Unreal, Godot and the web. Shape and paint |
 | `motion` | `model-motion.glb` | The same, with skeleton, shape keys and every clip |
 | `fbx` | `model.fbx` | Maya, 3ds Max, Cinema 4D, MotionBuilder, Unity, Unreal. Skeleton, shape keys, every clip |
-| `usd` | `model.usda` | Blender, Houdini, Maya, Unreal and Omniverse. A text scene with shape, paint, named parts and a material per finish |
+| `usd` | `model.usda` | Blender, Houdini, Maya, Unreal and Omniverse. A text scene with shape, paint, named parts and a material per finish. With joints: skeleton, shape keys and every clip |
 | `obj` | `model.obj` | Nearly every 3D program. Shape and part names |
 | `dyed` | `model-color.obj` | ZBrush, MeshLab and Blender. Paint as point colors |
 | `stl` | `model.stl` | 3D printing |

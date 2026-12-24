@@ -1433,7 +1433,8 @@ importDialog.onsubmit=e=>{
     replace(data,'Import · '+data.levels[0].name);notify('Mesh imported · '+mesh.levels[0].name);
   }
 };
-importDialog.onclose=()=>{pendingImport=sewnImport=reviewed=null};
+// The word that it closed arrives a moment later. By then the next model may be on review.
+importDialog.onclose=()=>{if(!importDialog.open)pendingImport=sewnImport=reviewed=null};
 // The import is put aside. What is picked joins the scene, and the import comes back whole.
 $('addFiles').onclick=()=>{const scene=reviewed;importDialog.close('cancel');awaited=scene;$('file').click()};
 function reviewImport(data,format='obj'){

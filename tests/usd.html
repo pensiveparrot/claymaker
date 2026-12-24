@@ -1,0 +1,226 @@
+<!doctype html><meta charset="utf-8"><title>Running</title>
+<script src="../mesh.js"></script><script src="../formats.js"></script><script src="../tree.js"></script><script src="../rig.js"></script><script src="../model.js"></script><script src="../remesh.js"></script><script src="../autorig.js"></script><script src="../recipe.js"></script><script src="../figurine.js"></script><script src="../figure.js"></script><script src="../glb.js"></script><script src="../glb-import.js"></script><script src="../fbx.js"></script><script src="../fbx-import.js"></script><script src="../usd.js"></script>
+<body><script>
+'use strict';
+// USD with a skeleton, read back by a reader that shares no code with the
+// writer. It poses the character from the file's own joints, time samples and
+// blend shapes, the way UsdSkel lays down, and must land where ClayMaker's
+// playback puts every point.
+let checks=0;const facts=[];
+function check(ok,label){if(!ok)throw Error(label);checks++}
+// USD as text: prims with their notes, attributes, relationships and children.
+function readScene(text){
+  let at=0;const end=text.length,WORDS=['custom','uniform','varying','prepend','append','add','delete','reorder'];
+  const blank=()=>{for(;;){const c=text.charCodeAt(at);if(c===32||c===10||c===13||c===9||c===44||c===59)at++;else if(c===35){at=text.indexOf('\n',at);if(at<0)at=end}else return}};
+  const name=()=>{const from=at;while(at<end&&/[\w:.]/.test(text[at]))at++;return text.slice(from,at)};
+  const quoted=()=>{const mark=text[at++];let s='';while(text[at]!==mark){if(text[at]==='\\'){at++;if(text[at]==='x'){s+=String.fromCharCode(parseInt(text.substr(at+1,2),16));at+=3;continue}}s+=text[at++]}at++;return s};
+  const numbers=slice=>Float64Array.from(slice.match(/-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?/gi)||[],Number);
+  const balanced=(open,close)=>{const from=at;let depth=0;do{if(text[at]===open)depth++;else if(text[at]===close)depth--;at++}while(depth);return text.slice(from,at)};
+  function value(){
+    blank();const c=text[at];
+    if(c==='"'||c==="'")return quoted();
+    if(c==='<'){const to=text.indexOf('>',at),path=text.slice(at+1,to);at=to+1;return {path}}
+    if(c==='['){
+      at++;blank();
+      if(text[at]==='"'||text[at]==='<'){const list=[];while(text[at]!==']'){list.push(value());blank()}at++;return list}
+      const to=text.indexOf(']',at),list=numbers(text.slice(at,to));at=to+1;return list;
+    }
+    if(c==='(')return numbers(balanced('(',')'));
+    const from=at;while(at<end&&!/[\s,)\]]/.test(text[at]))at++;const word=text.slice(from,at);return word===''||isNaN(word)?word:Number(word);
+  }
+  // ( key = value ... ), where a text on its own is a remark.
+  function notes(){
+    const out={};blank();if(text[at]!=='(')return out;at++;
+    for(;;){
+      blank();if(text[at]===')'){at++;return out}
+      if(text[at]==='"'){quoted();continue}
+      let key=name();if(WORDS.includes(key)){blank();key=name()}
+      // A typed entry, as inside customLayerData.
+      blank();if(text[at]!=='='){key=name();blank()}
+      at++;blank();out[key]=text[at]==='{'?balanced('{','}'):value();
+    }
+  }
+  function prim(above){
+    blank();const type=text[at]==='"'?'':name();blank();
+    const called=quoted(),node={type,name:called,path:above+'/'+called,notes:notes(),attrs:{},rels:{},children:[]};
+    blank();check(text[at]==='{','a prim opens: '+node.path);at++;
+    for(;;){
+      blank();if(text[at]==='}'){at++;return node}
+      let word=name();
+      if(word==='def'||word==='over'||word==='class'){node.children.push(prim(node.path));continue}
+      while(WORDS.includes(word)){blank();word=name()}
+      if(word==='rel'){
+        blank();const key=name();blank();
+        if(text[at]==='='){at++;const to=value();node.rels[key]=(Array.isArray(to)?to:[to]).map(t=>t.path)}else node.rels[key]=[];
+        notes();continue;
+      }
+      if(text[at]==='['){at+=2;word+='[]'}
+      blank();const key=name(),plain=key.replace(/\.(timeSamples|connect)$/,''),attr=node.attrs[plain]??={type:word,notes:{}};
+      check(word&&key,'an attribute has a type and a name near '+text.slice(at-40,at+20));
+      blank();
+      if(text[at]==='='){
+        at++;blank();
+        if(key.endsWith('.timeSamples')){
+          check(text[at]==='{','samples open');at++;attr.samples=[];
+          for(;;){blank();if(text[at]==='}'){at++;break}const from=at;while(text[at]!==':')at++;const time=Number(text.slice(from,at));at++;attr.samples.push([time,value()])}
+        }else if(key.endsWith('.connect'))attr.connect=value().path;
+        else attr.value=value();
+      }
+      Object.assign(attr.notes,notes());
+    }
+  }
+  check(text.startsWith('#usda 1.0'),'USD text');
+  const scene={notes:notes(),roots:[],all:new Map};
+  for(;;){blank();if(at>=end)break;const word=name();check(word==='def','only definitions at the top: '+word);scene.roots.push(prim(''))}
+  (function list(nodes){for(const node of nodes){check(!scene.all.has(node.path),'every path once: '+node.path);scene.all.set(node.path,node);list(node.children)}})(scene.roots);
+  return scene;
+}
+// Matrices as USD writes them: four rows, a point is a row on the left, the place is the last row.
+const times=(a,b)=>{const m=new Float64Array(16);for(let r=0;r<4;r++)for(let c=0;c<4;c++){let s=0;for(let k=0;k<4;k++)s+=a[4*r+k]*b[4*k+c];m[4*r+c]=s}return m};
+const unit=()=>Float64Array.of(1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1);
+function undo(m){
+  // The inverse of a turn with a place: the turn transposed, the place taken back through it.
+  const out=unit();for(let r=0;r<3;r++)for(let c=0;c<3;c++)out[4*r+c]=m[4*c+r];
+  for(let c=0;c<3;c++)out[12+c]=-(m[12]*out[c]+m[13]*out[4+c]+m[14]*out[8+c]);
+  return out;
+}
+// Scale, then turn, then place: the order UsdSkel gives a joint's three parts.
+function jointMatrix([tx,ty,tz],[w,x,y,z],[sx,sy,sz]){
+  const length=Math.hypot(w,x,y,z);w/=length;x/=length;y/=length;z/=length;
+  const turn=[1-2*(y*y+z*z),2*(x*y+w*z),2*(x*z-w*y),2*(x*y-w*z),1-2*(x*x+z*z),2*(y*z+w*x),2*(x*z+w*y),2*(y*z-w*x),1-2*(x*x+y*y)];
+  const m=unit();for(let r=0;r<3;r++)for(let c=0;c<3;c++)m[4*r+c]=turn[3*r+c]*[sx,sy,sz][r];
+  m[12]=tx;m[13]=ty;m[14]=tz;return m;
+}
+// A value at a time: the sample there, or a straight line between its neighbors.
+function valueAt(attr,time){
+  if(!attr.samples)return attr.value;
+  const list=attr.samples;let i=0;while(i+1<list.length&&list[i+1][0]<=time)i++;
+  if(list[i][0]>=time||i+1===list.length)return list[i][1];
+  const [t0,a]=list[i],[t1,b]=list[i+1],s=(time-t0)/(t1-t0);return a.map((v,k)=>v+(b[k]-v)*s);
+}
+const below=(node,type)=>node.children.filter(c=>c.type===type);
+const everything=(node,type,out=[])=>{for(const c of node.children){if(c.type===type)out.push(c);everything(c,type,out)}return out};
+// Where the file puts chosen points of every mesh at a time, with this animation playing.
+function poseScene(scene,motion,time,picks){
+  const [root]=scene.roots,[skeleton]=below(root,'Skeleton'),joints=skeleton.attrs.joints.value,count=joints.length;
+  const bind=skeleton.attrs.bindTransforms.value,order=new Map(motion.attrs.joints.value.map((token,i)=>[token,i]));
+  const places=valueAt(motion.attrs.translations,time),turns=valueAt(motion.attrs.rotations,time),sizes=valueAt(motion.attrs.scales,time);
+  const world=[],skin=[];
+  joints.forEach((token,j)=>{
+    const i=order.get(token),cut=token.lastIndexOf('/'),parent=cut<0?-1:joints.indexOf(token.slice(0,cut));
+    check(i!==undefined&&parent<j&&(cut<0||parent>=0),'a joint follows its parent and is animated: '+token);
+    const local=jointMatrix(places.subarray(3*i,3*i+3),turns.subarray(4*i,4*i+4),sizes.subarray(3*i,3*i+3));
+    world.push(parent<0?local:times(local,world[parent]));
+    skin.push(times(undo(bind.subarray(16*j,16*j+16)),world[j]));
+  });
+  const shapes=motion.attrs.blendShapes?.value??[],shares=shapes.length?valueAt(motion.attrs.blendShapeWeights,time):[];
+  const found=new Map;
+  for(const mesh of everything(root,'Mesh')){
+    const points=mesh.attrs.points.value,ids=mesh.attrs['primvars:skel:jointIndices'],weights=mesh.attrs['primvars:skel:jointWeights'],width=ids.notes.elementSize;
+    const moved=new Map;
+    (mesh.attrs['skel:blendShapes']?.value??[]).forEach((token,k)=>{
+      const share=shares[shapes.indexOf(token)],shape=scene.all.get(mesh.rels['skel:blendShapeTargets'][k]),offsets=shape.attrs.offsets.value,where=shape.attrs.pointIndices.value;
+      check(shapes.includes(token)&&offsets.length===3*where.length,'a shape is animated by name and lists its points');
+      if(share)where.forEach((v,i)=>{const sum=moved.get(v)??[0,0,0];for(let c=0;c<3;c++)sum[c]+=share*offsets[3*i+c];moved.set(v,sum)});
+    });
+    const out=[];let lean=0;
+    for(const v of picks(points.length/3)){
+      const shift=moved.get(v)??[0,0,0],x=points[3*v]+shift[0],y=points[3*v+1]+shift[1],z=points[3*v+2]+shift[2],q=[0,0,0];let total=0;
+      for(let k=0;k<width;k++){
+        const w=weights.value[width*v+k],m=skin[ids.value[width*v+k]];if(!w)continue;total+=w;
+        for(let c=0;c<3;c++)q[c]+=w*(x*m[c]+y*m[4+c]+z*m[8+c]+m[12+c]);
+      }
+      lean=Math.max(lean,Math.abs(total-1));out.push([v,q]);
+    }
+    check(lean<1e-6,'the shares of every point add up to one: '+lean);
+    found.set(mesh.path,out);
+  }
+  return found;
+}
+function follow(model,title){
+  const started=performance.now(),data=MODEL_FORMATS.usd.write(model,{base:[.85,.49,.35]}),wrote=performance.now()-started,text=asText(data),scene=readScene(text);
+  const base=model.levels[0],source=base.source??{scale:1,center:[0,0,0]},count=model.p.length/3;
+  const [root]=scene.roots,[skeleton]=below(root,'Skeleton'),meshes=everything(root,'Mesh'),motions=everything(root,'SkelAnimation');
+  check(scene.roots.length===1&&root.type==='SkelRoot'&&root.notes.kind==='component'&&scene.notes.defaultPrim===root.name,'the scene is one skeleton root: '+root.type);
+  check(scene.notes.startTimeCode===0&&scene.notes.endTimeCode===120&&scene.notes.timeCodesPerSecond===30&&scene.notes.framesPerSecond===30,'four seconds at thirty frames');
+  // The skeleton: every joint by name under its parent, at its place, with nothing turned at rest.
+  const joints=skeleton.attrs.joints.value,rig=base.rig,above=i=>i<0?0:1+above(rig.joints[i][1]);
+  check(joints.length===rig.joints.length&&new Set(joints).size===joints.length&&joints.every(token=>token.split('/').every(part=>/^[A-Za-z_]\w*$/.test(part)))&&new Set(joints.map(token=>token.split('/').pop())).size===joints.length,'every joint has a path of plain names, and a name of its own');
+  check(skeleton.attrs.bindTransforms.value.length===16*joints.length&&skeleton.attrs.restTransforms.value.length===16*joints.length&&skeleton.attrs.joints.type==='token[]'&&skeleton.attrs.bindTransforms.type==='matrix4d[]','bind and rest places for every joint');
+  rig.joints.forEach(([name,parent,x,y],j)=>{
+    const z=rig.hinges?.[j]?.[1]??0,bound=skeleton.attrs.bindTransforms.value.subarray(16*j,16*j+16),rest=skeleton.attrs.restTransforms.value.subarray(16*j,16*j+16),at=[x,y,z].map((v,k)=>v*source.scale+source.center[k]);
+    check(joints[j].split('/').length===1+above(parent)&&(parent<0||joints[j].startsWith(joints[parent]+'/')),'the path of a joint runs through its parents: '+joints[j]);
+    check([0,1,2].every(k=>Math.abs(bound[12+k]-at[k])<1e-9*(1+Math.abs(at[k])))&&[0,5,10,15].every(i=>bound[i]===1)&&[1,2,3,4,6,7,8,9,11].every(i=>bound[i]===0),'a joint is bound at its place, unturned: '+name);
+    const up=parent<0?[0,0,0]:[rig.joints[parent][2],rig.joints[parent][3],rig.hinges?.[parent]?.[1]??0].map((v,k)=>v*source.scale+source.center[k]);
+    check([0,1,2].every(k=>Math.abs(rest[12+k]-(at[k]-up[k]))<1e-9*(1+Math.abs(at[k]))),'and rests where it is bound: '+name);
+  });
+  check(skeleton.notes.apiSchemas?.includes('SkelBindingAPI')&&scene.all.get(skeleton.rels['skel:animationSource'][0])===motions[0],'the skeleton plays the clip on screen');
+  // The skin: every mesh names the skeleton and gives each point its joints.
+  let points=0;const picked=n=>{const list=[];for(let v=1;v<n;v+=Math.max(1,Math.floor(n/400)))list.push(v);return list};
+  for(const mesh of meshes){
+    const ids=mesh.attrs['primvars:skel:jointIndices'],weights=mesh.attrs['primvars:skel:jointWeights'],n=mesh.attrs.points.value.length/3;points+=n;
+    check(mesh.notes.apiSchemas.includes('SkelBindingAPI')&&mesh.notes.apiSchemas.includes('MaterialBindingAPI')&&scene.all.get(mesh.rels['skel:skeleton'][0])===skeleton,'a mesh is bound to the skeleton: '+mesh.name);
+    check(ids.type==='int[]'&&weights.type==='float[]'&&ids.notes.elementSize===2&&weights.notes.elementSize===2&&ids.notes.interpolation==='vertex'&&weights.notes.interpolation==='vertex'&&ids.value.length===2*n&&weights.value.length===2*n,'two joints for every point of '+mesh.name);
+    check(ids.value.every(j=>Number.isInteger(j)&&j>=0&&j<joints.length)&&weights.value.every(w=>w>=0&&w<=1),'joints that exist, shares between 0 and 1');
+  }
+  check(points===count,`every point is skinned: ${points} of ${count}`);
+  // Each point of the file is a point of the model, known by where it rests.
+  const home=new Map;for(let v=0;v<count;v++){const key=model.p[3*v]+','+model.p[3*v+1]+','+model.p[3*v+2];home.get(key)?.push(v)??home.set(key,[v])}
+  // Far from the middle of its scene a number near zero cannot be written exactly. Such a point is found by looking for the nearest.
+  const nearest=q=>{let best=-1,least=1e-7;for(let v=0;v<count;v++){const d=Math.max(Math.abs(model.p[3*v]-q[0]),Math.abs(model.p[3*v+1]-q[1]),Math.abs(model.p[3*v+2]-q[2]));if(d<least){least=d;best=v}}return best<0?null:[best]};
+  const kin=new Map;for(const mesh of meshes){const p=mesh.attrs.points.value;kin.set(mesh.path,picked(p.length/3).map(v=>{const q=[0,1,2].map(k=>Math.fround((p[3*v+k]-source.center[k])/source.scale)),twins=home.get(q.join())??nearest(q);check(twins,'a point of the file rests on a point of the model: '+q);return twins}))}
+  // Every clip is an animation by its name, the one on screen first.
+  const clips=[rig.clip||'Sway',...(rig.clips??[]).map(c=>c.name)],titleOf=node=>node.attrs['userProperties:name']?.value??node.name;
+  check(motions.map(titleOf).join()===clips.join(),'one animation per clip: '+motions.map(titleOf));
+  for(const motion of motions){
+    check(motion.attrs.joints.value.join()===joints.join()&&motion.attrs.rotations.type==='quatf[]'&&motion.attrs.translations.type==='float3[]'&&motion.attrs.scales.type==='half3[]','an animation moves every joint');
+    check(motion.attrs.rotations.samples.length===121&&motion.attrs.rotations.samples.every(([time,q],f)=>time===f&&q.length===4*joints.length),'a turn for every joint at every frame');
+    // Neighbors stay on one side, so that a player turns the short way between frames.
+    check(motion.attrs.rotations.samples.every(([,q],f,all)=>!f||joints.every((_,j)=>[0,1,2,3].reduce((dot,k)=>dot+q[4*j+k]*all[f-1][1][4*j+k],0)>=0)),'neighboring turns keep to one side');
+  }
+  const zero=new Float32Array(model.p.length),out=new Float32Array(model.p.length),n=new Float32Array(model.p.length);let worst=0,frames=0,compared=0;
+  clips.forEach((clip,c)=>{
+    const {rig:own,layers}=structuredClone(base);if(c)switchClip(own,layers,c-1);
+    const posed={...model,levels:[{...base,rig:own,layers}]};
+    for(const frame of [0,17,43,88,119]){
+      poseRig(own,frame,model.p,out,n,zero,model.faces,activePulses(posed,count));frames++;
+      for(const [path,list] of poseScene(scene,motions[c],frame,picked))list.forEach(([,q],i)=>{
+        let near=Infinity;for(const v of kin.get(path)[i])near=Math.min(near,Math.max(...q.map((x,k)=>Math.abs(x-(out[3*v+k]*source.scale+source.center[k])))));
+        worst=Math.max(worst,near);compared++;
+      });
+    }
+  });
+  const size=2*source.scale;check(worst<2e-5*size,`${title}: joints land ${worst} away at size ${size}`);
+  const shapes=everything(root,'BlendShape');
+  facts.push(`${title}: ${joints.length} joints, ${clips.length} clips, ${shapes.length} shapes in ${meshes.length} meshes, ${frames} poses x ${compared/frames} points within ${(worst/size).toExponential(1)} of the size, ${(data.length/1e6).toFixed(1)} MB in ${wrote.toFixed(0)} ms`);
+  return {scene,text,shapes,motions};
+}
+(async()=>{try{
+  // A model without joints is the scene it always was.
+  const still=buildRecipe({name:'Jar',parts:[{make:'solid',shape:'Box',size:[2,1,.5],at:[3,4,5],name:'Body',color:[200,40,10],finish:'Metal'},{make:'solid',shape:'Sphere',size:[1,1,1],at:[3,5,5],name:'Lid',color:[20,60,220]}]});
+  const plain=readScene(asText(MODEL_FORMATS.usd.write(still,{base:[1,1,1]})));
+  check(plain.roots[0].type==='Xform'&&!everything(plain.roots[0],'Skeleton').length&&plain.notes.endTimeCode===undefined&&everything(plain.roots[0],'Mesh').every(m=>!m.notes.apiSchemas.includes('SkelBindingAPI')),'a still model has no skeleton and no clock');
+  // Rigs: posed by an independent reader.
+  const hero=follow(inkFigurine(),'Ink figurine');check(hero.shapes.length>=2&&hero.motions[0].attrs.blendShapeWeights.samples.length===121,'shape keys move with the clip');
+  follow(atelierTurn(),'Three-axis turn');
+  const tiny=inkDancer(true);tiny.levels[0].source={center:[812.5,-33,4.25],scale:.0125};follow(tiny,'Glance, small and far away');
+  const held=buildRecipe({parts:[{make:'solid',shape:'Box',size:[1,1,1],at:[0,0,0],name:'A',joint:'Base'},{make:'solid',shape:'Box',size:[1,1,1],at:[0,2,0],name:'B',joint:'Tip'}],joints:[{name:'Base',at:[0,0,0]},{name:'Tip',parent:'Base',at:[0,1,0]}],clips:[{name:'Tick',tracks:[{joint:'Tip',axis:'Z',curve:'Hold',keys:[[0,0],[30,40],[60,-20]]}]},{name:'Steady · é',tracks:[{joint:'Tip',axis:'Y',curve:'Linear',keys:[[0,0],[60,90]]}]}]});
+  const two=follow(held,'Held and linear keys');
+  check(two.motions[1].name==='Steady_e'&&two.motions[1].attrs['userProperties:name'].value==='Steady · é','a clip keeps every letter of its name beside a plain one');
+  // Names that would collide or are no names at all still give each joint its own path.
+  const odd=structuredClone(held);odd.levels[0].rig.joints[0][0]='7 · arm';odd.levels[0].rig.joints[1][0]='';
+  const paths=below(readScene(asText(MODEL_FORMATS.usd.write(odd,{base:[1,1,1]}))).roots[0],'Skeleton')[0].attrs.joints.value;
+  check(paths.join()==='_7_arm,_7_arm/Joint_2','odd names become plain ones: '+paths);
+  // Some programs know a bone by its name alone, so no two joints share one, wherever they hang.
+  odd.levels[0].rig.joints[0][0]=odd.levels[0].rig.joints[1][0]='Arm';
+  const twins=below(readScene(asText(MODEL_FORMATS.usd.write(odd,{base:[1,1,1]}))).roots[0],'Skeleton')[0].attrs.joints.value;
+  check(twins.join()==='Arm,Arm/Arm_2','joints of one name are told apart: '+twins);
+  // Our own file comes home as its rest pose, and says where the motion lives.
+  const fox=inkDancer(true),rest=importUSD(MODEL_FORMATS.usd.write(fox,{base:[1,1,1]}));
+  check(rest.own&&rest.faces.length===fox.faces.length&&rest.weights.length===fox.weights.length,'a rig returns with every point and triangle');
+  const lo=m=>{const s=m.levels[0].source??{scale:1,center:[0,0,0]},box=[1/0,1/0,1/0,-1/0,-1/0,-1/0];m.p.forEach((v,i)=>{const x=v*s.scale+s.center[i%3];box[i%3]=Math.min(box[i%3],x);box[3+i%3]=Math.max(box[3+i%3],x)});return box};
+  check(lo(rest).every((v,i)=>Math.abs(v-lo(fox)[i])<1e-5),'in its rest pose: '+lo(rest));
+  check(rest.notes.some(note=>note.includes('rest pose')&&note.includes('animated GLB'))&&!rest.notes.some(note=>note.includes('left out')),'and says where its motion lives: '+rest.notes);
+  document.documentElement.dataset.usd=facts.join('\n')+`\n${checks} checks`;document.title='PASS';
+}catch(error){document.title='FAIL: '+error.message;document.body.textContent=error.stack}})();
+</script>

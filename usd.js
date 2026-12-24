@@ -2,7 +2,9 @@
 // Universal Scene Description as text (.usda), the scene format shared by
 // Blender, Houdini, Maya, Unreal and Omniverse. Parts become meshes under one
 // root, each with its points, triangles, normals and one color per point. A
-// finish becomes a UsdPreviewSurface material that reads those colors.
+// finish becomes a UsdPreviewSurface material that reads those colors. A rig
+// becomes a UsdSkel skeleton that the meshes are bound to, with one animation
+// per clip and one blend shape per layer that a clip moves.
 // The text form is written. Text, binary (.usdc) and packages (.usdz) are read.
 
 // A prim name may hold letters, digits and underscores, and starts with no digit.
@@ -14,27 +16,111 @@ function usdName(text,fallback){
 const usdQuote=text=>'"'+String.fromCharCode(...new TextEncoder().encode(String(text).replace(/[\\"]/g,'\\$&'))).replace(/[\x00-\x1f]/g,c=>'\\x'+c.charCodeAt(0).toString(16).padStart(2,'0'))+'"';
 // The first line of notes in every scene ClayMaker writes. The reader knows its own files by it.
 const USD_SIGNATURE='Written by ClayMaker';
+// A rig as UsdSkel holds it: every joint by its path, the place it is bound
+// at, two joints for every point, a turn for every joint at every frame of
+// every clip, and the layers that a clip moves.
+function usdBones(model,rig,scale,center){
+  validateRig(rig,model.weights.length);
+  const {joints,hinges,parentWeights}=rig,count=model.p.length/3,total=joints.length;
+  // A joint's path is its name under its parent's path. The name is plain and no
+  // other joint has it, since some programs know a bone by its name alone.
+  const paths=[],taken=new Set;
+  joints.forEach(([name,parent],i)=>{
+    const plain=usdName(name,'Joint_'+(i+1));
+    let unique=plain;for(let n=2;taken.has(unique);n++)unique=plain+'_'+n;
+    taken.add(unique);paths.push((parent<0?'':paths[parent]+'/')+unique);
+  });
+  const places=joints.map(([,,x,y],i)=>[x*scale+center[0],y*scale+center[1],(hinges?.[i]?.[1]??0)*scale+center[2]]);
+  // One joint, or a joint and its parent with shares that add up to one.
+  const ids=new Uint8Array(2*count),shares=new Float64Array(2*count);
+  let v=0;
+  for(const [end,id] of activeRuns(rig.runs,count))for(;v<end;v++){
+    const w=hinges?.[id][2]?Math.fround(hingeWeight(model.p,3*v,joints[id],hinges[id],parentWeights)):1;
+    if(!w){ids[2*v]=joints[id][1];shares[2*v]=1;continue}
+    ids[2*v]=id;shares[2*v]=w;
+    if(w<1){ids[2*v+1]=joints[id][1];shares[2*v+1]=1-w}
+  }
+  for(;v<count;v++)shares[2*v]=1;
+  // The turn of every joint at every frame, as w x y z. Neighbors stay on one
+  // side, so that a player turns the short way between two frames.
+  function turns(moving){
+    const q=new Float64Array(121*4*total);
+    moving.joints.forEach((joint,i)=>{
+      const axis=moving.hinges?.[i]?.[0]??2,extras=moving.turns?.[i];
+      for(let f=0;f<=120;f++){
+        const half=jointAngle(joint,f)*Math.PI/360;
+        let r=[0,0,0,Math.cos(half)];r[axis]=Math.sin(half);
+        for(let k=(extras?.length??0)-1;k>=0;k--){
+          const h=trackAngle(extras[k],f,1)*Math.PI/360,s=Math.sin(h),c=Math.cos(h),t=[0,0,0];t[extras[k][0]]=s;
+          const [x,y,z,w]=r;
+          r=[c*x+t[0]*w+t[1]*z-t[2]*y,c*y-t[0]*z+t[1]*w+t[2]*x,c*z+t[0]*y-t[1]*x+t[2]*w,c*w-t[0]*x-t[1]*y-t[2]*z];
+        }
+        const at=4*(f*total+i),before=at-4*total;
+        const flip=f&&r[3]*q[before]+r[0]*q[before+1]+r[1]*q[before+2]+r[2]*q[before+3]<0?-1:1;
+        q[at]=flip*r[3];q[at+1]=flip*r[0];q[at+2]=flip*r[1];q[at+3]=flip*r[2];
+      }
+    });
+    return q;
+  }
+  // Every layer that any clip moves, in layer order, as offsets at its full strength.
+  const all=model.levels[0].layers,moved=new Set;
+  if(all)for(const layer of activePulses(model,count)||[])moved.add(all.indexOf(layer));
+  for(const {pulses} of rig.clips||[])for(const [i] of pulses)if(all?.[i]&&all[i].restoreAmount===undefined&&all[i].delta[0]<count)moved.add(i);
+  const order=[...moved].sort((a,b)=>a-b),layers=order.map(i=>all[i]),named=new Set;
+  const peakOf=k=>layers[k].pulse??rig.clips.find(c=>c.pulses.some(q=>q[0]===order[k])).pulses.find(q=>q[0]===order[k])[1];
+  const shapes=layers.map((layer,k)=>{
+    const plain=usdName(layer.name,'Shape_'+(k+1));let name=plain;for(let n=2;named.has(name);n++)name=plain+'_'+n;
+    named.add(name);
+    let length=0;while(length<layer.delta.length&&layer.delta[length]<count)length+=4;
+    return {name,full:(peakOf(k)[1]-layer.amount)*scale,delta:layer.delta,length};
+  });
+  // How far a clip pushes a layer at a frame. Clips may push one layer to different strengths.
+  const share=(k,pulse,frame)=>{
+    if(!pulse)return 0;
+    const [peak,target,start,end,keys]=pulse,full=peakOf(k)[1]-layers[k].amount;
+    return (pulse===peakOf(k)||!full?1:(target-layers[k].amount)/full)*pulseWeight(peak,frame,start,end,keys);
+  };
+  const clips=[{title:rig.clip||'Sway',turns:turns(rig),pulse:k=>layers[k].pulse},...(rig.clips||[]).map(stored=>{
+    const copy={...rig,joints:joints.map(j=>j.slice(0,4).concat(0))},pulses=new Map(stored.pulses);applyClip(copy,null,stored);
+    return {title:stored.name,turns:turns(copy),pulse:k=>pulses.get(order[k])};
+  })];
+  const titles=new Set;
+  clips.forEach((clip,c)=>{
+    const plain=usdName(clip.title,'Clip_'+(c+1));let name=plain;for(let n=2;titles.has(name);n++)name=plain+'_'+n;
+    titles.add(name);clip.name=name;
+  });
+  return {paths,places,ids,shares,shapes,share,clips};
+}
 function writeUSDA(model,baseColor){
-  const {p,faces,levels,paint}=model,base=levels[0],{partNames,finishes}=base,{scale,center}=base.source??{scale:1,center:[0,0,0]};
+  const {p,faces,levels,paint}=model,base=levels[0],{partNames,finishes,rig}=base,{scale,center}=base.source??{scale:1,center:[0,0,0]};
   const root=usdName(base.name,'Sculpt'),normal=new Float32Array(p.length);normals(model,normal);
+  const bones=rig?usdBones(model,rig,scale,center):null;
   const out=textWriter(118*p.length/3+10*faces.length+8192),tone=new Float64Array(256);
   for(let i=0;i<256;i++){const c=i/255;tone[i]=c<=.04045?c/12.92:((c+.055)/1.055)**2.4}
-  out.text(`#usda 1.0\n(\n    defaultPrim = "${root}"\n    doc = "${USD_SIGNATURE}"\n    metersPerUnit = 1\n    upAxis = "Y"\n)\n\ndef Xform "${root}" (\n    kind = "component"\n)\n{\n`);
+  // A scene with a skeleton says how long its clips run: four seconds at thirty frames.
+  out.text(`#usda 1.0\n(\n    defaultPrim = "${root}"\n    doc = "${USD_SIGNATURE}"\n${bones?'    endTimeCode = 120\n    framesPerSecond = 30\n':''}    metersPerUnit = 1\n${bones?'    startTimeCode = 0\n    timeCodesPerSecond = 30\n':''}    upAxis = "Y"\n)\n\ndef ${bones?'SkelRoot':'Xform'} "${root}" (\n    kind = "component"\n)\n{\n`);
   // Lists break into lines of eight, so the file stays readable and no line grows without end.
-  const list=(label,count,each,note='')=>{
-    out.text(`        ${label} = [`);
-    for(let i=0;i<count;i++){if(i)out.text(i%8?', ':',\n            ');each(i)}
+  const list=(label,count,each,note='',pad='        ')=>{
+    out.text(`${pad}${label} = [`);
+    for(let i=0;i<count;i++){if(i)out.text(i%8?', ':',\n    '+pad);each(i)}
     out.text(']'+note+'\n');
   };
-  const perPoint=' (\n            interpolation = "vertex"\n        )';
-  const used=new Set,taken=new Set(['Looks']),place=new Uint32Array(p.length/3);
-  function part(name,title,finish,vertices,offsets){
+  const perPoint=' (\n            interpolation = "vertex"\n        )',perJoint=' (\n            elementSize = 2\n            interpolation = "vertex"\n        )';
+  const used=new Set,taken=new Set(bones?['Looks','Skeleton']:['Looks']),place=new Uint32Array(p.length/3);
+  // The points of each shape, sorted once by the part they belong to.
+  const labels=bones?.shapes.length&&(partNames||finishes)?meshIslands(model).labels:null;
+  const moved=bones?.shapes.map(({delta,length})=>{
+    const byPart=new Map;
+    for(let i=0;i<length;i+=4){const id=labels?labels[delta[i]]:0;byPart.get(id)?.push(i)??byPart.set(id,[i])}
+    return byPart;
+  });
+  function part(name,title,finish,vertices,offsets,id=0){
     let unique=name;for(let n=2;taken.has(unique);n++)unique=name+'_'+n;
     taken.add(unique);used.add(finish);
     const lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity],count=vertices?vertices.length:p.length/3,at=i=>vertices?vertices[i]:i;
     for(let i=0;i<count;i++)for(let k=0,v=3*at(i);k<3;k++){const x=p[v+k]*scale+center[k];if(x<lo[k])lo[k]=x;if(x>hi[k])hi[k]=x}
     if(vertices)vertices.forEach((v,i)=>{place[v]=i});
-    out.text(`    def Mesh "${unique}" (\n        prepend apiSchemas = ["MaterialBindingAPI"]\n    )\n    {\n`);
+    out.text(`    def Mesh "${unique}" (\n        prepend apiSchemas = ["MaterialBindingAPI"${bones?', "SkelBindingAPI"':''}]\n    )\n    {\n`);
     out.text(`        float3[] extent = [(${lo.join(', ')}), (${hi.join(', ')})]\n`);
     const triangles=offsets?offsets.length:faces.length/3;
     list('int[] faceVertexCounts',triangles,()=>out.text('3'));
@@ -48,17 +134,71 @@ function writeUSDA(model,baseColor){
       for(let k=0;k<3;k++){if(k)out.text(', ');out.fixed(tone[Math.min(255,Math.round(paint[v+k]+baseColor[k]*(255-a)))],6)}
       out.text(')');
     },perPoint);
+    if(bones){
+      list('int[] primvars:skel:jointIndices',2*count,i=>out.whole(bones.ids[2*at(i>>1)+(i&1)]),perJoint);
+      list('float[] primvars:skel:jointWeights',2*count,i=>out.text(String(bones.shares[2*at(i>>1)+(i&1)])),perJoint);
+    }
+    const own=bones?bones.shapes.map((shape,k)=>[shape,moved[k].get(id)]).filter(([,entries])=>entries):[];
+    if(own.length){
+      out.text(`        uniform token[] skel:blendShapes = [${own.map(([shape])=>`"${shape.name}"`).join(', ')}]\n`);
+      out.text(`        rel skel:blendShapeTargets = [${own.map(([shape])=>`</${root}/${unique}/${shape.name}>`).join(', ')}]\n`);
+    }
+    if(bones)out.text(`        rel skel:skeleton = </${root}/Skeleton>\n`);
     out.text(`        uniform token subdivisionScheme = "none"\n`);
     if(title&&title!==unique)out.text(`        custom string userProperties:name = ${usdQuote(title)}\n`);
+    for(const [{name,full,delta},entries] of own){
+      out.text(`\n        def BlendShape "${name}"\n        {\n`);
+      list('uniform vector3f[] offsets',entries.length,i=>{const e=entries[i];out.text('(');for(let k=1;k<4;k++){if(k>1)out.text(', ');out.text(String(Math.fround(full*delta[e+k])))}out.text(')')},'','            ');
+      list('uniform int[] pointIndices',entries.length,i=>out.whole(vertices?place[delta[entries[i]]]:delta[entries[i]]),'','            ');
+      out.text('        }\n');
+    }
     out.text('    }\n\n');
   }
   const {groups}=meshIslands(model);
   if(partNames||finishes)groups.forEach((_,id)=>{
     const {vertices,offsets}=islandPatch(model,id);if(!offsets.length)return;
     const title=partNames?.[id]||'Part '+(id+1);
-    part(usdName(title,'Part_'+(id+1)),title,finishes?.[id]??'Matte',vertices,offsets);
+    part(usdName(title,'Part_'+(id+1)),title,finishes?.[id]??'Matte',vertices,offsets,id);
   });
   else part('Mesh','','Matte',null,null);
+  if(bones){
+    const {paths,places,shapes,clips}=bones,total=paths.length,row=([x,y,z])=>out.text(`( (1, 0, 0, 0), (0, 1, 0, 0), (0, 0, 1, 0), (${x}, ${y}, ${z}, 1) )`);
+    const tokens=(label,names,pad)=>list(label,names.length,i=>out.text(`"${names[i]}"`),'',pad);
+    out.text('    def Skeleton "Skeleton" (\n        prepend apiSchemas = ["SkelBindingAPI"]\n    )\n    {\n');
+    // Every joint is bound where it stands, unturned. At rest it sits at that place seen from its parent.
+    list('uniform matrix4d[] bindTransforms',total,i=>row(places[i]));
+    tokens('uniform token[] joints',paths,'        ');
+    const apart=i=>{const parent=rig.joints[i][1];return parent<0?places[i]:places[i].map((v,k)=>v-places[parent][k])};
+    list('uniform matrix4d[] restTransforms',total,i=>row(apart(i)));
+    out.text(`        rel skel:animationSource = </${root}/Skeleton/${clips[0].name}>\n`);
+    // One animation per clip, the one on screen first. Only that one plays in another program.
+    for(const clip of clips){
+      const pad='            ';
+      out.text(`\n        def SkelAnimation "${clip.name}"\n        {\n`);
+      if(shapes.length){
+        tokens('uniform token[] blendShapes',shapes.map(shape=>shape.name),pad);
+        out.text(`${pad}float[] blendShapeWeights.timeSamples = {\n`);
+        for(let f=0;f<=120;f++)out.text(`${pad}    ${f}: [${shapes.map((_,k)=>String(Math.fround(bones.share(k,clip.pulse(k),f)))).join(', ')}],\n`);
+        out.text(`${pad}}\n`);
+      }
+      tokens('uniform token[] joints',paths,pad);
+      out.text(`${pad}quatf[] rotations.timeSamples = {\n`);
+      for(let f=0;f<=120;f++){
+        out.text(`${pad}    ${f}: [`);
+        for(let i=0;i<total;i++){
+          const q=4*(f*total+i);if(i)out.text(', ');
+          out.text('(');for(let k=0;k<4;k++){if(k)out.text(', ');out.fixed(clip.turns[q+k],7)}out.text(')');
+        }
+        out.text('],\n');
+      }
+      out.text(`${pad}}\n`);
+      list('half3[] scales',total,()=>out.text('(1, 1, 1)'),'',pad);
+      list('float3[] translations',total,i=>out.text(`(${apart(i).join(', ')})`),'',pad);
+      if(clip.title!==clip.name)out.text(`${pad}custom string userProperties:name = ${usdQuote(clip.title)}\n`);
+      out.text('        }\n');
+    }
+    out.text('    }\n\n');
+  }
   out.text('    def Scope "Looks"\n    {\n');
   for(const finish of PART_FINISHES){
     if(!used.has(finish))continue;
@@ -356,7 +496,7 @@ function importUSD(data,companions={}){
   if(shapes.length)notes.push(`${shapes.length} ${shapes.length===1?'shape that is not a mesh was':'shapes that are not meshes were'} left out (${kinds}).`);
   if(dangling)notes.push(`${dangling} ${dangling===1?'reference inside the scene leads':'references inside the scene lead'} nowhere.`);
   if(scattered)notes.push(`${scattered} ${scattered===1?'set of scattered copies was':'sets of scattered copies were'} left out.`);
-  if(boned)notes.push('The skeleton and its motion were left out. The model opens as its mesh stands in the file.');
+  if(boned)notes.push(root.doc===USD_SIGNATURE?'USD brings back the rest pose. To edit the motion, open the project or the animated GLB.':'The skeleton and its motion were left out. The model opens as its mesh stands in the file.');
   if(sums)notes.push('Colors per face or per corner became one color per point.');
   if(left)notes.push(left.trim());
   if(mesh.crossed)notes.push(`${mesh.crossed} ${mesh.crossed===1?'polygon crosses itself and was':'polygons cross themselves and were'} filled as a fan.`);

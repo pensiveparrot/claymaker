@@ -18,7 +18,7 @@ animate: PASS
 guide: PASS
     Tool guide: 10 examples run as written, covering all 8 tools.
 export: PASS
-    Ten files from one project, all read back with the same triangles. USD also returns every part name and finish.
+    Ten files from one project, all read back with the same triangles. USD also returns every part name and finish, and carries the skeleton with an animation per clip.
 assembly: PASS
     Stamp on box: relief, paint and mask effects [391, 299, 391]
 capacity: PASS

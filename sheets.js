@@ -23,7 +23,8 @@ for(const button of $('sheetBackground').children){
 $('sheetLabels').onchange=drawSheet;
 $('openSheet').onclick=()=>{sheetDialog.showModal();drawSheet()};
 $('closeSheet').onclick=()=>sheetDialog.close();
-sheetDialog.onclose=()=>{sheet.width=sheet.height=1};
+// The sheet gives its memory back, unless it was opened again before the word of its closing arrived.
+sheetDialog.onclose=()=>{if(!sheetDialog.open)sheet.width=sheet.height=1};
 $('saveSheet').onclick=()=>{
   const name=(mesh.levels[0].name||'Sculpt')+'-views.png';
   sheet.toBlob(blob=>{

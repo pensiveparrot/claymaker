@@ -786,7 +786,7 @@ const MODEL_FORMATS={
     use:'Maya, 3ds Max, Cinema 4D, MotionBuilder, Unity and Unreal. Shape, paint, parts, skeleton, shape keys and every clip.'},
   usd:{title:'Universal Scene Description',suffix:'.usda',also:['usda','usdc','usdz'],button:'exportUSD',seams:true,read:(data,companions)=>importUSD(data,companions),write:(model,{base})=>writeUSDA(model,base),
     about:'Every mesh becomes a named part, in meters, with its place in the scene applied. Display colors become paint. Text, binary and packages open. Drop the files a scene builds on together with it.',
-    use:'Blender, Houdini, Maya, Unreal and Omniverse. Shape, paint, parts and a material per finish.'},
+    use:'Blender, Houdini, Maya, Unreal and Omniverse. Shape, paint, parts and a material per finish. With joints: skeleton, shape keys and every clip.'},
   obj:{title:'Wavefront OBJ',suffix:'.obj',button:'exportObj',read:importOBJ,write:model=>writeOBJ(model),
     about:'Polygons become triangles. Object names, point colors, ZBrush polypaint and masks are kept. Drop the .mtl and pictures together with the model to keep their colors.',use:'Nearly every 3D program. Shape and part names.'},
   dyed:{title:'OBJ with color',suffix:'-color.obj',button:'colorOBJ',write:(model,{base})=>writeOBJ(model,base,true),

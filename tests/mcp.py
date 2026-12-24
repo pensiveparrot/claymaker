@@ -480,20 +480,24 @@ def export(c):
     scene = (c.root/files['model.usda']).read_text(encoding='utf8')
     assert scene.startswith('#usda 1.0') and scene.count('def Mesh ') == plain_parts(call, project) and 'UsdPreviewSurface' in scene, scene[:300]
     plain = call('clay_inspect', source=project)[0]
+    # With joints the scene is a skeleton root: one skeleton, every mesh bound to it, one animation per clip.
+    assert 'def SkelRoot ' in scene and scene.count('def Skeleton ') == 1 and scene.count('rel skel:skeleton = ') == scene.count('def Mesh ') and scene.count('def SkelAnimation ') == 1 + len(plain.get('clips', [])), 'USD carries the skeleton'
     motion = (c.root/files['model.fbx']).read_bytes()
     assert motion.startswith(b'Kaydara FBX Binary') and motion.count(b'LimbNode') >= 4 and b'\0\x01AnimStack' in motion
     for name, file in files.items():
         again = call('clay_inspect', source=file)[0]
         assert again['triangles'] == plain['triangles'] and (again['vertices'] == plain['vertices'] or name.endswith('stl')), name
         assert bool(again['joints']) == (name in ('model.clay.obj', 'model-motion.glb')), name
-    posed = call('clay_export', source=project, formats=['obj', 'stl'], frame=30)[0]['files']
+    posed = call('clay_export', source=project, formats=['obj', 'stl', 'usd'], frame=30)[0]['files']
     assert (c.root/posed['model.obj']).read_bytes() != (c.root/files['model.obj']).read_bytes()
+    still = (c.root/posed['model.usda']).read_text(encoding='utf8')
+    assert 'def Xform ' in still and 'Skel' not in still, 'a posed scene stands still: no skeleton to move it again'
     call('clay_export', fail='needs a model with joints', source='pair.obj', formats=['motion'])
     call('clay_export', fail='formats[0]: choose one of clay, glb', source='pair.obj', formats=['blend'])
     call('clay_export', fail='has a pose', source='pair.obj', formats=['obj'], frame=10)
     usd = call('clay_inspect', source=files['model.usda'])[0]
     assert [(p['name'], p.get('finish')) for p in usd['components']] == [(p['name'], p.get('finish')) for p in plain['components']], 'USD keeps part names and finishes'
-    c.fact('Ten files from one project, all read back with the same triangles. USD also returns every part name and finish.')
+    c.fact('Ten files from one project, all read back with the same triangles. USD also returns every part name and finish, and carries the skeleton with an animation per clip.')
 
 
 @group

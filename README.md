@@ -97,7 +97,7 @@ A sculpting program should prove its limits where you can watch. This test runs 
 5. **Undo it all, redo it all.** Then every number of every point, mask and color is compared.
 6. **Three ways to see it.** The camera flies around the scene in Clay, Anime and Studio.
 7. **The battle.** The Flourish clip plays at all three levels of detail.
-8. **Save, reopen, compare.** The whole project in one file, then eight other formats, each read back.
+8. **Save, reopen, compare.** The whole project in one file, then nine other formats, each read back.
 9. **Lighter for a game.** Half the triangles, taken from the places that matter least.
 
 ![Act 3: the scales carved into the dragon](docs/live-scales.jpg)
@@ -106,32 +106,32 @@ A sculpting program should prove its limits where you can watch. This test runs 
 
 **What it measured** on a GeForce GTX 1660 SUPER from 2019, in Edge. The raw report is [`tests/live-results.txt`](tests/live-results.txt).
 
-| Step | Quiet computer | All processors busy |
-|---|---|---|
-| Build the scene from code | 1.9 s | 4.0 s |
-| Subdivide twice, to 4,167,623 points | 1.5 s | 4.2 s |
-| Carve and color 689,602 points of scales | 1.3 s | 3.5 s |
-| First touch of a stroke, typical | 7 ms | 12 ms |
-| First touch of a stroke, slowest | 73 ms | 47 ms |
-| While drawing with 13 brushes | 72 frames a second | 72 frames a second |
-| Drawing in the Anime and Studio looks | 29 and 36 frames a second | 20 and 24 |
-| Undo or redo one stroke | 24 ms | 33 ms |
-| Turn the scene, all 8,328,768 triangles | Clay 145, Anime 36, Studio 36 | Clay 143, Anime 36, Studio 36 |
-| Play the battle at 4,167,623 points | 21 frames a second | 7 |
-| Play the battle at 1,043,051 points | 71 | 29 |
-| Play the battle at 261,587 points | 143 | 105 |
-| Save the 419 MB project, then reopen it | 3.6 s and 3.9 s | 6.9 s and 8.9 s |
-| Halve the triangles of the cage | 0.8 s | 1.9 s |
+| Step | Quiet computer | Half busy, the report | All processors busy |
+|---|---|---|---|
+| Build the scene from code | 1.9 s | 2.1 s | 4.0 s |
+| Subdivide twice, to 4,167,623 points | 1.5 s | 1.6 s | 4.2 s |
+| Carve and color 689,602 points of scales | 1.3 s | 1.8 s | 3.5 s |
+| First touch of a stroke, typical | 7 ms | 3 ms | 12 ms |
+| First touch of a stroke, slowest | 73 ms | 83 ms | 47 ms |
+| While drawing with 13 brushes | 72 frames a second | 72 | 72 |
+| Drawing in the Anime and Studio looks | 29 and 36 frames a second | 29 and 29 | 20 and 24 |
+| Undo or redo one stroke | 24 ms | 22 ms | 33 ms |
+| Turn the scene, all 8,328,768 triangles | Clay 145, Anime 36, Studio 36 | Clay 145, Anime 36, Studio 29 | Clay 143, Anime 36, Studio 36 |
+| Play the battle at 4,167,623 points | 21 frames a second | 16 | 7 |
+| Play the battle at 1,043,051 points | 71 | 48 | 29 |
+| Play the battle at 261,587 points | 143 | 143 | 105 |
+| Save the 419 MB project, then reopen it | 3.6 s and 3.9 s | 3.8 s and 6.3 s | 6.9 s and 8.9 s |
+| Halve the triangles of the cage | 0.8 s | 0.9 s | 1.9 s |
 
-Two runs of the same test on the same computer. In the second, other programs kept all 12 processors busy from start to end. That run is the one in the report file and in the picture below, because it was made with the final code. Its first line says how busy the computer was. The quiet run's report is the same file as of commit `2adf4ef`.
+Three runs of the same test on the same computer. In the first nothing else ran. In the second, nine of its twelve processors were free at the start and six at the end. In the third, other programs kept all twelve busy from start to end. The second is the one in the report file and in the picture below, because it was made with the final code. Its first line says how busy the computer was. Playing the battle depends most on what else runs: that one act, played alone four times, gave between 21 and 29 frames a second at 4,167,623 points, with this code and with the code of the first run alike. Whatever the load, the test **passes every check**.
 
-**What it proved.** All 17 checks pass:
+**What it proved.** All 18 checks pass:
 
 - The scene fills the point limit, and all 13 brushes leave exactly one undo step each.
 - Undo restores **every point, mask and color exactly**. Redo brings every stroke back exactly.
 - Changing the look changes nothing in the model. Playing the clip leaves the sculpt untouched.
 - The reopened project is **identical, bit by bit**.
-- glTF, animated glTF, FBX, OBJ, OBJ with color, STL, PLY and OFF each return all 2,082,192 triangles of the middle level.
+- glTF, animated glTF, FBX, USD, OBJ, OBJ with color, STL, PLY and OFF each return all 2,082,192 triangles of the middle level. The USD file carries the skeleton of 71 joints, both clips and the shape keys: 204 MB, written in 2.4 s.
 
 ![The report the live test shows at the end](docs/live-report.jpg)
 
@@ -336,15 +336,15 @@ The same strokes, sent as real mouse events by [`tests/dense.py`](tests/dense.py
 
 | At 4.19 million points | Before | Now |
 |---|--:|--:|
-| Split the model once to this size | 4,589 ms | 818 ms |
-| First touch with Standard | 745 ms | 229 ms |
-| First touch with Smooth | 1,012 ms | 366 ms |
-| First touch with Move | 294 ms | 86 ms |
+| Split the model once to this size | 4,589 ms | 254 ms |
+| First touch with Standard | 745 ms | 39 ms |
+| First touch with Smooth | 1,012 ms | 109 ms |
+| First touch with Move | 294 ms | 23 ms |
 | Find the point under the cursor after turning | 971 ms | 0.1 ms |
-| Undo a stroke | 386 ms | 91 ms |
+| Undo a stroke | 386 ms | 41 ms |
 | Memory held by five strokes of history | 203 MB | 12 MB |
 
-Both columns, and the same strokes at 262,146 and 1,048,578 points, are in [`tests/dense-results.txt`](tests/dense-results.txt). The "now" column was measured while other programs kept every processor of this computer busy, so it is on the slow side.
+Both columns, and the same strokes at 262,146 and 1,048,578 points, are in [`tests/dense-results.txt`](tests/dense-results.txt). Each line of the "now" part says how many of the twelve processors were free while it was measured: between five and eleven.
 
 This is the hardest case there is: a brush 64 pixels wide on a model at the limit. One such stroke changes 167,910 points. Most of the first touch is the work on those points, which is why the next table holds the brush to a fixed number of points.
 
@@ -360,31 +360,31 @@ With *n* points in the model and *k* points under the brush:
 
 | Operation | Cost | At 65,538 points | At 4,194,306 points | Fitted growth |
 |---|---|--:|--:|--:|
-| Each dab of Standard | *k* | 0.6 ms | 1.1 ms | 0.14 |
-| Each dab of Clay, Crease, Flatten | *k* | 0.8 to 1.3 ms | 1.0 ms | −0.06 to 0.04 |
-| Each dab of Smooth | *k* | 1.4 ms | 1.7 ms | 0.03 |
-| Each dab of Move, Paint, Mask | *k* | 0.3 to 0.5 ms | 0.3 to 0.4 ms | −0.08 to 0.08 |
-| First touch of a stroke | log *n* + *k* | 1.5 to 10 ms | 1.5 to 11 ms | −0.12 to 0.16 |
-| Lift, and store the undo step | *k* | 0.7 to 2.0 ms | 0.9 to 2.7 ms | −0.05 to 0.09 |
-| Undo one stroke | *k* | 0.7 ms | 0.9 ms | 0.07 |
-| Find the point under the cursor | log *n* | 0.003 ms | 0.004 ms | 0.04 |
+| Each dab of Standard | *k* | 0.5 ms | 0.9 ms | 0.13 |
+| Each dab of Clay, Crease, Flatten | *k* | 0.6 to 1.3 ms | 0.6 to 0.8 ms | −0.17 to 0.06 |
+| Each dab of Smooth | *k* | 1.0 ms | 0.9 ms | −0.04 |
+| Each dab of Move, Paint, Mask | *k* | 0.2 to 0.4 ms | 0.3 to 0.4 ms | 0.00 to 0.09 |
+| First touch of a stroke | log *n* + *k* | 1.2 to 5.9 ms | 1.7 to 6.6 ms | −0.04 to 0.09 |
+| Lift, and store the undo step | *k* | 0.7 to 2.7 ms | 0.8 to 2.4 ms | −0.06 to 0.14 |
+| Undo one stroke | *k* | 1.1 ms | 0.8 ms | −0.06 |
+| Find the point under the cursor | log *n* | 0.003 ms | 0.003 ms | −0.06 |
 | Memory of one undo step | *k* | 76 KB | 95 KB | |
 
 | Operation | Cost | At 65,538 points | At 1,048,578 points | Fitted growth |
 |---|---|--:|--:|--:|
-| Subdivide to this size | *n* | 3.3 ms | 64 ms | 1.07 |
-| Build the search tree | *n* | 2.3 ms | 40 ms | 1.03 |
-| Build the neighbor table | *n* | 4.2 ms | 66 ms | 1.00 |
-| Compute every normal | *n* | 2.3 ms | 63 ms | 1.19 |
-| Find the separate parts | *n* | 6.3 ms | 139 ms | 1.12 |
-| Grow, shrink, blur, sharpen, invert, clear the mask | *n* | 0.6 to 39 ms | 6 to 155 ms | 0.35 to 1.09 |
-| Step down or up a level | *n* | 3 to 4 ms | 38 to 96 ms | 0.96 to 1.13 |
-| Join points that a file split | *n* | 11 ms | 274 ms | 1.17 |
-| Put two sculpts in one scene | *n* | 17 ms | 397 ms | 1.14 |
-| Save or open, in each of nine formats | *n* | 5 to 203 ms | 111 to 3,804 ms | 0.93 to 1.16 |
-| Reduce to half the triangles | *n* log *n* | 255 ms | 5,033 ms | 1.08 |
-| Remesh on an even grid | *n* + grid | 732 ms | 3,046 ms | 0.51 |
-| Fit joints and skin every point | *n* + grid | 466 + 484 ms | 1,574 + 2,008 ms | 0.44 and 0.51 |
+| Subdivide to this size | *n* | 3.6 ms | 46 ms | 0.92 |
+| Build the search tree | *n* | 2.1 ms | 33 ms | 1.00 |
+| Build the neighbor table | *n* | 2.1 ms | 41 ms | 1.07 |
+| Compute every normal | *n* | 2.0 ms | 38 ms | 1.06 |
+| Find the separate parts | *n* | 6.1 ms | 88 ms | 0.96 |
+| Grow, shrink, blur, sharpen, invert, clear the mask | *n* | 0.3 to 28 ms | 4 to 75 ms | 0.35 to 0.92 |
+| Step down or up a level | *n* | 1.5 to 2.4 ms | 16 to 47 ms | 0.86 to 1.08 |
+| Join points that a file split | *n* | 6 ms | 115 ms | 1.07 |
+| Put two sculpts in one scene | *n* | 13 ms | 192 ms | 0.96 |
+| Save or open, in each of nine formats | *n* | 4 to 115 ms | 52 to 1,749 ms | 0.89 to 1.02 |
+| Reduce to half the triangles | *n* log *n* | 169 ms | 2,428 ms | 0.96 |
+| Remesh on an even grid | *n* + grid | 520 ms | 1,471 ms | 0.37 |
+| Fit joints and skin every point | *n* + grid | 297 + 366 ms | 1,084 + 1,190 ms | 0.47 and 0.43 |
 
 **These are the lowest costs there are.** A stroke cannot change *k* points in less than *k* steps. A file of *n* points cannot be read in less than *n*. The run fails if a brush, a pick or an undo grows faster than 0.4, or anything else faster than 1.4. All 64 pass. The raw table is [`tests/scaling-results.txt`](tests/scaling-results.txt).
 
@@ -551,7 +551,7 @@ Press **Export** for the list. Exports use the level on screen. **Save project**
 | **glTF** `.glb` | Shape, paint, named parts, materials | Blender, Unity, Unreal, Godot, the web |
 | **Animated glTF** `-motion.glb` | The same, with skeleton, shape keys and every clip | The same programs, moving |
 | **FBX** `.fbx` | Shape, paint, parts, skeleton, shape keys, every clip | Maya, 3ds Max, Cinema 4D, MotionBuilder, Unity, Unreal |
-| **USD** `.usda` | Shape, paint, named parts, a material per finish | Blender, Houdini, Maya, Unreal, Omniverse |
+| **USD** `.usda` | Shape, paint, named parts, a material per finish. With joints: skeleton, shape keys and every clip | Blender, Houdini, Maya, Unreal, Omniverse |
 | **OBJ** `.obj` | Shape and part names | Nearly every 3D program |
 | **OBJ with color** `-color.obj` | Shape and paint as point colors | ZBrush, MeshLab, Blender |
 | **STL** `.stl` | Shape | 3D printing |
@@ -576,7 +576,7 @@ Everything here was built test first. Python 3 and Edge or Chrome are enough for
 
 | Command | What it proves | Time |
 |---|---|---|
-| `python tests/browser.py` | 22 pages of checks: mesh kernel, formats, rig, auto-rig, recipes, FBX, brushes, lenses, workspace, plugins, [random use](#random-use), the figurine | 2 min |
+| `python tests/browser.py` | 23 pages of checks: mesh kernel, formats, rig, auto-rig, recipes, FBX, USD skeletons, brushes, lenses, workspace, plugins, [random use](#random-use), the figurine | 2 min |
 | `python tests/access.py` | Accessibility audit of 39 screens: the app and the guide | 40 s |
 | `python tests/mcp.py` | 17 scenarios through the MCP server, 157 refused requests, every example of the tool guide | 1 min |
 | `python tests/interop.py` | Assimp, Three.js and Babylon.js read ClayMaker's files, and write them back | 2 min |
@@ -594,7 +594,7 @@ Recorded results of the last runs are in [`tests/`](tests): `browser-results.txt
 
 Checks written by hand test what their writer thought of. So one page, [`tests/monkey.js`](tests/monkey.js), lets dice use the app. They drag on whatever lies under the pointer, with a mouse, a pen and one to three fingers. They press any button in reach, move sliders, choose from menus, type into fields, press keys and drop files on the page. Only what a person could do counts: a control that is hidden, switched off or behind a dialog is out of reach.
 
-The dice play 630 actions in seven places: a ball of clay, a rigged figure, Animate, the parts of a figure, Transform, a stroke kept as a layer, and files dropped on the page. The same dice give the same run on any computer, so a failure can be repeated.
+The dice play 630 actions in seven places: a ball of clay, a rigged figure, Animate, the parts of a figure, Transform, a stroke kept as a layer, and files dropped on the page. The page keeps the clock, the frames and the timers itself and moves them by the dice, so the same dice give the same run on any computer and a failure can be repeated.
 
 After every action:
 
@@ -611,22 +611,25 @@ Every so often:
 - **The work can be saved.** The project is written, reopened and written again: the same points, mask, paint and levels, and the same file byte for byte.
 - **The work can leave.** Every format writes a file and reads it back with the same triangles. A file the app wrote, dropped back on the page, opens.
 
-**What it found.** An early hunt pressed Subdivide while the New mesh panel showed its preview. The button is hidden then, yet its handler still ran, and Undo afterwards returned a broken model. A person cannot press a hidden button, but a plugin can. The level, mask, paint and pin handlers now do nothing during a preview or a stroke, as the other handlers already did.
+**What it found.** Two bugs, neither within reach of a hand, both within reach of a plugin or a fast script.
+
+- **Hidden controls still worked.** An early hunt pressed Subdivide while the New mesh panel showed its preview. The button is hidden then, yet its handler ran, and Undo afterwards returned a broken model. The level, mask, paint and pin handlers now do nothing during a preview or a stroke, as the other handlers already did.
+- **A dialog opened again in the instant it closed lost what it showed.** The browser reports a closing a moment later. That late report swept away the model that was already on review again, so Import did nothing, and it blanked a model sheet that was already open again. This one did not show as a failed check. It showed as a run that did not repeat: the same dice ended in two ways, depending on when the report arrived.
 
 The hunt also corrected the page itself, twice. An export holds the level on screen, not the finest one. And a project file keeps each point at its place in the scene the model came from, so a number too small to show beside that place, such as 0.00000000000000001, reopens as zero.
 
-**What it did not find.** After the fix, fifteen hunts with other dice ran 31,500 actions in the seven places, heavy models and playback included. They reached 366 controls, compared the graphics card's copy with the model more than 17,000 times and made 45,052 checks. Nothing failed.
+**What it did not find.** Twenty-one hunts with other dice ran 44,100 actions in the seven places, heavy models and playback included: fifteen before the second fix, six after it. They reached 366 controls, compared the graphics card's copy with the model more than 25,000 times and made 63,330 checks. Nothing else failed.
 
 ## Limits
 
 - 4,200,000 points and 8,400,000 triangles in one sculpt. 12 subdivision levels. Files up to 480 MB.
 - Color lives on points. There are no UV maps, no texture pictures and no baking.
 - Triangles only. No quad remeshing, no dynamic topology.
-- Skeletons and clips from other programs are not imported. No GoZ, no Draco. USD is written as text (`.usda`). It is read as text, binary and package, with references into other files, variants, scattered copies and USD's own solids (sphere, cube, cylinder, cone, capsule), but without skeletons, materials, curves and point clouds: the import names what it left out.
+- Skeletons and clips from other programs are not imported. No GoZ, no Draco. USD is written as text (`.usda`). A rig goes into it as a skeleton with the clip on screen playing and the other clips beside it: USD lets a skeleton play one clip, so another program plays that one. USD is read as text, binary and package, with references into other files, variants, scattered copies and USD's own solids (sphere, cube, cylinder, cone, capsule), but without skeletons, materials, curves and point clouds: the import names what it left out.
 - A clip is 120 frames, four seconds, and loops.
 - Through a lens the eye's distance is measured when the lens is chosen, when a model opens and when it is framed, not while it is sculpted. The eye always looks at the middle of the model. Model sheets are flat.
 - Every frame draws every triangle. A weak graphics card will show it in the lit looks first.
-- A very large brush on millions of points is slow: one dab then moves 50,000 points or more and can take a tenth of a second. Step down a level for big changes.
+- A very large brush on millions of points is slow: one dab then moves 50,000 points or more and takes a twentieth of a second, or more when the computer is busy. Step down a level for big changes.
 - All of this runs on one processor core. A browser page opened from a folder may not share memory between threads.
 - Drafts live in the browser's storage and can vanish with it. **Save project** is the copy that counts.
 - No program can promise that a file opens in software it was never tried in. The [proof](#proof-that-the-files-open-elsewhere) says exactly what was tried.
