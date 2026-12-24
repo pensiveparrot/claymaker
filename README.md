@@ -1,10 +1,10 @@
-**252 of 255 checks pass.** 141,256,257 triangle corners compared, largest difference 2.9e-06 of the model size.
+**255 of 255 checks pass.** 143,233,833 triangle corners compared, largest difference 2.9e-06 of the model size.
 
 | Opened in | GLB | Animated GLB | FBX | USD | USD in motion | OBJ | OBJ + color | PLY | STL | OFF |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
 | Khronos glTF Validator 2.0.0-dev.3.10 | ✅ | ✅ |  |  |  |  |  |  |  |  |
 | Blender 5.3.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
-| OpenUSD 26.11 |  |  |  | ✅ | ❌ figurine, fox, snow |  |  |  |  |  |
+| OpenUSD 26.11 |  |  |  | ✅ | ✅ |  |  |  |  |  |
 | Godot 4.8.stable | ✅ | ✅ | ✅ |  |  |  |  |  |  |  |
 | Assimp 1.2.0 | ✅ |  | ✅ |  |  | ✅ |  | ✅ | ✅ | ✅ |
 | MeshLab 2025.7.post1 | ✅ |  |  |  |  | ✅ | ✅ | ✅ | ✅ | ✅ |
@@ -88,25 +88,13 @@ Blender counts actions. From an FBX it makes one for the bones and one for the s
 
 OpenUSD moves the points of ClayMaker's USD scenes itself, blend shapes first and then the joints, and lands every corner where ClayMaker does:
 
-- fox: ? joints, ? animations, 0 blend shapes, 0 frames compared, largest difference 0.0e+00
-- figurine: ? joints, ? animations, 0 blend shapes, 0 frames compared, largest difference 0.0e+00
-- snow: ? joints, ? animations, 0 blend shapes, 0 frames compared, largest difference 0.0e+00
+- fox: 26 joints, 3 animations, 9 blend shapes, 3 frames compared, largest difference 2.6e-07
+- figurine: 47 joints, 2 animations, 17 blend shapes, 3 frames compared, largest difference 2.8e-07
+- snow: 4 joints, 1 animations, 0 blend shapes, 3 frames compared, largest difference 2.3e-07
 
 Also seen in this run:
 
 - Blender 5.3.1 could not write the figurine as USD with its usual settings: its writer stops ("terminate called after throwing an instance of 'pxrBlender_v26_08__pxrReserved__::UsdExpiredPrimAccessError' what(): Used null prim"). It could with export_materials switched off.
-
-What does not match:
-
-- OpenUSD fox model.usda in motion: ErrorException: 
-	Error in 'pxrInternal_v0_26_11__pxrReserved__::UsdSkel_CacheImpl::ReadScope::Populate' at line 213 in file /opt/USD/pxr/usd/usdSkel/cacheImpl.cpp : ''root' is invalid.'
-	Error in 'pxrInternal_v0_26_11__pxrReserved__::UsdSkelCache::ComputeSkelBindings' at line 99 in file /opt/USD/px
-- OpenUSD figurine model.usda in motion: ErrorException: 
-	Error in 'pxrInternal_v0_26_11__pxrReserved__::UsdSkel_CacheImpl::ReadScope::Populate' at line 213 in file /opt/USD/pxr/usd/usdSkel/cacheImpl.cpp : ''root' is invalid.'
-	Error in 'pxrInternal_v0_26_11__pxrReserved__::UsdSkelCache::ComputeSkelBindings' at line 99 in file /opt/USD/px
-- OpenUSD snow model.usda in motion: ErrorException: 
-	Error in 'pxrInternal_v0_26_11__pxrReserved__::UsdSkel_CacheImpl::ReadScope::Populate' at line 213 in file /opt/USD/pxr/usd/usdSkel/cacheImpl.cpp : ''root' is invalid.'
-	Error in 'pxrInternal_v0_26_11__pxrReserved__::UsdSkelCache::ComputeSkelBindings' at line 99 in file /opt/USD/px
 
 One animated GLB, drawn by ClayMaker (left) and by Blender (right):
 
