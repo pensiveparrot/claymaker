@@ -5,24 +5,24 @@
 {"program": "trimesh", "version": "5.2.6", "subject": "fox", "file": "model.obj", "ok": true, "triangles": 242500, "error": 0.0, "relative": 0.0}
 {"program": "Khronos glTF Validator", "version": "2.0.0-dev.3.10", "subject": "figurine", "file": "model-motion.glb", "ok": true, "triangles": 341360, "why": "", "errors": 0, "warnings": 0, "animations": 2, "morphs": true, "skins": true}
 {"program": "Khronos glTF Validator", "version": "2.0.0-dev.3.10", "subject": "snow", "file": "model.glb", "ok": true, "triangles": 75332, "why": "", "errors": 0, "warnings": 0, "animations": 0, "morphs": false, "skins": false}
-{"program": "Khronos glTF Validator", "version": "2.0.0-dev.3.10", "subject": "snow", "file": "model-motion.glb", "ok": true, "triangles": 75332, "why": "", "errors": 0, "warnings": 0, "animations": 1, "morphs": false, "skins": true}
 {"program": "Blender", "version": "5.3.1", "subject": "fox", "file": "model.glb", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08, "names": 27, "of": 27, "materials": 7, "metal": 1}
 {"program": "Godot", "version": "4.8.stable", "subject": "fox", "file": "model.glb", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
 {"program": "trimesh", "version": "5.2.6", "subject": "fox", "file": "model.ply", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08, "color": 4.9019607843203694e-05}
-{"program": "trimesh", "version": "5.2.6", "subject": "fox", "file": "model.stl", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
 {"program": "Blender", "version": "5.3.1", "subject": "fox", "file": "model.obj", "ok": true, "triangles": 242500, "error": 1.5456231117205732e-07, "relative": 7.290813649526325e-08, "names": 27, "of": 27}
-{"program": "trimesh", "version": "5.2.6", "subject": "fox", "file": "model.off", "ok": true, "triangles": 242500, "error": 0.0, "relative": 0.0}
+{"program": "trimesh", "version": "5.2.6", "subject": "fox", "file": "model.stl", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
+{"program": "Khronos glTF Validator", "version": "2.0.0-dev.3.10", "subject": "snow", "file": "model-motion.glb", "ok": true, "triangles": 75332, "why": "", "errors": 0, "warnings": 0, "animations": 1, "morphs": false, "skins": true}
 {"program": "Blender", "version": "5.3.1", "subject": "fox", "file": "model-color.obj", "ok": true, "triangles": 242500, "error": 1.5456231117205732e-07, "relative": 7.290813649526325e-08, "color": 4.9155126142008676e-05}
 {"program": "Blender", "version": "5.3.1", "subject": "fox", "file": "model.ply", "ok": true, "triangles": 242500, "error": 1.7756958003989354e-07, "relative": 8.376082811380497e-08, "color": 4.9155126142008676e-05}
+{"program": "trimesh", "version": "5.2.6", "subject": "fox", "file": "model.off", "ok": true, "triangles": 242500, "error": 0.0, "relative": 0.0}
 {"program": "Blender", "version": "5.3.1", "subject": "fox", "file": "model.stl", "ok": true, "triangles": 242500, "error": 1.7756958003989354e-07, "relative": 8.376082811380497e-08}
-{"program": "trimesh", "version": "5.2.6", "subject": "figurine", "file": "model.glb", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08, "names": 119, "of": 119}
-{"program": "Godot", "version": "4.8.stable", "subject": "fox", "file": "model-motion.glb", "ok": true, "triangles": 242500, "error": 2.9097290044077795e-07, "relative": 1.3725397725285907e-07, "bones": 26, "clips": 3}
 {"program": "Blender", "version": "5.3.1", "subject": "fox", "file": "model.usda", "ok": true, "triangles": 242500, "error": 1.5456231117205732e-07, "relative": 7.290813649526325e-08, "color": 5.015737619309957e-05, "names": 27, "of": 27}
+{"program": "trimesh", "version": "5.2.6", "subject": "figurine", "file": "model.glb", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08, "names": 119, "of": 119}
 {"program": "trimesh", "version": "5.2.6", "subject": "figurine", "file": "model.obj", "ok": true, "triangles": 341360, "error": 0.0, "relative": 0.0}
+{"program": "Godot", "version": "4.8.stable", "subject": "fox", "file": "model-motion.glb", "ok": true, "triangles": 242500, "error": 2.9097290044077795e-07, "relative": 1.3725397725285907e-07, "bones": 26, "clips": 3}
 {"program": "trimesh", "version": "5.2.6", "subject": "figurine", "file": "model.ply", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08, "color": 4.9019607843203694e-05}
 {"program": "trimesh", "version": "5.2.6", "subject": "figurine", "file": "model.stl", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08}
-{"program": "Godot", "version": "4.8.stable", "subject": "fox", "file": "model.fbx", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08, "bones": 26, "clips": 3}
 {"program": "trimesh", "version": "5.2.6", "subject": "figurine", "file": "model.off", "ok": true, "triangles": 341360, "error": 0.0, "relative": 0.0}
+{"program": "Godot", "version": "4.8.stable", "subject": "fox", "file": "model.fbx", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08, "bones": 26, "clips": 3}
 {"program": "trimesh", "version": "5.2.6", "subject": "snow", "file": "model.glb", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08, "names": 8, "of": 8}
 {"program": "trimesh", "version": "5.2.6", "subject": "snow", "file": "model.obj", "ok": true, "triangles": 75332, "error": 0.0, "relative": 0.0}
 {"program": "trimesh", "version": "5.2.6", "subject": "snow", "file": "model.ply", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08, "color": 4.9019607843203694e-05}
@@ -31,9 +31,9 @@
 {"program": "MeshLab", "version": "2025.7.post1", "subject": "fox", "file": "model.obj", "ok": true, "triangles": 242500, "error": 0.0, "relative": 0.0}
 {"program": "MeshLab", "version": "2025.7.post1", "subject": "fox", "file": "model-color.obj", "ok": true, "triangles": 242500, "error": 0.0, "relative": 0.0, "color": 4.9019607843203694e-05}
 {"program": "MeshLab", "version": "2025.7.post1", "subject": "fox", "file": "model.ply", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08, "color": 4.9019607843203694e-05}
-{"program": "Godot", "version": "4.8.stable", "subject": "figurine", "file": "model.glb", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08}
-{"program": "MeshLab", "version": "2025.7.post1", "subject": "fox", "file": "model.stl", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
 {"program": "Blender", "version": "5.3.1", "subject": "fox", "file": "model-motion.glb", "ok": true, "triangles": 242500, "error": 4.7266845681903646e-07, "bones": 26, "clips": 3, "frames": 3, "keys": 2}
+{"program": "MeshLab", "version": "2025.7.post1", "subject": "fox", "file": "model.stl", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
+{"program": "Godot", "version": "4.8.stable", "subject": "figurine", "file": "model.glb", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08}
 {"program": "MeshLab", "version": "2025.7.post1", "subject": "fox", "file": "model.off", "ok": true, "triangles": 242500, "error": 0.0, "relative": 0.0}
 {"program": "MeshLab", "version": "2025.7.post1", "subject": "fox", "file": "model.glb", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
 {"program": "Blender", "version": "5.3.1", "subject": "fox", "file": "model.fbx", "ok": true, "triangles": 242500, "error": 6.768432618819986e-07, "bones": 26, "clips": 5, "frames": 3, "keys": 2}
@@ -54,17 +54,17 @@
 {"program": "MeshLab", "version": "2025.7.post1", "subject": "snow", "file": "model.stl", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08}
 {"program": "MeshLab", "version": "2025.7.post1", "subject": "snow", "file": "model.off", "ok": true, "triangles": 75332, "error": 0.0, "relative": 0.0}
 {"program": "MeshLab", "version": "2025.7.post1", "subject": "snow", "file": "model.glb", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08}
-{"program": "Godot", "version": "4.8.stable", "subject": "figurine", "file": "model.fbx", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08, "bones": 47, "clips": 2}
 {"program": "Blender", "version": "5.3.1", "subject": "figurine", "file": "model.stl", "ok": true, "triangles": 341220, "error": 8.903579706842635e-08, "relative": 4.7147635709510014e-08, "dropped": 140}
+{"program": "Godot", "version": "4.8.stable", "subject": "figurine", "file": "model.fbx", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08, "bones": 47, "clips": 2}
 {"program": "Godot", "version": "4.8.stable", "subject": "snow", "file": "model.glb", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08}
 {"program": "Open3D", "version": "0.20.0", "subject": "fox", "file": "model.glb", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
 {"program": "Blender", "version": "5.3.1", "subject": "figurine", "file": "model.usda", "ok": true, "triangles": 341360, "error": 8.903579706842635e-08, "relative": 4.7147635709510014e-08, "color": 5.015737619309957e-05, "names": 119, "of": 119}
 {"program": "Open3D", "version": "0.20.0", "subject": "fox", "file": "model.obj", "ok": true, "triangles": 242500, "error": 8.940429685466711e-08, "relative": 4.217263981700554e-08}
 {"program": "Godot", "version": "4.8.stable", "subject": "snow", "file": "model-motion.glb", "ok": true, "triangles": 75332, "error": 6.472778318888928e-08, "relative": 3.7200570447950885e-08, "bones": 4, "clips": 1}
-{"program": "Godot", "version": "4.8.stable", "subject": "snow", "file": "model.fbx", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08, "bones": 4, "clips": 1}
 {"program": "Open3D", "version": "0.20.0", "subject": "fox", "file": "model.ply", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08, "color": 4.9019607843203694e-05}
 {"program": "Open3D", "version": "0.20.0", "subject": "fox", "file": "model.stl", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
 {"program": "Open3D", "version": "0.20.0", "subject": "fox", "file": "model.off", "ok": true, "triangles": 242500, "error": 6.061096202714111e-08, "relative": 2.859061991939805e-08}
+{"program": "Godot", "version": "4.8.stable", "subject": "snow", "file": "model.fbx", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08, "bones": 4, "clips": 1}
 {"program": "Open3D", "version": "0.20.0", "subject": "figurine", "file": "model.glb", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08}
 {"program": "Open3D", "version": "0.20.0", "subject": "figurine", "file": "model.obj", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08}
 {"program": "Open3D", "version": "0.20.0", "subject": "figurine", "file": "model.ply", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08, "color": 4.9019607843203694e-05}
@@ -83,7 +83,6 @@
 {"program": "ParaView (VTK)", "version": "9.7.3", "subject": "figurine", "file": "model.obj", "ok": true, "triangles": 341360, "error": 0.0, "relative": 0.0}
 {"program": "ParaView (VTK)", "version": "9.7.3", "subject": "figurine", "file": "model.ply", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08}
 {"program": "ParaView (VTK)", "version": "9.7.3", "subject": "figurine", "file": "model.stl", "ok": true, "triangles": 341220, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08, "dropped": 140}
-{"program": "Blender", "version": "5.3.1", "subject": "figurine", "file": "model-motion.glb", "ok": true, "triangles": 341360, "error": 3.24723815947614e-07, "bones": 47, "clips": 2, "frames": 3, "keys": 5}
 {"program": "ParaView (VTK)", "version": "9.7.3", "subject": "figurine", "file": "model.off", "ok": true, "triangles": 341360, "error": 0.0, "relative": 0.0}
 {"program": "ParaView (VTK)", "version": "9.7.3", "subject": "figurine", "file": "model.glb", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08}
 {"program": "ParaView (VTK)", "version": "9.7.3", "subject": "snow", "file": "model.obj", "ok": true, "triangles": 75332, "error": 0.0, "relative": 0.0}
@@ -91,24 +90,25 @@
 {"program": "ParaView (VTK)", "version": "9.7.3", "subject": "snow", "file": "model.stl", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08}
 {"program": "ParaView (VTK)", "version": "9.7.3", "subject": "snow", "file": "model.off", "ok": true, "triangles": 75332, "error": 0.0, "relative": 0.0}
 {"program": "ParaView (VTK)", "version": "9.7.3", "subject": "snow", "file": "model.glb", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08}
+{"program": "Blender", "version": "5.3.1", "subject": "figurine", "file": "model-motion.glb", "ok": true, "triangles": 341360, "error": 3.24723815947614e-07, "bones": 47, "clips": 2, "frames": 3, "keys": 5}
 {"program": "Assimp", "version": "1.2.0", "subject": "fox", "file": "model.glb", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08, "names": 7, "of": 27}
 {"program": "Assimp", "version": "1.2.0", "subject": "fox", "file": "model.obj", "ok": true, "triangles": 242500, "error": 8.940429685466711e-08, "relative": 4.217263981700554e-08, "names": 1, "of": 27}
 {"program": "Assimp", "version": "1.2.0", "subject": "fox", "file": "model.ply", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
 {"program": "Assimp", "version": "1.2.0", "subject": "fox", "file": "model.stl", "ok": true, "triangles": 242500, "error": 6.242523187260929e-08, "relative": 2.9446423850703055e-08}
 {"program": "Assimp", "version": "1.2.0", "subject": "fox", "file": "model.off", "ok": true, "triangles": 242500, "error": 8.940429685466711e-08, "relative": 4.217263981700554e-08}
+{"program": "Assimp", "version": "1.2.0", "subject": "fox", "file": "model.fbx", "ok": true, "triangles": 242500, "error": 1.0708007813775566e-07, "relative": 5.051043099439846e-08}
 {"program": "Blender", "version": "5.3.1", "subject": "figurine", "file": "model.fbx", "ok": true, "triangles": 341360, "error": 3.8111038203059167e-07, "bones": 47, "clips": 4, "frames": 3, "keys": 5}
 {"program": "Blender", "version": "5.3.1", "subject": "snow", "file": "model.glb", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08, "names": 8, "of": 8, "materials": 3, "metal": 0}
+{"program": "Assimp", "version": "1.2.0", "subject": "figurine", "file": "model.glb", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08, "names": 8, "of": 119}
 {"program": "Blender", "version": "5.3.1", "subject": "snow", "file": "model.obj", "ok": true, "triangles": 75332, "error": 1.4042881010811747e-07, "relative": 8.07077206414457e-08, "names": 8, "of": 8}
 {"program": "Blender", "version": "5.3.1", "subject": "snow", "file": "model-color.obj", "ok": true, "triangles": 75332, "error": 1.4042881010811747e-07, "relative": 8.07077206414457e-08, "color": 4.9155126142008676e-05}
 {"program": "Blender", "version": "5.3.1", "subject": "snow", "file": "model.ply", "ok": true, "triangles": 75332, "error": 1.4042881010811747e-07, "relative": 8.07077206414457e-08, "color": 4.9155126142008676e-05}
-{"program": "Assimp", "version": "1.2.0", "subject": "fox", "file": "model.fbx", "ok": true, "triangles": 242500, "error": 1.0708007813775566e-07, "relative": 5.051043099439846e-08}
-{"program": "Blender", "version": "5.3.1", "subject": "snow", "file": "model.stl", "ok": true, "triangles": 75332, "error": 1.4042881010811747e-07, "relative": 8.07077206414457e-08}
-{"program": "Assimp", "version": "1.2.0", "subject": "figurine", "file": "model.glb", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08, "names": 8, "of": 119}
-{"program": "Blender", "version": "5.3.1", "subject": "snow", "file": "model.usda", "ok": true, "triangles": 75332, "error": 1.4042881010811747e-07, "relative": 8.07077206414457e-08, "color": 5.015737619309957e-05, "names": 8, "of": 8}
 {"program": "Assimp", "version": "1.2.0", "subject": "figurine", "file": "model.obj", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08, "names": 0, "of": 119}
+{"program": "Blender", "version": "5.3.1", "subject": "snow", "file": "model.stl", "ok": true, "triangles": 75332, "error": 1.4042881010811747e-07, "relative": 8.07077206414457e-08}
 {"program": "Assimp", "version": "1.2.0", "subject": "figurine", "file": "model.ply", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08}
 {"program": "Assimp", "version": "1.2.0", "subject": "figurine", "file": "model.stl", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08}
 {"program": "Assimp", "version": "1.2.0", "subject": "figurine", "file": "model.off", "ok": true, "triangles": 341360, "error": 5.910491940319673e-08, "relative": 3.129816658484284e-08}
+{"program": "Blender", "version": "5.3.1", "subject": "snow", "file": "model.usda", "ok": true, "triangles": 75332, "error": 1.4042881010811747e-07, "relative": 8.07077206414457e-08, "color": 5.015737619309957e-05, "names": 8, "of": 8}
 {"program": "Assimp", "version": "1.2.0", "subject": "figurine", "file": "model.fbx", "ok": true, "triangles": 341360, "error": 8.212890634240466e-08, "relative": 4.349019029364433e-08}
 {"program": "Assimp", "version": "1.2.0", "subject": "snow", "file": "model.glb", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08, "names": 3, "of": 8}
 {"program": "Assimp", "version": "1.2.0", "subject": "snow", "file": "model.obj", "ok": true, "triangles": 75332, "error": 8.852844235462953e-08, "relative": 5.087936577173033e-08, "names": 1, "of": 8}
@@ -116,9 +116,9 @@
 {"program": "Assimp", "version": "1.2.0", "subject": "snow", "file": "model.stl", "ok": true, "triangles": 75332, "error": 5.0865173406577924e-08, "relative": 2.9233404473883548e-08}
 {"program": "Assimp", "version": "1.2.0", "subject": "snow", "file": "model.off", "ok": true, "triangles": 75332, "error": 8.852844235462953e-08, "relative": 5.087936577173033e-08}
 {"program": "Assimp", "version": "1.2.0", "subject": "snow", "file": "model.fbx", "ok": true, "triangles": 75332, "error": 1.0083007828676216e-07, "relative": 5.794940357578874e-08}
+{"program": "Manifold (3D printing)", "version": "4.0.0", "subject": "fox", "file": "model.stl", "ok": true, "triangles": 242500, "shells": 28, "solid": 28, "volume": 0.410847342464198, "error": 0}
 {"program": "Blender", "version": "5.3.1", "subject": "snow", "file": "model-motion.glb", "ok": true, "triangles": 75332, "error": 2.3370895385621537e-07, "bones": 4, "clips": 1, "frames": 3, "keys": 0}
 {"program": "Blender", "version": "5.3.1", "subject": "snow", "file": "model.fbx", "ok": true, "triangles": 75332, "error": 3.0126037597888455e-07, "bones": 4, "clips": 1, "frames": 3, "keys": 0}
-{"program": "Manifold (3D printing)", "version": "4.0.0", "subject": "fox", "file": "model.stl", "ok": true, "triangles": 242500, "shells": 28, "solid": 28, "volume": 0.410847342464198, "error": 0}
 {"program": "Manifold (3D printing)", "version": "4.0.0", "subject": "figurine", "file": "model.stl", "ok": true, "triangles": 341360, "shells": 307, "solid": 154, "volume": 0.10923732475377122, "error": 0}
 {"program": "Manifold (3D printing)", "version": "4.0.0", "subject": "snow", "file": "model.stl", "ok": true, "triangles": 75332, "shells": 8, "solid": 8, "volume": 0.6853402569850184, "error": 0}
 {"program": "OpenUSD", "version": "26.11", "subject": "fox", "file": "model.usda", "ok": true, "triangles": 242500, "error": 6.061096202714111e-08, "relative": 2.859061991939805e-08, "color": 5.015737619309957e-05, "names": 27, "of": 27, "materials": 28, "rules": "30 OpenUSD validators"}
