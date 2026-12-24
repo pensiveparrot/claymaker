@@ -38,7 +38,9 @@ FILES = '''()=>{
   for(const [key,f] of Object.entries(MODEL_FORMATS)){
     const bytes=time(key+' save',()=>f.write(mesh,{base:clay}));if(!bytes)continue;
     out[key+' MB']=+(bytes.byteLength/1e6).toFixed(1);
-    const back=time(key+' open',()=>f.read(bytes));if(back&&back.faces.length!==mesh.faces.length)out[key+' open']='lost faces';
+    // A format that only writes is opened by the reader of its family.
+    const read=f.read||MODEL_FORMATS[{motion:'glb',dyed:'obj',usdz:'usd'}[key]]?.read;if(!read)continue;
+    const back=time(key+' open',()=>read(bytes));if(back&&back.faces.length!==mesh.faces.length)out[key+' open']='lost faces';
   }
   return out;
 }'''

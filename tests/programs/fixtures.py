@@ -2,7 +2,7 @@
 
     python tests/programs/fixtures.py [--browser PATH]
 
-Three characters, ten formats each, plus the pose of three frames as plain
+Three characters, eleven formats each, plus the pose of three frames as plain
 OBJ. Those posed files say where every corner must be when another program
 plays the animation.
 """
@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).parent))
 from shared import FRAMES, OUT, SUBJECTS  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-FORMATS = ['clay', 'glb', 'motion', 'fbx', 'usd', 'obj', 'dyed', 'stl', 'ply', 'off']
+FORMATS = ['clay', 'glb', 'motion', 'fbx', 'usd', 'usdz', 'obj', 'dyed', 'stl', 'ply', 'off']
 OUT.mkdir(exist_ok=True)
 server = subprocess.Popen([sys.executable, str(ROOT/'tools'/'clay_mcp.py'), '--workspace', str(OUT/'jobs'), *sys.argv[1:]],
                           text=True, encoding='utf8', stdin=subprocess.PIPE, stdout=subprocess.PIPE)

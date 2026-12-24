@@ -21,6 +21,8 @@ ROOT = Path(__file__).resolve().parents[2]
 STILL = ['glb', 'obj', 'ply', 'stl', 'off']
 # The USD scene once more, this time played: its skeleton must move its points.
 MOVING = 'model.usda in motion'
+# The USD package, where the paint is a picture: read under every corner, it must show the color of that corner.
+PICTURED = 'model.usdz'
 
 
 def back(program, subject):
@@ -203,7 +205,26 @@ def with_printing():
         attempt('Manifold (3D printing)', version('manifold3d'), subject, 'model.stl', work)
 
 
-def blender_corners(bpy, upright=True, evaluated=False):
+def blender_picture(mesh, loops):
+    """What the picture of a mesh's material shows under each of these corners, as Blender holds it."""
+    images = [node.image for material in mesh.materials if material and material.node_tree for node in material.node_tree.nodes if node.type == 'TEX_IMAGE' and node.image]
+    if not images or not mesh.uv_layers:
+        return None
+    image, layer = images[0], mesh.uv_layers.active or mesh.uv_layers[0]
+    width, height = image.size
+    dots = np.empty(4*width*height, np.float32)
+    image.pixels.foreach_get(dots)
+    places = np.empty(2*len(mesh.loops), np.float32)
+    (layer.uv if hasattr(layer, 'uv') else layer.data).foreach_get('vector' if hasattr(layer, 'uv') else 'uv', places)
+    places = places.reshape(-1, 2)[loops]
+    # A place names the middle of a dot. Blender counts its rows from the bottom, as the places do.
+    across, up = places[:, 0]*width - .5, places[:, 1]*height - .5
+    if np.abs(across - np.rint(across)).max() > 2e-2 or np.abs(up - np.rint(up)).max() > 2e-2:
+        raise ValueError('a corner does not point at the middle of a dot of the picture')
+    return dots.reshape(height, width, 4)[np.rint(up).astype(int), np.rint(across).astype(int), :3].reshape(-1, 3, 3)
+
+
+def blender_corners(bpy, upright=True, evaluated=False, pictured=False):
     """Every triangle in world space, turned back from Blender's Z-up."""
     triangles, colors, names = [], [], []
     graph = bpy.context.evaluated_depsgraph_get()
@@ -222,7 +243,13 @@ def blender_corners(bpy, upright=True, evaluated=False):
         faces = faces.reshape(-1, 3)
         triangles.append(points[faces])
         names.append(item.name)
-        if mesh.color_attributes and mesh.color_attributes[0].domain == 'POINT':
+        if pictured:
+            corners = np.empty(3*len(mesh.loop_triangles), np.int32)
+            mesh.loop_triangles.foreach_get('loops', corners)
+            shown = blender_picture(mesh, corners)
+            if shown is not None:
+                colors.append(shown)
+        elif mesh.color_attributes and mesh.color_attributes[0].domain == 'POINT':
             values = np.empty(4*len(mesh.vertices), np.float32)
             mesh.color_attributes[0].data.foreach_get('color', values)
             colors.append(values.reshape(-1, 4)[:, :3][faces])
@@ -239,6 +266,7 @@ def with_blenderusd():
         check.py blenderusd write SUBJECT TARGET OPTIONS    the GLB again, written as USD
         check.py blenderusd read SUBJECT STORE              ClayMaker's USD, as corners in a file
         check.py blenderusd move SUBJECT STORE              the same, played: corners at three frames
+        check.py blenderusd picture SUBJECT STORE           the USD package: corners, and the picture's color under each
     """
     import bpy
     mode, subject, target = sys.argv[2:5]
@@ -259,6 +287,15 @@ def with_blenderusd():
                 scene.frame_set(int(time), subframe=time - int(time))
                 kept[f'{reading}-{frame}'] = blender_corners(bpy, evaluated=True)[0]
         np.savez(target, **kept)
+    elif mode == 'picture':
+        bpy.ops.wm.usd_import(filepath=str((OUT/subject/PICTURED).resolve()))
+        found, shown, names = blender_corners(bpy, pictured=True)
+        sizes = sorted({tuple(image.size) for image in bpy.data.images if image.size[0]})
+        # What Blender made of the looks, in a few words, should the picture not be found.
+        meshes = [o.data for o in bpy.context.scene.objects if o.type == 'MESH']
+        nodes = sorted({node.type for material in bpy.data.materials if material.node_tree for node in material.node_tree.nodes})
+        seen = f'{len(bpy.data.images)} images {sizes}, {len(bpy.data.materials)} materials with nodes {nodes}, {sum(bool(m.uv_layers) for m in meshes)} of {len(meshes)} meshes with places'
+        np.savez(target, triangles=found, names=np.array(names), pictures=len(sizes), size=np.array(sizes[-1] if sizes else (0, 0)), seen=np.array(seen), **({} if shown is None else dict(shown=shown)))
     else:
         bpy.ops.wm.usd_import(filepath=str((OUT/subject/'model.usda').resolve()))
         found, colors, names = blender_corners(bpy)
@@ -342,6 +379,20 @@ def with_blender():
                 worst.update(ok=False, why=f"{worst['bones']} bones instead of {len(facts['joints'])}")
             return worst
         attempt('Blender', version, subject, MOVING, plays_usd)
+
+        def sees_picture():
+            store = (OUT/subject/'blender-usdz.npz').resolve()
+            code, said = alone('picture', subject, str(store))
+            if code or not store.exists():
+                raise RuntimeError(f'Blender stopped while it read the package (exit {code}): {said}')
+            kept = np.load(store)
+            if 'shown' not in kept:
+                return dict(ok=False, why=f"Blender found no picture on the model: {kept['seen']}"[:300])
+            # Blender hands out the dots of a picture as numbers from 0 to 1. Whether those are the
+            # values of the file or of the light they stand for is its own affair: both are read.
+            found = min((match(base, kept['triangles'], paint, shown) for shown in (kept['shown'], to_srgb(kept['shown']))), key=lambda f: f.get('color', 9))
+            return dict(found, pictures=int(kept['pictures']), dots='{} by {}'.format(*kept['size']), **named([str(name) for name in kept['names']], subject))
+        attempt('Blender', version, subject, PICTURED, sees_picture)
         # The way back as USD. Where Blender's writer stops, it gets a plainer task before the file is given up.
         target, failed = (back('Blender', subject)/'model.usda').resolve(), ''
         for options in ({}, dict(export_materials=False), dict(export_materials=False, export_normals=False, export_uvmaps=False)):
@@ -512,6 +563,59 @@ def with_usd():
                 worst.update(ok=False, why=f"{bones} joints and {worst['clips']} animations instead of {len(facts['joints'])} and {1 + len(facts['clips'])}")
             return worst
         attempt('OpenUSD', version, subject, MOVING, moves)
+
+        def pictured():
+            import io
+            import zipfile
+            from PIL import Image
+            path = OUT/subject/PICTURED
+            stage = Usd.Stage.Open(str(path))
+            found, _, names, bound, meshes = read(stage)
+            problems, rules = validated(stage, path)
+            print(subject, 'package', rules, problems)
+            # The package itself, by Pixar's specification: stored, each file at a multiple of 64 bytes, the scene first.
+            raw, pack = path.read_bytes(), zipfile.ZipFile(path)
+            for info in pack.infolist():
+                at = info.header_offset
+                start = at + 30 + int.from_bytes(raw[at + 26:at + 28], 'little') + int.from_bytes(raw[at + 28:at + 30], 'little')
+                if info.compress_type != zipfile.ZIP_STORED or start % 64:
+                    problems.append(f'{info.filename} is packed or begins at byte {start}')
+            if not pack.namelist()[0].endswith(('.usda', '.usdc', '.usd')):
+                problems.append('the first file of the package is not the scene')
+            # The picture, followed from each mesh as a renderer follows it: its look, the surface
+            # of that look, the picture behind the color, and the list of places that picture is read by.
+            shown, pictures = [], {}
+            for prim in stage.Traverse():
+                if not prim.IsA(UsdGeom.Mesh):
+                    continue
+                look = UsdShade.MaterialBindingAPI(prim).ComputeBoundMaterial()[0].GetPrim()
+                surface = stage.GetPrimAtPath(look.GetAttribute('outputs:surface').GetConnections()[0].GetPrimPath())
+                color = stage.GetPrimAtPath(surface.GetAttribute('inputs:diffuseColor').GetConnections()[0].GetPrimPath())
+                if color.GetAttribute('info:id').Get() != 'UsdUVTexture' or color.GetAttribute('inputs:sourceColorSpace').Get() != 'sRGB':
+                    raise ValueError(f'the color of {prim.GetName()} is not a picture in screen colors')
+                asset = color.GetAttribute('inputs:file').Get()
+                if not asset.resolvedPath:
+                    raise ValueError(f'the library does not find {asset.path} in the package')
+                where = stage.GetPrimAtPath(color.GetAttribute('inputs:st').GetConnections()[0].GetPrimPath())
+                places = UsdGeom.PrimvarsAPI(prim).GetPrimvar(where.GetAttribute('inputs:varname').Get())
+                if places.GetInterpolation() != UsdGeom.Tokens.faceVarying:
+                    raise ValueError(f'the places of {prim.GetName()} are not one per corner')
+                if asset.path not in pictures:
+                    pictures[asset.path] = np.asarray(Image.open(io.BytesIO(pack.read(asset.path))).convert('RGB'))
+                dots = pictures[asset.path]
+                st = np.array(places.ComputeFlattened(), float)
+                across, down = st[:, 0]*dots.shape[1] - .5, (1 - st[:, 1])*dots.shape[0] - .5
+                if np.abs(across - np.rint(across)).max() > 2e-2 or np.abs(down - np.rint(down)).max() > 2e-2:
+                    raise ValueError(f'a corner of {prim.GetName()} does not point at the middle of a dot')
+                shown.append(dots[np.rint(down).astype(int), np.rint(across).astype(int)].reshape(-1, 3, 3)/255)
+            facts = match(base, found, paint, np.concatenate(shown))
+            if bound != len(meshes):
+                problems.append(f'{len(meshes) - bound} meshes without a material')
+            if problems:
+                facts.update(ok=False, why='OpenUSD: ' + '; '.join(str(p) for p in problems)[:260])
+            size = next(iter(pictures.values())).shape
+            return dict(facts, **named(names, subject), materials=bound, rules=rules, pictures=len(pictures), dots=f'{size[1]} by {size[0]}', megabytes=round(len(raw)/1e6, 1))
+        attempt('OpenUSD', version, subject, PICTURED, pictured)
     samples(Usd, UsdGeom, version)
 
 

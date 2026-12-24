@@ -1,0 +1,155 @@
+<!doctype html><meta charset="utf-8"><title>Running</title>
+<script src="../mesh.js"></script><script src="../formats.js"></script><script src="../tree.js"></script><script src="../rig.js"></script><script src="../model.js"></script><script src="../remesh.js"></script><script src="../autorig.js"></script><script src="../recipe.js"></script><script src="../figurine.js"></script><script src="../figure.js"></script><script src="../glb.js"></script><script src="../glb-import.js"></script><script src="../fbx.js"></script><script src="../fbx-import.js"></script><script src="../usd.js"></script>
+<body><script>
+'use strict';
+// Paint as a picture. Many programs draw no point colors: phones that stand a
+// model on the table, game engines, texture painters. For them the paint leaves
+// as a picture in which every triangle owns a block of two by two dots, inside
+// a USDZ package. This page reads the picture back with the browser's own PNG
+// reader and the package with a zip reader of its own, and finds every corner
+// of every triangle in the color it was painted.
+(async()=>{
+let checks=0;const facts=[];
+const check=(ok,label)=>{if(!ok)throw Error(label);checks++};
+const words=text=>new TextEncoder().encode(text);
+// The dots of a PNG, as the browser decodes it.
+async function dots(png){
+  const picture=await createImageBitmap(new Blob([png],{type:'image/png'})),sheet=new OffscreenCanvas(picture.width,picture.height).getContext('2d',{willReadFrequently:true});
+  sheet.drawImage(picture,0,0);
+  return {width:picture.width,height:picture.height,data:sheet.getImageData(0,0,picture.width,picture.height).data};
+}
+// A zip read from the front, file by file, without its list at the end.
+function walk(zip){
+  const view=new DataView(zip.buffer,zip.byteOffset,zip.byteLength),files=[];
+  for(let at=0;view.getUint32(at,true)===0x04034b50;){
+    const method=view.getUint16(at+8,true),flags=view.getUint16(at+6,true),sum=view.getUint32(at+14,true),packed=view.getUint32(at+18,true),size=view.getUint32(at+22,true),nameLength=view.getUint16(at+26,true),extra=view.getUint16(at+28,true);
+    const name=new TextDecoder().decode(zip.subarray(at+30,at+30+nameLength)),start=at+30+nameLength+extra;
+    files.push({name,method,flags,sum,packed,size,start,bytes:zip.subarray(start,start+size)});
+    at=start+size;
+  }
+  return files;
+}
+// Numbers of one list in a USD text, from the first mention of its label.
+const listed=(text,label,from=0)=>{
+  const at=text.indexOf(label+' = [',from);if(at<0)return null;
+  const open=at+label.length+4,end=text.indexOf(']',open);
+  return {at,end,numbers:text.slice(open,end).match(/-?[\d.]+(?:e-?\d+)?/g)?.map(Number)??[]};
+};
+const toScreen=light=>Math.round(255*(light<=.0031308?12.92*light:1.055*light**(1/2.4)-.055));
+// A sphere painted in a smooth run of colors, a part of it thinly, a part not at all.
+function painted(detail=2){
+  const model=primitive('Sphere',detail),{positions,paint}=model;
+  for(let v=0;v<paint.length/4;v++){
+    const x=positions[3*v],y=positions[3*v+1],z=positions[3*v+2],cover=y>.5?0:z<-.3?96:255;
+    const color=[127.5+127.5*x,127.5+127.5*y,127.5+127.5*z];
+    for(let k=0;k<3;k++)paint[4*v+k]=Math.round(Math.max(0,Math.min(255,color[k]))*cover/255);
+    paint[4*v+3]=cover;
+  }
+  return model;
+}
+try{
+  // The two sums that PNG and zip trust, on the words everyone checks them with.
+  check(crc32(words('123456789'))===0xCBF43926,'CRC-32 of the check word: '+crc32(words('123456789')).toString(16));
+  check(crc32(words('6789'),crc32(words('12345')))===0xCBF43926,'and taken in two parts');
+  check(adler32(words('Wikipedia'))===0x11E60398,'Adler-32 of the check word: '+adler32(words('Wikipedia')).toString(16));
+  // A large model packs and opens again in good time. Timed first: once this page waits for the browser, the test clock stands still.
+  const base=[.8,.45,.3],usdz=MODEL_FORMATS.usdz;let speed='';
+  {const dense=subdivide(painted(3)),count=dense.faces.length/3;let t=performance.now();const made=usdz.write(dense,{base}),writing=performance.now()-t;
+    t=performance.now();const read=importUSD(made),reading=performance.now()-t;
+    check(read.faces.length===dense.faces.length&&read.positions.length===dense.positions.length,'a dense package opens again');
+    speed=`USDZ of ${count.toLocaleString('en')} triangles: ${(made.length/1e6).toFixed(1)} MB written in ${writing.toFixed(0)} ms, read in ${reading.toFixed(0)} ms`;}
+  // A picture of plain dots comes back from the browser dot for dot. This one is larger than one stored block.
+  {const width=301,height=123,rgb=new Uint8Array(3*width*height);for(let i=0;i<rgb.length;i++)rgb[i]=(i*97+(i>>3)*13+7)&255;
+    const png=writePNG(width,height,rgb),back=await dots(png);
+    check(png[0]===137&&String.fromCharCode(...png.subarray(1,4))==='PNG'&&png.length>rgb.length&&png.length<rgb.length+height+600,'a PNG, stored as it is: '+png.length+' bytes for '+rgb.length);
+    check(back.width===width&&back.height===height,'the browser reads its size');
+    let off=-1;for(let i=0;i<width*height&&off<0;i++)if(back.data[4*i]!==rgb[3*i]||back.data[4*i+1]!==rgb[3*i+1]||back.data[4*i+2]!==rgb[3*i+2]||back.data[4*i+3]!==255)off=i;
+    check(off<0,'and every dot, first other one at '+off);
+    check((await dots(writePNG(1,1,Uint8Array.of(9,8,7)))).data.join()==='9,8,7,255','a picture of one dot');
+    let said='';try{writePNG(2,2,new Uint8Array(11))}catch(error){said=error.message}check(/dots/.test(said),'a picture with too few bytes is refused: '+said);}
+  // The atlas: a block of two by two dots for every triangle.
+  const model=painted(),{faces,paint}=model,total=faces.length/3,atlas=paintAtlas(model,base);
+  const tone=(v,k)=>Math.min(255,flatTone(paint,4*v,k,base)),dot=(x,y,k)=>atlas.rgb[3*(y*atlas.width+x)+k];
+  check(atlas.rgb.length===3*atlas.width*atlas.height&&atlas.width%2===0&&atlas.height%2===0,'the picture has whole blocks');
+  check(atlas.width*atlas.height/4>=total&&atlas.width*atlas.height/4<2*total&&(atlas.width===atlas.height||atlas.width===2*atlas.height),`no larger than it must be: ${atlas.width} by ${atlas.height} for ${total} triangles`);
+  check(Number.isInteger(Math.log2(atlas.width))&&Number.isInteger(Math.log2(atlas.height)),'with sides that are powers of two');
+  const seen=new Set;let exact=0,bent=0;
+  for(let t=0;t<total;t++){
+    const [x,y]=atlas.at(t),a=faces[3*t],b=faces[3*t+1],c=faces[3*t+2];
+    check(x%2===0&&y%2===0&&x>=0&&y>=0&&x+1<atlas.width&&y+1<atlas.height&&!seen.has(y*atlas.width+x),'every triangle has a block of its own, inside the picture: '+t);
+    seen.add(y*atlas.width+x);
+    for(let k=0;k<3;k++){
+      if(dot(x,y,k)!==tone(a,k)||dot(x+1,y,k)!==tone(b,k)||dot(x,y+1,k)!==tone(c,k))throw Error(`triangle ${t} has other colors in the picture than on the model`);
+      // The fourth dot continues the run of color, so that every place between the corners gets the color the model shows there.
+      const run=tone(b,k)+tone(c,k)-tone(a,k),fourth=Math.max(0,Math.min(255,run));
+      if(dot(x+1,y+1,k)!==fourth)throw Error(`the fourth dot of triangle ${t} does not continue its colors`);
+      if(run===fourth){
+        // In the middle of the triangle the picture, read between its dots, shows the mean of the three corners.
+        const middle=(4*dot(x,y,k)+2*dot(x+1,y,k)+2*dot(x,y+1,k)+dot(x+1,y+1,k))/9;
+        if(Math.abs(middle-(tone(a,k)+tone(b,k)+tone(c,k))/3)>1e-9)throw Error('the middle of a triangle is off');
+        exact++;
+      }else bent++;
+    }
+  }
+  checks+=3;
+  check(exact>50*bent,`nearly every triangle is exact all over, the rest at its corners: ${exact} exact, ${bent} at the edge of what a dot can hold`);
+  // Triangles that lie together on the model lie together in the picture: the four children of one coarse triangle share a square.
+  {let together=0;for(let t=0;t+3<total;t+=4){const [x,y]=atlas.at(t);if([1,2,3].every(i=>{const [u,v]=atlas.at(t+i);return (u>>2)===(x>>2)&&(v>>2)===(y>>2)}))together++}
+    check(together===total/4,'neighbours on the model are neighbours in the picture: '+together+' of '+total/4+' fours');}
+  // Where no triangle lies, the picture keeps to the mean color, so that a shrunken copy of it stays clean at its rim.
+  if(atlas.width*atlas.height/4>total){const [x,y]=[atlas.width-1,atlas.height-1];check(dot(x,y,0)+dot(x,y,1)+dot(x,y,2)>0,'unused blocks are not left black')}
+  facts.push(`${total.toLocaleString()} triangles in a picture of ${atlas.width} by ${atlas.height} dots`);
+  // A level too fine for one picture is refused in plain words, before any memory is taken.
+  {let said='';try{paintAtlas({faces:{length:3*(2**21+1)},paint:new Uint8Array(4),positions:new Float32Array(3)},base)}catch(error){said=error.message}
+    check(/2,097,152 triangles/.test(said)&&/level/.test(said)&&!/undefined|NaN/.test(said),'too many triangles are refused with the way out: '+said);}
+  // The package: a zip that stores, every file starting at a multiple of 64 bytes.
+  {const one=words('#usda 1.0\n'),two=Uint8Array.from({length:1000},(_,i)=>i&255),three=new Uint8Array(0);
+    const zip=storedZip([{name:'scene.usda',bytes:one},{name:'pictures/paint.png',bytes:two},{name:'empty.bin',bytes:three}]),files=walk(zip);
+    check(files.length===3&&files.map(f=>f.name).join()==='scene.usda,pictures/paint.png,empty.bin','three files in the order given');
+    check(files.every(f=>f.start%64===0),'each begins at a multiple of 64 bytes: '+files.map(f=>f.start));
+    check(files.every(f=>f.method===0&&f.flags===0&&f.packed===f.size),'stored, not compressed, not locked');
+    check(files[0].sum===crc32(one)&&files[1].sum===crc32(two)&&files[2].sum===0,'each with its sum');
+    check(files[1].bytes.every((v,i)=>v===two[i])&&new TextDecoder().decode(files[0].bytes)==='#usda 1.0\n','and its bytes');
+    const pack=usdPackage(zip);
+    check(pack.first==='scene.usda'&&Object.keys(pack.files).length===3&&pack.files['pictures/paint.png'].stored&&pack.files['pictures/paint.png'].bytes.every((v,i)=>v===two[i]),'the list at the end names the same files');}
+  // The format is offered like the others.
+  check(usdz&&usdz.suffix==='.usdz'&&usdz.write&&!usdz.read&&usdz.button&&/picture/i.test(usdz.use),'USDZ is in the table of formats, to write');
+  check(MODEL_FORMATS.usd.also.includes('usdz'),'and USD still reads it');
+  // One sculpt in a package: a scene and a picture.
+  const file=usdz.write(model,{base}),inside=walk(file),scene=new TextDecoder().decode(inside[0].bytes);
+  check(file instanceof Uint8Array&&inside.length===2&&inside[0].name.endsWith('.usda')&&inside[1].name.endsWith('.png')&&inside.every(f=>f.start%64===0&&f.method===0),'a scene first, then its picture, each at a multiple of 64: '+inside.map(f=>f.name+' at '+f.start));
+  check(/^[\w.-]+$/.test(inside[0].name)&&/^[\w.-]+$/.test(inside[1].name),'with plain names');
+  check(scene.startsWith('#usda 1.0')&&scene.includes('"UsdUVTexture"')&&scene.includes(`asset inputs:file = @${inside[1].name}@`)&&scene.includes('"UsdPrimvarReader_float2"')&&scene.includes('string inputs:varname = "st"'),'the look reads the picture where the corners say');
+  check(scene.includes('token inputs:sourceColorSpace = "sRGB"')&&scene.includes('inputs:diffuseColor.connect')&&!scene.includes('UsdPrimvarReader_float3'),'as screen colors, into the color of the surface');
+  check(scene.includes('texCoord2f[] primvars:st')&&scene.includes('interpolation = "faceVarying"')&&scene.includes('color3f[] primvars:displayColor'),'every corner has its place in the picture, and the points keep their colors');
+  // Read as another program would: for every corner, the dot under it is the color of its point.
+  const sheet=await dots(inside[1].bytes),st=listed(scene,'texCoord2f[] primvars:st').numbers,order=listed(scene,'int[] faceVertexIndices').numbers,light=listed(scene,'color3f[] primvars:displayColor').numbers;
+  check(sheet.width===atlas.width&&sheet.height===atlas.height&&st.length===6*total&&order.length===3*total,'one place per corner: '+st.length/2);
+  let worst=0;
+  for(let corner=0;corner<3*total;corner++){
+    const u=st[2*corner],v=st[2*corner+1],x=u*sheet.width-.5,y=(1-v)*sheet.height-.5,point=order[corner];
+    if(Math.abs(x-Math.round(x))>1e-3||Math.abs(y-Math.round(y))>1e-3)throw Error('a corner does not sit on the middle of a dot: '+u+', '+v);
+    for(let k=0;k<3;k++)worst=Math.max(worst,Math.abs(sheet.data[4*(Math.round(y)*sheet.width+Math.round(x))+k]-toScreen(light[3*point+k])));
+  }
+  checks++;
+  check(worst<=1,'every corner shows the color of its point, within one step of 255: '+worst);
+  facts.push(`${(3*total).toLocaleString()} corners read from the package, largest difference ${worst} of 255`);
+  // The package opens here again with every point, triangle and color.
+  const back=importUSD(file);
+  check(back.faces.length===faces.length&&back.positions.length===model.positions.length,'the package opens again with its points and triangles');
+  {let far=0;for(let v=0;v<paint.length/4;v++)for(let k=0;k<3;k++)far=Math.max(far,Math.abs(Math.min(255,flatTone(back.paint,4*v,k,base))-tone(v,k)));
+    check(far<=1,'and its colors: '+far);}
+  // Plain USD is as it was: point colors, no picture.
+  {const plain=new TextDecoder().decode(MODEL_FORMATS.usd.write(model,{base}));
+    check(!plain.includes('primvars:st')&&!plain.includes('UsdUVTexture')&&plain.includes('UsdPrimvarReader_float3'),'USD as text still carries point colors only');}
+  // A figure in parts, with joints: every part its own mesh, one picture for all, and the skeleton and its clips ride along.
+  {const figure=inkFigurine(),count=figure.faces.length/3,made=usdz.write(figure,{base}),pack=walk(made),text=new TextDecoder().decode(pack[0].bytes);
+    let places=0,meshes=0;for(let from=0;;meshes++){const list=listed(text,'texCoord2f[] primvars:st',from);if(!list)break;places+=list.numbers.length/2;from=list.end}
+    check(meshes>3&&places===3*count&&pack.length===2,`a figure of ${meshes} parts keeps one picture and a place for each of its ${3*count} corners: ${places}`);
+    check(text.includes('def SkelRoot')&&text.includes('def SkelAnimation')&&text.includes('endTimeCode = 120'),'its skeleton and clips are in the package');
+    const again=importUSD(made);check(again.faces.length===figure.faces.length,'and it opens again whole');
+    facts.push(`a rigged figure of ${meshes} parts: ${(pack[0].size/1e6).toFixed(1)} MB of scene, ${(pack[1].size/1e6).toFixed(2)} MB of picture`);}
+  facts.push(speed);
+  document.documentElement.dataset.picture=facts.join('\n')+`\n${checks} checks`;document.title='PASS';
+}catch(error){document.title='FAIL: '+error.message;document.body.textContent=error.stack}})();
+</script>

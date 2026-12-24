@@ -120,7 +120,7 @@ no joint called Nose. Known: Hips, Spine, Chest, Neck, Head, …
 | [`clay_build`](#clay_build) | Shapes, sculpts, paints, remeshes and binds parts | yes |
 | [`clay_rig`](#clay_rig) | Fits, corrects and skins a skeleton | yes |
 | [`clay_animate`](#clay_animate) | Writes animation clips by joint name | yes |
-| [`clay_export`](#clay_export) | Converts to ten formats for other programs | yes |
+| [`clay_export`](#clay_export) | Converts to eleven formats for other programs | yes |
 
 Every tool takes its model the same way:
 
@@ -312,6 +312,7 @@ Writes files for other programs into a new job folder.
 | `motion` | `model-motion.glb` | The same, with skeleton, shape keys and every clip |
 | `fbx` | `model.fbx` | Maya, 3ds Max, Cinema 4D, MotionBuilder, Unity, Unreal. Skeleton, shape keys, every clip |
 | `usd` | `model.usda` | Blender, Houdini, Maya, Unreal and Omniverse. A text scene with shape, paint, named parts and a material per finish. With joints: skeleton, shape keys and every clip |
+| `usdz` | `model.usdz` | iPhone and iPad, Keynote, and every program that draws no point colors. The same scene in a package, with the paint as a picture |
 | `obj` | `model.obj` | Nearly every 3D program. Shape and part names |
 | `dyed` | `model-color.obj` | ZBrush, MeshLab and Blender. Paint as point colors |
 | `stl` | `model.stl` | 3D printing |
@@ -432,7 +433,7 @@ The server offers its method to the client, so a model does not have to guess.
 python tests/mcp.py
 ```
 
-Seventeen scenarios drive the server over standard input and output, like a client does, each with its own server, browser and empty folder. They build both example recipes, rig a one-piece figure, write clips, export ten formats and read each one back, open a USD package and a USD scene kept in two files, and send 157 broken requests that must each be refused with a reason. One scenario runs every example on this page. The last recorded run is in [`tests/mcp-results.txt`](../tests/mcp-results.txt).
+Seventeen scenarios drive the server over standard input and output, like a client does, each with its own server, browser and empty folder. They build both example recipes, rig a one-piece figure, write clips, export eleven formats and read each one back, open a USD package and a USD scene kept in two files, and send 157 broken requests that must each be refused with a reason. One scenario runs every example on this page. The last recorded run is in [`tests/mcp-results.txt`](../tests/mcp-results.txt).
 
 The files these tools write are also opened by Blender, Godot, Assimp, MeshLab and others on every push. See [the proof in the README](../README.md#proof-that-the-files-open-elsewhere).
 

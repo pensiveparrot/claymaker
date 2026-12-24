@@ -15,7 +15,7 @@ rows = [json.loads(line) for line in (OUT/'results.jsonl').read_text(encoding='u
 order = ['Khronos glTF Validator', 'Blender', 'OpenUSD', 'Godot', 'Assimp', 'MeshLab', 'Open3D', 'ParaView (VTK)', 'trimesh', 'Manifold (3D printing)']
 # On the way back USD comes in its three forms: text, binary, and a package of files.
 RETURNS = {'model.glb': 'GLB', 'model.fbx': 'FBX', 'model.usda': 'USD text', 'model.usdc': 'USD binary', 'model.usdz': 'USD package', 'model.obj': 'OBJ', 'model.ply': 'PLY', 'model.stl': 'STL', 'model.off': 'OFF'}
-titles = {'model.glb': 'GLB', 'model-motion.glb': 'Animated GLB', 'model.fbx': 'FBX', 'model.usda': 'USD', 'model.usda in motion': 'USD in motion', 'model.obj': 'OBJ', 'model-color.obj': 'OBJ + color', 'model.ply': 'PLY', 'model.stl': 'STL', 'model.off': 'OFF'}
+titles = {'model.glb': 'GLB', 'model-motion.glb': 'Animated GLB', 'model.fbx': 'FBX', 'model.usda': 'USD', 'model.usda in motion': 'USD in motion', 'model.usdz': 'USDZ, paint as a picture', 'model.obj': 'OBJ', 'model-color.obj': 'OBJ + color', 'model.ply': 'PLY', 'model.stl': 'STL', 'model.off': 'OFF'}
 opened, returned = [r for r in rows if '→' not in r['program']], [r for r in rows if '→' in r['program']]
 corners = 3*sum(r.get('triangles', 0) for r in rows if r['ok'])
 worst = max((r.get('relative', 0) for r in rows if r['ok']), default=0)
@@ -56,6 +56,10 @@ skinned = [r for r in opened if r['file'] == 'model.usda in motion' and r['progr
 if skinned:
     lines += ['', "OpenUSD moves the points of ClayMaker's USD scenes itself, blend shapes first and then the joints, and lands every corner where ClayMaker does:", '']
     lines += [f"- {r['subject']}: {r.get('bones', '?')} joints, {r.get('clips', '?')} animations, {r.get('keys', 0)} blend shapes, {r.get('frames', 0)} frames compared, largest difference {r.get('error', 0):.1e}" for r in skinned]
+painted = [r for r in opened if r['file'] == 'model.usdz' and 'color' in r]
+if painted:
+    lines += ['', "The USDZ package carries the paint as a picture. Each program follows the mesh's material to that picture, reads it where each corner points, and finds the color ClayMaker painted there:", '']
+    lines += [f"- {r['program']}, {r['subject']}: {3*r.get('triangles', 0):,} corners read from a picture of {r.get('dots', '?')} dots, largest difference {255*r['color']:.1f} of 255" + (f", package of {r['megabytes']} MB" if r.get('megabytes') else '') for r in painted]
 if (OUT/'notes.txt').exists():
     lines += ['', 'Also seen in this run:', ''] + ['- ' + line for line in (OUT/'notes.txt').read_text(encoding='utf8').splitlines() if line.strip()]
 broken = [r for r in rows if not r['ok']]

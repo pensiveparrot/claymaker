@@ -77,7 +77,7 @@ ClayMaker is designed with interoperability in mind. ClayMaker clayfiles should 
 - Three looks: **Clay** for form, **Anime** with two flat tones and ink outlines, **Studio** with soft light and shadows.
 - Four lenses: **Flat** keeps sizes true at any depth. **Long**, **Normal** and **Wide** show the model as a camera would. Every brush, mask and handle works through all of them.
 - A finish per part: Matte, Skin, Hair, Cloth, Metal, Lacquer, Glow or Glass.
-- PNG snapshots, four-view model sheets, and [ten export formats](#which-file-for-what).
+- PNG snapshots, four-view model sheets, and [eleven export formats](#which-file-for-what). One of them, USDZ, carries the paint as a picture, for phones and for every program that draws no point colors.
 - **[Plugins](plugins/README.md):** one `.js` file adds brushes, shapes, file formats and commands.
 
 ![The Ink figurine in the Clay, Anime and Studio looks, and her face in the Anime look](docs/looks.jpg)
@@ -97,7 +97,7 @@ A sculpting program should prove its limits where you can watch. This test runs 
 5. **Undo it all, redo it all.** Then every number of every point, mask and color is compared.
 6. **Three ways to see it.** The camera flies around the scene in Clay, Anime and Studio.
 7. **The battle.** The Flourish clip plays at all three levels of detail.
-8. **Save, reopen, compare.** The whole project in one file, then nine other formats, each read back.
+8. **Save, reopen, compare.** The whole project in one file, then ten other formats, each read back.
 9. **Lighter for a game.** Half the triangles, taken from the places that matter least.
 
 ![Act 3: the scales carved into the dragon](docs/live-scales.jpg)
@@ -106,32 +106,32 @@ A sculpting program should prove its limits where you can watch. This test runs 
 
 **What it measured** on a GeForce GTX 1660 SUPER from 2019, in Edge. The raw report is [`tests/live-results.txt`](tests/live-results.txt).
 
-| Step | Quiet computer | Half busy, the report | All processors busy |
+| Step | Quiet computer, the report | Half busy | All processors busy |
 |---|---|---|---|
-| Build the scene from code | 1.9 s | 2.1 s | 4.0 s |
-| Subdivide twice, to 4,167,623 points | 1.5 s | 1.6 s | 4.2 s |
-| Carve and color 689,602 points of scales | 1.3 s | 1.8 s | 3.5 s |
-| First touch of a stroke, typical | 7 ms | 3 ms | 12 ms |
-| First touch of a stroke, slowest | 73 ms | 83 ms | 47 ms |
+| Build the scene from code | 2.0 s | 2.1 s | 4.0 s |
+| Subdivide twice, to 4,167,623 points | 1.6 s | 1.6 s | 4.2 s |
+| Carve and color 689,602 points of scales | 1.4 s | 1.8 s | 3.5 s |
+| First touch of a stroke, typical | 3 ms | 3 ms | 12 ms |
+| First touch of a stroke, slowest | 66 ms | 83 ms | 47 ms |
 | While drawing with 13 brushes | 72 frames a second | 72 | 72 |
-| Drawing in the Anime and Studio looks | 29 and 36 frames a second | 29 and 29 | 20 and 24 |
-| Undo or redo one stroke | 24 ms | 22 ms | 33 ms |
+| Drawing in the Anime and Studio looks | 29 and 29 frames a second | 29 and 29 | 20 and 24 |
+| Undo or redo one stroke | 21 ms | 22 ms | 33 ms |
 | Turn the scene, all 8,328,768 triangles | Clay 145, Anime 36, Studio 36 | Clay 145, Anime 36, Studio 29 | Clay 143, Anime 36, Studio 36 |
-| Play the battle at 4,167,623 points | 21 frames a second | 16 | 7 |
-| Play the battle at 1,043,051 points | 71 | 48 | 29 |
-| Play the battle at 261,587 points | 143 | 143 | 105 |
-| Save the 419 MB project, then reopen it | 3.6 s and 3.9 s | 3.8 s and 6.3 s | 6.9 s and 8.9 s |
-| Halve the triangles of the cage | 0.8 s | 0.9 s | 1.9 s |
+| Play the battle at 4,167,623 points | 18 frames a second | 16 | 7 |
+| Play the battle at 1,043,051 points | 72 | 48 | 29 |
+| Play the battle at 261,587 points | 145 | 143 | 105 |
+| Save the 419 MB project, then reopen it | 2.7 s and 3.4 s | 3.8 s and 6.3 s | 6.9 s and 8.9 s |
+| Halve the triangles of the cage | 0.7 s | 0.9 s | 1.9 s |
 
-Three runs of the same test on the same computer. In the first nothing else ran. In the second, nine of its twelve processors were free at the start and six at the end. In the third, other programs kept all twelve busy from start to end. The second is the one in the report file and in the picture below, because it was made with the final code. Its first line says how busy the computer was. Playing the battle depends most on what else runs: that one act, played alone four times, gave between 21 and 29 frames a second at 4,167,623 points, with this code and with the code of the first run alike. Whatever the load, the test **passes every check**.
+Three runs of the same test on the same computer. In the first nothing else ran: ten of its twelve processors were free from start to end. That is the one in the report file and in the picture below, made with the final code. In the second, nine processors were free at the start and six at the end. In the third, other programs kept all twelve busy from start to end. The first line of the report says how busy the computer was. Playing the battle depends most on what else runs: that one act, played alone four times, gave between 21 and 29 frames a second at 4,167,623 points, with this code and with the code of the first run alike, and 18 inside this whole run. Whatever the load, the test **passes every check**.
 
-**What it proved.** All 18 checks pass:
+**What it proved.** All 19 checks pass:
 
 - The scene fills the point limit, and all 13 brushes leave exactly one undo step each.
 - Undo restores **every point, mask and color exactly**. Redo brings every stroke back exactly.
 - Changing the look changes nothing in the model. Playing the clip leaves the sculpt untouched.
 - The reopened project is **identical, bit by bit**.
-- glTF, animated glTF, FBX, USD, OBJ, OBJ with color, STL, PLY and OFF each return all 2,082,192 triangles of the middle level. The USD file carries the skeleton of 71 joints, both clips and the shape keys: 204 MB, written in 2.4 s.
+- glTF, animated glTF, FBX, USD, USDZ, OBJ, OBJ with color, STL, PLY and OFF each return all 2,082,192 triangles of the middle level. The USD file carries the skeleton of 71 joints, both clips and the shape keys: 204 MB, written in 1.4 s. The USDZ package carries the same and the paint of all 2,082,192 triangles as one picture of 4,096 by 2,048 dots: 375 MB, written in 4.3 s.
 
 ![The report the live test shows at the end](docs/live-report.jpg)
 
@@ -141,8 +141,8 @@ Three runs of the same test on the same computer. In the first nothing else ran.
 |---|---|---|
 | Studio look while turning 8.3 million triangles | 6 frames a second | 36 |
 | Anime look | 21 | 36 |
-| Playing the rig at 261,587 points | 10 | 143 |
-| Playing the rig at 1,043,051 points | 5 | 71 |
+| Playing the rig at 261,587 points | 10 | 145 |
+| Playing the rig at 1,043,051 points | 5 | 72 |
 
 What changed: joints now pose the model on the graphics card, moving frames cast their shadows from a coarser level, clear parts have their own short draw list, and the Studio look adapts its samples to the frame rate.
 
@@ -365,7 +365,7 @@ This is the hardest case there is: a brush 64 pixels wide on a model at the limi
 
 ### The cost of every operation
 
-A fast run at one size proves little. What matters is how the cost **grows**. [`tests/scaling.py`](tests/scaling.py) runs 64 operations in the real editor at 65,538, 262,146, 1,048,578 and 4,194,306 points, and fits the growth:
+A fast run at one size proves little. What matters is how the cost **grows**. [`tests/scaling.py`](tests/scaling.py) runs 65 operations in the real editor at 65,538, 262,146, 1,048,578 and 4,194,306 points, and fits the growth:
 
 - **0** means the size of the model does not matter.
 - **1** means twice the model takes twice as long.
@@ -375,33 +375,33 @@ With *n* points in the model and *k* points under the brush:
 
 | Operation | Cost | At 65,538 points | At 4,194,306 points | Fitted growth |
 |---|---|--:|--:|--:|
-| Each dab of Standard | *k* | 0.5 ms | 0.9 ms | 0.13 |
-| Each dab of Clay, Crease, Flatten | *k* | 0.6 to 1.3 ms | 0.6 to 0.8 ms | −0.17 to 0.06 |
-| Each dab of Smooth | *k* | 1.0 ms | 0.9 ms | −0.04 |
-| Each dab of Move, Paint, Mask | *k* | 0.2 to 0.4 ms | 0.3 to 0.4 ms | 0.00 to 0.09 |
-| First touch of a stroke | log *n* + *k* | 1.2 to 5.9 ms | 1.7 to 6.6 ms | −0.04 to 0.09 |
-| Lift, and store the undo step | *k* | 0.7 to 2.7 ms | 0.8 to 2.4 ms | −0.06 to 0.14 |
-| Undo one stroke | *k* | 1.1 ms | 0.8 ms | −0.06 |
-| Find the point under the cursor | log *n* | 0.003 ms | 0.003 ms | −0.06 |
+| Each dab of Standard | *k* | 0.8 ms | 1.0 ms | 0.06 |
+| Each dab of Clay, Crease, Flatten | *k* | 0.5 to 1.0 ms | 0.8 to 0.9 ms | −0.05 to 0.10 |
+| Each dab of Smooth | *k* | 0.9 ms | 1.6 ms | 0.13 |
+| Each dab of Move, Paint, Mask | *k* | 0.2 to 0.4 ms | 0.2 to 0.4 ms | −0.03 to 0.00 |
+| First touch of a stroke | log *n* + *k* | 1.6 to 6.3 ms | 2.2 to 8.6 ms | 0.02 to 0.21 |
+| Lift, and store the undo step | *k* | 0.5 to 3.8 ms | 0.6 to 3.8 ms | 0.00 to 0.21 |
+| Undo one stroke | *k* | 0.8 ms | 1.0 ms | 0.04 |
+| Find the point under the cursor | log *n* | 0.002 ms | 0.004 ms | 0.11 |
 | Memory of one undo step | *k* | 76 KB | 95 KB | |
 
 | Operation | Cost | At 65,538 points | At 1,048,578 points | Fitted growth |
 |---|---|--:|--:|--:|
-| Subdivide to this size | *n* | 3.6 ms | 46 ms | 0.92 |
-| Build the search tree | *n* | 2.1 ms | 33 ms | 1.00 |
-| Build the neighbor table | *n* | 2.1 ms | 41 ms | 1.07 |
-| Compute every normal | *n* | 2.0 ms | 38 ms | 1.06 |
-| Find the separate parts | *n* | 6.1 ms | 88 ms | 0.96 |
-| Grow, shrink, blur, sharpen, invert, clear the mask | *n* | 0.3 to 28 ms | 4 to 75 ms | 0.35 to 0.92 |
-| Step down or up a level | *n* | 1.5 to 2.4 ms | 16 to 47 ms | 0.86 to 1.08 |
-| Join points that a file split | *n* | 6 ms | 115 ms | 1.07 |
-| Put two sculpts in one scene | *n* | 13 ms | 192 ms | 0.96 |
-| Save or open, in each of nine formats | *n* | 4 to 115 ms | 52 to 1,749 ms | 0.89 to 1.02 |
-| Reduce to half the triangles | *n* log *n* | 169 ms | 2,428 ms | 0.96 |
-| Remesh on an even grid | *n* + grid | 520 ms | 1,471 ms | 0.37 |
-| Fit joints and skin every point | *n* + grid | 297 + 366 ms | 1,084 + 1,190 ms | 0.47 and 0.43 |
+| Subdivide to this size | *n* | 2.9 ms | 47 ms | 1.00 |
+| Build the search tree | *n* | 2.0 ms | 31 ms | 0.99 |
+| Build the neighbor table | *n* | 2.0 ms | 37 ms | 1.06 |
+| Compute every normal | *n* | 2.0 ms | 32 ms | 1.01 |
+| Find the separate parts | *n* | 5.0 ms | 79 ms | 1.00 |
+| Grow, shrink, blur, sharpen, invert, clear the mask | *n* | 0.4 to 25 ms | 4 to 59 ms | 0.31 to 0.87 |
+| Step down or up a level | *n* | 1.2 to 2.6 ms | 9 to 44 ms | 0.73 to 1.02 |
+| Join points that a file split | *n* | 6 ms | 82 ms | 0.97 |
+| Put two sculpts in one scene | *n* | 11 ms | 159 ms | 0.96 |
+| Save or open, in each of ten formats | *n* | 4 to 214 ms | 43 to 2,974 ms | 0.88 to 1.05 |
+| Reduce to half the triangles | *n* log *n* | 152 ms | 2,494 ms | 1.01 |
+| Remesh on an even grid | *n* + grid | 485 ms | 1,455 ms | 0.40 |
+| Fit joints and skin every point | *n* + grid | 272 + 330 ms | 776 + 996 ms | 0.38 and 0.40 |
 
-**These are the lowest costs there are.** A stroke cannot change *k* points in less than *k* steps. A file of *n* points cannot be read in less than *n*. The run fails if a brush, a pick or an undo grows faster than 0.4, or anything else faster than 1.4. All 64 pass. The raw table is [`tests/scaling-results.txt`](tests/scaling-results.txt).
+**These are the lowest costs there are.** A stroke cannot change *k* points in less than *k* steps. A file of *n* points cannot be read in less than *n*. The run fails if a brush, a pick or an undo grows faster than 0.4, or anything else faster than 1.4. All 65 pass. The slowest save is the USDZ package, because its scene says in text where every corner lies in the picture. The raw table is [`tests/scaling-results.txt`](tests/scaling-results.txt).
 
 How it is done:
 
@@ -516,7 +516,7 @@ The reference: [a review of SculptForge by InspirationTuts](https://www.youtube.
 | 5:38 | Sculpt layers that work like blend shapes | Yes. Layers export as shape keys and animate in clips |
 | 5:43 | Dynamic topology | **No.** Refine one part, or remesh |
 | 6:41 | One-click chains of lighter versions for a game | Reduce and subdivision levels, one at a time. **No one-click chain** |
-| 6:54 | FBX, glTF, USD, OBJ, PLY, STL | FBX, glTF, USD, OBJ, PLY, STL and OFF. USD opens as text, binary or package, and is written as text |
+| 6:54 | FBX, glTF, USD, OBJ, PLY, STL | FBX, glTF, USD, OBJ, PLY, STL and OFF. USD opens as text, binary or package, and is written as text or as a package with the paint as a picture |
 | 6:14 | Exchange with ZBrush through GoZ | **No GoZ.** OBJ with polypaint and masks is read and written |
 | 8:24 | Pen support | Four pressure curves, pressure to size, the eraser end, a stabilizer |
 | 8:28 | A key map you can change | **No.** Single-key shortcuts can be turned off, and Ctrl+K runs any command |
@@ -546,7 +546,7 @@ ClayMaker comes with a local [MCP server](tools/README.md). Connect it to an AI 
 | `clay_inspect` | Reads counts, parts, joints, clips and layers |
 | `clay_render` | Takes pictures, turntables and frame sheets in three looks |
 | `clay_pick` | Says which part, joint and point a pixel shows |
-| `clay_export` | Writes ten formats for other programs |
+| `clay_export` | Writes eleven formats for other programs |
 
 - It needs Python and a browser. No packages, no account, nothing uploaded by ClayMaker.
 - It works on files in one folder you choose, and never touches your open editor.
@@ -567,6 +567,7 @@ Press **Export** for the list. Exports use the level on screen. **Save project**
 | **Animated glTF** `-motion.glb` | The same, with skeleton, shape keys and every clip | The same programs, moving |
 | **FBX** `.fbx` | Shape, paint, parts, skeleton, shape keys, every clip | Maya, 3ds Max, Cinema 4D, MotionBuilder, Unity, Unreal |
 | **USD** `.usda` | Shape, paint, named parts, a material per finish. With joints: skeleton, shape keys and every clip | Blender, Houdini, Maya, Unreal, Omniverse |
+| **USDZ** `.usdz` | The same scene in a package, with the paint as a picture | iPhone and iPad, Keynote, and every program that draws no point colors |
 | **OBJ** `.obj` | Shape and part names | Nearly every 3D program |
 | **OBJ with color** `-color.obj` | Shape and paint as point colors | ZBrush, MeshLab, Blender |
 | **STL** `.stl` | Shape | 3D printing |
@@ -592,14 +593,14 @@ Everything here was built test first. Python 3 and Edge or Chrome are enough for
 
 | Command | What it proves | Time |
 |---|---|---|
-| `python tests/browser.py` | 24 pages of checks: mesh kernel, formats, rig, auto-rig, recipes, FBX, USD skeletons, brushes, lenses, workspace, the phone layout, plugins, [random use](#random-use), the figurine | 2 min |
+| `python tests/browser.py` | 25 pages of checks: mesh kernel, formats, rig, auto-rig, recipes, FBX, USD skeletons, paint as a picture, brushes, lenses, workspace, the phone layout, plugins, [random use](#random-use), the figurine | 2 min |
 | `python tests/access.py` | Accessibility audit of 41 screens: the app and the guide | 40 s |
 | `python tests/layout.py` | [240 layouts](#a-window-as-narrow-as-a-phone): twelve window sizes, mouse and touch, ten settings. Nothing overlaps, sticks out, scrolls sideways or covers the model | 25 s |
 | `python tests/mcp.py` | 17 scenarios through the MCP server, 157 refused requests, every example of the tool guide | 1 min |
 | `python tests/interop.py` | Assimp, Three.js and Babylon.js read ClayMaker's files, and write them back | 2 min |
 | `python tests/interop.py --models` | 625 files from other programs | 1 min |
 | `python tests/live.py` | The live test at 4.2 million points | 75 s |
-| `python tests/scaling.py` | Growth of 64 operations from 65 thousand to 4.2 million points | 90 s |
+| `python tests/scaling.py` | Growth of 65 operations from 65 thousand to 4.2 million points | 90 s |
 | `python tests/dense.py` | Real strokes at three sizes, save and open in every format | 4 min |
 | `python tests/browser.py --bench` | 17 speed comparisons, each proving the fast path gives the slow path's result | 1 min |
 | `python tests/docs.py` | Every link in these documents, every request in the tool guide, the model list | 1 s |
@@ -668,7 +669,7 @@ Now all 240 layouts are clear.
 ## Limits
 
 - 4,200,000 points and 8,400,000 triangles in one sculpt. 12 subdivision levels. Files up to 480 MB.
-- Color lives on points. There are no UV maps, no texture pictures and no baking.
+- Color lives on points. There are no UV maps to paint on. Only the USDZ export turns the paint into a picture, with a block of two by two dots for every triangle: right for showing the model, not a map another program can paint on. It holds up to 2,097,152 triangles. The scene inside a USDZ is text, so a figure of 340,000 triangles weighs 60 MB: step down a level for a phone. The package follows Pixar's specification: stored, every file at a multiple of 64 bytes, the scene first. Here it is opened with Python's own zip and picture readers, which find the color of every corner in the picture. Checks in OpenUSD and Blender join the [public proof](#proof-that-the-files-open-elsewhere) with this change, and its page says how they went. It was not tried on an iPhone.
 - Triangles only. No quad remeshing, no dynamic topology.
 - Skeletons and clips from other programs are not imported. No GoZ, no Draco. USD is written as text (`.usda`). A rig goes into it as a skeleton with the clip on screen playing and the other clips beside it: USD lets a skeleton play one clip, so another program plays that one. USD is read as text, binary and package, with references into other files, variants, scattered copies and USD's own solids (sphere, cube, cylinder, cone, capsule), but without skeletons, materials, curves and point clouds: the import names what it left out.
 - A clip is 120 frames, four seconds, and loops.

@@ -1,69 +1,70 @@
 Milliseconds at 65,538, 262,146, 1,048,578, 4,194,306 points, then the fitted growth: 0 = the size of the model does not matter, 1 = twice the model takes twice as long.
-Free processors before and after: 10 and 8 of 12.
+Free processors before and after: 11 and 9 of 12.
 Costs what it touches. Growth must stay under 0.4.
-ok   Standard: first touch: 5.90 / 7.10 / 5.40 / 6.60 ms; growth 0.00
-ok   Standard: each further dab: 0.50 / 0.80 / 0.80 / 0.90 ms; growth 0.13 (4881 / 5718 / 5939 / 6063 points)
-ok   Standard: lift and store the undo step: 2.70 / 3.20 / 2.00 / 2.40 ms; growth -0.06 (76 / 89 / 93 / 95 KB)
-ok   Clay: first touch: 5.60 / 5.30 / 4.70 / 5.60 ms; growth -0.01
-ok   Clay: each further dab: 0.60 / 0.90 / 0.90 / 0.80 ms; growth 0.06 (5066 / 5844 / 6063 / 6237 points)
-ok   Clay: lift and store the undo step: 0.70 / 1.70 / 1.00 / 1.50 ms; growth 0.13 (79 / 91 / 95 / 97 KB)
-ok   Smooth: first touch: 5.70 / 7.20 / 7.80 / 6.30 ms; growth 0.03
-ok   Smooth: each further dab: 1.00 / 2.70 / 2.00 / 0.90 ms; growth -0.04 (4605 / 5870 / 5770 / 4261 points)
-ok   Smooth: lift and store the undo step: 0.80 / 1.20 / 0.80 / 0.80 ms; growth -0.03 (72 / 92 / 90 / 67 KB)
-ok   Move: first touch: 3.00 / 3.70 / 3.70 / 3.50 ms; growth 0.03
-ok   Move: each further dab: 0.20 / 0.20 / 0.20 / 0.30 ms; growth 0.09 (905 / 998 / 999 / 998 points)
-ok   Move: lift and store the undo step: 0.90 / 1.30 / 1.00 / 1.30 ms; growth 0.06 (14 / 16 / 16 / 16 KB)
-ok   Crease: first touch: 2.30 / 4.20 / 2.60 / 3.60 ms; growth 0.06
-ok   Crease: each further dab: 1.30 / 1.80 / 1.10 / 0.70 ms; growth -0.17 (5183 / 6418 / 6408 / 6329 points)
-ok   Crease: lift and store the undo step: 1.10 / 2.10 / 1.70 / 2.30 ms; growth 0.14 (81 / 100 / 100 / 99 KB)
-ok   Flatten: first touch: 2.60 / 5.00 / 3.80 / 4.40 ms; growth 0.09
-ok   Flatten: each further dab: 0.90 / 1.80 / 0.80 / 0.60 ms; growth -0.15 (5404 / 6709 / 5846 / 6191 points)
-ok   Flatten: lift and store the undo step: 1.20 / 1.50 / 0.80 / 1.40 ms; growth -0.01 (84 / 105 / 91 / 97 KB)
-ok   Paint: first touch: 3.10 / 6.10 / 3.90 / 3.00 ms; growth -0.04
-ok   Paint: each further dab: 0.40 / 0.60 / 0.60 / 0.40 ms; growth -0.00 (4970 / 5215 / 5933 / 5946 points)
-ok   Paint: lift and store the undo step: 1.70 / 2.90 / 1.80 / 2.20 ms; growth 0.02 (39 / 41 / 46 / 46 KB)
-ok   Mask: first touch: 1.20 / 1.40 / 1.30 / 1.70 ms; growth 0.07
-ok   Mask: each further dab: 0.20 / 0.40 / 0.30 / 0.30 ms; growth 0.07 (4885 / 5617 / 5931 / 5976 points)
-ok   Mask: lift and store the undo step: 0.70 / 0.80 / 0.80 / 0.80 ms; growth 0.03 (38 / 44 / 46 / 47 KB)
-ok   Undo one stroke: 1.10 / 1.20 / 1.30 / 0.80 ms; growth -0.06
-ok   Redo one stroke: 0.30 / 0.50 / 0.40 / 0.30 ms; growth -0.02
-ok   Find the point under the cursor: 0.003 / 0.005 / 0.003 / 0.003 ms; growth -0.06
+ok   Standard: first touch: 5.50 / 4.90 / 4.90 / 7.70 ms; growth 0.07
+ok   Standard: each further dab: 0.80 / 0.60 / 0.70 / 1.00 ms; growth 0.06 (4881 / 5718 / 5939 / 6063 points)
+ok   Standard: lift and store the undo step: 3.80 / 2.00 / 2.00 / 3.80 ms; growth 0.00 (76 / 89 / 93 / 95 KB)
+ok   Clay: first touch: 4.20 / 4.00 / 4.70 / 7.20 ms; growth 0.13
+ok   Clay: each further dab: 0.50 / 0.60 / 0.60 / 0.80 ms; growth 0.10 (5066 / 5844 / 6063 / 6237 points)
+ok   Clay: lift and store the undo step: 0.80 / 0.80 / 1.10 / 1.40 ms; growth 0.14 (79 / 91 / 95 / 97 KB)
+ok   Smooth: first touch: 6.30 / 4.20 / 6.70 / 8.60 ms; growth 0.10
+ok   Smooth: each further dab: 0.90 / 1.60 / 1.80 / 1.60 ms; growth 0.13 (4605 / 5870 / 5770 / 4261 points)
+ok   Smooth: lift and store the undo step: 0.70 / 0.70 / 0.70 / 1.50 ms; growth 0.16 (72 / 92 / 90 / 67 KB)
+ok   Move: first touch: 3.10 / 3.20 / 2.80 / 3.60 ms; growth 0.02
+ok   Move: each further dab: 0.20 / 0.30 / 0.20 / 0.20 ms; growth -0.03 (905 / 998 / 999 / 998 points)
+ok   Move: lift and store the undo step: 0.80 / 1.10 / 0.80 / 1.40 ms; growth 0.10 (14 / 16 / 16 / 16 KB)
+ok   Crease: first touch: 1.80 / 2.00 / 2.70 / 3.70 ms; growth 0.18
+ok   Crease: each further dab: 1.00 / 1.10 / 1.10 / 0.90 ms; growth -0.02 (5183 / 6418 / 6408 / 6329 points)
+ok   Crease: lift and store the undo step: 0.80 / 1.70 / 1.10 / 1.70 ms; growth 0.13 (81 / 100 / 100 / 99 KB)
+ok   Flatten: first touch: 3.20 / 3.50 / 3.20 / 4.40 ms; growth 0.06
+ok   Flatten: each further dab: 1.00 / 0.90 / 0.90 / 0.80 ms; growth -0.05 (5404 / 6709 / 5846 / 6191 points)
+ok   Flatten: lift and store the undo step: 0.70 / 1.10 / 1.50 / 1.70 ms; growth 0.21 (84 / 105 / 91 / 97 KB)
+ok   Paint: first touch: 2.00 / 2.90 / 2.80 / 5.30 ms; growth 0.21
+ok   Paint: each further dab: 0.40 / 0.40 / 0.40 / 0.40 ms; growth 0.00 (4970 / 5215 / 5933 / 5946 points)
+ok   Paint: lift and store the undo step: 1.80 / 1.50 / 1.70 / 2.00 ms; growth 0.03 (39 / 41 / 46 / 46 KB)
+ok   Mask: first touch: 1.60 / 1.20 / 1.40 / 2.20 ms; growth 0.08
+ok   Mask: each further dab: 0.30 / 0.30 / 0.30 / 0.30 ms; growth 0.00 (4885 / 5617 / 5931 / 5976 points)
+ok   Mask: lift and store the undo step: 0.50 / 0.50 / 0.50 / 0.60 ms; growth 0.04 (38 / 44 / 46 / 47 KB)
+ok   Undo one stroke: 0.80 / 0.80 / 0.70 / 1.00 ms; growth 0.04
+ok   Redo one stroke: 0.30 / 0.40 / 0.30 / 0.40 ms; growth 0.04
+ok   Find the point under the cursor: 0.002 / 0.003 / 0.003 / 0.004 ms; growth 0.11
 Visits the whole model a fixed number of times. Growth must stay under 1.4.
-ok   Subdivide to this size: 3.60 / 12 / 46 ms; growth 0.92
-ok   Build the search tree: 2.10 / 8.90 / 33 ms; growth 1.00
-ok   Build the neighbor table: 2.10 / 8.80 / 41 ms; growth 1.07
-ok   Compute every normal: 2.00 / 8.80 / 38 ms; growth 1.06
-ok   Find the separate parts: 6.10 / 21 / 88 ms; growth 0.96
-ok   Grow the mask: 5.30 / 20 / 61 ms; growth 0.88
-ok   Shrink the mask: 2.40 / 4.20 / 12 ms; growth 0.58
-ok   Blur the mask: 28 / 37 / 75 ms; growth 0.35
-ok   Sharpen the mask: 1.00 / 4.30 / 9.50 ms; growth 0.81
-ok   Invert the mask: 1.60 / 4.40 / 10 ms; growth 0.66
-ok   Clear the mask: 0.30 / 1.60 / 3.80 ms; growth 0.92
-ok   Fill with paint: 2.20 / 13 / 25 ms; growth 0.88
-ok   Step down a level: 1.50 / 3.70 / 16 ms; growth 0.86
-ok   Step up a level: 2.40 / 12 / 47 ms; growth 1.08
-ok   Save as ClayMaker project: 39 / 154 / 545 ms; growth 0.95 (5 / 22 / 91 MB)
-ok   Open ClayMaker project: 49 / 174 / 605 ms; growth 0.91
-ok   Save as glTF 2.0: 14 / 46 / 165 ms; growth 0.89 (4 / 16 / 63 MB)
-ok   Open glTF 2.0: 37 / 143 / 535 ms; growth 0.97
-ok   Save as Autodesk FBX: 23 / 81 / 282 ms; growth 0.91 (8 / 34 / 134 MB)
-ok   Open Autodesk FBX: 77 / 303 / 1148 ms; growth 0.97
-ok   Save as Universal Scene Description: 77 / 285 / 1083 ms; growth 0.95 (11 / 44 / 179 MB)
-ok   Open Universal Scene Description: 115 / 410 / 1749 ms; growth 0.98
-ok   Save as Wavefront OBJ: 40 / 166 / 652 ms; growth 1.01 (5 / 21 / 85 MB)
-ok   Open Wavefront OBJ: 69 / 263 / 1126 ms; growth 1.01
-ok   Save as OBJ with color: 84 / 341 / 1268 ms; growth 0.98 (7 / 28 / 116 MB)
-ok   Save as STL: 6.50 / 21 / 78 ms; growth 0.90 (7 / 26 / 105 MB)
-ok   Open STL: 45 / 168 / 716 ms; growth 1.00
-ok   Save as PLY 1.0: 4.30 / 15 / 52 ms; growth 0.90 (3 / 11 / 43 MB)
-ok   Open PLY 1.0: 26 / 92 / 326 ms; growth 0.91
-ok   Save as Object File Format · OFF: 34 / 144 / 560 ms; growth 1.02 (5 / 20 / 83 MB)
-ok   Open Object File Format · OFF: 53 / 223 / 716 ms; growth 0.94
-ok   Join points that a file split: 6.00 / 27 / 115 ms; growth 1.07
-ok   Put two sculpts in one scene: 13 / 57 / 192 ms; growth 0.96
-ok   Fit a chain of joints: 297 / 484 / 1084 ms; growth 0.47
-ok   Skin every point to the joints: 366 / 556 / 1190 ms; growth 0.43
-ok   Remesh on an even grid of 96: 520 / 768 / 1471 ms; growth 0.37
-ok   Reduce to half the triangles: 169 / 486 / 2428 ms; growth 0.96
-64 operations, 0 grow faster than promised. PASS
+ok   Subdivide to this size: 2.90 / 12 / 47 ms; growth 1.00
+ok   Build the search tree: 2.00 / 7.90 / 31 ms; growth 0.99
+ok   Build the neighbor table: 2.00 / 7.70 / 37 ms; growth 1.06
+ok   Compute every normal: 2.00 / 9.30 / 32 ms; growth 1.01
+ok   Find the separate parts: 5.00 / 18 / 79 ms; growth 1.00
+ok   Grow the mask: 4.90 / 13 / 55 ms; growth 0.87
+ok   Shrink the mask: 1.60 / 4.40 / 11 ms; growth 0.69
+ok   Blur the mask: 25 / 39 / 59 ms; growth 0.31
+ok   Sharpen the mask: 1.30 / 2.90 / 6.60 ms; growth 0.59
+ok   Invert the mask: 1.80 / 2.70 / 5.90 ms; growth 0.43
+ok   Clear the mask: 0.40 / 1.00 / 3.50 ms; growth 0.78
+ok   Fill with paint: 2.40 / 7.90 / 24 ms; growth 0.84
+ok   Step down a level: 1.20 / 3.60 / 9.20 ms; growth 0.73
+ok   Step up a level: 2.60 / 9.20 / 44 ms; growth 1.02
+ok   Save as ClayMaker project: 35 / 136 / 501 ms; growth 0.96 (5 / 22 / 91 MB)
+ok   Open ClayMaker project: 48 / 160 / 598 ms; growth 0.91
+ok   Save as glTF 2.0: 14 / 41 / 182 ms; growth 0.94 (4 / 16 / 63 MB)
+ok   Open glTF 2.0: 33 / 124 / 496 ms; growth 0.97
+ok   Save as Autodesk FBX: 22 / 65 / 259 ms; growth 0.88 (8 / 34 / 134 MB)
+ok   Open Autodesk FBX: 73 / 272 / 853 ms; growth 0.89
+ok   Save as Universal Scene Description: 67 / 259 / 1000 ms; growth 0.97 (11 / 44 / 179 MB)
+ok   Open Universal Scene Description: 97 / 343 / 1313 ms; growth 0.94
+ok   Save as USDZ with a picture: 214 / 795 / 2974 ms; growth 0.95 (21 / 87 / 351 MB)
+ok   Save as Wavefront OBJ: 31 / 135 / 477 ms; growth 0.98 (5 / 21 / 85 MB)
+ok   Open Wavefront OBJ: 56 / 217 / 819 ms; growth 0.97
+ok   Save as OBJ with color: 69 / 262 / 1024 ms; growth 0.97 (7 / 28 / 116 MB)
+ok   Save as STL: 4.60 / 16 / 76 ms; growth 1.01 (7 / 26 / 105 MB)
+ok   Open STL: 34 / 135 / 611 ms; growth 1.05
+ok   Save as PLY 1.0: 3.60 / 11 / 43 ms; growth 0.90 (3 / 11 / 43 MB)
+ok   Open PLY 1.0: 19 / 69 / 283 ms; growth 0.98
+ok   Save as Object File Format · OFF: 28 / 123 / 464 ms; growth 1.01 (5 / 20 / 83 MB)
+ok   Open Object File Format · OFF: 48 / 164 / 641 ms; growth 0.93
+ok   Join points that a file split: 5.50 / 11 / 82 ms; growth 0.97
+ok   Put two sculpts in one scene: 11 / 35 / 159 ms; growth 0.96
+ok   Fit a chain of joints: 272 / 364 / 776 ms; growth 0.38
+ok   Skin every point to the joints: 330 / 497 / 996 ms; growth 0.40
+ok   Remesh on an even grid of 96: 485 / 746 / 1455 ms; growth 0.40
+ok   Reduce to half the triangles: 152 / 526 / 2494 ms; growth 1.01
+65 operations, 0 grow faster than promised. PASS

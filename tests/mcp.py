@@ -468,15 +468,48 @@ def plain_parts(call, project):
     return call('clay_inspect', source=project)[0]['parts']
 
 
+def picture_in_package(path):
+    """A USDZ package read without ClayMaker: Python's zip reader, Pillow for the picture, and the scene as plain text."""
+    import io
+    import zipfile
+    from PIL import Image
+    raw = path.read_bytes()
+    with zipfile.ZipFile(path) as pack:
+        names = pack.namelist()
+        assert len(names) == 2 and names[0].endswith('.usda') and names[1].endswith('.png') and pack.testzip() is None, names
+        for info in pack.infolist():
+            at = info.header_offset
+            start = at + 30 + int.from_bytes(raw[at + 26:at + 28], 'little') + int.from_bytes(raw[at + 28:at + 30], 'little')
+            assert info.compress_type == zipfile.ZIP_STORED and start % 64 == 0, (info.filename, start)
+        scene, picture = pack.read(names[0]).decode('utf8'), Image.open(io.BytesIO(pack.read(names[1]))).convert('RGB')
+    assert f'asset inputs:file = @{names[1]}@' in scene and 'UsdUVTexture' in scene and 'def SkelRoot ' in scene
+    numbers = lambda body: [float(n) for n in re.findall(r'-?\d+\.?\d*(?:e-?\d+)?', body)]
+    screen = lambda light: round(255*(12.92*light if light <= .0031308 else 1.055*light**(1/2.4) - .055))
+    corners = worst = 0
+    # Mesh by mesh: the place of each corner in the picture, and the color of the point at that corner.
+    for mesh in scene.split('def Mesh ')[1:]:
+        lists = {label: numbers(re.search(re.escape(label) + r' = \[(.*?)\]', mesh, re.S)[1]) for label in ('int[] faceVertexIndices', 'color3f[] primvars:displayColor', 'texCoord2f[] primvars:st')}
+        order, light, place = lists['int[] faceVertexIndices'], lists['color3f[] primvars:displayColor'], lists['texCoord2f[] primvars:st']
+        assert len(place) == 2*len(order) and 'interpolation = "faceVarying"' in mesh
+        for corner, point in enumerate(order):
+            x, y = place[2*corner]*picture.width - .5, (1 - place[2*corner + 1])*picture.height - .5
+            assert abs(x - round(x)) < 1e-3 and abs(y - round(y)) < 1e-3, 'a corner sits on the middle of a dot'
+            seen = picture.getpixel((round(x), round(y)))
+            worst = max(worst, *(abs(seen[k] - screen(light[3*int(point) + k])) for k in range(3)))
+        corners += len(order)
+    assert corners and worst <= 1, (corners, worst)
+
+
 @group
 def export(c):
     """Every format, posed or at rest."""
     call = c.call
     call('clay_model', recipe=json.loads((ROOT/'recipes'/'snow-friend.recipe.json').read_text(encoding='utf8')))
     project = next(c.root.glob('job-*/scene.clay.obj')).relative_to(c.root).as_posix()
-    every = ['clay', 'glb', 'motion', 'fbx', 'usd', 'obj', 'dyed', 'stl', 'ply', 'off']
+    every = ['clay', 'glb', 'motion', 'fbx', 'usd', 'usdz', 'obj', 'dyed', 'stl', 'ply', 'off']
     files = call('clay_export', source=project, formats=every)[0]['files']
-    assert sorted(Path(f).name for f in files.values()) == sorted(['model.clay.obj', 'model.glb', 'model-motion.glb', 'model.fbx', 'model.usda', 'model.obj', 'model-color.obj', 'model.stl', 'model.ply', 'model.off'])
+    assert sorted(Path(f).name for f in files.values()) == sorted(['model.clay.obj', 'model.glb', 'model-motion.glb', 'model.fbx', 'model.usda', 'model.usdz', 'model.obj', 'model-color.obj', 'model.stl', 'model.ply', 'model.off']), files
+    picture_in_package(c.root/files['model.usdz'])
     scene = (c.root/files['model.usda']).read_text(encoding='utf8')
     assert scene.startswith('#usda 1.0') and scene.count('def Mesh ') == plain_parts(call, project) and 'UsdPreviewSurface' in scene, scene[:300]
     plain = call('clay_inspect', source=project)[0]
@@ -497,7 +530,8 @@ def export(c):
     call('clay_export', fail='has a pose', source='pair.obj', formats=['obj'], frame=10)
     usd = call('clay_inspect', source=files['model.usda'])[0]
     assert [(p['name'], p.get('finish')) for p in usd['components']] == [(p['name'], p.get('finish')) for p in plain['components']], 'USD keeps part names and finishes'
-    c.fact('Ten files from one project, all read back with the same triangles. USD also returns every part name and finish, and carries the skeleton with an animation per clip.')
+    c.fact('Eleven files from one project, all read back with the same triangles. USD also returns every part name and finish, and carries the skeleton with an animation per clip. '
+           'The USDZ package is opened with Python\'s own zip and picture readers: stored, every file at a multiple of 64 bytes, and under every corner of every triangle the color of its point.')
 
 
 @group

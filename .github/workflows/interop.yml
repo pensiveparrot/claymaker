@@ -53,7 +53,7 @@ jobs:
       - name: Open them everywhere
         run: |
           tools="$RUNNER_TEMP/programs"
-          run() { name=$1; shift; timeout 900 python tests/programs/check.py "$@" > "out/logs/$name.txt" 2>&1 || echo "exit $?" >> "out/logs/$name.txt"; }
+          run() { name=$1; shift; timeout 1500 python tests/programs/check.py "$@" > "out/logs/$name.txt" 2>&1 || echo "exit $?" >> "out/logs/$name.txt"; }
           run blender blender --picture &
           run validator validator "$tools/gltf_validator" &
           run godot godot "$tools/Godot_v4.8-stable_linux.x86_64" &

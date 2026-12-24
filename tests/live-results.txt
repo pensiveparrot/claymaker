@@ -1,16 +1,16 @@
-4,167,623 points, 8,328,768 triangles. NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11, 12 threads. Free processors before and after: 9 and 6.
-Build the scene: 2.1 s (261,587 points, 368 parts, 71 joints, two clips)
+4,167,623 points, 8,328,768 triangles. NVIDIA, NVIDIA GeForce GTX 1660 SUPER (0x000021C4) Direct3D11 vs_5_0 ps_5_0, D3D11, 12 threads. Free processors before and after: 10 and 10.
+Build the scene: 2.0 s (261,587 points, 368 parts, 71 joints, two clips)
 Subdivide twice: 1.6 s (4,167,623 points, 8,328,768 triangles)
-Carve and color the scales: 1.8 s (689,602 points moved)
-First touch of a stroke: 3.0 ms (slowest 83 ms (Standard))
-While drawing: 72 frames a second (273 frames with 13 brushes, 95% within 21 ms)
+Carve and color the scales: 1.4 s (689,602 points moved)
+First touch of a stroke: 3.1 ms (slowest 66 ms (Standard))
+While drawing: 72 frames a second (273 frames with 13 brushes, 95% within 14 ms)
 Drawing in a lit look: Anime 29 · Studio 29 frames a second (the same strokes with shadows, outlines or soft light)
-Undo or redo a stroke: 22 ms (26 steps, slowest 142 ms)
-Turn the scene: Clay 145 · Anime 36 · Studio 29 frames a second (all 8,328,768 triangles, orbit over the scales 95% within 62 ms)
-Play the battle: 16 frames a second at 4,167,623 points (48 at 1,043,051, 143 at 261,587. In Studio light, with 71 joints, soft skin and shape keys)
-Save and reopen the project: 3.8 s, 6.3 s (419 MB with all three levels, joints, clips and layers)
-Write and read other formats: 9 files (.glb 63 MB in 532 ms, back in 1.4 s · motion .glb 92 MB in 2.0 s, back in 3.7 s · .fbx 162 MB in 4.2 s, back in 2.0 s · .usda 204 MB in 2.4 s, back in 2.6 s · .obj 85 MB in 611 ms, back in 1.4 s · color .obj 115 MB in 1.3 s, back in 1.7 s · .stl 104 MB in 78 ms, back in 749 ms · .ply 43 MB in 40 ms, back in 310 ms · .off 83 MB in 561 ms, back in 862 ms)
-Halve the cage: 874 ms (520,548 → 260,273 triangles)
+Undo or redo a stroke: 21 ms (26 steps, slowest 117 ms)
+Turn the scene: Clay 145 · Anime 36 · Studio 36 frames a second (all 8,328,768 triangles, orbit over the scales 95% within 56 ms)
+Play the battle: 18 frames a second at 4,167,623 points (72 at 1,043,051, 145 at 261,587. In Studio light, with 71 joints, soft skin and shape keys)
+Save and reopen the project: 2.7 s, 3.4 s (419 MB with all three levels, joints, clips and layers)
+Write and read other formats: 10 files (.glb 63 MB in 296 ms, back in 755 ms · motion .glb 92 MB in 904 ms, back in 2.6 s · .fbx 162 MB in 2.1 s, back in 821 ms · .usda 204 MB in 1.4 s, back in 2.0 s · .usdz 375 MB in 4.3 s, back in 1.7 s · .obj 85 MB in 522 ms, back in 1.2 s · color .obj 115 MB in 1.2 s, back in 1.5 s · .stl 104 MB in 64 ms, back in 672 ms · .ply 43 MB in 49 ms, back in 284 ms · .off 83 MB in 493 ms, back in 714 ms)
+Halve the cage: 742 ms (520,548 → 260,273 triangles)
 ok   The scene fills the point limit
 ok   All 13 brushes leave one undo step each
 ok   The strokes changed the sculpt
@@ -23,6 +23,7 @@ ok   glTF 2.0 returns all 2,082,192 triangles
 ok   Animated glTF returns all 2,082,192 triangles
 ok   Autodesk FBX returns all 2,082,192 triangles
 ok   Universal Scene Description returns all 2,082,192 triangles
+ok   USDZ with a picture returns all 2,082,192 triangles
 ok   Wavefront OBJ returns all 2,082,192 triangles
 ok   OBJ with color returns all 2,082,192 triangles
 ok   STL returns all 2,082,192 triangles

@@ -91,11 +91,20 @@ function usdBones(model,rig,scale,center){
   });
   return {paths,places,ids,shares,shapes,share,clips};
 }
-function writeUSDA(model,baseColor){
+// USD as a package: the scene as text and the paint as a picture, for phones
+// and for every program that draws no point colors.
+function writeUSDZ(model,baseColor){
+  const atlas=paintAtlas(model,baseColor),name=usdName(model.levels[0].name,'Sculpt');
+  return storedZip([{name:name+'.usda',bytes:writeUSDA(model,baseColor,{...atlas,file:name+'.png'})},{name:name+'.png',bytes:writePNG(atlas.width,atlas.height,atlas.rgb)}]);
+}
+// `picture` is the paint as an atlas with the name of its file: then every
+// corner says where it lies in the picture, and the looks read their color there.
+function writeUSDA(model,baseColor,picture=null){
   const {p,faces,levels,paint}=model,base=levels[0],{partNames,finishes,rig}=base,{scale,center}=base.source??{scale:1,center:[0,0,0]};
   const root=usdName(base.name,'Sculpt'),normal=new Float32Array(p.length);normals(model,normal);
   const bones=rig?usdBones(model,rig,scale,center):null;
-  const out=textWriter(118*p.length/3+10*faces.length+8192),tone=new Float64Array(256);
+  // Room for the whole text at once: a place in the picture for every corner takes 24 bytes more.
+  const out=textWriter(118*p.length/3+(picture?34:10)*faces.length+8192),tone=new Float64Array(256);
   for(let i=0;i<256;i++){const c=i/255;tone[i]=c<=.04045?c/12.92:((c+.055)/1.055)**2.4}
   // A scene with a skeleton says how long its clips run: four seconds at thirty frames.
   out.text(`#usda 1.0\n(\n    defaultPrim = "${root}"\n    doc = "${USD_SIGNATURE}"\n${bones?'    endTimeCode = 120\n    framesPerSecond = 30\n':''}    metersPerUnit = 1\n${bones?'    startTimeCode = 0\n    timeCodesPerSecond = 30\n':''}    upAxis = "Y"\n)\n\ndef ${bones?'SkelRoot':'Xform'} "${root}" (\n    kind = "component"\n)\n{\n`);
@@ -134,6 +143,11 @@ function writeUSDA(model,baseColor){
       for(let k=0;k<3;k++){if(k)out.text(', ');out.fixed(tone[Math.min(255,Math.round(paint[v+k]+baseColor[k]*(255-a)))],6)}
       out.text(')');
     },perPoint);
+    if(picture)list('texCoord2f[] primvars:st',3*triangles,i=>{
+      // The middle of a dot, counted from the lower left as USD does.
+      const k=i%3,t=(offsets?offsets[i/3|0]:i-k)/3;
+      out.text('(');out.fixed((picture.across(t)+.5+Number(k===1))/picture.width,6);out.text(', ');out.fixed(1-(picture.down(t)+.5+Number(k===2))/picture.height,6);out.text(')');
+    },' (\n            interpolation = "faceVarying"\n        )');
     if(bones){
       list('int[] primvars:skel:jointIndices',2*count,i=>out.whole(bones.ids[2*at(i>>1)+(i&1)]),perJoint);
       list('float[] primvars:skel:jointWeights',2*count,i=>out.text(String(bones.shares[2*at(i>>1)+(i&1)])),perJoint);
@@ -202,15 +216,18 @@ function writeUSDA(model,baseColor){
   out.text('    def Scope "Looks"\n    {\n');
   for(const finish of PART_FINISHES){
     if(!used.has(finish))continue;
-    const [metal,rough]=GLTF_MATERIALS[finish],at=`</${root}/Looks/${finish}`;
+    const [metal,rough]=GLTF_MATERIALS[finish],at=`</${root}/Looks/${finish}`,color=picture?'rgb':'result';
     out.text(`        def Material "${finish}"\n        {\n            token outputs:surface.connect = ${at}/Surface.outputs:surface>\n\n            def Shader "Surface"\n            {\n                uniform token info:id = "UsdPreviewSurface"\n`);
-    out.text(`                color3f inputs:diffuseColor.connect = ${at}/Color.outputs:result>\n`);
-    if(finish==='Glow')out.text(`                color3f inputs:emissiveColor.connect = ${at}/Color.outputs:result>\n`);
+    out.text(`                color3f inputs:diffuseColor.connect = ${at}/Color.outputs:${color}>\n`);
+    if(finish==='Glow')out.text(`                color3f inputs:emissiveColor.connect = ${at}/Color.outputs:${color}>\n`);
     if(finish==='Lacquer')out.text('                float inputs:clearcoat = 1\n                float inputs:clearcoatRoughness = 0.05\n');
     out.text(`                float inputs:metallic = ${metal}\n`);
     if(finish==='Glass')out.text('                float inputs:opacity = 0.35\n');
     out.text(`                float inputs:roughness = ${rough}\n                token outputs:surface\n            }\n\n`);
-    out.text(`            def Shader "Color"\n            {\n                uniform token info:id = "UsdPrimvarReader_float3"\n                string inputs:varname = "displayColor"\n                float3 outputs:result\n            }\n        }\n\n`);
+    if(picture){
+      out.text(`            def Shader "Color"\n            {\n                uniform token info:id = "UsdUVTexture"\n                asset inputs:file = @${picture.file}@\n                token inputs:sourceColorSpace = "sRGB"\n                float2 inputs:st.connect = ${at}/Place.outputs:result>\n                token inputs:wrapS = "clamp"\n                token inputs:wrapT = "clamp"\n                float3 outputs:rgb\n            }\n\n`);
+      out.text(`            def Shader "Place"\n            {\n                uniform token info:id = "UsdPrimvarReader_float2"\n                string inputs:varname = "st"\n                float2 outputs:result\n            }\n        }\n\n`);
+    }else out.text(`            def Shader "Color"\n            {\n                uniform token info:id = "UsdPrimvarReader_float3"\n                string inputs:varname = "displayColor"\n                float3 outputs:result\n            }\n        }\n\n`);
   }
   out.text('    }\n}\n');
   return out.done();

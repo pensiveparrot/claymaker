@@ -770,6 +770,115 @@ function readProject({version,p,faces,mask,baseCount,depth,level,source,colors,s
   return atLevel({positions,weights,paint,levels:data.levels},level);
 }
 
+// ---- Sums, pictures and packages --------------------------------------
+// The sum that zip and PNG keep of their bytes. `crc` carries it on from earlier bytes.
+const CRC_TABLE=Uint32Array.from({length:256},(_,n)=>{for(let k=0;k<8;k++)n=n&1?0xEDB88320^n>>>1:n>>>1;return n});
+function crc32(bytes,crc=0){
+  let c=~crc>>>0;
+  for(let i=0;i<bytes.length;i++)c=CRC_TABLE[(c^bytes[i])&255]^c>>>8;
+  return ~c>>>0;
+}
+function adler32(bytes){
+  let a=1,b=0;
+  // 5552 bytes are the most that can be added before the sums must be brought down.
+  for(let i=0;i<bytes.length;){
+    for(const end=Math.min(bytes.length,i+5552);i<end;i++){a+=bytes[i];b+=a}
+    a%=65521;b%=65521;
+  }
+  return (b<<16|a)>>>0;
+}
+// A PNG of red, green and blue bytes, row after row from the top. The dots are
+// stored as they are, not packed: the picture of a painted sculpt is small
+// beside the scene it belongs to, and any reader can open it.
+function writePNG(width,height,rgb){
+  if(!(width>0&&height>0)||rgb.length!==3*width*height)throw Error(`A picture of ${width} by ${height} dots needs ${3*width*height} bytes, not ${rgb.length}.`);
+  const row=3*width+1,raw=row*height,lines=new Uint8Array(raw);
+  for(let y=0;y<height;y++)lines.set(rgb.subarray(3*width*y,3*width*(y+1)),row*y+1);
+  // One stream of blocks of at most 65,535 bytes, each with its length said twice, and a sum at the end.
+  const packed=new Uint8Array(2+5*Math.ceil(raw/65535)+raw+4);packed[0]=0x78;packed[1]=1;
+  let at=2;
+  for(let from=0;from<raw;from+=65535){
+    const size=Math.min(65535,raw-from);
+    packed[at]=Number(from+size>=raw);packed[at+1]=size&255;packed[at+2]=size>>8;packed[at+3]=~size&255;packed[at+4]=~size>>8&255;
+    packed.set(lines.subarray(from,from+size),at+5);at+=5+size;
+  }
+  new DataView(packed.buffer).setUint32(at,adler32(lines));
+  const out=new Uint8Array(8+25+13+12+packed.length+12),view=new DataView(out.buffer);
+  out.set([137,80,78,71,13,10,26,10]);at=8;
+  const chunk=(type,body)=>{
+    view.setUint32(at,body.length);for(let i=0;i<4;i++)out[at+4+i]=type.charCodeAt(i);
+    out.set(body,at+8);view.setUint32(at+8+body.length,crc32(out.subarray(at+4,at+8+body.length)));at+=12+body.length;
+  };
+  // Eight bits each of red, green and blue, in the colors of a screen.
+  const head=new Uint8Array(13),sizes=new DataView(head.buffer);sizes.setUint32(0,width);sizes.setUint32(4,height);head[8]=8;head[9]=2;
+  chunk('IHDR',head);chunk('sRGB',Uint8Array.of(0));chunk('IDAT',packed);chunk('IEND',new Uint8Array(0));
+  return out;
+}
+// A zip that stores without packing, as a USD package must be. The bytes of
+// every file begin at a multiple of `align`: the room is made in the spare
+// field of the file's own header. `files` are {name, bytes} in their order.
+function storedZip(files,align=64){
+  const names=files.map(file=>new TextEncoder().encode(file.name)),spare=[],starts=[],sums=files.map(file=>crc32(file.bytes));
+  let size=0;
+  files.forEach((file,i)=>{
+    const head=size+30+names[i].length;
+    // A spare field has four bytes of its own, so a gap smaller than that grows by one step.
+    let gap=(align-head%align)%align;if(gap&&gap<4)gap+=align;
+    spare.push(gap);starts.push(size);size=head+gap+file.bytes.length;
+  });
+  const list=size,out=new Uint8Array(list+names.reduce((sum,name)=>sum+46+name.length,22)),view=new DataView(out.buffer);
+  // What both headers say of a file: stored, dated the first day a zip can name, its sum and its size twice.
+  const facts=(at,i)=>{
+    view.setUint16(at,10,true);view.setUint16(at+8,33,true);view.setUint32(at+10,sums[i],true);
+    view.setUint32(at+14,files[i].bytes.length,true);view.setUint32(at+18,files[i].bytes.length,true);view.setUint16(at+22,names[i].length,true);
+  };
+  files.forEach((file,i)=>{
+    const at=starts[i],name=at+30;
+    view.setUint32(at,0x04034b50,true);facts(at+4,i);view.setUint16(at+28,spare[i],true);out.set(names[i],name);
+    if(spare[i]){view.setUint16(name+names[i].length,0x1986,true);view.setUint16(name+names[i].length+2,spare[i]-4,true)}
+    out.set(file.bytes,name+names[i].length+spare[i]);
+  });
+  let at=list;
+  files.forEach((file,i)=>{
+    view.setUint32(at,0x02014b50,true);view.setUint16(at+4,10,true);facts(at+6,i);view.setUint32(at+42,starts[i],true);out.set(names[i],at+46);
+    at+=46+names[i].length;
+  });
+  view.setUint32(at,0x06054b50,true);view.setUint16(at+8,files.length,true);view.setUint16(at+10,files.length,true);
+  view.setUint32(at+12,at-list,true);view.setUint32(at+16,list,true);
+  return out;
+}
+// Paint as a picture, for programs that draw no point colors. Every triangle
+// owns a block of two by two dots. Three hold the colors of its corners and the
+// fourth continues their run, so a reader that blends between dots shows the
+// color the model shows at every place of the triangle. The blocks follow a
+// Z-shaped path, which keeps triangles that lie together on the model together
+// in the picture: a shrunken copy of it mixes neighbours, not strangers.
+const ATLAS_TRIANGLES=2**21;
+function paintAtlas({faces,paint},base){
+  const total=faces.length/3;
+  if(total>ATLAS_TRIANGLES)throw Error(`A picture of the paint holds ${ATLAS_TRIANGLES.toLocaleString('en-US')} triangles. This level has ${total.toLocaleString('en-US')}. Step down a level first.`);
+  let bits=0;while(2**bits<total)bits++;
+  const width=2<<(bits+1>>1),height=2<<(bits>>1),rgb=new Uint8Array(3*width*height),mean=[0,0,0];
+  // Every second bit of a number: the Z-shaped path takes them in turn for across and down.
+  const even=n=>{n&=0x55555555;n=(n|n>>1)&0x33333333;n=(n|n>>2)&0x0F0F0F0F;n=(n|n>>4)&0x00FF00FF;return (n|n>>8)&0xFFFF};
+  // Where the block of a triangle begins, counted in dots from the top left.
+  const across=t=>2*even(t),down=t=>2*even(t>>1);
+  for(let t=0;t<total;t++){
+    const a=4*faces[3*t],b=4*faces[3*t+1],c=4*faces[3*t+2],dot=3*(down(t)*width+across(t));
+    for(let k=0;k<3;k++){
+      const first=Math.min(255,flatTone(paint,a,k,base)),second=Math.min(255,flatTone(paint,b,k,base)),third=Math.min(255,flatTone(paint,c,k,base));
+      rgb[dot+k]=first;rgb[dot+3+k]=second;rgb[dot+3*width+k]=third;rgb[dot+3*width+3+k]=Math.max(0,Math.min(255,second+third-first));
+      mean[k]+=first+second+third;
+    }
+  }
+  // Blocks that no triangle owns take the mean color, so that the rim of a shrunken copy stays clean.
+  for(let t=total;4*t<width*height;t++){
+    const dot=3*(down(t)*width+across(t));
+    for(let k=0;k<3;k++)rgb[dot+k]=rgb[dot+3+k]=rgb[dot+3*width+k]=rgb[dot+3*width+3+k]=Math.round(mean[k]/(3*total));
+  }
+  return {width,height,rgb,across,down,at:t=>[across(t),down(t)]};
+}
+
 // ---- The format table -------------------------------------------------
 // read(bytes) returns a model; write(model,{base}) returns bytes. `base` is
 // the clay color as three numbers from 0 to 1, used where nothing is painted.
@@ -787,6 +896,8 @@ const MODEL_FORMATS={
   usd:{title:'Universal Scene Description',suffix:'.usda',also:['usda','usdc','usdz'],button:'exportUSD',seams:true,read:(data,companions)=>importUSD(data,companions),write:(model,{base})=>writeUSDA(model,base),
     about:'Every mesh becomes a named part, in meters, with its place in the scene applied. Display colors become paint. Text, binary and packages open. Drop the files a scene builds on together with it.',
     use:'Blender, Houdini, Maya, Unreal and Omniverse. Shape, paint, parts and a material per finish. With joints: skeleton, shape keys and every clip.'},
+  usdz:{title:'USDZ with a picture',suffix:'.usdz',button:'exportUSDZ',write:(model,{base})=>writeUSDZ(model,base),
+    use:'iPhone and iPad, Keynote, and every program that draws no point colors. Paint as a picture, parts, skeleton and clips.'},
   obj:{title:'Wavefront OBJ',suffix:'.obj',button:'exportObj',read:importOBJ,write:model=>writeOBJ(model),
     about:'Polygons become triangles. Object names, point colors, ZBrush polypaint and masks are kept. Drop the .mtl and pictures together with the model to keep their colors.',use:'Nearly every 3D program. Shape and part names.'},
   dyed:{title:'OBJ with color',suffix:'-color.obj',button:'colorOBJ',write:(model,{base})=>writeOBJ(model,base,true),

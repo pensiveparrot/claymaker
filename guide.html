@@ -425,7 +425,7 @@ footer{margin-top:4rem;border-top:1px solid #545963;padding-top:1rem;color:#c5ca
 
 <h2 id="files">14. Save, open, export</h2>
 <div class="tip" role="note"><strong>Save project</strong> (<kbd>Ctrl</kbd>+<kbd>S</kbd>) is the only file that keeps everything: every level, layer, mask, joint and clip. Keep it. Export copies for other programs from it.</div>
-<figure class="side"><img src="docs/guide/export.jpg" loading="lazy" alt="The export dialog listing glTF, animated glTF, FBX, USD, OBJ, OBJ with color, STL, PLY and OFF, each with the programs it suits"><figcaption>Export. Each format says which programs it suits and what it keeps.</figcaption></figure>
+<figure class="side"><img src="docs/guide/export.jpg" loading="lazy" alt="The export dialog listing glTF, animated glTF, FBX, USD, USDZ, OBJ, OBJ with color, STL, PLY and OFF, each with the programs it suits"><figcaption>Export. Each format says which programs it suits and what it keeps.</figcaption></figure>
 <div class="scroll" tabindex="0"><table>
 <thead><tr><th scope="col">Format</th><th scope="col">Keeps</th><th scope="col">For</th></tr></thead>
 <tbody>
@@ -433,6 +433,7 @@ footer{margin-top:4rem;border-top:1px solid #545963;padding-top:1rem;color:#c5ca
 <tr><th scope="row">Animated glTF</th><td>The same, with skeleton, shape keys, every clip</td><td>The same programs, moving</td></tr>
 <tr><th scope="row">Autodesk FBX</th><td>Shape, paint, parts, skeleton, shape keys, every clip</td><td>Maya, 3ds Max, Cinema 4D, MotionBuilder, Unity, Unreal</td></tr>
 <tr><th scope="row">USD <code>.usda</code></th><td>Shape, paint, named parts, a material per finish. With joints: skeleton, shape keys and every clip</td><td>Blender, Houdini, Maya, Unreal, Omniverse</td></tr>
+<tr><th scope="row">USDZ <code>.usdz</code></th><td>The same scene in a package, with the paint as a picture</td><td>iPhone and iPad, Keynote, and every program that draws no point colors</td></tr>
 <tr><th scope="row">Wavefront OBJ</th><td>Shape and part names</td><td>Nearly every 3D program</td></tr>
 <tr><th scope="row">OBJ with color</th><td>Shape, paint as point colors</td><td>ZBrush, MeshLab, Blender</td></tr>
 <tr><th scope="row">STL</th><td>Shape</td><td>3D printing. Check the size in your slicer</td></tr>
@@ -444,6 +445,7 @@ footer{margin-top:4rem;border-top:1px solid #545963;padding-top:1rem;color:#c5ca
 <li>The project file ends in <code>.clay.obj</code> on purpose: any program that reads OBJ can open it and sees the finest level.</li>
 <li>To export a pose, use <strong>Bake pose</strong> first, export, then undo.</li>
 <li>A USD scene lets a skeleton play one clip. Another program plays the clip that was on screen when you exported. The other clips travel in the file beside it. So choose the clip first.</li>
+<li><strong>Paint that does not show in another program?</strong> Many programs draw no point colors: phones that stand a model on your table, game engines, texture painters. Export <strong>USDZ</strong>. It carries the paint as a picture, in which every triangle has a small block of its own. For a phone, step down to a level of 100,000 triangles or fewer first: the file gets lighter and the phone opens it sooner.</li>
 </ul>
 <h3>Open files from other programs</h3>
 <figure class="side"><img src="docs/guide/import.jpg" loading="lazy" alt="The import review showing 866 vertices, 1,728 triangles and the option Add to the current sculpt"><figcaption>Every import is shown before it replaces anything.</figcaption></figure>
@@ -535,7 +537,7 @@ ClayMaker.plugin({
 <tr><th scope="row"><code>clay_inspect</code></th><td>Read parts, joints, clips and layers</td></tr>
 <tr><th scope="row"><code>clay_render</code></th><td>Take pictures in three looks, flat or through a lens</td></tr>
 <tr><th scope="row"><code>clay_pick</code></th><td>Find out what a pixel shows</td></tr>
-<tr><th scope="row"><code>clay_export</code></th><td>Write ten formats</td></tr>
+<tr><th scope="row"><code>clay_export</code></th><td>Write eleven formats</td></tr>
 </tbody></table></div>
 <h3>Without an AI</h3>
 <p>The same tools run from a terminal, one call at a time:</p>

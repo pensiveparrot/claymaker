@@ -108,7 +108,7 @@
     const middleLevel=atLevel(model,1),files=[];
     for(const [key,format] of Object.entries(MODEL_FORMATS))if(!format.whole&&(!format.needs||model.levels[0][format.needs])){
       await say('8 · Save, reopen, compare',`${format.title} · ${count(middleLevel.faces.length/3)} triangles`);
-      const t=performance.now(),data=format.write(middleLevel,{base:clay}),wrote=performance.now()-t,reader=MODEL_FORMATS[{motion:'glb',dyed:'obj'}[key]??key].read,u=performance.now(),copy=reader(new Uint8Array(data)),read=performance.now()-u;
+      const t=performance.now(),data=format.write(middleLevel,{base:clay}),wrote=performance.now()-t,reader=MODEL_FORMATS[{motion:'glb',dyed:'obj',usdz:'usd'}[key]??key].read,u=performance.now(),copy=reader(new Uint8Array(data)),read=performance.now()-u;
       // STL has no point numbers, so triangles without an area vanish in it.
       check(copy.faces.length+3*(copy.skippedFaces??0)===middleLevel.faces.length,`${format.title} returns all ${count(middleLevel.faces.length/3)} triangles`);files.push(`${format.suffix.replace(/^-(\w+)/,'$1 ')} ${(data.byteLength/1e6).toFixed(0)} MB in ${ms(wrote)}, back in ${ms(read)}`);await frameTick();
     }

@@ -27,7 +27,7 @@ MODELS = ('.obj', '.glb', '.fbx', '.gltf', '.usda', '.usd', '.usdc', '.usdz', '.
 COMPANIONS = ('.mtl', '.bin', '.png', '.jpg', '.jpeg', '.webp', '.bmp', '.gif', '.usd', '.usda', '.usdc', '.usdz')
 KINDS = {'.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript; charset=utf-8'}
 OUTPUTS = {'image': 'preview.png', 'glb': 'scene.glb', 'project': 'scene.clay.obj'}
-EXPORT = re.compile(r'model(-color|-motion)?(\.clay)?\.(obj|glb|fbx|usda|stl|ply|off)')
+EXPORT = re.compile(r'model(-color|-motion)?(\.clay)?\.(obj|glb|fbx|usda|usdz|stl|ply|off)')
 
 
 def find_browser():

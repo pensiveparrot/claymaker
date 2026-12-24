@@ -18,7 +18,7 @@ animate: PASS
 guide: PASS
     Tool guide: 10 examples run as written, covering all 8 tools.
 export: PASS
-    Ten files from one project, all read back with the same triangles. USD also returns every part name and finish, and carries the skeleton with an animation per clip.
+    Eleven files from one project, all read back with the same triangles. USD also returns every part name and finish, and carries the skeleton with an animation per clip. The USDZ package is opened with Python's own zip and picture readers: stored, every file at a multiple of 64 bytes, and under every corner of every triangle the color of its point.
 assembly: PASS
     Stamp on box: relief, paint and mask effects [391, 299, 391]
 capacity: PASS

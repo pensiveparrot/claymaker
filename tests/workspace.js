@@ -24,6 +24,9 @@
     check($('exportSize').textContent.includes('32,768'),'shows what will be written');
     const real=download;let saved;try{download=(name,data)=>saved={name,data};$('exportGLB').click()}finally{download=real}
     check(saved.name.endsWith('.glb')&&!$('exportDialog').open,'exporting closes the menu');check(document.activeElement===$('exportMenu'),'focus returns to the button');
+    // The package for phones leaves the same way: a zip with the scene first and the paint as a picture.
+    $('exportMenu').click();try{download=(name,data)=>saved={name,data};$('exportUSDZ').click()}finally{download=real}
+    check(saved.name.endsWith('.usdz')&&saved.data[0]===80&&saved.data[1]===75&&Object.keys(usdPackage(saved.data).files).map(name=>name.split('.').pop()).join()==='usda,png'&&!$('exportDialog').open,'USDZ leaves as a package of a scene and a picture: '+saved.name);
     // New: shapes first, one featured example, older studies folded away.
     $('newMesh').click();const builder=$('builder');check($('shapes').getBoundingClientRect().top<$('figurineExample').getBoundingClientRect().top,'shapes come first');
     check(!$('olderStudies').open&&!seen($('atelierExample'))&&$('olderStudies').contains($('kingfisherExample')),'older studies are folded');
