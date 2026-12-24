@@ -463,6 +463,10 @@ function usdText(bytes){
     const text=new TextDecoder().decode(bytes.subarray(from,at)).replace(/\\x([0-9a-fA-F]{2})|\\(.)/g,(_,hex,c)=>hex?String.fromCharCode(parseInt(hex,16)):c==='n'?'\n':c==='t'?'\t':c);
     at+=triple?3:1;return text;
   }
+  // What ends the quick walk through a list: its closing bracket, or a sign that could hide one.
+  // Those are quotes, a note, a list or dictionary inside, a file name and a path.
+  const STOPS=new Uint8Array(256);
+  for(const sign of [93,34,39,35,91,123,64,60])STOPS[sign]=1;
   // Jump over one value of any kind: brackets may nest and may hold text.
   function skipValue(){
     blank(true);
@@ -474,6 +478,13 @@ function usdText(bytes){
       let depth=0;
       for(;at<end;at++){
         const c=bytes[at];
+        if(c===91){
+          // A list of plain numbers ends at the next ]. Points, normals and corners are most of a file,
+          // so they are walked with one question per byte. Anything else falls back to the careful way.
+          let to=at+1;
+          while(to<end&&!STOPS[bytes[to]])to++;
+          if(bytes[to]===93){at=to;if(!depth){at++;return}continue}
+        }
         if(c===34||c===39){quoted();at--;continue}
         if(c===35){while(at<end&&bytes[at]!==10)at++;continue}
         if(c===64){at++;while(at<end&&bytes[at]!==64)at++;continue}
