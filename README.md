@@ -618,7 +618,7 @@ Every so often:
 
 The hunt also corrected the page itself, twice. An export holds the level on screen, not the finest one. And a project file keeps each point at its place in the scene the model came from, so a number too small to show beside that place, such as 0.00000000000000001, reopens as zero.
 
-**What it did not find.** Twenty-one hunts with other dice ran 44,100 actions in the seven places, heavy models and playback included: fifteen before the second fix, six after it. They reached 366 controls, compared the graphics card's copy with the model more than 25,000 times and made 63,330 checks. Nothing else failed.
+**What it did not find.** Twenty-seven hunts with other dice ran 63,900 actions, heavy models and playback included: fifteen before the second fix and twelve after it. Six of those went on to four more places: Preferences, a pinned shape and its mix, the model sheet and the list of parts. Together they reached more than 360 controls, compared the graphics card's copy with the model more than 35,000 times and made 91,978 checks. Nothing else failed.
 
 ## Limits
 

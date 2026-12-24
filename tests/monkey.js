@@ -22,6 +22,11 @@
   // The clock is the dice's too: playback, every stroke and every timer of the
   // app read this one. A notice goes away when the dice's time is up, not the computer's.
   const frames=[],timers=[],later=window.setTimeout.bind(window);let ticket=0,clock=1000,wide=0,tall=0;
+  // The page gives way to the browser by a message to itself. That takes none of
+  // the browser's time, real or pretended, however often it is done.
+  const line=new MessageChannel,turns=[];
+  line.port1.onmessage=()=>turns.shift()();
+  const turn=()=>new Promise(done=>{turns.push(done);line.port2.postMessage(0)});
   window.requestAnimationFrame=work=>{frames.push([++ticket,work]);return ticket};
   window.cancelAnimationFrame=id=>{const at=frames.findIndex(frame=>frame[0]===id);if(at>=0)frames.splice(at,1)};
   window.setTimeout=(work,delay=0)=>{timers.push({id:++ticket,due:clock+delay,work});return ticket};
@@ -37,7 +42,7 @@
       if(!due.length)break;
       for(const timer of due){const at=timers.indexOf(timer);if(at>=0){timers.splice(at,1);timer.work()}}
     }
-    await new Promise(done=>later(done,0));
+    await turn();
     // A dialog that closed and a section that opened or shut say so a moment
     // later, in the browser's own time. The next action waits for that word,
     // so that every run hears it at the same point.
@@ -45,7 +50,7 @@
       if(el.open!==watch.open&&(el.tagName==='DETAILS'||!el.open))watch.owed=watch.mark+1;
       watch.open=el.open;
     }
-    for(let wait=0;wait<400&&[...told.values()].some(watch=>watch.heard<watch.owed);wait++)await new Promise(done=>later(done,1));
+    for(let wait=0;wait<4000&&[...told.values()].some(watch=>watch.heard<watch.owed);wait++)await (wait%200===199?new Promise(done=>later(done,1)):turn());
     for(const watch of told.values())watch.mark=watch.heard;
   };
   const told=new Map;
@@ -344,6 +349,7 @@
     checks++;
   };
   // One press a person makes on purpose. It must be there to press.
+  const inReach=id=>reach('#'+id).length>0;
   const tap=id=>{const [el]=reach('#'+id);check(el,id+' is in reach');used.add('#'+id);el.click()};
   const rail=name=>{const el=reach('#brushes button').find(b=>b.textContent===name);check(el,name+' is on the rail');el.click()};
   const example=id=>{tap('newMesh');if(!$('olderStudies').open)$('olderStudies').querySelector('summary').click();tap(id)};
@@ -362,17 +368,25 @@
     // Focus mode puts the header away. Its own button brings it back.
     if($('focusMode').getAttribute('aria-pressed')==='true')tap('focusMode');
   };
-  // Where the dice play, how to get there, and whether to return after leaving.
+  // Where the dice play, how to get there, and whether to return after leaving:
+  // only when the way back is in reach, as it is not while Focus hides the panels.
   // After two of them every format is asked for its file: once without joints, once with.
   const places=[
     ['a ball of clay',()=>{},()=>false,true],
     ['a rigged figure',()=>example('figureExample'),()=>false],
-    ['Animate',()=>tap('animate'),()=>quiet()&&!!mesh.levels[0].rig,true],
+    ['Animate',()=>tap('animate'),()=>quiet()&&!!mesh.levels[0].rig&&inReach('animate'),true],
     ['the parts of a figure',()=>{example('kingfisherExample');rail('Mask');tap('islandShape')},()=>false],
-    ['Transform',()=>tap('transform'),()=>quiet()],
+    ['Transform',()=>tap('transform'),()=>quiet()&&inReach('transform')],
     ['a stroke kept as a layer',()=>{rail('Standard');tap('frame');tap('historyMode');tap('recordStroke');stroke()},()=>false],
     ['files dropped on the page',()=>acts.drop(),()=>quiet()],
   ];
+  // A hunt goes on to four more: what it changes in Preferences stays for the places after it.
+  if(plan.wild)places.push(
+    ['Preferences',()=>tap('preferences'),()=>quiet()&&inReach('preferences')],
+    ['a pinned shape and its mix',()=>{tap('historyMode');if(reach('#pinMesh').length)tap('pinMesh');reach('#pins .mixPin')[0]?.click()},()=>quiet()&&inReach('historyMode')],
+    ['the model sheet',()=>{tap('studioMode');tap('openSheet')},()=>quiet()&&inReach('studioMode')],
+    ['the list of parts',()=>{example('kingfisherExample');rail('Mask');tap('islandShape');if(!$('partBrowser').open)$('partBrowser').querySelector('summary').click()},()=>false],
+  );
   let place='';
   try{
     verify();

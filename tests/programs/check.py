@@ -492,21 +492,22 @@ def with_usd():
             # The library itself moves the points: blend shapes first, then the joints.
             # What it works out is kept beside the file, not in it.
             stage.SetEditTarget(stage.GetSessionLayer())
-            root = UsdSkel.Root(stage.GetDefaultPrim())
-            if not root:
-                raise RuntimeError('the scene has no skeleton root')
-            worst = dict(ok=True, triangles=0, error=0)
+            prims = list(stage.Traverse())
+            bones = sum(len(UsdSkel.Skeleton(p).GetJointsAttr().Get()) for p in prims if p.IsA(UsdSkel.Skeleton))
+            worst = dict(ok=True, triangles=0, error=0, bones=bones, clips=sum(p.IsA(UsdSkel.Animation) for p in prims), keys=sum(p.IsA(UsdSkel.BlendShape) for p in prims), frames=len(FRAMES))
             for frame in FRAMES:
-                # One frame at a time: a later run of the library takes back what an earlier one wrote.
+                # One frame at a time, each from a clean slate: once the library has moved the
+                # points it turns the skeleton root into a plain group, so that nothing moves them twice.
+                stage.GetSessionLayer().Clear()
+                root = UsdSkel.Root(stage.GetDefaultPrim())
+                if not root:
+                    raise RuntimeError('the scene has no skeleton root')
                 if not UsdSkel.BakeSkinning(root, Gf.Interval(frame, frame)):
                     raise RuntimeError(f'the library could not move the points at frame {frame}')
                 now = match(ours(subject, f'frame-{frame}.obj')[0], read(stage, Usd.TimeCode(frame))[0])
                 worst.update(triangles=now.get('triangles', 0), error=max(worst['error'], now.get('error', 0)), relative=max(worst.get('relative', 0), now.get('relative', 0)))
                 if not now['ok']:
                     worst.update(ok=False, why=f"frame {frame}: {now.get('why', '')}")
-            prims = list(stage.Traverse())
-            bones = sum(len(UsdSkel.Skeleton(p).GetJointsAttr().Get()) for p in prims if p.IsA(UsdSkel.Skeleton))
-            worst.update(bones=bones, clips=sum(p.IsA(UsdSkel.Animation) for p in prims), keys=sum(p.IsA(UsdSkel.BlendShape) for p in prims), frames=len(FRAMES))
             if bones != len(facts['joints']) or worst['clips'] != 1 + len(facts['clips']):
                 worst.update(ok=False, why=f"{bones} joints and {worst['clips']} animations instead of {len(facts['joints'])} and {1 + len(facts['clips'])}")
             return worst
