@@ -13,6 +13,11 @@
     // Every brush is on screen without scrolling.
     const rail=$('brushes');check([...rail.children].every(b=>seen(b)&&inside(b))&&rail.scrollHeight<=rail.clientHeight+1&&rail.scrollWidth<=rail.clientWidth+1,'all brushes fit');
     check([...rail.children].every(b=>b.getBoundingClientRect().width>=40&&b.getBoundingClientRect().height>=40),'and stay easy to hit');
+    // A preview owns the model. What lies hidden beneath it does nothing, whoever presses it.
+    {const before=mesh,steps=past.length;$('pinMesh').click();$('newMesh').click();const shown=mesh,levels=shown.levels.length,level=shown.level;
+      for(const id of ['divide','lower','higher','invertMask','fillPaint'])$(id).click();$('pins').querySelector('button').click();
+      check(preview&&mesh===shown&&mesh.levels.length===levels&&mesh.level===level&&past.length===steps&&!mesh.weights.some(Boolean)&&!mesh.paint.some(Boolean),'hidden controls leave a preview alone');
+      $('cancelMesh').click();check(!preview&&mesh===before&&past.length===steps,'and Cancel returns the model as it was');$('pins').querySelector('button[aria-label^=Unpin],button[title^=Unpin]').click()}
     // One Export menu lists every format the table knows.
     $('exportMenu').click();check($('exportDialog').open&&document.activeElement.closest('#exportDialog'),'export opens with focus inside');
     for(const f of Object.values(MODEL_FORMATS)){const b=$(f.button);check(f.whole||b.closest('#exportDialog')&&seen(b)===!f.needs&&b.textContent.length>12,f.title+' has a described button')}

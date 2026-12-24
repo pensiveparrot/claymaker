@@ -576,7 +576,7 @@ Everything here was built test first. Python 3 and Edge or Chrome are enough for
 
 | Command | What it proves | Time |
 |---|---|---|
-| `python tests/browser.py` | 21 pages of checks: mesh kernel, formats, rig, auto-rig, recipes, FBX, brushes, lenses, workspace, plugins, the figurine | 2 min |
+| `python tests/browser.py` | 22 pages of checks: mesh kernel, formats, rig, auto-rig, recipes, FBX, brushes, lenses, workspace, plugins, [random use](#random-use), the figurine | 2 min |
 | `python tests/access.py` | Accessibility audit of 39 screens: the app and the guide | 40 s |
 | `python tests/mcp.py` | 17 scenarios through the MCP server, 157 refused requests, every example of the tool guide | 1 min |
 | `python tests/interop.py` | Assimp, Three.js and Babylon.js read ClayMaker's files, and write them back | 2 min |
@@ -589,6 +589,33 @@ Everything here was built test first. Python 3 and Edge or Chrome are enough for
 | The [workflow](.github/workflows/interop.yml) on GitHub | Ten real programs, on every push | 10 min |
 
 Recorded results of the last runs are in [`tests/`](tests): `browser-results.txt`, `mcp-results.txt`, `interop-results.txt`, `models-results.txt`, `live-results.txt`, `scaling-results.txt` and `dense-results.txt`.
+
+### Random use
+
+Checks written by hand test what their writer thought of. So one page, [`tests/monkey.js`](tests/monkey.js), lets dice use the app. They drag on whatever lies under the pointer, with a mouse, a pen and one to three fingers. They press any button in reach, move sliders, choose from menus, type into fields, press keys and drop files on the page. Only what a person could do counts: a control that is hidden, switched off or behind a dialog is out of reach.
+
+The dice play 630 actions in seven places: a ball of clay, a rigged figure, Animate, the parts of a figure, Transform, a stroke kept as a layer, and files dropped on the page. The same dice give the same run on any computer, so a failure can be repeated.
+
+After every action:
+
+- **The model is sound.** Every point and normal is a number, every corner of a triangle is a real point, the mask stays between 0 and 1, and the levels agree with each other.
+- **The controls tell the truth.** Undo and Redo are lit exactly when there is a step to take. The level, the brush and the point count on screen are the ones in use. Every control in reach has a name a screen reader can say.
+- **The copy a stroke starts from is current.** A stale one would make the next Undo return the wrong surface.
+- **One new step in the history can be taken back.** Undo returns the model exactly as it was before the action, Redo exactly what the action made.
+- **Nothing fails in silence, or in machine words.** No error, no broken promise, and what the app refuses, it refuses in plain words.
+
+Every so often:
+
+- **The picture is the model.** The points, normals, mask and paint held by the graphics card are read back and compared with the model, number by number.
+- **What is kept up to date in pieces equals what is made anew.** The normals in use equal normals computed from nothing. The tree that answers every pick gives the same answer to 24 picks as a tree planted anew.
+- **The work can be saved.** The project is written, reopened and written again: the same points, mask, paint and levels, and the same file byte for byte.
+- **The work can leave.** Every format writes a file and reads it back with the same triangles. A file the app wrote, dropped back on the page, opens.
+
+**What it found.** An early hunt pressed Subdivide while the New mesh panel showed its preview. The button is hidden then, yet its handler still ran, and Undo afterwards returned a broken model. A person cannot press a hidden button, but a plugin can. The level, mask, paint and pin handlers now do nothing during a preview or a stroke, as the other handlers already did.
+
+The hunt also corrected the page itself, twice. An export holds the level on screen, not the finest one. And a project file keeps each point at its place in the scene the model came from, so a number too small to show beside that place, such as 0.00000000000000001, reopens as zero.
+
+**What it did not find.** After the fix, fifteen hunts with other dice ran 31,500 actions in the seven places, heavy models and playback included. They reached 366 controls, compared the graphics card's copy with the model more than 17,000 times and made 45,052 checks. Nothing failed.
 
 ## Limits
 

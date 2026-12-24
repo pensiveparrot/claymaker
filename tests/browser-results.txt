@@ -5,18 +5,18 @@ tests/rig.html 900,700 PASS
 tests/tree.html 900,700 PASS
 735 checks / average pick visits 33k triangles: 40 boxes + 19 triangles, 131k triangles: 50 boxes + 20 triangles, 524k triangles: 61 boxes + 20 triangles
 tests/formats.html 900,700 PASS
-4195 checks / USD 131,072 triangles: 10.7 MB written in 196 ms, read in 312 ms / STL weld 131,072 triangles in 122 ms / 73.1 bytes per point in a plain project
+4195 checks / USD 131,072 triangles: 10.7 MB written in 172 ms, read in 264 ms / STL weld 131,072 triangles in 84 ms / 73.1 bytes per point in a plain project
 tests/remesh.html 900,700 PASS
-89 checks / fuse two spheres at 96 cells 993 ms / remesh 64 cells: 38,712 triangles in 474 ms, 128 cells: 154,688 triangles in 1583 ms, 256 cells: 617,436 triangles in 5941 ms / reduce 131,072 to 8,000 triangles in 558 ms
+89 checks / fuse two spheres at 96 cells 882 ms / remesh 64 cells: 38,712 triangles in 454 ms, 128 cells: 154,688 triangles in 1512 ms, 256 cells: 617,436 triangles in 6345 ms / reduce 131,072 to 8,000 triangles in 642 ms
 tests/autorig.html 900,700 PASS
-312 checks / joints within 1.3% of the height on average, worst 5.2% (short legs, Chest) / 1.46M points skinned to 16 joints in 4857 ms, 16,197 runs
+312 checks / joints within 1.3% of the height on average, worst 5.2% (short legs, Chest) / 1.46M points skinned to 16 joints in 5490 ms, 16,197 runs
 tests/recipe.html 900,700 PASS
 214 checks
 tests/fbx.html 900,700 PASS
-Ink figurine: 47 joints, 2 clips, 10 poses x 2019 points within 3.6e-8 of the size, 27.1 MB in 1076 ms
-Three-axis turn: 26 joints, 1 clips, 5 poses x 2043 points within 2.7e-8 of the size, 6.6 MB in 330 ms
-Glance, small and far away: 21 joints, 1 clips, 5 poses x 2077 points within 2.9e-8 of the size, 5.0 MB in 193 ms
-Held and linear keys: 2 joints, 2 clips, 10 poses x 2305 points within 2.7e-8 of the size, 1.0 MB in 44 ms
+Ink figurine: 47 joints, 2 clips, 10 poses x 2019 points within 3.6e-8 of the size, 27.1 MB in 1294 ms
+Three-axis turn: 26 joints, 1 clips, 5 poses x 2043 points within 2.7e-8 of the size, 6.6 MB in 406 ms
+Glance, small and far away: 21 joints, 1 clips, 5 poses x 2077 points within 2.9e-8 of the size, 5.0 MB in 282 ms
+Held and linear keys: 2 joints, 2 clips, 10 poses x 2305 points within 2.7e-8 of the size, 1.0 MB in 21 ms
 27330 checks
 index.html?test#studio 1280,820 PASS
 99 checks / playback on the graphics card differs from the exact pose in 0.92% of the figure
@@ -24,13 +24,15 @@ index.html?test#dense 1280,820 PASS
 88 checks
 index.html?test#brushes 1280,820 PASS
 27 checks / Pull tip 137 of 130 px / Move volume change 0.48%, elastic 0.09% / Smooth keeps 23%, 20%, 22% of the roughness at 16k, 65k, 262k points
-index.html?test#workspace 1280,820 PASS (second try, alone)
-84 checks
+index.html?test#workspace 1280,820 PASS
+86 checks
 index.html?test#rigging 1280,820 PASS
 32 checks
 index.html?test#plugins 1280,820 PASS
 index.html?test#lens 1280,820 PASS
 95 checks
+index.html?test#monkey 1280,820 PASS
+630 actions on 112 controls in 7 places, 20 times compared with the graphics card, 0 files handed out / 1004 checks
 index.html?test#figure 1280,820 PASS
 1858 checks / 33222 vertices / 65284 triangles / 290 parts / 17 joints / max normal delta 0.00028396 / Atelier sleeve to shaft axis min 9.9422 / knee gap 3.3159 / pendant gap 2.5104 / boot drift 0.000000
 index.html?test#figure 660,760 PASS

@@ -661,7 +661,7 @@
 if(location.search==='?live')document.body.append(Object.assign(document.createElement('script'),{src:'live.js'}));
 if(location.search==='?test') {
   const script=document.createElement('script');
-  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#ridges':'tests/ridges.js','#studio':'tests/studio.js','#dense':'tests/dense.js','#brushes':'tests/brushes.js','#workspace':'tests/workspace.js','#rigging':'tests/rigging.js','#plugins':'tests/plugins.js','#lens':'tests/lens.js'})[location.hash]||'test.js';
+  script.src=({'#figure':'tests/figure.js','#rigbench':'tests/rig-benchmark.js','#ridges':'tests/ridges.js','#studio':'tests/studio.js','#dense':'tests/dense.js','#brushes':'tests/brushes.js','#workspace':'tests/workspace.js','#rigging':'tests/rigging.js','#plugins':'tests/plugins.js','#lens':'tests/lens.js','#monkey':'tests/monkey.js'})[location.hash]||'test.js';
   document.body.append(script);
 }
 </script>

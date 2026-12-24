@@ -415,6 +415,7 @@ function renderPins(){
     const row=document.createElement('div'),load=document.createElement('button'),remove=document.createElement('button');
     load.textContent=name;load.title='Restore '+name;
     load.onclick=()=>{
+      if(drag||preview)return;
       const sameModel=mesh.levels[0]===data.levels[0];
       checkpoint('Restore · '+name);install(snapshot(data));
       if(!sameModel) frame();
@@ -687,17 +688,20 @@ Array.from($('symAxes').children).forEach((button,k)=>{
 });
 for(const action of ['clear','invert','grow','shrink','blur','sharp']){
   $(action+'Mask').onclick=()=>{
+    if(drag||preview)return;
     if(action!=='invert'&&!(solo?solo.all.some(v=>mesh.weights[v]):mesh.weights.some(Boolean)))return;
     checkpoint($(action+'Mask').textContent+' mask');filterMask(mesh,action,solo?.all);controls();dirty|=MASK;draw();
   };
 }
 function changeLevel(step){
+  if(drag||preview)return;
   install(atLevel(mesh,mesh.level+step));
   window.recovery?.changed();
 }
 $('lower').onclick=()=>changeLevel(-1);
 $('higher').onclick=()=>changeLevel(1);
 $('divide').onclick=()=>{
+  if(drag||preview)return;
   let next;
   try{next=subdivide(mesh);if($('roundSplit').checked)smoothSplit(next)}catch(error){notify(error.message,true);return}
   checkpoint('Subdivide · Level '+(next.level+1));install(next);
@@ -825,6 +829,7 @@ $('pigments').onkeydown=e=>{
 $('pigment').oninput=e=>choosePigment(e.target.value);
 choosePigment($('pigment').value);
 function fillPaint(erase){
+  if(drag||preview)return;
   if(solo&&mesh.levels[0].locks?.[solo.id]){notify('This part is locked. Unlock it in Island.',true);return}
   const ids=solo?.all??unlockedVertices(mesh,true),before=snapshot(mesh);
   paintDab(mesh,pigment,erase?-1:1,null,1,undefined,1,null,ids?()=>ids:null);
