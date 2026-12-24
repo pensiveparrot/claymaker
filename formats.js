@@ -21,7 +21,9 @@ function textReader(data,{comment=0,note=null}={}){
   function blank(){
     for(;;){
       const c=bytes[at];
-      if(c===32||c===9||c===11||c===12)at++;
+      // Every control character but a line break is a blank. A stray one inside a
+      // record must not hold up a reader that waits for the end of the line.
+      if(c<=32&&c!==10&&c!==13)at++;
       // A backslash before the line break continues an OBJ record.
       else if(c===92&&(bytes[at+1]===10||bytes[at+1]===13)){at+=bytes[at+1]===13&&bytes[at+2]===10?3:2;line++}
       else return;
@@ -159,7 +161,9 @@ function toBase64(view){
   return parts.join('');
 }
 function fromBase64(text,Type){
-  const raw=atob(text),bytes=new Uint8Array(raw.length);
+  let raw;
+  try{raw=atob(text)}catch{throw Error('This project file is damaged: its packed numbers cannot be read.')}
+  const bytes=new Uint8Array(raw.length);
   for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
   if(bytes.length%Type.BYTES_PER_ELEMENT)throw Error('Invalid packed data');
   return new Type(bytes.buffer);
@@ -704,7 +708,9 @@ const encode=model=>asText(writeProject(model));
 function decode(data){
   const bytes=asBytes(data);
   let start=0;while(bytes[start]<=32)start++;
-  if(bytes[start]===123)return readProject(JSON.parse(asText(bytes.subarray(start)))); // Legacy .clay
+  // A file that is cut short or damaged is said to be so, not left to the JSON parser's words.
+  const notesOf=text=>{try{return JSON.parse(text)}catch{throw Error('This project file is cut short or damaged: its notes cannot be read.')}};
+  if(bytes[start]===123)return readProject(notesOf(asText(bytes.subarray(start)))); // Legacy .clay
   const file=textReader(bytes),points=growing(Float64Array,3072),faces=growing(Uint32Array,3072),notes=growing(Uint8Array,4096);
   if(!file.next()||!file.take('#')||!file.take('Claymaker')||![3,4].includes(file.number()))throw Error('Not a ClayMaker project');
   while(file.next()){
@@ -720,7 +726,7 @@ function decode(data){
     else throw Error('Unexpected OBJ record');
     if(!file.ended())throw Error('Invalid OBJ record');
   }
-  const meta=JSON.parse(asText(notes.done())),shown=faces.done();
+  const meta=notesOf(asText(notes.done())),shown=faces.done();
   if(meta.version===3){
     const count=points.length/3;
     meta.faces=meta.faces===undefined?shown:fromBase64(meta.faces,Uint32Array);

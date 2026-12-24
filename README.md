@@ -303,6 +303,15 @@ Every one of these passed ClayMaker's own tests. Only another program showed the
 - **Five solids in one STL** (an OpenFOAM sample) were refused. They now open as one mesh.
 - **Extra rotations in FBX files from Maya** were applied where the file marks them as limits only.
 
+### Damaged files
+
+A file can arrive cut short, or with bytes changed on the way. [`tests/formats.html`](tests/formats.html) feeds every reader about 320 such files of its format, some 2,500 in all, made from a fixed seed so every run is the same. Each one must open as a sound model or be refused in words, within two seconds.
+
+That found two more bugs:
+
+- **A stray control character in an OBJ face** sent the reader round in a circle for 17 seconds, until memory ran out.
+- **A project file that was cut short** answered "Unexpected end of JSON input". It now says that the file is cut short or damaged.
+
 ### What is not proven
 
 - **ZBrush, Maya, 3ds Max, Cinema 4D, Unity and Unreal were not run.** They cost money or have no command line a public test can use. What is proven: files they wrote open here (see the table above), and the FBX and glTF files ClayMaker writes are read by Blender, Godot, Assimp and Three.js.

@@ -1058,6 +1058,9 @@ if __name__ == '__main__':
     print('\n'.join(lines))
     for g, r in zip(groups, results):
         print(f'{g.__name__}: {r[2][0]:.0f} s, closing {r[2][1]:.1f} s, slowest call {r[2][2]:.1f} s {r[2][3]}', file=sys.stderr)
-    if '--save' in args and not only:
+    # The record is proof of a run that passed. A run that failed is shown, not kept.
+    if '--save' in args and not only and ok:
         (ROOT/'tests'/'mcp-results.txt').write_text('\n'.join(lines) + '\n', encoding='utf8', newline='\n')
+    elif '--save' in args and not only:
+        print('Not recorded: the run failed.', file=sys.stderr)
     sys.exit(not ok)
