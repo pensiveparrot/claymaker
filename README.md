@@ -1,17 +1,17 @@
-**255 of 255 checks pass.** 143,233,833 triangle corners compared, largest difference 2.9e-06 of the model size.
+**261 of 261 checks pass.** 147,188,985 triangle corners compared, largest difference 2.9e-06 of the model size.
 
-| Opened in | GLB | Animated GLB | FBX | USD | USD in motion | OBJ | OBJ + color | PLY | STL | OFF |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Khronos glTF Validator 2.0.0-dev.3.10 | ✅ | ✅ |  |  |  |  |  |  |  |  |
-| Blender 5.3.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
-| OpenUSD 26.11 |  |  |  | ✅ | ✅ |  |  |  |  |  |
-| Godot 4.8.stable | ✅ | ✅ | ✅ |  |  |  |  |  |  |  |
-| Assimp 1.2.0 | ✅ |  | ✅ |  |  | ✅ |  | ✅ | ✅ | ✅ |
-| MeshLab 2025.7.post1 | ✅ |  |  |  |  | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Open3D 0.20.0 | ✅ |  |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
-| ParaView (VTK) 9.7.3 | ✅ |  |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
-| trimesh 5.2.6 | ✅ |  |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
-| Manifold (3D printing) 4.0.0 |  |  |  |  |  |  |  |  | ✅ |  |
+| Opened in | GLB | Animated GLB | FBX | USD | USD in motion | USDZ, paint as a picture | OBJ | OBJ + color | PLY | STL | OFF |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Khronos glTF Validator 2.0.0-dev.3.10 | ✅ | ✅ |  |  |  |  |  |  |  |  |  |
+| Blender 5.3.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
+| OpenUSD 26.11 |  |  |  | ✅ | ✅ | ✅ |  |  |  |  |  |
+| Godot 4.8.stable | ✅ | ✅ | ✅ |  |  |  |  |  |  |  |  |
+| Assimp 1.2.0 | ✅ |  | ✅ |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
+| MeshLab 2025.7.post1 | ✅ |  |  |  |  |  | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Open3D 0.20.0 | ✅ |  |  |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
+| ParaView (VTK) 9.7.3 | ✅ |  |  |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
+| trimesh 5.2.6 | ✅ |  |  |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
+| Manifold (3D printing) 4.0.0 |  |  |  |  |  |  |  |  |  | ✅ |  |
 
 | Written by, opened in ClayMaker | GLB | FBX | USD text | USD binary | USD package | OBJ | PLY | STL | OFF |
 |---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
@@ -91,6 +91,15 @@ OpenUSD moves the points of ClayMaker's USD scenes itself, blend shapes first an
 - fox: 26 joints, 3 animations, 9 blend shapes, 3 frames compared, largest difference 2.6e-07
 - figurine: 47 joints, 2 animations, 17 blend shapes, 3 frames compared, largest difference 2.8e-07
 - snow: 4 joints, 1 animations, 0 blend shapes, 3 frames compared, largest difference 2.3e-07
+
+The USDZ package carries the paint as a picture. Each program follows the mesh's material to that picture, reads it where each corner points, and finds the color ClayMaker painted there:
+
+- Blender, fox: 727,500 corners read from a picture of 1024 by 1024 dots, largest difference 0.0 of 255
+- Blender, figurine: 1,024,080 corners read from a picture of 2048 by 1024 dots, largest difference 0.0 of 255
+- OpenUSD, fox: 727,500 corners read from a picture of 1024 by 1024 dots, largest difference 0.0 of 255, package of 43.7 MB
+- OpenUSD, figurine: 1,024,080 corners read from a picture of 2048 by 1024 dots, largest difference 0.0 of 255, package of 63.0 MB
+- OpenUSD, snow: 225,996 corners read from a picture of 1024 by 512 dots, largest difference 0.0 of 255, package of 13.7 MB
+- Blender, snow: 225,996 corners read from a picture of 1024 by 512 dots, largest difference 0.0 of 255
 
 Also seen in this run:
 

@@ -1,6 +1,6 @@
-2026-12-24 08:27:04.285 (   1.116s) [    7F7B44BFCBC0]vtkGLTFDocumentLoaderIn:1409  WARN| vtkGLTFDocumentLoader (0x55cf1acde400): glTF extension KHR_materials_clearcoat is used in this model, but not supported by this loader. The extension will be ignored.
-2026-12-24 08:27:07.170 (   4.001s) [    7F7B44BFCBC0]vtkGLTFDocumentLoaderIn:1409  WARN| vtkGLTFDocumentLoader (0x55cf1e579550): glTF extension KHR_materials_clearcoat is used in this model, but not supported by this loader. The extension will be ignored.
-2026-12-24 08:27:07.601 (   4.432s) [    7F7B44BFCBC0]vtkGLTFDocumentLoaderIn:1409  WARN| vtkGLTFDocumentLoader (0x55cf1ee7f3f0): glTF extension KHR_materials_clearcoat is used in this model, but not supported by this loader. The extension will be ignored.
+2026-12-24 09:15:41.942 (   1.617s) [    7FAE14054BC0]vtkGLTFDocumentLoaderIn:1409  WARN| vtkGLTFDocumentLoader (0x563b8c852870): glTF extension KHR_materials_clearcoat is used in this model, but not supported by this loader. The extension will be ignored.
+2026-12-24 09:15:46.645 (   6.320s) [    7FAE14054BC0]vtkGLTFDocumentLoaderIn:1409  WARN| vtkGLTFDocumentLoader (0x563b900d90e0): glTF extension KHR_materials_clearcoat is used in this model, but not supported by this loader. The extension will be ignored.
+2026-12-24 09:15:47.257 (   6.932s) [    7FAE14054BC0]vtkGLTFDocumentLoaderIn:1409  WARN| vtkGLTFDocumentLoader (0x563b90a80ae0): glTF extension KHR_materials_clearcoat is used in this model, but not supported by this loader. The extension will be ignored.
 ok   ParaView (VTK) fox model.obj  242,500 triangles, error 0
 ok   ParaView (VTK) fox model.ply  242,500 triangles, error 6.2e-08
 ok   ParaView (VTK) fox model.stl  242,500 triangles, error 6.2e-08
