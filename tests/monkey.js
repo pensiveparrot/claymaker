@@ -266,6 +266,8 @@
     if(!Number.isFinite(total(n)))return 'the normal at point '+Math.floor(n.findIndex(v=>!Number.isFinite(v))/3)+' is not a number';
     const [low,high]=span(weights);
     if(!(low>=0&&high<=1))return `the mask runs from ${low} to ${high}`;
+    // A rig that every tool and every file can still take.
+    if(levels[0].rig)try{validateRig(levels[0].rig,weights.length)}catch{return 'the rig no longer holds together'}
     // The copy a stroke starts from: where it is marked current it must be current.
     if(!drag)for(const [name,live] of [['points',positions],['mask',weights],['paint',paint],['normals',n]]){
       const rest=rests.get(live);
@@ -380,12 +382,13 @@
     ['a stroke kept as a layer',()=>{rail('Standard');tap('frame');tap('historyMode');tap('recordStroke');stroke()},()=>false],
     ['files dropped on the page',()=>acts.drop(),()=>quiet()],
   ];
-  // A hunt goes on to four more: what it changes in Preferences stays for the places after it.
+  // A hunt goes on to five more: what it changes in Preferences stays for the places after it.
   if(plan.wild)places.push(
     ['Preferences',()=>tap('preferences'),()=>quiet()&&inReach('preferences')],
     ['a pinned shape and its mix',()=>{tap('historyMode');if(reach('#pinMesh').length)tap('pinMesh');reach('#pins .mixPin')[0]?.click()},()=>quiet()&&inReach('historyMode')],
     ['the model sheet',()=>{tap('studioMode');tap('openSheet')},()=>quiet()&&inReach('studioMode')],
     ['the list of parts',()=>{example('kingfisherExample');rail('Mask');tap('islandShape');if(!$('partBrowser').open)$('partBrowser').querySelector('summary').click()},()=>false],
+    ['Animate with every section open',()=>{if(!mesh.levels[0].layers)example('expressionExample');tap('animate');for(const section of reach('#motion details:not([open]) > summary'))section.click()},()=>quiet()&&!!mesh.levels[0].rig&&inReach('animate')],
   );
   let place='';
   try{

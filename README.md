@@ -8,7 +8,7 @@
 
 - **Dense:** 4.2 million points, 8.4 million triangles. A brush dab costs the same 1 to 2 ms on 65 thousand points and on 4 million. [Measured](#speed-and-how-the-cost-grows).
 - **Complete:** 14 brushes, masks, parts, paint, sculpt layers, remesh, reduce, skeleton fitting, skinning, clips, three looks.
-- **Open:** FBX, glTF, USD, OBJ, PLY, STL and OFF, in and out. [249 of 249 checks pass in ten other programs](#proof-that-the-files-open-elsewhere), in public, on every push.
+- **Open:** FBX, glTF, USD, OBJ, PLY, STL and OFF, in and out. [255 of 255 checks pass in ten other programs](#proof-that-the-files-open-elsewhere), in public, on every push.
 - **For every hand:** mouse, pen, touch, keyboard alone, gamepad. An accessibility audit of 39 screens finds 0 problems.
 - **For AI models too:** [eight MCP tools](#build-with-an-ai-model) model, rig, animate and export characters.
 - **Small:** 29 plain script files, 0.8 MB together, no dependencies, no build step.
@@ -156,24 +156,24 @@ Three layers of proof, from strongest to broadest. Each one compares **every cor
 
 A [GitHub workflow](.github/workflows/interop.yml) installs the real programs, opens ClayMaker's files in each, and sends their own exports back into ClayMaker. Results, logs and pictures are committed to the branch [`interop-proof`](https://github.com/pensiveparrot/claymaker/tree/interop-proof), where anyone can read them. Nobody can edit a result by hand without it showing in the history.
 
-**The last run: 249 of 249 checks pass.** 139,278,681 triangle corners compared, largest difference 2.9e-06 of the model size.
+**The last run: 255 of 255 checks pass.** 143,233,833 triangle corners compared, largest difference 2.9e-06 of the model size.
 
-| Opened in | GLB | Animated GLB | FBX | USD | OBJ | OBJ + color | PLY | STL | OFF |
-|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
-| Khronos glTF Validator 2.0.0-dev.3.10 | ✅ | ✅ |  |  |  |  |  |  |  |
-| Blender 5.3.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
-| OpenUSD 26.11 (Pixar's own library) |  |  |  | ✅ |  |  |  |  |  |
-| Godot 4.8 | ✅ | ✅ | ✅ |  |  |  |  |  |  |
-| Assimp 1.2.0 | ✅ |  | ✅ |  | ✅ |  | ✅ | ✅ | ✅ |
-| MeshLab 2025.7 | ✅ |  |  |  | ✅ | ✅ | ✅ | ✅ | ✅ |
-| Open3D 0.20.0 | ✅ |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
-| ParaView (VTK) 9.7.3 | ✅ |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
-| trimesh 5.2.6 | ✅ |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
-| Manifold 4.0.0 (3D printing) |  |  |  |  |  |  |  | ✅ |  |
+| Opened in | GLB | Animated GLB | FBX | USD | USD in motion | OBJ | OBJ + color | PLY | STL | OFF |
+|---|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|:-:|
+| Khronos glTF Validator 2.0.0-dev.3.10 | ✅ | ✅ |  |  |  |  |  |  |  |  |
+| Blender 5.3.1 | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
+| OpenUSD 26.11 (Pixar's own library) |  |  |  | ✅ | ✅ |  |  |  |  |  |
+| Godot 4.8 | ✅ | ✅ | ✅ |  |  |  |  |  |  |  |
+| Assimp 1.2.0 | ✅ |  | ✅ |  |  | ✅ |  | ✅ | ✅ | ✅ |
+| MeshLab 2025.7 | ✅ |  |  |  |  | ✅ | ✅ | ✅ | ✅ | ✅ |
+| Open3D 0.20.0 | ✅ |  |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
+| ParaView (VTK) 9.7.3 | ✅ |  |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
+| trimesh 5.2.6 | ✅ |  |  |  |  | ✅ |  | ✅ | ✅ | ✅ |
+| Manifold 4.0.0 (3D printing) |  |  |  |  |  |  |  |  | ✅ |  |
 
 An empty cell means the program does not read that format, or has no command line to prove it with.
 
-OpenUSD does more than open the three USD scenes. It holds each one to its own 30 rules for a well-made file, and finds nothing to complain about.
+OpenUSD does more than open the three USD scenes. It holds each one to its own 30 rules for a well-made file, and finds nothing to complain about. **USD in motion** means the program was asked to play the scene, skeleton and shape keys and all: see [Animation too](#animation-too) below.
 
 And the way back, files **those programs wrote**, opened in ClayMaker:
 
@@ -237,16 +237,31 @@ It also found a mistake. A negative number written with more than fifteen digits
 
 One finding about another program came out of this. Blender 5.3.1 cannot write the Ink figurine as USD with its usual settings: its own writer gives up. With materials switched off it writes the file, and that file comes back whole. The run reports this under "Also seen in this run" each time.
 
-**Animation too.** Blender imports the skeleton, plays the clips and lands every corner where ClayMaker does:
+<a id="animation-too"></a>**Animation too.** Blender imports the skeleton, plays the clips and lands every corner where ClayMaker does, at three frames of each character:
 
 | Character | File | Bones | Shape keys | Largest difference |
 |---|---|--:|--:|--:|
 | Fox spirit | Animated GLB | 26 | 2 | 4.7e-07 |
 | Fox spirit | FBX | 26 | 2 | 6.8e-07 |
+| Fox spirit | USD | 26 | 9 | 5.8e-07 |
 | Ink figurine | Animated GLB | 47 | 5 | 3.2e-07 |
 | Ink figurine | FBX | 47 | 5 | 3.8e-07 |
+| Ink figurine | USD | 47 | 17 | 4.2e-07 |
 | Snow friend | Animated GLB | 4 | 0 | 2.3e-07 |
 | Snow friend | FBX | 4 | 0 | 3.0e-07 |
+| Snow friend | USD | 4 | 0 | 2.2e-07 |
+
+A USD scene keeps a shape for every part that a layer moves. So the fox's two layers arrive as 9 shape keys, and the figurine's five as 17.
+
+**OpenUSD moves the same scenes itself.** Its own routine for the job lays the blend shapes on the points, then turns them by the joints. Asked for the same three frames, it lands every corner where ClayMaker does:
+
+| Character | Joints | Animations | Blend shapes | Largest difference |
+|---|--:|--:|--:|--:|
+| Fox spirit | 26 | 3 | 9 | 2.6e-07 |
+| Ink figurine | 47 | 2 | 17 | 2.8e-07 |
+| Snow friend | 4 | 1 | 0 | 2.3e-07 |
+
+An animation is a clip. A USD skeleton plays one of them, the one that was on screen at export. The others are in the file beside it.
 
 One animated GLB each, drawn by ClayMaker on the left and **by Blender on the right**:
 
@@ -256,7 +271,7 @@ One animated GLB each, drawn by ClayMaker on the left and **by Blender on the ri
 
 ![The snow friend in ClayMaker and in Blender](docs/proof-snow.jpg)
 
-The pictures above are copied from the run for commit `0591f7f`, the numbers from the run for `8bc2db8`. The branch always holds the newest.
+The pictures above are copied from the run for commit `0591f7f`, the numbers from the run for `1967d5b`. The branch always holds the newest.
 
 ### 2. 625 files that other programs wrote
 
@@ -594,11 +609,11 @@ Recorded results of the last runs are in [`tests/`](tests): `browser-results.txt
 
 Checks written by hand test what their writer thought of. So one page, [`tests/monkey.js`](tests/monkey.js), lets dice use the app. They drag on whatever lies under the pointer, with a mouse, a pen and one to three fingers. They press any button in reach, move sliders, choose from menus, type into fields, press keys and drop files on the page. Only what a person could do counts: a control that is hidden, switched off or behind a dialog is out of reach.
 
-The dice play 630 actions in seven places: a ball of clay, a rigged figure, Animate, the parts of a figure, Transform, a stroke kept as a layer, and files dropped on the page. The page keeps the clock, the frames and the timers itself and moves them by the dice, so the same dice give the same run on any computer and a failure can be repeated.
+The dice play 630 actions in seven places: a ball of clay, a rigged figure, Animate, the parts of a figure, Transform, a stroke kept as a layer, and files dropped on the page. A hunt with other dice goes on to five more: Preferences, a pinned shape and its mix, the model sheet, the list of parts, and Animate with every section open. The page keeps the clock, the frames and the timers itself and moves them by the dice, so the same dice give the same run on any computer and a failure can be repeated.
 
 After every action:
 
-- **The model is sound.** Every point and normal is a number, every corner of a triangle is a real point, the mask stays between 0 and 1, and the levels agree with each other.
+- **The model is sound.** Every point and normal is a number, every corner of a triangle is a real point, the mask stays between 0 and 1, the levels agree with each other, and the rig is one that every tool and every file can take.
 - **The controls tell the truth.** Undo and Redo are lit exactly when there is a step to take. The level, the brush and the point count on screen are the ones in use. Every control in reach has a name a screen reader can say.
 - **The copy a stroke starts from is current.** A stale one would make the next Undo return the wrong surface.
 - **One new step in the history can be taken back.** Undo returns the model exactly as it was before the action, Redo exactly what the action made.
@@ -611,14 +626,15 @@ Every so often:
 - **The work can be saved.** The project is written, reopened and written again: the same points, mask, paint and levels, and the same file byte for byte.
 - **The work can leave.** Every format writes a file and reads it back with the same triangles. A file the app wrote, dropped back on the page, opens.
 
-**What it found.** Two bugs, neither within reach of a hand, both within reach of a plugin or a fast script.
+**What it found.** Three bugs. Two are beyond the reach of a hand but within reach of a plugin or a fast script. The third is three clicks away.
 
 - **Hidden controls still worked.** An early hunt pressed Subdivide while the New mesh panel showed its preview. The button is hidden then, yet its handler ran, and Undo afterwards returned a broken model. The level, mask, paint and pin handlers now do nothing during a preview or a stroke, as the other handlers already did.
 - **A dialog opened again in the instant it closed lost what it showed.** The browser reports a closing a moment later. That late report swept away the model that was already on review again, so Import did nothing, and it blanked a model sheet that was already open again. This one did not show as a failed check. It showed as a run that did not repeat: the same dice ended in two ways, depending on when the report arrived.
+- **A motion that did not fit took the shape keys away.** In Animate, a walk is offered to a figure that has no legs. It is refused with the reason, as it should be. But the clip on screen had already been put aside for the new one, so its shape keys stopped moving, and the next frame failed. On the Glance example that is: Animate, Motion, Add. A refused edit now gives back what it took.
 
 The hunt also corrected the page itself, twice. An export holds the level on screen, not the finest one. And a project file keeps each point at its place in the scene the model came from, so a number too small to show beside that place, such as 0.00000000000000001, reopens as zero.
 
-**What it did not find.** Twenty-seven hunts with other dice ran 63,900 actions, heavy models and playback included: fifteen before the second fix and twelve after it. Six of those went on to four more places: Preferences, a pinned shape and its mix, the model sheet and the list of parts. Together they reached more than 360 controls, compared the graphics card's copy with the model more than 35,000 times and made 91,978 checks. Nothing else failed.
+**What it did not find.** Forty-one hunts with other dice ran 114,300 actions, heavy models and playback included. Each bug showed in the first hunts that went where it lived, and stayed away after its fix: the last eight hunts, through all twelve places, were clean. In all, the hunts compared the graphics card's copy with the model more than 60,000 times and made 164,970 checks.
 
 ## Limits
 

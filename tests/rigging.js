@@ -56,6 +56,22 @@
     // Something without an inside.
     install(singleLevel(new Float32Array([0,0,0,1,0,0,0,1,0]),new Float32Array(3),new Uint32Array([0,1,2])));$('animate').click();
     $('fitPerson').click();check(/inside/.test(status.textContent)&&$('joint').options.length===1,'a flat sheet gets an explanation');$('motionClose').click();
+    // A motion that does not fit must take nothing away: the clip on screen keeps its shape keys, and the figure still plays.
+    install(inkDancer(true));$('animate').click();
+    {const moving=()=>JSON.stringify((mesh.levels[0].layers||[]).map(layer=>layer.pulse??null)),before=moving(),clips=$('clipSelect').options.length;
+      check(/\d/.test(before),'the glance has layers that move with the clip');
+      $('motionPreset').value='Walk';$('addPreset').click();
+      check(/person/i.test(status.textContent)&&moving()===before&&$('clipSelect').options.length===clips,'a motion that does not fit takes nothing away: '+status.textContent+' '+moving().slice(0,80));
+      $('timeline').value=40;$('timeline').oninput();check(!broken.length,'and the figure still plays: '+broken[0])}
+    $('motionClose').click();
+    // A new clip starts without the shape keys of the one before, and the panel says so.
+    {const {model:figure}=person({arm:60}),rest=figure.p.slice();figure.levels[0].name='Figure';figure.p[1]+=.05;recordLayer(figure,rest,'Lift');setPulse(figure.levels[0].layers,0,35,.25);
+      install(figure);$('animate').click();$('fitPerson').click();
+      check($('togglePulse').getAttribute('aria-pressed')==='true','the layer moves with the clip on screen');
+      $('motionPreset').value='Walk';$('addPreset').click();$('motionPreset').value='Wave';$('addPreset').click();
+      check($('clipSelect').value==='Wave'&&!mesh.levels[0].layers[0].pulse,'the new clip has no shape keys of its own');
+      check($('togglePulse').getAttribute('aria-pressed')==='false'&&/Off/.test($('pulseHint').textContent),'and the panel says so: '+$('pulseHint').textContent);
+      $('motionClose').click()}
     check(!broken.length,'no handler failed: '+broken[0]);
     document.body.dataset.rigging=checks+' checks';document.title='PASS';
   }catch(e){document.title='FAIL: '+e.message+' '+(e.stack||'').split('\n').slice(1,3).join(' ')}

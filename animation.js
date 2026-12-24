@@ -645,13 +645,17 @@
     const value=Number(softness.value);softness.style.setProperty('--progress',value/2+'%');
     $('softnessValue').value=value?value+'%':'Rigid';softness.setAttribute('aria-valuetext',$('softnessValue').value);
   };
-  // Work on a copy, so a refusal leaves the skeleton as it was.
+  // Work on a copy, so a refusal leaves the skeleton as it was. The layers are
+  // the model's own: what a refused edit took from them, it gives back.
   function editSkeleton(work,select=()=>joint.selectedIndex){
-    pause();const next=structuredClone(rig);
+    pause();const next=structuredClone(rig),layers=mesh.levels[0].layers||[],kept=layers.map(layer=>layer.pulse);
     let message;
-    try{message=work(next)}catch(error){skinStatus.textContent=error.message;return}
+    try{message=work(next)}catch(error){
+      layers.forEach((layer,i)=>{if(kept[i]===undefined)delete layer.pulse;else layer.pulse=kept[i]});
+      preview.pulses=activePulses(mesh);skinStatus.textContent=error.message;return;
+    }
     const id=select();rig=next;overlay.replaceChildren();toggle.setAttribute('aria-pressed','true');
-    listJoints(Math.min(id,rig.joints.length-1));listClips();show();refit();skinStatus.textContent=message;
+    listJoints(Math.min(id,rig.joints.length-1));listClips();if(layerMenu.length)pulseFields();show();refit();skinStatus.textContent=message;
   }
   const skinNow=next=>skinToJoints(preview.original,next,{softness:Number(softness.value)/100});
   const replaceSkeleton=fitted=>editSkeleton(next=>{
