@@ -9,7 +9,7 @@
 - **Dense:** 4.2 million points, 8.4 million triangles. A brush dab costs the same 1 to 2 ms on 65 thousand points and on 4 million. [Measured](#speed-and-how-the-cost-grows).
 - **Complete:** 14 brushes, masks, parts, paint, sculpt layers, remesh, reduce, skeleton fitting, skinning, clips, three looks.
 - **Open:** FBX, glTF, USD, OBJ, PLY, STL and OFF, in and out. [249 of 249 checks pass in ten other programs](#proof-that-the-files-open-elsewhere), in public, on every push.
-- **For every hand:** mouse, pen, touch, keyboard alone, gamepad. An accessibility audit of 37 screens finds 0 problems.
+- **For every hand:** mouse, pen, touch, keyboard alone, gamepad. An accessibility audit of 39 screens finds 0 problems.
 - **For AI models too:** [eight MCP tools](#build-with-an-ai-model) model, rig, animate and export characters.
 - **Small:** 29 plain script files, 0.8 MB together, no dependencies, no build step.
 
@@ -559,7 +559,7 @@ Press **Export** for the list. Exports use the level on screen. **Save project**
 - **Keyboard alone:** sculpt, mask and paint without a pointer. Arrows aim the brush, Enter starts and ends a stroke, Home and End set pressure.
 - **Gamepads and adaptive controllers:** left stick aims, right trigger sculpts with its own pressure, right stick turns the view.
 - **Seeing and reaching:** high contrast, larger controls, left-handed layout, a status line that announces each change, paint colors with names.
-- **Audited:** `python tests/access.py` runs the axe audit on 37 screens: every panel and dialog of the app at desktop, tablet and phone sizes, with forced colors, and the guide. 0 problems.
+- **Audited:** `python tests/access.py` runs the axe audit on 39 screens: every panel and dialog of the app at desktop, tablet and phone sizes, with forced colors, and the guide. 0 problems.
 
 ## Run the tests
 
@@ -568,7 +568,7 @@ Everything here was built test first. Python 3 and Edge or Chrome are enough for
 | Command | What it proves | Time |
 |---|---|---|
 | `python tests/browser.py` | 21 pages of checks: mesh kernel, formats, rig, auto-rig, recipes, FBX, brushes, lenses, workspace, plugins, the figurine | 2 min |
-| `python tests/access.py` | Accessibility audit of 37 screens: the app and the guide | 40 s |
+| `python tests/access.py` | Accessibility audit of 39 screens: the app and the guide | 40 s |
 | `python tests/mcp.py` | 17 scenarios through the MCP server, 157 refused requests, every example of the tool guide | 1 min |
 | `python tests/interop.py` | Assimp, Three.js and Babylon.js read ClayMaker's files, and write them back | 2 min |
 | `python tests/interop.py --models` | 625 files from other programs | 1 min |

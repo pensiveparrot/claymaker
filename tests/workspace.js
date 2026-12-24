@@ -74,6 +74,17 @@
     check($('importName').textContent==='Chip.obj','a picker closed without a choice forgets the scene: '+$('importName').textContent);$('importDialog').close('cancel');
     openFiles([new File([usdGeo],'geo.usda'),new File(['v 5 0 0\nv 6 0 0\nv 5 1 0\nf 1 2 3'],'Chip.obj')]);check($('noticeText').textContent.startsWith('Drop one model at a time')&&$('noticeText').textContent.includes('USD'),'two models are refused, and the hint knows USD: '+$('noticeText').textContent);
     openFiles([new File(['x'],'notes.txt')]);check($('noticeText').textContent.includes('USD'),'the list of what opens names USD: '+$('noticeText').textContent);
+    // A scene that opens in part says what it lacks, and its dialog offers to fetch that too.
+    const usdHalf=usdStage+'def Mesh "Own"\n{\n int[] faceVertexCounts = [3]\n int[] faceVertexIndices = [0, 1, 2]\n point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]\n}\n';
+    openFiles([new File([usdHalf],'half.usda')]);await until(()=>$('importDialog').open);
+    check($('triangleCount').value==='1'&&seen($('addFiles'))&&$('addFiles').textContent==='Add its files'&&$('importNotes').textContent.includes('geo.usda'),'a scene that opens in part offers to add its files: '+[$('triangleCount').value,$('importNotes').textContent]);
+    $('addFiles').click();check(!$('importDialog').open,'asking for the files puts the import aside');
+    $('file').onchange({target:{files:[new File([usdGeo],'geo.usda')],value:''}});await until(()=>$('importDialog').open&&$('triangleCount').value==='2');
+    check(!seen($('addFiles'))&&!$('importNotes').textContent.includes('geo.usda')&&$('importName').textContent==='half.usd','with its files the scene is whole: '+[$('importName').textContent,$('importNotes').textContent]);
+    $('importDialog').close('cancel');
+    // A model that lacks nothing shows no such offer.
+    openFiles([new File(['v 5 0 0\nv 6 0 0\nv 5 1 0\nf 1 2 3'],'Chip.obj')]);await until(()=>$('importDialog').open&&$('importName').textContent==='Chip.obj');
+    check(!seen($('addFiles')),'a model that lacks nothing offers nothing to add');$('importDialog').close('cancel');
     // Animate docks beside the model, keeps the view, and orbits freely.
     $('newMesh').click();$('figurineExample').click();yaw=.5;pitch=.1;camera();
     $('animate').click();const dialog=$('motion'),dock=dialog.getBoundingClientRect(),bar=$('timelineBar').getBoundingClientRect(),stage=canvas.getBoundingClientRect();

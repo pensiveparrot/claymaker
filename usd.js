@@ -349,6 +349,8 @@ function importUSD(data,companions={}){
   model.instances=meshes;
   // ClayMaker's own scenes need no joining of split points.
   if(root.doc===USD_SIGNATURE)model.own=true;
+  // The files that were not given, by name: the app offers to fetch them.
+  if(others.length)model.missing=others;
   if(others.length)notes.push(`This scene builds on ${others.length} other ${others.length===1?'file that was':'files that were'} not given: ${named}. Open ${others.length===1?'it':'them'} together with it to see the whole scene.`);
   if(foreign.size)notes.push(`What is kept in ${[...foreign].slice(0,4).join(', ')}${foreign.size>4?` and ${foreign.size-4} more`:''} was left out: ClayMaker reads USD files only.`);
   if(shapes.length)notes.push(`${shapes.length} ${shapes.length===1?'shape that is not a mesh was':'shapes that are not meshes were'} left out (${kinds}).`);

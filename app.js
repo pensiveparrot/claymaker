@@ -1428,7 +1428,9 @@ importDialog.onsubmit=e=>{
     replace(data,'Import · '+data.levels[0].name);notify('Mesh imported · '+mesh.levels[0].name);
   }
 };
-importDialog.onclose=()=>{pendingImport=sewnImport=null};
+importDialog.onclose=()=>{pendingImport=sewnImport=reviewed=null};
+// The import is put aside. What is picked joins the scene, and the import comes back whole.
+$('addFiles').onclick=()=>{const scene=reviewed;importDialog.close('cancel');awaited=scene;$('file').click()};
 function reviewImport(data,format='obj'){
   const {title,about,seams}=MODEL_FORMATS[format],{joined,model}=data.levels[0].rig?{joined:0}:joinSeams(data);
   pendingImport=data;sewnImport=joined?model:null;
@@ -1439,6 +1441,8 @@ function reviewImport(data,format='obj'){
   $('importNotes').replaceChildren(...notes.map(text=>{const item=document.createElement('li');item.textContent=text;return item}));$('importNotes').hidden=!notes.length;
   $('colorOption').hidden=!data.paint.some(Boolean);$('keepColors').checked=true;
   $('joinOption').hidden=!joined;$('joinPoints').checked=!!seams&&!data.own;$('joinCount').textContent=joined.toLocaleString();
+  // A scene that opened in part offers to fetch the files it lacks.
+  $('addFiles').hidden=!(data.missing?.length&&reviewed);
   $('joinPoints').onchange=()=>{$('vertexCount').value=(joined&&$('joinPoints').checked?model:data).mask.length.toLocaleString()};
   $('bothOption').hidden=!past.length;$('keepBoth').checked=adding;adding=false;
   $('importName').textContent=data.levels[0].name+'.'+format;
@@ -1468,7 +1472,8 @@ function openOwn(name,bytes){
   try{return decode(bytes)}catch{throw Error('Invalid Claymaker project. Check the original file.')}
 }
 // A scene that waits for the files it builds on, while the file picker is open.
-let awaited=null;
+// `reviewed` is the scene whose import is on screen, in case it asks for more files.
+let awaited=null,reviewed=null;
 // `others` are files dropped along with it: materials, pictures and .bin data.
 async function openModel(file,others=[]){
   if(!file||loading||drag||preview||document.querySelector('dialog[open]'))return;
@@ -1493,7 +1498,7 @@ async function openModel(file,others=[]){
       const both=past.length?{label:'Keep both',run(){if(mesh===data||currentEdit==='Open · '+name){$('undo').click();addSculpt(data)}}}:null;
       replace(data,'Open · '+name);notify(`${recipe?'Built from the recipe':'Opened'} · ${name}`,false,both);
     }
-    else reviewImport(data,format);
+    else{reviewed={file,others};reviewImport(data,format)}
   }catch(error){
     // A scene that lacks files offers to fetch them. What is picked then joins what was opened.
     notify(error.message,true,error.missing?.length?{label:'Add its files',run(){awaited={file,others};$('file').click()}}:null);

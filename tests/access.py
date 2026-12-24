@@ -21,6 +21,8 @@ OPEN = "document.querySelectorAll('details').forEach(d=>{if(d.checkVisibility())
 BRUSH = "[...$('brushes').children].find(b=>b.textContent==='%s').click()"
 # Each screen: name, setup script, window size.
 WIDE, TALL, PHONE = (1440, 900), (820, 1180), (390, 844)
+LACKING = ("reviewed={};reviewImport(importUSD(new TextEncoder().encode('#usda 1.0\\ndef Xform \"World\" (\\n references = [@props/chair.usd@, @look/wood.mtlx@]\\n)\\n{\\n def SkelRoot \"Hero\"\\n {\\n  def Skeleton \"Bones\"\\n  {\\n  }\\n }\\n"
+           " def Mesh \"Body\"\\n {\\n  int[] faceVertexCounts = [3]\\n  int[] faceVertexIndices = [0, 1, 2]\\n  point3f[] points = [(0, 0, 0), (1, 0, 0), (0, 1, 0)]\\n }\\n}\\n')),'usd')")
 SCREENS = [('Start', '', WIDE), ('Start, tablet', '', TALL), ('Start, phone', '', PHONE), ('Options, phone', "$('panelToggle').click()", PHONE)]
 SCREENS += [('Brush ' + b, BRUSH % b + ';' + OPEN, WIDE) for b in ('Move', 'Pull', 'Layer', 'Smooth', 'Mask', 'Polish', 'Stamp', 'Paint')]
 SCREENS += [
@@ -32,6 +34,8 @@ SCREENS += [
     ('Plugins, asking first', "ClayMaker.plugin({name:'Bells',about:'One bell',setup:clay=>clay.command('Ring',()=>{})});reviewPlugin(new File(['// Makes bells.'],'bells.js'))", WIDE), ('Plugins, phone', "openPlugins()", PHONE),
     ('Import beside a sculpt', "checkpoint('Edit');reviewImport(importSTL(binarySTL(primitive('Box',1))),'stl')", WIDE),
     ('Import review', "reviewImport(importOBJ('v 0 0 0\\nv 1 0 0\\nv 0 1 0\\nf 1 2 3'))", WIDE),
+    # A USD scene that opened in part: its notes, and the offer to fetch the files it lacks.
+    ('Import of a scene that lacks files', LACKING, WIDE), ('Import of a scene that lacks files, phone', LACKING, PHONE),
     ('Animate', "$('newMesh').click();$('figurineExample').click();$('animate').click();" + OPEN, WIDE),
     ('Animate, phone', "$('newMesh').click();$('figurineExample').click();$('animate').click();" + OPEN, PHONE),
     ('Large controls', "$('largeUI').checked=true;applyInputOptions(false);" + OPEN, WIDE), ('High contrast', "$('contrastUI').checked=true;applyInputOptions(false);" + OPEN, WIDE),
