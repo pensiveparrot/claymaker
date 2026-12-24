@@ -2,6 +2,10 @@
 function check(condition,label){if(!condition)throw Error(label)}
 try {
   const x=canvas.clientWidth/2,y=canvas.clientHeight/2;
+  // Nothing that floats over the picture lies on another, at each width this page is run in.
+  {const shown=el=>el.checkVisibility({visibilityProperty:true})&&el.getBoundingClientRect().width>0;
+    const afloat=['.views','.viewportTools','#navBar','#display','#modelInfo'].map(s=>document.querySelector(s)).filter(shown).map(el=>el.getBoundingClientRect());
+    check(afloat.length>=4&&afloat.every((a,i)=>afloat.every((b,j)=>i>=j||a.right<=b.left||b.right<=a.left||a.bottom<=b.top||b.bottom<=a.top)),'floating controls keep apart at '+innerWidth+' px');}
   $('roundSplit').checked=false; // These checks compare flat splits exactly.
   const initial=encode(mesh);
   $('symY').click();$('symZ').click();
@@ -187,6 +191,11 @@ try {
   $('undo').click();$('undo').click();check(hit(x,y)[2]===-1,'solo persists across stroke undo');
   $('fillPaint').click();check(mesh.weights.every((v,i)=>!!mesh.paint[4*i+3]===!soloLabels[i]),'solo fill across levels');$('undo').click();
   $('exitSolo').click();check(hit(x,y)[2]===1&&encode(mesh)===poseStart,'exit restores both plates and original pick cache');
+  // Another part ends Solo, and everything that told of Solo says so at once.
+  $('soloPart').click();check(solo&&$('stats').textContent.startsWith('Solo · ')&&$('status').textContent.includes('Solo')&&!$('exitSolo').hidden,'Solo is told in the count, the status line and its button');
+  $('nextPart').click();
+  check(!solo&&$('exitSolo').hidden&&$('stats').textContent.startsWith(mesh.mask.length.toLocaleString()+' points')&&!$('status').textContent.includes('Solo'),`another part ends Solo in every readout: ${$('stats').textContent} | ${$('status').textContent}`);
+  $('prevPart').click();check(!solo&&$('partNumber').value==='1'&&encode(mesh)===poseStart,'and the model is as it was');
   $('islandShape').click();$('nextPart').click();
   $('transformPart').click();check(preview?.part===1&&$('poseScope').textContent.includes('2'),'explicit part scope');
   $('nudgePlus').click();check(moves[0].value==='0.01','one precise step');

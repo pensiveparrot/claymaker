@@ -9,7 +9,7 @@
 - **Dense:** 4.2 million points, 8.4 million triangles. A brush dab costs the same 1 to 2 ms on 65 thousand points and on 4 million. [Measured](#speed-and-how-the-cost-grows).
 - **Complete:** 14 brushes, masks, parts, paint, sculpt layers, remesh, reduce, skeleton fitting, skinning, clips, three looks.
 - **Open:** FBX, glTF, USD, OBJ, PLY, STL and OFF, in and out. [255 of 255 checks pass in ten other programs](#proof-that-the-files-open-elsewhere), in public, on every push.
-- **For every hand:** mouse, pen, touch, keyboard alone, gamepad. An accessibility audit of 39 screens finds 0 problems.
+- **For every hand:** mouse, pen, touch, keyboard alone, gamepad, left hand or right, on a desk or a phone. An accessibility audit of 41 screens finds 0 problems, and [240 layouts](#a-window-as-narrow-as-a-phone) are swept for anything that overlaps or hides the model.
 - **For AI models too:** [eight MCP tools](#build-with-an-ai-model) model, rig, animate and export characters.
 - **Small:** 29 plain script files, 0.8 MB together, no dependencies, no build step.
 
@@ -579,20 +579,22 @@ Press **Export** for the list. Exports use the level on screen. **Save project**
 
 - **Mouse and trackpad:** scroll zooms or turns, by choice. Fast strokes can press lighter.
 - **Pen:** four pressure curves, a quiet zone for stray marks, a full-strength point, pressure to size. The eraser end reverses the brush.
-- **Touch:** one finger draws, two pan and zoom. Two-finger tap undoes, three-finger tap redoes. Fingers can be set to navigate only.
+- **Touch:** one finger draws, two pan and zoom. Two-finger tap undoes, three-finger tap redoes. Fingers can be set to navigate only. In Animate, one finger turns the figure, a tap picks a joint, two fingers pan and zoom.
+- **Phones:** the brushes sit in a row under the thumb. Options slide in from the side and leave at the next stroke. New, Transform, Animate and the mix of a pinned shape open below the model, not over it, so you see what you change. A page of checks holds it to that, and tells [what it found](#a-window-as-narrow-as-a-phone).
 - **Keyboard alone:** sculpt, mask and paint without a pointer. Arrows aim the brush, Enter starts and ends a stroke, Home and End set pressure.
 - **Gamepads and adaptive controllers:** left stick aims, right trigger sculpts with its own pressure, right stick turns the view.
-- **Seeing and reaching:** high contrast, larger controls, left-handed layout, a status line that announces each change, paint colors with names.
-- **Audited:** `python tests/access.py` runs the axe audit on 39 screens: every panel and dialog of the app at desktop, tablet and phone sizes, with forced colors, and the guide. 0 problems.
+- **Seeing and reaching:** high contrast, larger controls, left-handed layout, a status line that announces each change, paint colors with names. `python tests/layout.py` holds large controls and the left hand to the same layout rules as the rest, in 240 layouts.
+- **Audited:** `python tests/access.py` runs the axe audit on 41 screens: every panel and dialog of the app at desktop, tablet and phone sizes, with forced colors, and the guide. 0 problems.
 
 ## Run the tests
 
-Everything here was built test first. Python 3 and Edge or Chrome are enough for all of it.
+Everything here was built test first. Python 3 and Edge or Chrome are enough for most of it. The audit, the layout sweep, the live test and the two timing runs also need Playwright (`pip install playwright`).
 
 | Command | What it proves | Time |
 |---|---|---|
-| `python tests/browser.py` | 23 pages of checks: mesh kernel, formats, rig, auto-rig, recipes, FBX, USD skeletons, brushes, lenses, workspace, plugins, [random use](#random-use), the figurine | 2 min |
-| `python tests/access.py` | Accessibility audit of 39 screens: the app and the guide | 40 s |
+| `python tests/browser.py` | 24 pages of checks: mesh kernel, formats, rig, auto-rig, recipes, FBX, USD skeletons, brushes, lenses, workspace, the phone layout, plugins, [random use](#random-use), the figurine | 2 min |
+| `python tests/access.py` | Accessibility audit of 41 screens: the app and the guide | 40 s |
+| `python tests/layout.py` | [240 layouts](#a-window-as-narrow-as-a-phone): twelve window sizes, mouse and touch, ten settings. Nothing overlaps, sticks out, scrolls sideways or covers the model | 25 s |
 | `python tests/mcp.py` | 17 scenarios through the MCP server, 157 refused requests, every example of the tool guide | 1 min |
 | `python tests/interop.py` | Assimp, Three.js and Babylon.js read ClayMaker's files, and write them back | 2 min |
 | `python tests/interop.py --models` | 625 files from other programs | 1 min |
@@ -609,12 +611,12 @@ Recorded results of the last runs are in [`tests/`](tests): `browser-results.txt
 
 Checks written by hand test what their writer thought of. So one page, [`tests/monkey.js`](tests/monkey.js), lets dice use the app. They drag on whatever lies under the pointer, with a mouse, a pen and one to three fingers. They press any button in reach, move sliders, choose from menus, type into fields, press keys and drop files on the page. Only what a person could do counts: a control that is hidden, switched off or behind a dialog is out of reach.
 
-The dice play 630 actions in seven places: a ball of clay, a rigged figure, Animate, the parts of a figure, Transform, a stroke kept as a layer, and files dropped on the page. A hunt with other dice goes on to five more: Preferences, a pinned shape and its mix, the model sheet, the list of parts, and Animate with every section open. The page keeps the clock, the frames and the timers itself and moves them by the dice, so the same dice give the same run on any computer and a failure can be repeated.
+The dice play 630 actions in seven places: a ball of clay, a rigged figure, Animate, the parts of a figure, Transform, a stroke kept as a layer, and files dropped on the page. A hunt with other dice goes on to nine more: Preferences, a pinned shape and its mix, the model sheet, the list of parts, Animate with every section open, one part of a figure, a sculpt layer opened again, a plugin that the dice add themselves, and keys on one joint. A hunt also stays in one corner of the page for a while, as a person at work does, so that controls which belong together are used one after another. And it runs in a window as narrow as a phone as well as in a wide one. The page keeps the clock, the frames and the timers itself and moves them by the dice, so the same dice give the same run on any computer and a failure can be repeated.
 
 After every action:
 
 - **The model is sound.** Every point and normal is a number, every corner of a triangle is a real point, the mask stays between 0 and 1, the levels agree with each other, and the rig is one that every tool and every file can take.
-- **The controls tell the truth.** Undo and Redo are lit exactly when there is a step to take. The level, the brush and the point count on screen are the ones in use. Every control in reach has a name a screen reader can say.
+- **The controls tell the truth.** Undo and Redo are lit exactly when there is a step to take. The level, the brush, the point count and the name of the model on screen are the ones in use. Solo and wireframe are shown exactly while they are on, and in Animate the frame that is read is the frame on the timeline. Every control in reach has a name a screen reader can say. In a hunt, nothing that floats over the picture may lie on another.
 - **The copy a stroke starts from is current.** A stale one would make the next Undo return the wrong surface.
 - **One new step in the history can be taken back.** Undo returns the model exactly as it was before the action, Redo exactly what the action made.
 - **Nothing fails in silence, or in machine words.** No error, no broken promise, and what the app refuses, it refuses in plain words.
@@ -626,15 +628,42 @@ Every so often:
 - **The work can be saved.** The project is written, reopened and written again: the same points, mask, paint and levels, and the same file byte for byte.
 - **The work can leave.** Every format writes a file and reads it back with the same triangles. A file the app wrote, dropped back on the page, opens.
 
-**What it found.** Three bugs. Two are beyond the reach of a hand but within reach of a plugin or a fast script. The third is three clicks away.
+**What it found.** Five bugs. Two are beyond the reach of a hand but within reach of a plugin or a fast script. The other three are three clicks away.
 
 - **Hidden controls still worked.** An early hunt pressed Subdivide while the New mesh panel showed its preview. The button is hidden then, yet its handler ran, and Undo afterwards returned a broken model. The level, mask, paint and pin handlers now do nothing during a preview or a stroke, as the other handlers already did.
 - **A dialog opened again in the instant it closed lost what it showed.** The browser reports a closing a moment later. That late report swept away the model that was already on review again, so Import did nothing, and it blanked a model sheet that was already open again. This one did not show as a failed check. It showed as a run that did not repeat: the same dice ended in two ways, depending on when the report arrived.
 - **A motion that did not fit took the shape keys away.** In Animate, a walk is offered to a figure that has no legs. It is refused with the reason, as it should be. But the clip on screen had already been put aside for the new one, so its shape keys stopped moving, and the next frame failed. On the Glance example that is: Animate, Motion, Add. A refused edit now gives back what it took.
+- **A plugin's shape could start only at Low.** In New, a shape that a plugin brought comes with one level of detail. The Low, Mid and High buttons assumed three, so Mid and High failed without a word. With the example plugin that is: New, Star, Mid. The finer levels are now made by splitting, and a plugin's shape starts at any level, as the built-in ones do.
+- **Solo ended, and the page still said Solo.** With one part shown alone, choosing another part in the list brings all parts back. The point count and the status line went on saying Solo, with the numbers of a part that was no longer alone. Both are read again now.
 
-The hunt also corrected the page itself, twice. An export holds the level on screen, not the finest one. And a project file keeps each point at its place in the scene the model came from, so a number too small to show beside that place, such as 0.00000000000000001, reopens as zero.
+The hunt also corrected the page itself, four times. An export holds the level on screen, not the finest one. A project file keeps each point at its place in the scene the model came from, so a number too small to show beside that place, such as 0.00000000000000001, reopens as zero. A click made up by a script reaches a button that is switched off, which a person's click never does: the dice no longer send one. And the status line speaks of other things for a moment, such as a new pressure, so it may be silent on Solo while Solo lasts. What it may not do is speak of a Solo that is over.
 
-**What it did not find.** Forty-one hunts with other dice ran 114,300 actions, heavy models and playback included. Each bug showed in the first hunts that went where it lived, and stayed away after its fix: the last eight hunts, through all twelve places, were clean. In all, the hunts compared the graphics card's copy with the model more than 60,000 times and made 164,970 checks.
+**What it did not find.** 106 hunts with other dice ran 400,412 actions, heavy models and playback included, a third of them in a window as narrow as a phone. Each bug showed in the first hunts that went where it lived, and stayed away after its fix: the last nine hunts, through all sixteen places, wide and narrow, were clean. In all, the hunts compared the graphics card's copy with the model more than 192,000 times and made 538,864 checks.
+
+### A window as narrow as a phone
+
+The first hunts in a phone-sized window stopped within seconds, at things that needed no dice. So the phone got a page of its own, [`tests/phone.js`](tests/phone.js). Each check in it was written first and failed until the fix was made.
+
+<img src="docs/guide/phone-animate.jpg" width="230" align="right" alt="Animate on a phone: the figure with its joints in the upper half of the screen, the controls in the lower half">
+
+- **The panel covered the model.** New, Transform and Animate opened over two thirds of the screen, on top of the model they change. They now open below it, and so does the small dialog that mixes in a pinned shape or sets the strength of a layer. The picture keeps the upper half, redrawn at its new size, and the brushes step aside until the work is done.
+- **Drawing did not put the options away,** though it was meant to. The stroke that began swallowed the press that should have closed them.
+- **A model that went out of sight stayed there.** Frame was hidden below 720 px, and a phone has no F key.
+- **Exit Solo lay half under the look switch.** With no Escape key, that button is the way out.
+- **In Animate, a finger could turn the figure, but nothing could zoom it.** Two fingers now zoom and move the view, as they do while sculpting, and the browser no longer takes those touches for its own scrolling.
+- **Around 640 px wide the navigation bar broke into two rows.** It was centered in a way that let it use only half the width.
+
+The page runs at the narrowest window the suite can open, 492 px on Windows, and passes by hand at 320 × 568, 360 × 640, 390 × 780, 412 × 915 and 540 × 720. The accessibility audit covers New, Transform and Animate on a phone as well.
+
+**A sweep of the layout.** One window size proves little about the next. So [`tests/layout.py`](tests/layout.py) opens the app in twelve sizes from 320 to 1600 px, with a mouse and with touch, in ten settings each: as it opens, with a long model name, with large controls, left-handed, in Solo, in Solo with large controls, and with New, Transform and Animate at work, Animate with either hand. In each of the 240 layouts, nothing that floats over the picture may lie on another, stick out of the picture, or make the page scroll sideways, and a panel at work may not cover the picture. The sweep, the dice and a look at the same settings found five things. Three are in settings made for people who need them:
+
+- **Left-handed, the Animate panel covered the whole window.** The options are on the left then, and the panel measured its width from the wrong edge. The figure was gone and the timeline was a sliver. The panel now sits over the options on whichever side they are.
+- **With Large controls on, the taller navigation bar ran into the look switch,** and at some widths the look switch ran into Exit Solo. The gaps between them were fixed numbers. They now follow the height of the bars, whether the controls are small, touch-sized or large.
+- **The left-handed layout was one pixel wider than the window,** enough for a sideways scrollbar. A heading meant for screen readers stood just past the right edge of the mirrored page.
+- **In a window from 1161 to 1256 px wide the look switch lay under the end of the navigation bar.** No test window had that width.
+- **A long model name ran under the navigation bar.** It is cut short before the bar now.
+
+Now all 240 layouts are clear.
 
 ## Limits
 
@@ -647,6 +676,7 @@ The hunt also corrected the page itself, twice. An export holds the level on scr
 - Every frame draws every triangle. A weak graphics card will show it in the lit looks first.
 - A very large brush on millions of points is slow: one dab then moves 50,000 points or more and takes a twentieth of a second, or more when the computer is busy. Step down a level for big changes.
 - All of this runs on one processor core. A browser page opened from a folder may not share memory between threads.
+- The phone layout is checked in windows as narrow as a phone, with touch switched on in the browser, not on a phone in the hand.
 - Drafts live in the browser's storage and can vanish with it. **Save project** is the copy that counts.
 - No program can promise that a file opens in software it was never tried in. The [proof](#proof-that-the-files-open-elsewhere) says exactly what was tried.
 

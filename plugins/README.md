@@ -36,7 +36,7 @@ points and locked parts stay where they are, without any work from you.
 | Call | Adds or does |
 |---|---|
 | `brush(name, rules)` | A brush in the rail, with cursor, pressure, symmetry and undo |
-| `shape(name, build, icon?)` | A shape in **New**. `build()` returns a surface |
+| `shape(name, build, icon?)` | A shape in **New**. `build()` returns a surface. It starts at Low as you built it, and Mid and High split each triangle in four |
 | `format({title, suffix, use, read, write})` | A file format in **Open** and **Export** |
 | `command(name, run)` | An entry in the command search |
 | `edit(label, change)` | Moves points. `change({points, normals, triangles})` writes into `points` |

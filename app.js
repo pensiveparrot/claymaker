@@ -427,6 +427,13 @@ function renderPins(){
     row.append(load,mix,remove);return row;
   }));
 }
+// On a phone a dialog that works on the model sits under the picture, in the
+// room the page keeps for it. Here it learns where that room is.
+function seatSheet(dialog){
+  dialog.style.setProperty('--seat-top',canvas.getBoundingClientRect().bottom+'px');
+  dialog.style.setProperty('--seat-bottom',innerHeight-document.querySelector('main').getBoundingClientRect().bottom+'px');
+}
+addEventListener('resize',()=>{if($('mixDialog').open)seatSheet($('mixDialog'))});
 function mixPin(name,target,opener,index=null){
   if(preview||drag||loading)return;
   let mix;
@@ -491,7 +498,7 @@ function mixPin(name,target,opener,index=null){
     $('mixValue').value=percent;slider.style.setProperty('--progress',percent);
     slider.setAttribute('aria-valuetext',percent+' layer strength');$('bakeLayer').disabled=false;checkLabel();
   }else slider.oninput();
-  dialog.showModal();slider.focus();
+  dialog.showModal();seatSheet(dialog);slider.focus();
 }
 $('pinForm').onsubmit=e=>{
   e.preventDefault();if(preview||drag||pins.length>=5)return;
@@ -511,6 +518,7 @@ function builderVisible(on){
   $('ring').hidden=true;
 }
 function previewScale(){
+  if(!preview?.base)return;
   const factors=dimensions.map(input=>{
     input.previousElementSibling.querySelector('output').value=input.value+'%';
     input.style.setProperty('--progress',(input.value-25)/1.75+'%');
@@ -548,8 +556,16 @@ $('newMesh').onclick=()=>{
 for(const button of $('shapes').children) button.onclick=()=>chooseShape(button);
 $('dimensions').oninput=previewScale;
 $('resetScale').onclick=()=>{for(const input of dimensions) input.value=100;previewScale()};
+// A built-in shape comes with three levels. A plugin's shape comes with one:
+// the finer ones are made by plain splitting when they are asked for.
 Array.from($('startLevel').children).forEach((button,level)=>{
-  button.onclick=()=>install(atLevel(mesh,level));
+  button.onclick=()=>{
+    if(!preview?.base||drag)return;
+    try{
+      while(preview.base.levels.length<=level)preview.base=subdivide(atLevel(preview.base,preview.base.levels.length-1));
+    }catch(error){notify(error.message,true);return}
+    install(atLevel(snapshot(preview.base),level));previewScale();
+  };
 });
 function finishPreview(create){
   if(!preview||drag)return;

@@ -29,6 +29,7 @@ SCREENS += [
     ('Mask by island', BRUSH % 'Mask' + ";$('islandShape').click();" + OPEN, WIDE),
     ('Studio panel', "$('studioMode').click()", WIDE), ('History panel', "$('historyMode').click()", WIDE),
     ('New sculpt', "$('newMesh').click();" + OPEN, WIDE), ('Transform', "$('transform').click();" + OPEN, WIDE),
+    ('New sculpt, phone', "$('newMesh').click();" + OPEN, PHONE), ('Transform, phone', "$('transform').click();" + OPEN, PHONE),
     ('Export', "$('exportMenu').click()", WIDE), ('Command search', "$('commands').click()", WIDE), ('Command search, no match', "$('commands').click();commandText.value='zzz';commandText.oninput()", WIDE),
     ('Input and access', "$('preferences').click()", WIDE), ('Drafts', "$('drafts').click()", WIDE), ('About', "$('about').click()", WIDE), ('Model sheet', "$('openSheet').click()", WIDE),
     ('Plugins, asking first', "ClayMaker.plugin({name:'Bells',about:'One bell',setup:clay=>clay.command('Ring',()=>{})});reviewPlugin(new File(['// Makes bells.'],'bells.js'))", WIDE), ('Plugins, phone', "openPlugins()", PHONE),

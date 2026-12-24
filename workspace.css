@@ -61,7 +61,11 @@ canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crossha
 #islandShape svg{margin:0}
 #partAction{margin:6px 0 12px;padding:8px 4px;width:100%}
 #partBrowser{margin:8px 0;border-block:1px solid var(--line);padding:6px 0}
-#exitSolo{position:absolute;bottom:82px;left:50%;transform:translateX(-50%);color:#191c22;background:var(--accent);min-height:36px;font-weight:600;white-space:nowrap}
+/* How tall the navigation bar and the look switch stand, with small, touch-sized and large controls. What floats above them clears them by it. */
+:root{--bar:38px}
+.largeUI{--bar:52px}
+@media(pointer:coarse){:root{--bar:48px}.largeUI{--bar:52px}}
+#exitSolo{position:absolute;bottom:calc(44px + var(--bar));left:50%;transform:translateX(-50%);color:#191c22;background:var(--accent);min-height:36px;font-weight:600;white-space:nowrap}
 #lockPart,#unlockParts,#soloPart,#refinePart{width:100%;min-height:36px;margin-top:6px}
 #lockPart[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:#442c20}
 #soloHint,#lockHint{font-size:12px;color:#c7cbd5;margin:5px 0}
@@ -102,7 +106,8 @@ canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crossha
 #cameraMenu button:hover{background:#383c46}
 #cameraMenu kbd{font-size:10px}
 .viewportTools{display:flex;gap:5px;top:16px;right:16px}
-#navBar{display:flex;bottom:16px;left:50%;transform:translateX(-50%);white-space:nowrap;align-items:center;padding:4px;gap:2px;max-width:96%;flex-wrap:wrap;justify-content:center}
+/* Centered between both edges, so the bar may use the whole width before it wraps, not half of it. */
+#navBar{display:flex;bottom:16px;left:0;right:0;margin-inline:auto;width:fit-content;white-space:nowrap;align-items:center;padding:4px;gap:2px;max-width:96%;flex-wrap:wrap;justify-content:center}
 #navBar button{background:transparent;padding:6px 9px}
 #navBar button:hover{background:#434852}
 #navBar button[aria-pressed=true]{background:#47342c}
@@ -178,7 +183,8 @@ canvas{position:absolute;width:100%;height:100%;touch-action:none;cursor:crossha
 .focus{grid-template-rows:1fr}
 #wire{bottom:16px;right:16px}
 #wire[aria-pressed=true]{border-color:var(--accent)}
-#modelInfo{bottom:16px;left:18px;pointer-events:none;max-width:calc(50% - 90px)}
+/* The name ends before the navigation bar begins: half the bar, the margin and a gap are kept free. */
+#modelInfo{bottom:16px;left:18px;pointer-events:none;max-width:calc(50% - 194px)}
 #modelName,#importName{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;margin-bottom:4px}
 #stats{color:#bac0cb;font:12px Consolas,monospace}
 #notice,#dropHint,dialog{background:#21242b;border:1px solid #494e59;border-radius:12px;box-shadow:0 12px 50px #0007;color:inherit}
@@ -318,13 +324,17 @@ aside :is(nav,.choices){display:grid;grid-template-columns:1fr 1fr;gap:6px}
 #motion{inset:var(--top,60px) 0 var(--bottom,40px) auto;margin:0;width:var(--side,242px);height:auto;max-height:none;padding:0;overflow:hidden;border-radius:0;border-width:0 0 0 1px;border-color:var(--line);background:var(--panel);box-shadow:none;scrollbar-width:thin}
 /* Title and actions stay put. Only the middle scrolls, so nothing hides under them. */
 #motion[open]{display:flex;flex-direction:column}
+#motion.onLeft{inset:var(--top,60px) auto var(--bottom,40px) 0;border-width:0 1px 0 0}
+/* Fingers on the figure turn, zoom and move the view. The browser keeps its own gestures for the list of controls. */
+#motion{touch-action:none}
+#motionBody{touch-action:pan-y}
 #motionBody{flex:1;min-height:0;overflow:auto;padding:0 16px 12px}
 #motion h3{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:#a9b0bd;margin:16px 0 4px;padding-top:12px;border-top:1px solid var(--line)}
 #motion details{border-bottom:1px solid var(--line);margin:0;padding:0}
 #motion summary{cursor:pointer;color:#dfe3ea;padding:10px 0}
 #motion details[open]{padding-bottom:10px}
 #motion details[open] summary{color:var(--accent)}
-#timelineBar{position:fixed;left:calc(var(--left,112px) + 14px);right:calc(var(--side,242px) + 14px);bottom:calc(var(--bottom,40px) + 12px);display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;padding:8px 14px;background:#1b1e24f2;border:1px solid #3d424c;border-radius:10px;z-index:8}
+#timelineBar{position:fixed;left:calc(var(--left,112px) + 14px);right:calc(var(--right,var(--side,242px)) + 14px);bottom:calc(var(--bottom,40px) + 12px);display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:16px;padding:8px 14px;background:#1b1e24f2;border:1px solid #3d424c;border-radius:10px;z-index:8}
 #motion #timelineBar .transport{grid-template-columns:44px 76px 44px}
 #track{position:relative;min-width:0;padding-bottom:6px}
 #motion #track label{margin:0;font-size:12px}
@@ -468,7 +478,7 @@ kbd{padding:1px 4px;border:1px solid #464952;border-radius:4px;color:#d9dbe0}
 .contrastUI #ring{box-shadow:0 0 0 2px black,inset 0 0 0 1px white}
 @media(pointer:coarse){button,select{min-height:38px}input[type=range]{height:30px}}
 @media(max-width:940px){footer span:nth-child(2){display:none}main{grid-template-columns:74px minmax(0,1fr) 200px}#brushes{grid-template-columns:1fr}aside>div,:where(#builderBody)>div{padding:12px}header{padding:8px;flex-wrap:wrap;gap:3px}button{padding:7px}}
-@media(max-width:720px){main{grid-template-columns:minmax(0,1fr) 155px;grid-template-rows:1fr auto}#brushes{display:flex;grid-row:2;grid-column:1/-1;padding:4px}#brushes button{min-width:65px}aside>div,:where(#builderBody)>div{padding:8px}aside button{padding:7px 2px;font-size:12px}.history{margin:0 auto;padding:0;border:none}footer span:last-child,#stats,#frame,#wire{display:none}.viewportTools{top:6px;right:6px}.viewportTools button{padding:5px}.views{max-width:calc(100% - 70px);flex-wrap:wrap}b{font-size:15px;margin-right:6px}.views{top:6px;left:6px}.views button{padding:4px}#save{padding:7px}}
+@media(max-width:720px){main{grid-template-columns:minmax(0,1fr) 155px;grid-template-rows:1fr auto}#brushes{display:flex;grid-row:2;grid-column:1/-1;padding:4px}#brushes button{min-width:65px}aside>div,:where(#builderBody)>div{padding:8px}aside button{padding:7px 2px;font-size:12px}.history{margin:0 auto;padding:0;border:none}footer span:last-child,#stats,#wire{display:none}.viewportTools{top:6px;right:6px}.viewportTools button{padding:5px}.views{max-width:calc(100% - 70px);flex-wrap:wrap}b{font-size:15px;margin-right:6px}.views{top:6px;left:6px}.views button{padding:4px}#save{padding:7px}}
 /* Display controls sit together: how the model is drawn, then its wireframe. */
 #display{position:absolute;right:16px;bottom:16px;display:flex;gap:8px;align-items:center}
 #lensChoice{gap:6px;margin-left:4px;padding-left:10px;border-left:1px solid var(--line)}
@@ -516,10 +526,14 @@ button.primary:enabled:hover{background:#ffbb98}
 #commandList>[aria-disabled=true]{opacity:.55}
 #commandList small{color:#a9b0bd}
 #commandStatus{margin:4px 12px;font-size:12px;color:#a9b0bd}
-.unseen{position:absolute;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+/* For screen readers only. Held at the left edge: in the mirrored, left-handed page it would otherwise stand one pixel past the right edge and make the page scroll. */
+.unseen{position:absolute;left:0;width:1px;height:1px;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 /* Below this width the look switch and the navigation bar need two rows. */
-@media(max-width:1160px){#display{bottom:66px}}
-@media(max-width:720px){#display{bottom:auto;top:112px;right:6px}}
+/* Where the looks cannot stand beside the navigation bar, they stand over it, and Exit Solo over both. */
+@media(max-width:1260px){#display{bottom:calc(24px + var(--bar))}#exitSolo{bottom:calc(32px + 2*var(--bar))}}
+.largeUI #display{bottom:calc(24px + var(--bar))}.largeUI #exitSolo{bottom:calc(32px + 2*var(--bar))}
+/* On a narrow screen the looks stand in the middle, clear of the column of tools however tall its buttons are. */
+@media(max-width:720px){#display{top:auto;right:50%;transform:translateX(50%)}}
 /* Windows high contrast keeps only system colors. Mark choices by border. */
 @media(forced-colors:active){
   input[type=range]{appearance:auto}
@@ -545,10 +559,27 @@ button.primary:enabled:hover{background:#ffbb98}
   #navBar{flex-wrap:nowrap;max-width:98%;padding:3px;gap:0}
   #navBar button{padding-inline:8px}
   #navBar :is(#zoomIn,#zoomOut){display:none}
-  #display{top:auto;bottom:62px;right:50%;transform:translateX(50%)}
   .viewportTools{max-width:52%}
+  .views{max-width:calc(100% - 92px)}
   footer{padding:6px 10px}
-  #motion{width:min(248px,72vw)}
+  /* Work that needs the model in view takes the lower part of the screen and
+     the picture keeps the rest. The brushes, of no use meanwhile, make room. */
+  main:has(:is(#builder,#transformPanel):not([hidden])),body:has(:is(#motion,#mixDialog)[open]) main{grid-template-rows:minmax(0,1fr) min(46dvh,380px)}
+  :is(#builder,#transformPanel){position:static;grid-row:2;width:auto;min-height:0;border-left:0;border-top:1px solid var(--line);box-shadow:none}
+  main:has(:is(#builder,#transformPanel):not([hidden])) #brushes,body:has(:is(#motion,#mixDialog)[open]) #brushes{display:none}
+  #motion{left:0;width:auto;max-width:none;border-width:1px 0 0}
+  #mixDialog{inset:var(--seat-top,auto) 0 var(--seat-bottom,0) 0;margin:0;width:auto;max-width:none;max-height:none;height:auto;overflow:auto;border-radius:0;border-width:1px 0 0}
+  body:has(#mixDialog[open]) :is(.views,.viewportTools,#navBar,#display){visibility:hidden}
+  /* The buttons come before the explanation, so that on a small phone they need no scrolling. */
+  #mixDialog[open]{display:grid;grid-template-columns:1fr 1fr;gap:0 8px;align-content:start}
+  #mixDialog>*{grid-column:1/-1}
+  #mixDialog>#cancelMix{grid-column:1}
+  #mixDialog>#applyMix{grid-column:2}
+  #mixDialog>#mixHelp{order:1}
+  /* The smaller picture is the model's alone: the looks wait, and the options have nothing to show. */
+  .building :is(#display,#panelToggle){display:none}
+  #builder #builderActions{grid-template-columns:2fr 3fr}
+  #builder #createMesh{grid-row:auto}
 }
 
 /* The live test: captions over the canvas, then a report. */

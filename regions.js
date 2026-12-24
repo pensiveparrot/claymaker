@@ -139,7 +139,8 @@ $('lockPart').onclick=()=>changeLocks(false);
 $('unlockParts').onclick=()=>changeLocks(true);
 function showPartSize(){
   const id=partNumber.valueAsNumber-1,group=meshIslands(mesh).groups[id];
-  if(solo&&id!==solo.id)leaveSolo();
+  // Another part ends Solo. The count and the status line told of Solo, so they are read again.
+  if(solo&&id!==solo.id){leaveSolo();if(!solo)controls()}
   $('soloPart').disabled=!group||Number(partNumber.max)<2;
   $('soloPart').setAttribute('aria-pressed',!!solo);
   $('soloPart').textContent=solo?'Exit Solo':group?`Solo part ${id+1}`:'Solo selected';

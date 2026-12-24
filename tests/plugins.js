@@ -28,6 +28,15 @@
     // Its shape is offered beside the built-in ones and can be stretched.
     $('newMesh').click();const star=[...$('shapes').children].find(b=>b.textContent==='Star');star.click();check(star.getAttribute('aria-pressed')==='true'&&mesh.faces.length/3===40,'the shape builds: '+mesh.faces.length/3);
     dimensions[0].value=50;previewScale();check(Math.max(...mesh.p.filter((_,i)=>i%3===0))<.6,'and scales');$('createMesh').click();check(mesh.levels[0].name==='Star'&&currentEdit==='New · Star','creating it is an ordinary edit');
+    // It starts at any level, as a built-in shape does. The plugin built one; the finer ones come from plain splitting.
+    {const made=mesh;$('newMesh').click();star.click();const [low,mid,high]=$('startLevel').children,flat=mesh.p.slice();
+      mid.click();check(mesh.level===1&&mesh.faces.length/3===160&&mid.getAttribute('aria-pressed')==='true','Mid starts it one level finer: '+mesh.faces.length/3);
+      check(flat.every((v,i)=>v===mesh.p[i]),'the points the plugin placed stay where they are');
+      high.click();check(mesh.level===2&&mesh.faces.length/3===640&&high.getAttribute('aria-pressed')==='true','High two levels finer: '+mesh.faces.length/3);
+      dimensions[1].value=150;previewScale();check(mesh.p.every(Number.isFinite)&&Math.max(...mesh.p.filter((_,i)=>i%3===1))>1.2,'a finer start still stretches');
+      low.click();check(mesh.level===0&&mesh.faces.length/3===40,'Low returns to what the plugin built');
+      high.click();$('createMesh').click();check(mesh.levels.length===3&&mesh.level===2&&mesh.levels[0].name==='Star','creating keeps the level it showed');
+      $('undo').click();check(mesh.faces.length/3===40&&mesh.levels.length===1&&mesh.p.every((v,i)=>v===made.p[i]),'and one Undo returns the model from before');}
     // Its format writes and reads. Coordinates and paint survive the trip.
     mesh.levels[0].source={center:[10,20,30],scale:4};const real=download;let saved;
     try{download=(name,data)=>saved={name,data};$('exportMenu').click();const button=[...$('exportList').children].find(b=>b.textContent.includes('Raw triangles'));check(button,'the export menu lists the format');button.click()}finally{download=real}

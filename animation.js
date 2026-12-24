@@ -44,8 +44,15 @@
     updatePivotFields();refreshHinge();
   }
   // The model stays in reach while the panel is open. A tap selects a joint,
-  // a drag orbits, a right or Shift drag pans, and the wheel zooms.
-  let glide=null;
+  // a drag orbits, a right or Shift drag pans, and the wheel zooms. Two
+  // fingers zoom and move the view, as they do on the canvas while sculpting.
+  let glide=null,spread=null;
+  const fingers=new Map;
+  const between=()=>{
+    const [a,b]=fingers.values(),rect=canvas.getBoundingClientRect();
+    return {x:(a.x+b.x)/2-rect.left-rect.width/2,y:(a.y+b.y)/2-rect.top-rect.height/2,distance:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y))};
+  };
+  const lift=e=>{if(fingers.delete(e.pointerId)&&fingers.size<2)spread=null};
   const onStage=e=>{
     if(e.target!==dialog)return null;
     const panel=dialog.getBoundingClientRect(),rect=canvas.getBoundingClientRect(),inside=r=>e.clientX>=r.left&&e.clientX<r.right&&e.clientY>=r.top&&e.clientY<r.bottom;
@@ -56,11 +63,26 @@
     if(preview.wide&&closeUp.getAttribute('aria-pressed')==='true'){rotation=viewMatrix(yaw,pitch);refit()}else{camera();updateOverlay()}
   }
   dialog.onpointerdown=e=>{
+    if(e.pointerType==='touch'&&!grab&&onStage(e)){
+      fingers.set(e.pointerId,{x:e.clientX,y:e.clientY});
+      // The second finger ends the turn that the first one began.
+      if(fingers.size===2){e.preventDefault();glide=null;spread=between();return}
+    }
     if(grab||glide||!e.isPrimary||!onStage(e))return;
     e.preventDefault();glide={id:e.pointerId,x:e.clientX,y:e.clientY,pan:e.button!==0||e.shiftKey,still:true};
     if(e.isTrusted)dialog.setPointerCapture(e.pointerId);
   };
   dialog.addEventListener('pointermove',e=>{
+    const finger=fingers.get(e.pointerId);
+    if(finger){
+      finger.x=e.clientX;finger.y=e.clientY;
+      if(spread&&fingers.size===2){
+        const next=between(),size=Math.max(.08,Math.min(25,zoom*next.distance/spread.distance));
+        panX=next.x-(spread.x-panX)*size/zoom;panY=next.y-(spread.y-panY)*size/zoom;
+        // As with the wheel: the view is the hand's now, also in a close-up that would fit itself again.
+        spread=next;zoom=size;$('motionView').value='current';camera();updateOverlay();return;
+      }
+    }
     if(glide?.id!==e.pointerId)return;
     const dx=e.clientX-glide.x,dy=e.clientY-glide.y;
     if(glide.still&&Math.hypot(dx,dy)<5)return;
@@ -69,6 +91,7 @@
     moved();
   });
   dialog.addEventListener('pointerup',e=>{
+    lift(e);
     if(glide?.id!==e.pointerId)return;
     const tap=glide.still&&!glide.pan;glide=null;if(!tap)return;
     const rect=canvas.getBoundingClientRect(),face={};
@@ -76,7 +99,7 @@
     pause();joint.selectedIndex=partJoint(rig,face.vertex);joint.onchange();joint.focus({preventScroll:true});
     $('pickHint').textContent='Selected · '+current()[0];
   });
-  dialog.addEventListener('pointercancel',e=>{if(glide?.id===e.pointerId)glide=null});
+  dialog.addEventListener('pointercancel',e=>{lift(e);if(glide?.id===e.pointerId)glide=null});
   dialog.addEventListener('contextmenu',e=>{if(e.target===dialog)e.preventDefault()});
   dialog.addEventListener('wheel',e=>{
     const rect=onStage(e);if(!rect)return;
@@ -691,9 +714,16 @@
     if(!$('inspectJoint').hidden)openMotion(Number($('inspectJoint').dataset.joint));
   };
   // Sit over the inspector, with the timeline along the bottom of the canvas.
+  const phone=matchMedia('(max-width:560px)');
   function dock(){
     const stage=canvas.getBoundingClientRect(),panel=$('inspector').getBoundingClientRect(),set=(key,v)=>dialog.style.setProperty(key,v+'px');
-    set('--top',stage.top);set('--bottom',innerHeight-stage.bottom);set('--side',innerWidth-panel.left);set('--left',stage.left);
+    // On a phone the panel lies under the picture, in the room the page keeps for it.
+    dialog.classList.remove('onLeft');
+    if(phone.matches){set('--top',stage.bottom);set('--bottom',innerHeight-document.querySelector('main').getBoundingClientRect().bottom);set('--side',innerWidth);set('--left',0);set('--right',0);return}
+    // The options are on the right, or on the left for a left hand. The panel sits over them wherever they are.
+    const left=panel.width>0&&panel.right<=stage.left+1;
+    dialog.classList.toggle('onLeft',left);
+    set('--top',stage.top);set('--bottom',innerHeight-stage.bottom);set('--side',left?panel.right:innerWidth-panel.left);set('--left',stage.left);set('--right',innerWidth-stage.right);
   }
   addEventListener('resize',()=>{if(dialog.open)dock()});
   let baseline='';
@@ -728,7 +758,7 @@
     listClips();$('clipTools').open=$('swayTools').open=false;skinStatus.textContent='';
     // Without joints of its own, a model needs a skeleton before anything else.
     $('skeletonTools').open=rig.joints.length<2&&!rig.joints[0][5];softness.oninput();clipTitle.value=$('swayStatus').textContent='';
-    direction.value='forward';time.value=0;setLoop(0,119);$('motionView').value='current';dock();dialog.showModal();$('motionBody').scrollTop=0;glide=null;
+    direction.value='forward';time.value=0;setLoop(0,119);$('motionView').value='current';dialog.showModal();dock();$('motionBody').scrollTop=0;glide=spread=null;fingers.clear();
     camera();show();baseline=edits();
     if(inspecting)joint.focus({preventScroll:true});
   }

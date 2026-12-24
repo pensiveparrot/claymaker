@@ -99,9 +99,11 @@ addEventListener('keydown',e=>{
   if(e.key.toLowerCase()!=='k'||!(e.ctrlKey||e.metaKey)||e.shiftKey||e.altKey)return;
   e.preventDefault();e.stopImmediatePropagation();openCommands();
 },true);
-// On phones the options slide over the canvas. Drawing closes them again.
-$('panelToggle').onclick=()=>{
-  const open=document.body.classList.toggle('optionsOpen');
+// On phones the options slide over the canvas. Drawing closes them again:
+// at once, without a press on their button, which a stroke in progress swallows.
+function showOptions(open){
+  document.body.classList.toggle('optionsOpen',open);
   $('panelToggle').setAttribute('aria-expanded',open);
-};
-canvas.addEventListener('pointerdown',()=>{if(document.body.classList.contains('optionsOpen')&&innerWidth<=560)$('panelToggle').click()});
+}
+$('panelToggle').onclick=()=>showOptions(!document.body.classList.contains('optionsOpen'));
+canvas.addEventListener('pointerdown',()=>{if(innerWidth<=560)showOptions(false)});

@@ -7,7 +7,9 @@
 // files dropped on the page. After every action the model must be sound
 // and the controls must tell the truth. Every so often the work must undo and
 // return, save and reopen, and leave in every format.
-// The same dice give the same run. A hunt brings other dice in `monkeyPlan`.
+// The same dice give the same run. A hunt brings other dice in `monkeyPlan`,
+// goes on to nine more places, keeps to one corner of the page for a while as a
+// person at work does, and runs in a window as narrow as a phone as well.
 (async()=>{
   let checks=0,step=0;
   const plan=window.monkeyPlan||{},first=plan.seed??20261223,actions=plan.actions??90;
@@ -105,6 +107,13 @@
   HTMLDialogElement.prototype.showModal=function(){showModal.call(this);opened.push(this)};
   const modal=()=>{while(opened.length&&!opened.at(-1).open)opened.pop();return opened.at(-1)};
   const reach=selector=>[...(modal()||document).querySelectorAll(selector)].filter(el=>!el.disabled&&!el.closest('[inert]')&&el.checkVisibility({visibilityProperty:true}));
+  // A hunt stays in one corner of the page for a while, as a person at work
+  // does: controls that belong together are then used one after another.
+  let corner=null,stint=0;
+  const near=selector=>{
+    const all=reach(selector),close=corner?all.filter(el=>corner.contains(el)):all;
+    return close.length?close:all;
+  };
   const nameOf=el=>el.id?'#'+el.id:(el.getAttribute('aria-label')||el.textContent||el.tagName).trim().replace(/\s+/g,' ').slice(0,20);
   // Left alone: models that take seconds to build, and the draft shelf, which
   // answers in its own time.
@@ -141,18 +150,21 @@
       const lifted=!chance(.04);
       send(target,new PointerEvent(lifted?'pointerup':'pointercancel',point(px,py,{...more,buttons:0,pressure:0})));
       if(button===2)send(target,new MouseEvent('contextmenu',point(px,py,{button:2})));
-      // Down and up on one thing is a click. Links lead off the page and stay unpressed.
-      else if(lifted&&!button&&target.isConnected&&!target.closest('a[href],input[type=file]')&&!heavy.test(target.closest('button')?.id)){
+      // Down and up on one thing is a click. Links lead off the page and stay unpressed,
+      // and a control that is switched off hears no click, whoever presses it.
+      else if(lifted&&!button&&target.isConnected&&!target.closest('a[href],input[type=file],:disabled')&&!heavy.test(target.closest('button')?.id)){
         send(target,new MouseEvent('click',point(px,py)));
         if(chance(.05)&&target.isConnected)send(target,new MouseEvent('dblclick',point(px,py)));
       }
       return `${kind}${button?' button '+button:''} on ${nameOf(target)} ${Math.round(x)},${Math.round(y)}${more.altKey?' alt':''}${more.shiftKey?' shift':''}${more.ctrlKey?' ctrl':''}`;
     },
     fingers(){
-      if(modal()||canvas.closest('[inert]'))return 'out of reach';
+      // In Animate the figure lies under the dialog, which takes the fingers for it. A hunt goes there too.
+      const stage=plan.wild&&modal()===$('motion')?$('motion'):canvas;
+      if(stage===canvas&&(modal()||canvas.closest('[inert]')))return 'out of reach';
       const count=pick([2,2,2,3]),box=canvas.getBoundingClientRect(),tap=chance(.4),spots=[];
       for(let i=0;i<count;i++)spots.push([box.left+box.width*(.3+.4*dice()),box.top+box.height*(.3+.4*dice())]);
-      const finger=(type,i)=>send(canvas,new PointerEvent(type,point(...spots[i],{pointerId:10+i,pointerType:'touch',isPrimary:!i,button:type==='pointermove'?-1:0,buttons:type==='pointerup'?0:1,pressure:type==='pointerup'?0:.5})));
+      const finger=(type,i)=>send(stage,new PointerEvent(type,point(...spots[i],{pointerId:10+i,pointerType:'touch',isPrimary:!i,button:type==='pointermove'?-1:0,buttons:type==='pointerup'?0:1,pressure:type==='pointerup'?0:.5})));
       for(let i=0;i<count;i++)finger('pointerdown',i);
       if(!tap)for(let move=0;move<5;move++)for(let i=0;i<count;i++){spots[i][0]+=(dice()-.5)*50;spots[i][1]+=(dice()-.5)*50;finger('pointermove',i)}
       for(let i=0;i<count;i++)finger('pointerup',i);
@@ -165,7 +177,7 @@
     },
     press(){
       // A fine remesh takes many seconds. This run keeps to coarse ones, a hunt goes further.
-      const list=reach('button,summary,[role=option]').filter(el=>!heavy.test(el.id)&&(el.id!=='remesh'||$('remeshCells').value<=(plan.wild?256:96)));if(!list.length)return 'nothing to press';
+      const list=near('button,summary,[role=option]').filter(el=>!heavy.test(el.id)&&(el.id!=='remesh'||$('remeshCells').value<=(plan.wild?256:96)));if(!list.length)return 'nothing to press';
       const el=pick(list);used.add(nameOf(el));el.click();return nameOf(el);
     },
     brush(){
@@ -173,21 +185,21 @@
       const el=pick(list);used.add(nameOf(el));el.click();return el.textContent;
     },
     slide(){
-      const list=reach('input[type=range]');if(!list.length)return 'none in reach';
+      const list=near('input[type=range]');if(!list.length)return 'none in reach';
       const el=pick(list),low=Number(el.min||0),high=Number(el.max||100);
       el.value=chance(.15)?pick([low,high]):low+dice()*(high-low);used.add(nameOf(el));changed(el,'input','change');return nameOf(el)+' = '+el.value;
     },
     choose(){
-      const list=reach('select').filter(el=>[...el.options].some(o=>!o.disabled));if(!list.length)return 'none in reach';
+      const list=near('select').filter(el=>[...el.options].some(o=>!o.disabled));if(!list.length)return 'none in reach';
       const el=pick(list),option=pick([...el.options].filter(o=>!o.disabled));
       el.value=option.value;used.add(nameOf(el));changed(el,'input','change');return nameOf(el)+' = '+option.textContent.trim().slice(0,18);
     },
     tick(){
-      const list=reach('input[type=checkbox],input[type=radio]');if(!list.length)return 'none in reach';
+      const list=near('input[type=checkbox],input[type=radio]');if(!list.length)return 'none in reach';
       const el=pick(list);used.add(nameOf(el));el.click();return nameOf(el)+' '+el.checked;
     },
     write(){
-      const list=reach('input[type=number],input[type=text],input[type=search],input[type=color],input:not([type]),textarea');if(!list.length)return 'none in reach';
+      const list=near('input[type=number],input[type=text],input[type=search],input[type=color],input:not([type]),textarea');if(!list.length)return 'none in reach';
       const el=pick(list);let value;
       if(el.type==='color')value='#'+Math.floor(dice()*16777216).toString(16).padStart(6,'0');
       else if(el.type==='number'){
@@ -225,7 +237,7 @@
       send(document.activeElement||document.body,new KeyboardEvent('keydown',{key:'Escape',code:'Escape',bubbles:true,cancelable:true}));return '';
     },
     focus(){
-      const list=reach('button,input,select,summary,canvas,[tabindex]');if(!list.length)return 'nothing to focus';
+      const list=near('button,input,select,summary,canvas,[tabindex]');if(!list.length)return 'nothing to focus';
       const el=pick(list);el.focus({preventScroll:true});return nameOf(el);
     },
     drop(){
@@ -280,7 +292,27 @@
     // Whatever is in reach has a name that a screen reader can say.
     const nameless=reach('button,select,input,textarea').find(el=>!(el.getAttribute('aria-label')||el.getAttribute('aria-labelledby')||el.labels?.length||el.title||(el.tagName==='BUTTON'&&el.textContent.trim())));
     if(nameless)return 'a control in reach has no name: '+nameless.outerHTML.replace(/\s+/g,' ').slice(0,90);
+    // A hunt also looks at what floats over the picture: none of it may lie on another.
+    if(plan.wild){
+      const afloat=['.views','.viewportTools','#navBar','#display','#exitSolo','#modelInfo'].map(s=>document.querySelector(s)).filter(el=>el.checkVisibility({visibilityProperty:true})).map(el=>[el,el.getBoundingClientRect()]);
+      for(let i=0;i<afloat.length;i++)for(let j=i+1;j<afloat.length;j++){
+        const [a,ra]=afloat[i],[b,rb]=afloat[j];
+        if(ra.width&&rb.width&&ra.right>rb.left+1&&rb.right>ra.left+1&&ra.bottom>rb.top+1&&rb.bottom>ra.top+1)return `${a.id||a.className} lies on ${b.id||b.className} in a window ${innerWidth} wide`;
+      }
+    }
+    // In Animate the frame that is read is the frame on the timeline, and a figure in motion says so on its button.
+    if($('motion').open){
+      if($('frameValue').value!==Number($('timeline').value)+' / 120')return `the frame reads ${$('frameValue').value} with the timeline at ${$('timeline').value}`;
+      if(playback.on&&$('playMotion').getAttribute('aria-pressed')!=='true')return 'the figure plays while its button offers Play';
+    }
     if(preview)return '';
+    // One part shown alone: its button, the count and the status line all say so, and stop saying so with it.
+    if($('exitSolo').hidden===!!solo)return `Exit Solo is ${$('exitSolo').hidden?'hidden':'shown'} ${solo?'in':'out of'} Solo`;
+    // The status line also speaks of other things for a moment, so it may be silent on Solo. It may not speak of a Solo that is over.
+    if(!solo&&$('status').textContent.includes('Solo'))return `the status line reads “${$('status').textContent}” out of Solo`;
+    if(solo&&!$('stats').textContent.startsWith('Solo · '+solo.vertices.length.toLocaleString()+' points'))return `the count reads ${$('stats').textContent} with ${solo.vertices.length} points alone`;
+    if($('modelName').textContent!==(mesh.levels[0].name||'Sculpt'))return `the name reads ${$('modelName').textContent} for ${mesh.levels[0].name}`;
+    if($('wire').getAttribute('aria-pressed')!==String(wire))return `Wireframe is ${$('wire').getAttribute('aria-pressed')} with the wires ${wire?'drawn':'not drawn'}`;
     if($('undo').disabled!==!past.length)return `Undo is ${$('undo').disabled?'off':'on'} with ${past.length} steps behind`;
     if($('redo').disabled!==!future.length)return `Redo is ${$('redo').disabled?'off':'on'} with ${future.length} steps ahead`;
     if($('level').value!==`${mesh.level+1} / ${mesh.levels.length}`)return `the level reads ${$('level').value} at level ${mesh.level+1} of ${mesh.levels.length}`;
@@ -341,7 +373,7 @@
       check((file.size??file.byteLength??file.length)>0,key+' writes a file');
       if(!format.read||file instanceof Blob)continue;
       // What leaves is the level on screen.
-      const back=format.read(file,{});
+      const back=format.read(typeof file==='string'&&plan.wild?new TextEncoder().encode(file):file,{});
       check(back.faces.length===mesh.faces.length,`${key} reads back its ${mesh.faces.length/3} triangles: ${back.faces.length/3}`);
     }
   };
@@ -352,7 +384,12 @@
   };
   // One press a person makes on purpose. It must be there to press.
   const inReach=id=>reach('#'+id).length>0;
-  const tap=id=>{const [el]=reach('#'+id);check(el,id+' is in reach');used.add('#'+id);el.click()};
+  const tap=id=>{
+    let [el]=reach('#'+id);
+    // On a phone the options wait behind a button of their own.
+    if(!el&&!document.body.classList.contains('optionsOpen')&&reach('#panelToggle').length){$('panelToggle').click();[el]=reach('#'+id)}
+    check(el,id+' is in reach');used.add('#'+id);el.click();
+  };
   const rail=name=>{const el=reach('#brushes button').find(b=>b.textContent===name);check(el,name+' is on the rail');el.click()};
   const example=id=>{tap('newMesh');if(!$('olderStudies').open)$('olderStudies').querySelector('summary').click();tap(id)};
   // One stroke across the middle of the model.
@@ -390,11 +427,79 @@
     ['the list of parts',()=>{example('kingfisherExample');rail('Mask');tap('islandShape');if(!$('partBrowser').open)$('partBrowser').querySelector('summary').click()},()=>false],
     ['Animate with every section open',()=>{if(!mesh.levels[0].layers)example('expressionExample');tap('animate');for(const section of reach('#motion details:not([open]) > summary'))section.click()},()=>quiet()&&!!mesh.levels[0].rig&&inReach('animate')],
   );
+  // Some places are left by a single press. A hunt finds the way back to them,
+  // and does there what the place is for.
+  const parts=()=>{
+    if(!reach('#brushes button').some(b=>b.textContent==='Mask'))return 'out of reach';
+    rail('Mask');if(!inReach('islandShape'))return 'no shapes';
+    tap('islandShape');if(!$('partBrowser').open)$('partBrowser').querySelector('summary').click();
+    return 'to the part tools';
+  };
+  const layered=()=>{
+    if(!inReach('historyMode'))return 'out of reach';
+    tap('historyMode');
+    const rows=reach('#sculptLayers button:not(.layerVisibility)');
+    if(rows.length){pick(rows).click();return 'opens a layer'}
+    if(!inReach('recordStroke')||$('recordStroke').getAttribute('aria-pressed')==='true'||!reach('#brushes button').some(b=>b.textContent==='Standard'))return 'no layer';
+    rail('Standard');tap('historyMode');tap('recordStroke');stroke();return 'records a layer';
+  };
+  // A plugin as a person would write one: a brush, a shape, two commands and a file format.
+  const PLUGIN=`// Dice tools: a brush, a shape, two commands and a file format.
+ClayMaker.plugin({name:'Dice tools',about:'For the hunt.',setup(clay){
+  clay.brush('Lean',{icon:'M4 20 20 4',help:'Push along the surface.',shift(out,q){out.x=q.ny*.05;out.y=-q.nx*.05;out.z=q.dz*.1}});
+  clay.shape('Wedge',()=>({points:[0,0,0,1,0,0,0,1,0,0,0,1],triangles:[0,2,1,0,1,3,0,3,2,1,2,3]}));
+  clay.command('Squash a little',()=>clay.edit('Squash',({points})=>{for(let i=1;i<points.length;i+=3)points[i]*=.9}));
+  clay.command('Count the points',()=>clay.notify(clay.model.points.length/3+' points'));
+  clay.format({title:'Dice triangles',suffix:'.dice',use:'Shape only.',
+    write({points,triangles}){return Array.from(triangles,v=>points[3*v]+' '+points[3*v+1]+' '+points[3*v+2]).join('\\n')+'\\n'},
+    read(bytes){const points=new TextDecoder().decode(bytes).trim().split(/\\s+/).map(Number);return {points,triangles:Array.from({length:points.length/3},(_,i)=>i)}}});
+}});`;
+  const order=text=>{
+    tap('commands');const box=$('commandText');box.value=text;box.oninput();
+    send(box,new KeyboardEvent('keydown',{key:'Enter',code:'Enter',bubbles:true,cancelable:true}));
+  };
+  const plugged=async()=>{
+    if(!plugins.length){
+      // The file is chosen in the picker, read, shown for review and accepted.
+      const file=new File([PLUGIN],'dice-tools.js');file.text=()=>Promise.resolve(PLUGIN);
+      $('pluginFile').onchange({target:{files:[file],value:''}});await pause();
+      if(!inReach('trustPlugin'))return 'the plugin is not offered';
+      tap('trustPlugin');tap('closePlugins');return 'adds the plugin';
+    }
+    const way=pick(['brush','brush','squash','count','shape']);
+    if(way==='brush'){const [button]=reach('#leanBrush');if(!button)return 'out of reach';button.click();return 'takes the plugin brush'}
+    if(way==='shape'){
+      if(!inReach('newMesh'))return 'out of reach';
+      tap('newMesh');reach('#shapes button').find(b=>b.textContent==='Wedge')?.click();return 'previews the plugin shape';
+    }
+    if(!inReach('commands'))return 'out of reach';
+    order(way==='squash'?'Squash a little':'Count the points');return 'runs the plugin command '+way;
+  };
+  // Keys on the joint in hand: the dice go along the timeline, set keys and step from one to the next.
+  const keyed=()=>{
+    if(modal()!==$('motion'))return quiet()&&mesh.levels[0].rig&&inReach('animate')?(tap('animate'),'opens Animate'):'out of reach';
+    const time=$('timeline'),way=pick(['move','move','key','next','before','joint']);
+    if(way==='joint'){const list=$('joint');list.selectedIndex=Math.floor(dice()*list.length);changed(list,'input','change');return 'takes joint '+list.selectedIndex}
+    if(way==='key'&&inReach('setKey')){tap('setKey');return 'sets a key at '+time.value}
+    if(way==='next'&&inReach('nextKey')){tap('nextKey');return 'to the next key'}
+    if(way==='before'&&inReach('prevKey')){tap('prevKey');return 'to the key before'}
+    time.value=Math.floor(dice()*121);changed(time,'input');return 'moves to frame '+time.value;
+  };
+  // A hunt goes on to these as well. The fifth entry keeps the dice at the place.
+  if(plan.wild)places.push(
+    ['one part of a figure',()=>{example('kingfisherExample');parts()},()=>false,false,()=>{
+      if(!inReach('partNumber'))return parts();
+      const box=$('partNumber');box.value=1+Math.floor(dice()*Number(box.max||1));changed(box,'input','change');return 'chooses part '+box.value;
+    }],
+    ['a layer opened again',()=>{},()=>false,false,layered],
+    ['a plugin of its own',()=>{},()=>false,false,plugged],
+    ['keys on one joint',()=>{if(!mesh.levels[0].rig)example('figureExample');tap('animate')},()=>false,false,keyed],
+  );
   let place='';
   try{
     verify();
-    for(const [name,enter,back,files] of places){
-      place=name;await leaveAll();enter();await pause();verify();trail.push('— '+name+' —');
+    for(const [name,enter,back,files,stay] of places){
+      place=name;await leaveAll();corner=null;enter();await pause();verify();trail.push('— '+name+' —');
       for(let turn=1;turn<=actions;turn++){
         step++;
         // A model too large to stay quick is put aside for a new one, as a person would.
@@ -402,7 +507,22 @@
         else if(back()&&chance(.5)){enter();trail.push('back to '+name);await pause();verify()}
         const was=quiet()&&past.length<32?{top:past.at(-1),steps:past.length,model:digest()}:null;
         // In a dialog a person soon looks for the way out.
-        const kind=modal()&&name!=='Animate'&&chance(.06)?'escape':pick(menu),said=acts[kind]();
+        let kind,said;
+        if(plan.wild){
+          if(corner&&(--stint<0||!corner.isConnected||!corner.checkVisibility()))corner=null;
+          if(!corner&&chance(.12)){
+            const all=reach('button,input,select,summary');
+            if(all.length){
+              corner=pick(all);
+              for(let up=1+Math.floor(dice()*3);up>0&&corner.parentElement&&corner.parentElement!==document.body;up--)corner=corner.parentElement;
+              stint=5+Math.floor(dice()*20);trail.push('in the corner of '+nameOf(corner));
+            }
+          }
+        }
+        // On a phone the options wait behind their button, and a person looks there often.
+        if(plan.wild&&innerWidth<=560&&quiet()&&!document.body.classList.contains('optionsOpen')&&reach('#panelToggle').length&&chance(.2)){$('panelToggle').click();trail.push('opens the options')}
+        if(stay&&!drag&&!loading&&chance(.3)){kind='keeps to the place';said=await stay()}
+        else{kind=modal()&&name!=='Animate'&&chance(.06)?'escape':pick(menu);said=acts[kind]()}
         trail.push(said?kind+' '+said:kind);clock+=pick([40,150,400,900]);
         await pause();
         verify();

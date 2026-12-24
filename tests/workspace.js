@@ -116,6 +116,13 @@
     $('timeline').value=rig.joints[keyed][5][0][0];$('timeline').oninput();$('swing').value=33;$('swing').oninput();const edited=jointAngle({...mesh.levels[0].rig.joints[keyed]},+$('timeline').value);
     $('motionClose').click();check(!dialog.open&&!$('noticeAction').hidden&&$('noticeAction').textContent.includes('Restore'),'discarded edits can be restored');
     $('noticeAction').click();check(dialog.open&&$('joint').selectedIndex===keyed&&+$('swing').value===33,'and come back exactly');$('saveMotion').click();check(jointAngle(mesh.levels[0].rig.joints[keyed],rig.joints[keyed][5][0][0])===33,'then save');
+    // Left-handed, the options are on the left. Animate sits over them there, and the figure keeps its place.
+    $('leftHand').checked=true;applyInputOptions(false);resize();$('animate').click();
+    {const dock=dialog.getBoundingClientRect(),bar=$('timelineBar').getBoundingClientRect(),stage=canvas.getBoundingClientRect(),panel=$('inspector').getBoundingClientRect();
+      check(dialog.open&&dock.left<2&&Math.abs(dock.right-panel.right)<2&&dock.right<=stage.left+1,`left-handed, Animate sits over the options and leaves the figure in view: panel ${Math.round(dock.left)} to ${Math.round(dock.right)}, figure from ${Math.round(stage.left)}`);
+      check(bar.left>=stage.left-1&&bar.right<=stage.right+1&&bar.width>300&&bar.bottom<=stage.bottom+1,'and the timeline runs under the figure, '+Math.round(bar.width)+' px wide');
+      check(seen($('playMotion'))&&seen($('swing'))&&inside($('saveMotion')),'with play, pose and save in view');}
+    $('cancelMotion').click();$('leftHand').checked=false;applyInputOptions(false);resize();check(!dialog.open&&!document.body.classList.contains('leftHand'),'and back to the right hand');
     // Focus always lands somewhere sensible after a dialog.
     check(document.activeElement===$('animate'),'focus returns to Animate');
     // In the parts browser only the list of matches is tall. A choice of one is a single line.
@@ -123,7 +130,18 @@
     for(const id of ['partFinish','partFormat'])check($(id).getBoundingClientRect().height<50,id+' is one line tall: '+$(id).getBoundingClientRect().height);
     check($('partResults').getBoundingClientRect().height>90,'the matches keep their four lines');$('partBrowser').open=false;
     // Nothing on the page overflows sideways, also with larger controls.
-    for(const big of [false,true]){document.body.classList.toggle('largeUI',big);resize();check(document.documentElement.scrollWidth<=innerWidth,'no sideways scroll, large '+big);check($('inspector').scrollWidth<=$('inspector').clientWidth+1,'inspector fits, large '+big)}
+    // Nothing that floats over the picture lies on another: with small and large controls, and in Solo, where one more button floats.
+    const apart=state=>{
+      const afloat=['.views','.viewportTools','#navBar','#display','#exitSolo','#modelInfo'].map(s=>document.querySelector(s)).filter(seen).map(el=>[el.id||el.className,el.getBoundingClientRect()]);
+      for(const [a,ra] of afloat)for(const [b,rb] of afloat)check(a>=b||ra.right<=rb.left+1||rb.right<=ra.left+1||ra.bottom<=rb.top+1||rb.bottom<=ra.top+1,`${a} lies clear of ${b}, ${state}`);
+    };
+    for(const big of [false,true]){document.body.classList.toggle('largeUI',big);resize();check(document.documentElement.scrollWidth<=innerWidth,'no sideways scroll, large '+big);check($('inspector').scrollWidth<=$('inspector').clientWidth+1,'inspector fits, large '+big);
+      apart('large '+big);$('exitSolo').hidden=false;apart('in Solo, large '+big);$('exitSolo').hidden=true}
+    // The left-handed layout mirrors the page and still fits it, with not one pixel to scroll sideways.
+    $('leftHand').checked=true;applyInputOptions(false);resize();
+    check(document.body.classList.contains('leftHand')&&$('brushes').getBoundingClientRect().left>canvas.getBoundingClientRect().left,'left-handed puts the brushes on the right');
+    check(document.documentElement.scrollWidth<=innerWidth,`no sideways scroll, left-handed: ${document.documentElement.scrollWidth} in ${innerWidth}`);apart('left-handed');
+    $('leftHand').checked=false;applyInputOptions(false);resize();check(!document.body.classList.contains('leftHand'),'and back');
     document.body.classList.remove('largeUI');
     document.body.dataset.workspace=checks+' checks';document.title='PASS';
   }catch(e){document.title='FAIL: '+e.message+' '+(e.stack||'').split('\n').slice(1,3).join(' ')}
